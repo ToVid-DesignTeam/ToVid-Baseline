@@ -86,7 +86,7 @@ export function AppNav({ g, groups, active, onGo, brand = 'Aurora UI', logo, foo
             {open ? <div className="truncate px-2.5 pt-2 pb-1.5 text-[12px] font-semibold tracking-[0.06em] text-fg-3 uppercase">{grp.label}</div> : gi > 0 && <div className="mx-auto my-2 h-px w-6 bg-line" />}
             {grp.items.map((it) => {
               const on = it.id === active
-              return [
+              return (
                 <button
                   key={it.id}
                   onClick={() => go(it.id)}
@@ -104,21 +104,7 @@ export function AppNav({ g, groups, active, onGo, brand = 'Aurora UI', logo, foo
                     </>
                   )}
                 </button>
-                ,
-                it.id === 'ad-compass' ? (
-                  <button
-                    key="test"
-                    type="button"
-                    aria-label="测试"
-                    aria-disabled="true"
-                    {...tipFor('测试')}
-                    className={`group relative mb-0.5 flex cursor-default items-center rounded-sm text-left text-[13px] font-semibold text-fg-2 ${open ? 'h-10 w-full gap-2.5 px-2.5' : 'size-10 justify-center'}`}
-                  >
-                    <Icon name="sparkle" size={open ? 15 : 17} className="text-fg-3" />
-                    {open && <span className="min-w-0 flex-1 truncate">测试</span>}
-                  </button>
-                ) : null,
-              ]
+              )
             })}
           </div>
         ))}
