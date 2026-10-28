@@ -1,0 +1,50 @@
+import { Image as ImageIcon, Mic, Scissors, Subtitles, WxMotionRef, WxRes4K, toast } from '@/aurora-kit'
+import HubHome, { type HubEntry } from '@/components/HubHome'
+import { navigate, useSubPath } from '@/app/router'
+import AiImagePage from './aigc'
+import BreakdownPage from './breakdown'
+import ErasePage from './erase'
+import HdPage from './hd'
+import RecordPage from './record'
+
+const MAIN: HubEntry = { id: 'breakdown', title: '爆款拆解', icon: Scissors, desc: '解析爆款视频的脚本、节奏与镜头，一键复刻创作' }
+
+// 次要入口：图标色取功能色令牌，淡渐变与图标主色一致；第 5 个起另起一行（提取动作在第三行最左侧）
+const TOOLS: HubEntry[] = [
+  { id: 'hd', title: '一键高清', icon: WxRes4K, color: 'text-info', tint: 'var(--info)' },
+  { id: 'erase', title: '消除字幕', icon: Subtitles, color: 'text-warning', tint: 'var(--warning)' },
+  { id: 'aigc', title: 'AI生图', icon: ImageIcon, color: 'text-pink', tint: 'var(--pink)' },
+  { id: 'record', title: '在线录音', icon: Mic, color: 'text-violet', tint: 'var(--violet)' },
+  { id: 'motion', title: '提取动作', icon: WxMotionRef, color: 'text-success', tint: 'var(--success)' },
+]
+/** 第三行提取动作右侧的幽灵占位数 */
+const PLACEHOLDERS = 3
+
+/**
+ * 百宝箱：
+ * #/toolbox        一级：工具入口
+ * #/toolbox/aigc   AI 生图
+ * #/toolbox/hd     一键高清
+ * #/toolbox/erase  消除字幕
+ * #/toolbox/record 在线录音
+ */
+export default function ToolboxPage() {
+  const [sub] = useSubPath()
+  if (sub === 'breakdown') return <BreakdownPage />
+  if (sub === 'aigc') return <AiImagePage />
+  if (sub === 'hd') return <HdPage />
+  if (sub === 'erase') return <ErasePage />
+  if (sub === 'record') return <RecordPage />
+  return (
+    <HubHome
+      brand="百宝箱"
+      slogan="一站式创作效率工具"
+      main={MAIN}
+      tools={TOOLS}
+      placeholders={PLACEHOLDERS}
+      onOpen={(e) => (['breakdown', 'aigc', 'hd', 'erase', 'record'].includes(e.id) ? navigate(`toolbox/${e.id}`) : toast.info(`${e.title} 即将上线`))}
+      // 百宝箱不展示最近使用，也不加底部提示（「敬请期待」由幽灵占位承担）；传空节点以替代整个最近使用区
+      footer={<></>}
+    />
+  )
+}

@@ -1,0 +1,130 @@
+import { useState, type ReactNode } from 'react'
+import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Plus, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
+import { Empty } from '@/pages/canvas/CanvasHome'
+
+export type HubEntry = { id: string; title: string; icon: LucideIcon; desc?: string; color?: string; tint?: string }
+
+type Props = {
+  /** 标题品牌渐变部分 + 其余标语 */
+  brand: string
+  slogan: string
+  /** 主要功能入口（占 50%） */
+  main: HubEntry
+  /** 次要入口（2×2；超出 4 个时另起一行自左向右排列，与次要入口等大） */
+  tools: HubEntry[]
+  /** 次要入口之后的幽灵占位数（「敬请期待」，不可点击，视觉极弱） */
+  placeholders?: number
+  onOpen: (e: HubEntry) => void
+  recentTitle?: string
+  /** 最近卡片（任务卡片）；按剩余高度自动填充行数，超出时底部渐隐 */
+  recent?: ReactNode[]
+  /** 传入时标题行右侧显示「查看全部」，有隐藏卡片时底部推出同名按钮（与万象画布一致） */
+  onViewAll?: () => void
+  /** 只显示前 N 行最近卡片：不按剩余高度自动填充，无底部渐隐与「查看全部」推出按钮（标题行入口保留），页面不再锁定一屏高度 */
+  recentRows?: number
+  empty?: ReactNode
+  /** 最近卡片下方的附加模块（如万象智作的「精选作品」）；仅在 recentRows 固定行数（页面不锁定一屏高度）时使用 */
+  after?: ReactNode
+  /** 替代整个「最近使用」区（标题与列表均不显示），如百宝箱底部只放一句提示 */
+  footer?: ReactNode
+}
+
+/** 一级入口页：与万象画布一级页同构 —— 顶部特殊标题 + 按钮矩阵（主入口 + 2×2）+ 最近使用 / 最近项目 */
+export default function HubHome({ brand, slogan, main, tools, placeholders = 0, onOpen, recentTitle = '最近使用', recent, onViewAll, recentRows, empty = '还没有使用记录，从上方入口开始创作', after, footer }: Props) {
+  const compact = useCompact()
+  const { PAD } = useGrid()
+  const [clipped, setClipped] = useState(false)
+  const [near, setNear] = useState(false) // 指针位于底部 120px 区域
+  const [wheel, setWheel] = useState(false) // 向下滚动滚轮（向上滚动收回）
+  const fixedRows = recentRows !== undefined
+  const reveal = !fixedRows && !!onViewAll && clipped && (near || wheel)
+
+  return (
+    <div
+      className={`g-sec relative pb-6 ${fixedRows ? 'min-h-screen content-start' : 'h-screen [overflow-y:clip]'}`}
+      style={fixedRows ? undefined : { gridTemplateRows: 'auto auto auto minmax(0, 1fr)' }}
+      onPointerMove={fixedRows ? undefined : (e) => setNear(e.currentTarget.getBoundingClientRect().bottom - e.clientY <= 120)}
+      onPointerLeave={fixedRows ? undefined : () => setNear(false)}
+      onWheel={fixedRows ? undefined : (e) => e.deltaY && setWheel(e.deltaY > 0)}
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-y-0 -z-0 bg-[var(--canvas-bg)]" style={{ left: -PAD, right: -PAD }}>
+        <div className="hero-glow absolute inset-x-0 top-0 h-[480px]" />
+      </div>
+
+      <header className="anim-fade-up relative pt-16 pb-12 text-center">
+        <h1 className="t-hero">
+          <span className="text-brand mr-6">{brand}</span>
+          {slogan}
+        </h1>
+      </header>
+
+      {/* 主入口 50% + 次要入口 2×2，共享流光交互 */}
+      <GlowGrid className="g-row relative" radius={320}>
+        <button data-glow onClick={() => onOpen(main)} className="group/t relative row-span-2 flex min-h-[288px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-7 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 12, compact)}>
+          <AuroraBg speed={6} />
+          <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
+          <GlowLayers />
+          <span className="relative mb-5 grid size-14 place-items-center rounded-md bg-fg text-bg shadow-[var(--shadow-glow)] transition-transform duration-300 ease-[var(--ease-spring)] group-hover/t:scale-110">
+            <main.icon size={32} />
+          </span>
+          <span className="relative text-[24px] font-bold tracking-[-0.02em]">{main.title}</span>
+          {main.desc && <span className="relative mt-1.5 text-[13px] text-fg-2">{main.desc}</span>}
+        </button>
+        {tools.map((t) => (
+          <button key={t.id} data-glow onClick={() => onOpen(t)} className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(6, 6, compact)}>
+            {/* 淡渐变：取图标主色自左上角向右下渐隐 */}
+            {t.tint && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)` }} />}
+            <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
+            <GlowLayers />
+            <t.icon size={32} className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`} />
+            <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{t.title}</span>
+          </button>
+        ))}
+        {/* 幽灵占位：低透明虚线框 + 极弱图标与文字，不参与流光交互，不抢正常入口的视觉焦点 */}
+        {Array.from({ length: placeholders }, (_, i) => (
+          <div key={`ph${i}`} aria-hidden className="flex min-h-[136px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-2 text-fg-3 select-none" style={nn(6, 6, compact)}>
+            {/* 透明度只作用于图标与文字，边框单独由 border-line-2 控制 */}
+            <Plus size={20} strokeWidth={1.5} className="opacity-50" />
+            <span className="text-[12px] opacity-50">敬请期待</span>
+          </div>
+        ))}
+      </GlowGrid>
+
+      {footer ?? (
+        <div className="relative mt-6 flex items-center justify-between">
+          <h2 className="text-[18px] font-bold tracking-[-0.02em]">{recentTitle}</h2>
+          {onViewAll && (
+            <Btn v="ghost" s="sm" onClick={onViewAll}>
+              查看全部
+              <ArrowRight size={16} />
+            </Btn>
+          )}
+        </div>
+      )}
+      {footer ? null : recent?.length && fixedRows ? (
+        <div className="relative">
+          <AutoGrid rows={recentRows}>{recent}</AutoGrid>
+        </div>
+      ) : recent?.length ? (
+        <div className="relative flex min-h-0 flex-col">
+          <AutoGrid fill onClip={setClipped} className="flex-1">
+            {recent}
+          </AutoGrid>
+          {/* 有隐藏卡片时：指针进入底部 120px 或向下滚动滚轮，自卡片列表底部向上推出 */}
+          {onViewAll && (
+            <div className={`absolute inset-x-0 bottom-0 z-[2] flex justify-center transition-[opacity,translate] duration-300 ease-[var(--ease-ui8)] ${reveal ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-4 opacity-0'}`}>
+              <Btn v="outline" tabIndex={reveal ? 0 : -1} className="bg-surface shadow-[var(--shadow-4)]" onClick={onViewAll}>
+                查看全部
+              </Btn>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="relative min-h-0">
+          <Empty>{empty}</Empty>
+        </div>
+      )}
+      {after}
+    </div>
+  )
+}

@@ -1,0 +1,637 @@
+/*
+ * Aurora Kit · 设计令牌与全局样式（唯一来源）
+ * 使用方 src/index.css 只需两行：
+ *   @import 'tailwindcss';
+ *   @import './aurora-kit/guidelines/styles.css';
+ * 字体由 ds/fonts.ts 在导入 kit 时自动加载。
+ * 修改本文件中的令牌即可全局生效；业务代码禁止硬编码色值 / 字号 / 圆角 / 阴影。
+ */
+@source "../**/*.{ts,tsx}";
+
+
+/* 数字字体 D-DIN PRO：读取本机已安装的字体；未安装时回退 Barlow（Google Fonts） */
+@font-face {
+  font-family: 'D-DIN PRO';
+  font-weight: 400;
+  font-display: swap;
+  src: local('D-DIN PRO Regular'), local('D-DINPRO-Regular'), local('D-DIN-PRO-400-Regular');
+}
+@font-face {
+  font-family: 'D-DIN PRO';
+  font-weight: 500;
+  font-display: swap;
+  src: local('D-DIN PRO Medium'), local('D-DINPRO-Medium'), local('D-DIN-PRO-500-Medium');
+}
+@font-face {
+  font-family: 'D-DIN PRO';
+  font-weight: 600;
+  font-display: swap;
+  src: local('D-DIN PRO SemiBold'), local('D-DINPRO-SemiBold'), local('D-DIN-PRO-600-SemiBold');
+}
+@font-face {
+  font-family: 'D-DIN PRO';
+  font-weight: 700;
+  font-display: swap;
+  src: local('D-DIN PRO Bold'), local('D-DINPRO-Bold'), local('D-DIN-PRO-700-Bold');
+}
+
+/* UI8 design tokens — dark is the default theme */
+:root,
+[data-theme='dark'] {
+  --bg: #0a0a0f;
+  --nav: #101018;
+  --surface: #141420;
+  --surface-2: #1a1a28;
+  --surface-3: #1f1f30;
+  /* 描边克制使用：卡片 / 面板靠背景层级区分；line 仅用于内容密集区块的细分割线，line-2 用于控件 */
+  --line: rgba(255, 255, 255, 0.06);
+  --line-2: rgba(255, 255, 255, 0.1);
+  --scroll-thumb: #2e2e44;
+  --nav-active: rgba(123, 47, 190, 0.15);
+  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.3);
+  --fg: #ffffff;
+  --fg-2: #a3a3ad;
+  --fg-3: #6c6c76;
+  --accent: #8261ff;
+  --accent-hover: #9479ff;
+  --accent-press: #6c4cf0;
+  --accent-soft: rgba(130, 97, 255, 0.14);
+  --blue: #3d7bff;
+  --pink: #ff5fa2;
+  --success: #2fc77e;
+  --warning: #ffb547;
+  --danger: #ff4d5e;
+  --glass: rgba(20, 20, 32, 0.62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 12px 32px -8px rgba(0, 0, 0, 0.55);
+  --shadow-4: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+  --shadow-glow: 0 8px 28px -6px rgba(130, 97, 255, 0.55);
+  /* 表格冻结列投影：仅在该侧有被遮挡的滚动内容时显示（l = 左侧冻结列向右投影，r = 右侧冻结列向左投影） */
+  --shadow-freeze-l: 10px 0 16px -6px rgba(0, 0, 0, 0.6);
+  --shadow-freeze-r: -10px 0 16px -6px rgba(0, 0, 0, 0.6);
+  /* 语义化令牌（画板等界面使用） */
+  --surface-hover: var(--surface-2);
+  --surface-elevated: var(--surface-2);
+  --text-primary: var(--fg);
+  --text-secondary: var(--fg-2);
+  --text-tertiary: var(--fg-3);
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --border-subtle: rgba(255, 255, 255, 0.04);
+  --info: var(--blue);
+  --error: var(--danger);
+  --violet: #a855f7;
+  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 10px 32px -6px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 24px 64px -12px rgba(0, 0, 0, 0.7);
+  --shadow-focus: 0 0 0 4px rgba(130, 97, 255, 0.22), 0 10px 32px -6px rgba(0, 0, 0, 0.55);
+  --canvas-bg: #08080c;
+  --canvas-grid: rgba(255, 255, 255, 0.07);
+  /* 画布 / 卡片状态发光（深色参数） */
+  --shadow-success: 0 0 0 4px color-mix(in srgb, var(--success) 20%, transparent), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --shadow-error: 0 0 0 4px color-mix(in srgb, var(--error) 20%, transparent), 0 4px 16px rgba(0, 0, 0, 0.35);
+  --glow-accent: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent);
+  --shadow-drag: 0 24px 48px -8px rgba(0, 0, 0, 0.7);
+  --hero-glow: radial-gradient(50% 100% at 50% 0%, color-mix(in srgb, var(--accent) 42%, transparent) 0%, color-mix(in srgb, var(--blue) 12%, transparent) 45%, transparent 75%);
+  /* 流光描边光斑强度（中心 / 外圈） */
+  --spot-a: 85%;
+  --spot-b: 35%;
+  --aurora-opacity: 0.55;
+  --text-brand: linear-gradient(90deg, var(--fg) 0%, var(--accent-hover) 55%, var(--blue) 100%);
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --bg: #f6f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f0f4;
+  --surface-3: #e6e6ec;
+  --nav: #ededf2;
+  --line: #e8e8ee;
+  --line-2: #d8d8e0;
+  --scroll-thumb: #c9c9d4;
+  --nav-active: rgba(123, 47, 190, 0.1);
+  --shadow-card: 0 4px 24px rgba(14, 14, 17, 0.06);
+  --fg: #0e0e11;
+  --fg-2: #5b5b66;
+  --fg-3: #8e8e99;
+  --accent: #7650ff;
+  --accent-hover: #8664ff;
+  --accent-press: #5f3be8;
+  --accent-soft: rgba(118, 80, 255, 0.1);
+  --blue: #2f6bf0;
+  --pink: #f04a91;
+  --success: #1fae69;
+  --warning: #e8960f;
+  --danger: #ef3347;
+  --glass: rgba(255, 255, 255, 0.66);
+  --shadow-1: 0 1px 2px rgba(14, 14, 17, 0.06);
+  --shadow-2: 0 4px 12px rgba(14, 14, 17, 0.07);
+  --shadow-3: 0 12px 32px -8px rgba(14, 14, 17, 0.14);
+  --shadow-4: 0 24px 64px -12px rgba(14, 14, 17, 0.22);
+  --shadow-glow: 0 8px 28px -6px rgba(118, 80, 255, 0.45);
+  --shadow-freeze-l: 10px 0 16px -6px rgba(14, 14, 17, 0.12);
+  --shadow-freeze-r: -10px 0 16px -6px rgba(14, 14, 17, 0.12);
+  --surface-hover: var(--surface-2);
+  --surface-elevated: var(--surface-2);
+  --text-primary: var(--fg);
+  --text-secondary: var(--fg-2);
+  --text-tertiary: var(--fg-3);
+  --border: rgba(14, 14, 17, 0.1);
+  --border-strong: rgba(14, 14, 17, 0.24);
+  --border-subtle: rgba(14, 14, 17, 0.05);
+  --info: var(--blue);
+  --error: var(--danger);
+  --violet: #9333ea;
+  --shadow-md: 0 4px 14px rgba(14, 14, 17, 0.08);
+  --shadow-lg: 0 10px 28px -6px rgba(14, 14, 17, 0.14);
+  --shadow-xl: 0 24px 56px -12px rgba(14, 14, 17, 0.2);
+  --shadow-focus: 0 0 0 4px rgba(118, 80, 255, 0.18), 0 10px 28px -6px rgba(14, 14, 17, 0.14);
+  --canvas-bg: #f1f1f5;
+  --canvas-grid: rgba(14, 14, 17, 0.09);
+  /* 画布 / 卡片状态发光（浅色参数：更轻） */
+  --shadow-success: 0 0 0 4px color-mix(in srgb, var(--success) 14%, transparent), 0 4px 14px rgba(14, 14, 17, 0.08);
+  --shadow-error: 0 0 0 4px color-mix(in srgb, var(--error) 14%, transparent), 0 4px 14px rgba(14, 14, 17, 0.08);
+  --glow-accent: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  --shadow-drag: 0 20px 40px -8px rgba(14, 14, 17, 0.22);
+  /* 浅色：降低 Hero Glow 与流光描边强度，避免在浅底上发脏、扎眼 */
+  --hero-glow: radial-gradient(50% 100% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, color-mix(in srgb, var(--blue) 4%, transparent) 45%, transparent 75%);
+  --spot-a: 40%;
+  --spot-b: 14%;
+  --aurora-opacity: 0.32;
+  --text-brand: linear-gradient(90deg, var(--fg) 0%, var(--accent) 55%, var(--blue) 100%);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-press: var(--accent-press);
+  --color-accent-soft: var(--accent-soft);
+  --color-blue: var(--blue);
+  --color-pink: var(--pink);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-violet: var(--violet);
+  --color-info: var(--info);
+  --font-sans: 'Noto Sans SC', 'Source Han Sans SC', 'Source Han Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-num: 'D-DIN PRO', 'D-DIN', 'Barlow', var(--font-sans);
+  /* UI8 radius scale: xs 4 · sm 8 · md 12 · lg 16 · xl 20 (+ rounded-full for pills) */
+  --radius-*: initial;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --ease-ui8: cubic-bezier(0.25, 0.8, 0.25, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 滚动规则：默认隐藏滚动条，保留滚动；.scroll-hover 仅在鼠标移入时显示 */
+* {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+}
+.scroll-hover {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.2s ease-out;
+}
+.scroll-hover:hover {
+  scrollbar-color: var(--scroll-thumb) transparent;
+}
+.scroll-hover::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.scroll-hover::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 999px;
+}
+.scroll-hover:hover::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes dots {
+  0%,
+  80%,
+  100% {
+    transform: scale(0.5);
+    opacity: 0.4;
+  }
+  40% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes progress {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.anim-fade-up {
+  animation: fade-up 0.32s cubic-bezier(0.25, 0.8, 0.25, 1) both;
+}
+.skeleton {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* Range slider */
+input[type='range'].ui8-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 99px;
+  background: linear-gradient(to right, var(--accent) var(--p, 50%), var(--surface-3) var(--p, 50%));
+  outline: none;
+}
+input[type='range'].ui8-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--accent);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-ui8);
+}
+input[type='range'].ui8-range::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+}
+input[type='range'].ui8-range::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--accent);
+  cursor: pointer;
+}
+input[type='range'].ui8-range:disabled {
+  opacity: 0.4;
+}
+
+/* ---------- Footer: drifting aurora background ---------- */
+@keyframes aurora-a {
+  0% { transform: translate(-10%, 10%) scale(1); }
+  50% { transform: translate(30%, -15%) scale(1.25); }
+  100% { transform: translate(-10%, 10%) scale(1); }
+}
+@keyframes aurora-b {
+  0% { transform: translate(20%, -10%) scale(1.1); }
+  50% { transform: translate(-25%, 20%) scale(0.9); }
+  100% { transform: translate(20%, -10%) scale(1.1); }
+}
+@keyframes aurora-c {
+  0% { transform: translate(0, 0) scale(0.9); }
+  50% { transform: translate(-20%, -25%) scale(1.2); }
+  100% { transform: translate(0, 0) scale(0.9); }
+}
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(60px);
+  will-change: transform;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  animation-iteration-count: infinite;
+}
+.aurora-paused .aurora-blob {
+  animation-play-state: paused;
+}
+
+/* ---------- Footer email: rotating gradient stroke ---------- */
+@property --ui8-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+@keyframes border-spin {
+  to { --ui8-angle: 360deg; }
+}
+.spin-border {
+  --spin-speed: 4s;
+  position: relative;
+  padding: 1px;
+  border-radius: var(--radius-sm);
+  background: conic-gradient(from var(--ui8-angle), transparent 0deg, #8261ff 60deg, #3d7bff 120deg, #ff5fa2 180deg, transparent 240deg, transparent 360deg), var(--line-2);
+  animation: border-spin var(--spin-speed) linear infinite;
+  transition: box-shadow 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+/* 聚焦态：内部获得焦点时触发；加 .is-focus 可常驻（如长任务 Loading 容器） */
+.spin-border:focus-within,
+.spin-border.is-focus {
+  --spin-speed: 1.6s;
+  box-shadow: 0 0 0 4px rgba(130, 97, 255, 0.18), 0 8px 28px -8px rgba(130, 97, 255, 0.6);
+}
+.spin-border.is-paused {
+  animation-play-state: paused;
+}
+
+/* ---------- grid-kit integration ----------
+   Sections are direct children of the 24-column GridLayout grid.
+   .g-sec / .g-row inherit the page columns via subgrid so every block
+   aligns to the same 24 tracks and 16px gutter. */
+.g-sec,
+.g-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  row-gap: 16px;
+  min-width: 0;
+}
+.g-sec > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.g-row > * {
+  grid-column: span var(--n, 24) / span var(--n, 24);
+  min-width: 0;
+}
+
+/* ---------- Canvas ---------- */
+@keyframes edge-flow { to { stroke-dashoffset: -20; } }
+/* 画布专属规格与状态参数 */
+:root {
+  --space-1: 4px;
+  --canvas-grid-size: 20px;
+  --disabled-opacity: 0.45;
+  --drag-opacity: 0.85;
+}
+/* Hero Glow：页面顶部中心光晕 */
+.hero-glow { background: var(--hero-glow); }
+/* 网格点：间距 20，颜色 --canvas-grid */
+.dot-grid {
+  background-image: radial-gradient(var(--canvas-grid) 1.2px, transparent 1.2px);
+  background-size: var(--canvas-grid-size) var(--canvas-grid-size);
+}
+/* 特殊标题：思源黑体（SIL OFL，可商用）+ 品牌渐变文字 */
+.t-hero {
+  font: 800 48px/1.1 var(--type-family);
+  letter-spacing: -0.035em;
+}
+.text-brand {
+  background: var(--text-brand);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+/* 连线流光：pathLength=100，高亮段 20%，1.5s 线性循环，自输出桩流向输入桩 */
+@keyframes edge-shine { from { stroke-dashoffset: 20; } to { stroke-dashoffset: -100; } }
+.edge-shine { stroke-dasharray: 20 100; animation: edge-shine 1.5s linear infinite; }
+@keyframes edge-flash { 0%, 100% { opacity: 0; } 30% { opacity: 1; } }
+.edge-flash { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .edge-shine { stroke-dasharray: none; animation: edge-flash 1.2s ease-out 1 both; }
+  .aurora-blob { animation: none !important; }
+}
+@keyframes node-breathe {
+  0%, 100% { box-shadow: 0 0 0 1px var(--accent), 0 0 0 0 rgba(130, 97, 255, 0.0), var(--shadow-glow); }
+  50% { box-shadow: 0 0 0 1px var(--accent), 0 0 0 6px rgba(130, 97, 255, 0.18), var(--shadow-glow); }
+}
+
+/* ---------------- Sign-in screen tokens ---------------- */
+:root {
+  /* 字体规范（对应 typeScale） */
+  --type-family: 'Noto Sans SC', 'Source Han Sans SC', 'Source Han Sans', ui-sans-serif, system-ui, sans-serif;
+  --type-display: 800 48px/1.05 var(--type-family);
+  --type-display-ls: -0.035em;
+  --type-h3: 700 24px/1.25 var(--type-family);
+  --type-h3-ls: -0.02em;
+  --type-body: 500 14px/1.5 var(--type-family);
+  --type-micro: 700 10px/1.2 var(--type-family);
+  --type-micro-ls: 0.04em;
+  /* 间距 */
+  --card-pad: 32px;
+  --space-mobile: 20px;
+  /* 动效 */
+  --ease-out: var(--ease-ui8);
+  --ease-in-out: cubic-bezier(0.45, 0, 0.55, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --dur-enter: 400ms;
+  --dur-sweep: 600ms;
+  --motion-hover: var(--dur-base) var(--ease-out);
+}
+/* 深浅主题各自一套动效参数：浅色下光晕透明度减半且不漂移，高光更轻 */
+:root,
+[data-theme='dark'] {
+  --login-glow-opacity: 0.5;
+  --login-glow-drift: login-drift;
+  --login-glow-period: 25s;
+  --login-sweep-opacity: 0.22;
+  --login-breath: 0 0 0 10px rgba(130, 97, 255, 0.28);
+}
+[data-theme='light'] {
+  --login-glow-opacity: 0.25;
+  --login-glow-drift: none;
+  --login-glow-period: 0s;
+  --login-sweep-opacity: 0.32;
+  --login-breath: 0 0 0 10px rgba(118, 80, 255, 0.16);
+}
+.t-display { font: var(--type-display); letter-spacing: var(--type-display-ls); }
+.t-h3 { font: var(--type-h3); letter-spacing: var(--type-h3-ls); }
+.t-body { font: var(--type-body); }
+.t-micro { font: var(--type-micro); letter-spacing: var(--type-micro-ls); }
+
+.login-glow {
+  opacity: var(--login-glow-opacity);
+  animation: var(--login-glow-drift) var(--login-glow-period) var(--ease-in-out) infinite alternate;
+}
+@keyframes login-drift {
+  0% { transform: translate3d(-8%, -6%, 0) scale(1); }
+  50% { transform: translate3d(10%, 8%, 0) scale(1.12); }
+  100% { transform: translate3d(-4%, 12%, 0) scale(0.95); }
+}
+.login-card { animation: login-enter var(--dur-enter) var(--ease-out) both; }
+@keyframes login-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+.login-pane { animation: login-pane var(--dur-base) var(--ease-out) both; }
+@keyframes login-pane {
+  from { opacity: 0; transform: translateX(8px); }
+  to { opacity: 1; transform: none; }
+}
+.field-err { animation: field-err var(--dur-base, 200ms) var(--ease-out, ease-out) both; }
+@keyframes field-err {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+.login-sweep { opacity: var(--login-sweep-opacity); transform: translateX(-120%); }
+.group:hover:not([aria-disabled='true']) > .login-sweep { animation: login-sweep var(--dur-sweep) var(--ease-in-out); }
+@keyframes login-sweep {
+  from { transform: translateX(-120%); }
+  to { transform: translateX(120%); }
+}
+.login-flash { animation: login-flash var(--dur-base) var(--ease-out); }
+@keyframes login-flash {
+  50% { background: var(--accent-soft); box-shadow: 0 0 0 4px var(--accent-soft); }
+}
+.login-breath { animation: login-breath 1.5s var(--ease-in-out) 1; }
+@keyframes login-breath {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  45% { box-shadow: var(--login-breath); }
+}
+.login-eye { animation: login-eye var(--dur-fast) var(--ease-out); }
+@keyframes login-eye {
+  from { opacity: 0; transform: rotate(-30deg) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .login-glow, .login-card, .login-pane, .login-breath, .login-eye, .field-err, .login-flash,
+  .group:hover > .login-sweep { animation: none !important; }
+}
+
+/* 数据展示中需要凸显的数字：D-DIN PRO + 等宽数字 */
+.num {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* 强制规则：按钮内文字、图标任何情况下不折行 */
+@layer base {
+  button,
+  [role='button'] {
+    white-space: nowrap;
+  }
+  button > svg {
+    flex-shrink: 0;
+  }
+}
+@keyframes load-indet {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* ---------- Feedback (ds/feedback.tsx) ---------- */
+@keyframes fade-down {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes slide-l {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+.anim-fade-down { animation: fade-down 0.24s cubic-bezier(0.25, 0.8, 0.25, 1) both; }
+.anim-slide-l { animation: slide-l 0.32s cubic-bezier(0.25, 0.8, 0.25, 1) both; }
+
+/* ---------- Charts (ds/charts.tsx) ---------- */
+@keyframes geo-flow { to { stroke-dashoffset: -20; } }
+@keyframes geo-pulse {
+  from { transform: scale(1); opacity: 0.5; }
+  to { transform: scale(2.6); opacity: 0; }
+}
+.geo-flow { animation: geo-flow 1.2s linear infinite; }
+.geo-pulse { animation: geo-pulse 2s ease-out infinite; }
+
+/* ---------- 媒体卡片：缺省缩略图 LOGO 烙印（MediaBlank） ----------
+   三层单色剪影：rim 上移 1px 顶部内阴影 · lip 下移 1px 底部高光 · face 灰色凹陷面；深浅主题分别取值 */
+.blank-mark { position: relative; }
+.blank-mark > .blank-rim,
+.blank-mark > .blank-lip { position: absolute; top: 0; left: 0; }
+.blank-mark > .blank-rim { transform: translateY(-1px); filter: brightness(0); opacity: 0.7; }
+.blank-mark > .blank-lip { transform: translateY(1px); filter: brightness(0) invert(1); opacity: 0.12; }
+.blank-mark > .blank-face { position: relative; display: block; filter: brightness(0) invert(1); opacity: 0.16; }
+[data-theme='light'] .blank-mark > .blank-rim { opacity: 0.28; }
+[data-theme='light'] .blank-mark > .blank-lip { opacity: 1; }
+[data-theme='light'] .blank-mark > .blank-face { filter: brightness(0); opacity: 0.16; }
+
+/* ---------- 排名标签 TOP 1–5（RankTag）：暖色渐变 + 柔光 + 周期性光泽扫过 ---------- */
+.rank-hot {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--warning) 0%, var(--pink) 60%, var(--accent) 100%);
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--pink) 75%, transparent);
+}
+.rank-hot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.55) 50%, transparent 65%);
+  transform: translateX(-120%);
+  animation: rank-sheen 3s ease-in-out infinite;
+}
+@keyframes rank-sheen {
+  0%, 60% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rank-hot::after { animation: none; }
+}

@@ -1,0 +1,83 @@
+import { useMemo } from 'react'
+import { Btn, WxBatchReplicate, WxElementLab, WxFreeCreate, WxReverseLab, WxSliceFission, toast } from '@/aurora-kit'
+import { navigate, useSubPath } from '@/app/router'
+import HubHome, { type HubEntry } from '@/components/HubHome'
+import { ProjectCard } from './ProjectCard'
+import ProjectList from './ProjectList'
+import { Empty } from '@/pages/canvas/CanvasHome'
+import { useSmartStore } from './store'
+import ElementWorkshop from './element'
+import ReverseWorkshop from './reverse'
+import BatchReplicate from './batch'
+import SliceFission from './slice'
+import FreeCreate from './free'
+import FreeCreateV2 from './free-v2'
+import FeaturedWorks from './FeaturedWorks'
+
+const MAIN: HubEntry = { id: 'free', title: '自主创作', icon: WxFreeCreate, desc: '从创意到成片，AI 协同完成脚本、素材与剪辑' }
+
+// 次要入口：图标色取功能色令牌，淡渐变与图标主色一致
+const TOOLS: HubEntry[] = [
+  { id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', tint: 'var(--pink)' },
+  { id: 'reverse', title: '逆向工坊', icon: WxReverseLab, color: 'text-warning', tint: 'var(--warning)' },
+  { id: 'batch', title: '批量复刻', icon: WxBatchReplicate, color: 'text-violet', tint: 'var(--violet)' },
+  { id: 'slice', title: '切片裂变', icon: WxSliceFission, color: 'text-info', tint: 'var(--info)' },
+]
+
+/**
+ * 万象智作模块路由（同万象画布）：
+ * #/smart-create                 一级：入口矩阵 + 最近项目
+ * #/smart-create/free            自主创作（新创作，当前为 v2 四步流程；切回旧版：把下方 'free' 改为渲染 <FreeCreate />）
+ * #/smart-create/free-v1         自主创作 v1 六步流程（保留备用，无页面入口）
+ * #/smart-create/element         元素工坊（新创作）
+ * #/smart-create/reverse         逆向工坊（新创作）
+ * #/smart-create/batch           批量复刻（新创作）
+ * #/smart-create/slice           切片裂变（新创作）
+ * #/smart-create/all             二级：全部项目
+ * #/smart-create/all/<folderId>  三级：文件夹
+ */
+export default function SmartCreatePage() {
+  const [sub, id] = useSubPath()
+  const { folders } = useSmartStore()
+  if (sub === 'free') return <FreeCreateV2 />
+  if (sub === 'free-v1') return <FreeCreate />
+  if (sub === 'element') return <ElementWorkshop />
+  if (sub === 'reverse') return <ReverseWorkshop />
+  if (sub === 'batch') return <BatchReplicate />
+  if (sub === 'slice') return <SliceFission />
+  if (sub !== 'all') return <SmartCreateHome />
+  if (id && !folders.some((f) => f.id === id))
+    return (
+      <div className="g-sec pt-16">
+        <Empty>
+          <span className="flex items-center gap-1">
+            文件夹不存在或已被删除 ·
+            <Btn v="ghost" s="sm" onClick={() => navigate('smart-create/all')}>
+              返回全部项目
+            </Btn>
+          </span>
+        </Empty>
+      </div>
+    )
+  return <ProjectList key={id ?? 'root'} folderId={id} />
+}
+
+function SmartCreateHome() {
+  const { projects } = useSmartStore()
+  const recent = useMemo(() => [...projects].sort((a, b) => b.updatedAt - a.updatedAt), [projects])
+  return (
+    <HubHome
+      brand="万象智作"
+      slogan="爆款视频生产线"
+      main={MAIN}
+      tools={TOOLS}
+      onOpen={(e) => (['free', 'element', 'reverse', 'batch', 'slice'].includes(e.id) ? navigate(`smart-create/${e.id}`) : toast.info(`${e.title} 即将上线`))}
+      recentTitle="最近项目"
+      recent={recent.map((p) => <ProjectCard key={p.id} p={p} />)}
+      onViewAll={() => navigate('smart-create/all')}
+      recentRows={1}
+      empty="还没有项目，从上方入口开始创作"
+      after={<FeaturedWorks />}
+    />
+  )
+}

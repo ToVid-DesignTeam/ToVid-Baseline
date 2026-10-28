@@ -1,0 +1,297 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, FilterAction, Icons, MediaBlank, Modal, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast } from '@/aurora-kit'
+import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
+import { DEFAULT_SORT, sorter } from '@/components/sort'
+import { type Asset } from '@/pages/assets/store'
+import { SourceTag, subOf as workSub } from '@/pages/works/Parts'
+import { SOURCES, childrenOf as worksIn, useWorks, type Work } from '@/pages/works/store'
+import { fmtSec, readLocalVideo, type VideoSource } from '../element/analyze'
+
+const ACCEPT = 'video/mp4,video/quicktime,video/webm'
+
+/**
+ * 状态 1 / 2 · 选择区（.ew-picker）：上传图标 + 拖拽提示 + 格式限制；三个来源按钮（本地上传 / 素材库选择 / 我的作品选择）。
+ * 已选择视频时（状态 2）上方替换为所选视频信息，来源按钮保留用于更换。
+ */
+export function PickerZone({ video, onPick, onClear, title = '拖拽爆款视频到这里，或从下方选择' }: { video: VideoSource | null; onPick: (v: VideoSource) => void; onClear: () => void; /** 未选视频时的主提示语 */ title?: string }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const [from, setFrom] = useState<'asset' | 'work' | null>(null)
+  const local = async (files: FileList | null) => {
+    const f = files?.[0]
+    if (!f) return
+    const v = await readLocalVideo(f)
+    if (!v) return toast.error('仅支持 MP4、MOV、WebM 格式的视频')
+    onPick(v)
+  }
+  return (
+    <div
+      className={`ew-picker flex flex-col items-center rounded-lg px-6 py-8 text-center transition-colors duration-200 ${over ? 'bg-accent-soft' : ''}`}
+      onDragOver={(e) => (e.preventDefault(), setOver(true))}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => (e.preventDefault(), setOver(false), local(e.dataTransfer.files))}
+    >
+      {video ? (
+        <SelectedVideo key={video.id} v={video} onClear={onClear} />
+      ) : (
+        <div className="anim-fade-up flex flex-col items-center">
+          <span className={`grid size-14 place-items-center rounded-full transition-colors duration-200 ${over ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
+            <UploadIcon size={24} />
+          </span>
+          <p className="mt-4 text-[16px] font-semibold text-fg">{title}</p>
+          <p className="mt-1.5 text-[12px] text-fg-3">支持 MP4 / MOV / WebM，时长不超过 10 分钟，大小不超过 500MB</p>
+        </div>
+      )}
+      <div className="mt-6 flex flex-wrap justify-center gap-3">
+        <Btn v="secondary" onClick={() => input.current?.click()}>
+          <UploadIcon size={16} />
+          本地上传
+        </Btn>
+        <Btn v="secondary" onClick={() => setFrom('asset')}>
+          <WxMaterialLibrary size={16} />
+          素材库选择
+        </Btn>
+        <Btn v="secondary" onClick={() => setFrom('work')}>
+          <WxMyWorks size={16} />
+          我的作品选择
+        </Btn>
+      </div>
+      <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => (local(e.target.files), (e.target.value = ''))} />
+      <VideoPickerModal from={from} onClose={() => setFrom(null)} onPick={(v) => (onPick(v), setFrom(null))} />
+    </div>
+  )
+}
+
+/** 状态 2 · 已选视频信息 */
+function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => void }) {
+  return (
+    <div className="anim-fade-up flex w-full max-w-[440px] items-center gap-4 rounded-md bg-surface-2 p-3 text-left">
+      <div className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-surface-3">
+        {v.thumb ? <img src={v.thumb} alt="" className="size-full object-cover" /> : v.file ? <video src={`${v.file}#t=0.1`} muted preload="metadata" className="size-full object-cover" /> : <MediaBlank size={32} />}
+        <span className="num absolute right-1.5 bottom-1.5 rounded-xs bg-black/55 px-1 text-[11px] text-white">{fmtSec(v.duration)}</span>
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[14px] font-semibold text-fg">{v.name}</div>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <Tag>{{ local: '本地上传', asset: '素材库', work: '我的作品' }[v.from]}</Tag>
+          {v.analyzed && <Tag tone="accent">已拆解</Tag>}
+        </div>
+      </div>
+      <button onClick={onClear} aria-label="移除所选视频" title="移除" className="grid size-8 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
+        <X size={16} />
+      </button>
+    </div>
+  )
+}
+
+const toSource = {
+  asset: (a: Asset): VideoSource => ({ id: `asset-${a.id}`, name: a.name, from: 'asset', thumb: a.src, file: a.file, duration: a.duration ?? 0, analyzed: !!a.analyzed }),
+  work: (w: Work): VideoSource => ({ id: `work-${w.id}`, name: w.name, from: 'work', thumb: w.src, duration: w.duration ?? 0, analyzed: false }),
+}
+
+/** 视频「拆解状态」筛选 */
+const ANALYZED: PickerFilter = { groups: { 拆解状态: ['已拆解', '未拆解'] }, test: (a, v) => v.includes(a.analyzed ? '已拆解' : '未拆解') }
+
+/** 从素材库 / 我的作品选择一个视频（单选）：素材库为全站共用的素材库选择弹窗；我的作品同我的作品页 */
+function VideoPickerModal({ from, onClose, onPick }: { from: 'asset' | 'work' | null; onClose: () => void; onPick: (v: VideoSource) => void }) {
+  // 关闭动画期间保留内容
+  const [last, setLast] = useState(from)
+  if (from && from !== last) setLast(from)
+  return (
+    <>
+      <MaterialPickerModal open={from === 'asset'} onClose={onClose} kind="video" filter={ANALYZED} onPick={(list) => list[0] && onPick(toSource.asset(list[0]))} />
+      <Modal open={from === 'work'} onClose={onClose} variant="media" label="从我的作品选择">
+        {(from ?? last) === 'work' && <WorkPicker onClose={onClose} onPick={onPick} />}
+      </Modal>
+    </>
+  )
+}
+
+type WorkPickProps = { multi?: false; onPick: (v: VideoSource) => void } | { multi: true; onPick: (v: VideoSource[]) => void }
+
+/** 我的作品选择：同我的作品页（任务文件夹 + 视频卡片、来源标签、搜索 / 排序 / 来源筛选），文件夹可进入；multi 时可多选、不限数量 */
+export function WorkPicker({ onClose, title = '从我的作品选择', ...p }: { onClose: () => void; title?: string } & WorkPickProps) {
+  const list = useWorks()
+  const [folder, setFolder] = useState<Work | null>(null)
+  const [q, setQ] = useState('')
+  const [sort, setSort] = useState(DEFAULT_SORT.key)
+  const [dir, setDir] = useState(DEFAULT_SORT.dir)
+  const [srcs, setSrcs] = useState<string[]>([])
+  const [sel, setSel] = useState<string[]>([])
+  const kw = q.trim().toLowerCase()
+  const shown = useMemo(() => {
+    const ids = SOURCES.filter((s) => srcs.includes(s.name)).map((s) => s.id)
+    return worksIn(list, folder?.id ?? null)
+      .filter((w) => (!kw || w.name.toLowerCase().includes(kw)) && (folder || !ids.length || ids.includes(w.source)))
+      .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
+  }, [list, folder, kw, srcs, sort, dir])
+  const picked = sel.map((id) => list.find((w) => w.id === id)).filter((w): w is Work => !!w)
+  const toggle = (id: string, on: boolean) => setSel((s) => (!p.multi ? (on ? [id] : []) : on ? [...s, id] : s.filter((x) => x !== id)))
+  const enter = (w: Work | null) => (setFolder(w), setQ(''))
+  return (
+    <PickerFrame
+      title={title}
+      note={
+        p.multi ? (
+          <>
+            已选择 <span className="num font-medium text-fg">{picked.length}</span> 个
+          </>
+        ) : picked[0] ? (
+          <>
+            已选择：<span className="font-medium text-fg">{picked[0].name}</span>
+          </>
+        ) : (
+          '请选择一个视频'
+        )
+      }
+      ok={picked.length > 0}
+      onClose={onClose}
+      onOk={() => (p.multi ? p.onPick(picked.map(toSource.work)) : picked[0] && p.onPick(toSource.work(picked[0])))}
+      tools={
+        <>
+          <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : '搜索作品'} />
+          <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
+          {!folder && <FilterAction groups={{ 来源: SOURCES.map((s) => s.name) }} value={srcs} onChange={setSrcs} />}
+        </>
+      }
+    >
+      <main className="scroll-hover flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
+        <Breadcrumb path={folder ? ['我的作品', folder.name] : ['我的作品']} onGo={() => enter(null)} />
+        {shown.length ? (
+          <AutoGrid min={220} max={8} gap={8} className="-mx-2">
+            {shown.map((w) =>
+              w.kind === 'folder' ? (
+                <AssetCard key={w.id} media={<AssetFolder kind="material" />} title={w.name} badge={<SourceTag w={w} />} sub={workSub(w, list)} onOpen={() => enter(w)} />
+              ) : (
+                <AssetCard key={w.id} media={<AssetThumb src={w.src} alt={w.name} ratio={w.w && w.h ? w.w / w.h : 9 / 16} video />} title={w.name} badge={<SourceTag w={w} />} sub={workSub(w, list)} selecting selected={sel.includes(w.id)} onSelect={(on) => toggle(w.id, on)} />
+              ),
+            )}
+          </AutoGrid>
+        ) : (
+          <PickerEmpty>{kw || srcs.length ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品视频'}</PickerEmpty>
+        )}
+      </main>
+    </PickerFrame>
+  )
+}
+
+export const RESOLUTIONS = ['480P', '720P', '1080P'] as const
+export type Resolution = (typeof RESOLUTIONS)[number]
+
+/** 复刻模型：不同模型支持的输出分辨率不同（def 为切换到该模型且当前分辨率不受支持时的默认值） */
+export const MODELS = [
+  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', res: ['480P', '720P', '1080P'], def: '720P' },
+  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', res: ['480P', '720P'], def: '720P' },
+  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', res: ['720P', '1080P'], def: '1080P' },
+] as const satisfies readonly { id: string; name: string; desc: string; res: readonly Resolution[]; def: Resolution }[]
+export type Model = (typeof MODELS)[number]
+
+/**
+ * 模型选择（右侧配置面板「输出设置」卡片内，位于输出分辨率上方，标题由外层提供）：仅显示当前模型（图标 + 名称 + 介绍），点击以下拉浮层展开模型列表。
+ * compact：居中布局参数行内的紧凑下拉（无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
+ */
+export function ModelCard({ value, onChange, disabled, compact }: { value: Model['id']; onChange: (m: Model) => void; disabled?: boolean; compact?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
+  const cur = MODELS.find((m) => m.id === value) ?? MODELS[0]
+  // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
+  useLayoutEffect(() => {
+    if (!open) return setPos(null)
+    const r = trigger.current!.getBoundingClientRect()
+    const top = r.bottom + 4
+    setPos({ left: r.left, top, width: compact ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
+  }, [open, compact])
+  // 展开时点击外部、按 Esc、滚动或缩放窗口收起；禁用时强制收起
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const down = (e: PointerEvent) => trigger.current?.contains(e.target as Node) || menu.current?.contains(e.target as Node) || close()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const scroll = (e: Event) => menu.current?.contains(e.target as Node) || close()
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', scroll, true)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      document.removeEventListener('keydown', key)
+      window.removeEventListener('resize', close)
+      window.removeEventListener('scroll', scroll, true)
+    }
+  }, [open])
+  useEffect(() => void (disabled && setOpen(false)), [disabled])
+  return (
+    <div>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={compact ? `选择模型：${cur.name}` : undefined}
+        className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
+      >
+        <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
+          <Icons.WxAiModel size={compact ? 15 : 20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold text-fg">{cur.name}</span>
+          {!compact && <span className="mt-0.5 block truncate text-[12px] text-fg-3">{cur.desc}</span>}
+        </span>
+        <Icons.ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open &&
+        createPortal(
+          // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见
+          <div ref={menu} role="listbox" aria-label="选择模型" className={`fixed z-[80] space-y-0.5 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+            {MODELS.map((m) => {
+              const on = m.id === value
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="option"
+                  aria-selected={on}
+                  onClick={() => (onChange(m), setOpen(false))}
+                  className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
+                >
+                  <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
+                    <Icons.WxAiModel size={18} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                    <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-fg-3" title={m.desc}>
+                      {m.desc}
+                    </span>
+                  </span>
+                </button>
+              )
+            })}
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
+
+/**
+ * 参数区（.ew-params，状态 1 位于大框下部，状态 3 起移动到右侧配置面板）：输出分辨率分段选项卡（同规范「分段」样式）。
+ * 固定宽度，两种布局中尺寸一致，位移动画只做平移，不产生形变。
+ */
+export function ResolutionTabs({ value, onChange, disabled, allowed = RESOLUTIONS }: { value: Resolution; onChange: (v: Resolution) => void; disabled?: boolean; allowed?: readonly Resolution[] }) {
+  const i = RESOLUTIONS.indexOf(value)
+  return (
+    <div role="radiogroup" aria-label="输出分辨率" className="relative grid grid-cols-3 rounded-sm bg-surface-2 p-1">
+      <span aria-hidden className="absolute top-1 bottom-1 left-1 w-[calc((100%-8px)/3)] rounded-xs bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)]" style={{ transform: `translateX(${i * 100}%)` }} />
+      {RESOLUTIONS.map((r) => (
+        <button key={r} role="radio" aria-checked={r === value} disabled={disabled || !allowed.includes(r)} title={allowed.includes(r) ? undefined : '当前模型不支持该分辨率'} onClick={() => onChange(r)} className={`num relative z-10 py-1.5 text-[13px] font-semibold transition-colors ${r === value ? 'text-fg' : allowed.includes(r) ? 'text-fg-3 hover:text-fg-2' : 'text-fg-3/40 line-through'} disabled:cursor-not-allowed`}>
+          {r}
+        </button>
+      ))}
+    </div>
+  )
+}

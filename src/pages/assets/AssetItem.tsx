@@ -1,0 +1,213 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { AssetCard, AssetFolder, Btn, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { InlineName } from '@/pages/canvas/Cards'
+import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
+
+/** 副标题：按类型展示对应参数 */
+export function subOf(a: Asset, items: Asset[]): string {
+  switch (a.kind) {
+    case 'folder':
+      return `${countFiles(items, a)} ${rootOf(a.root).unit}`
+    case 'video':
+      return `${resOf(a.w, a.h)} | ${fmtDur(a.duration)}`
+    case 'image':
+      return a.gen ? `${a.w}×${a.h} | ${a.gen.failed ? '生成失败' : '生成中'}` : `${a.w}×${a.h} | ${a.format}`
+    case 'audio':
+      return `${a.format} | ${fmtDur(a.duration)}`
+    case 'voice':
+      return [a.style, a.lang].filter(Boolean).join(' | ')
+    case 'human':
+      return `${a.lang} | ${a.style}`
+    case 'product':
+      return `${a.category?.[1] ?? '未分类'} | ${a.photos?.length ?? a.pics ?? 1} 张图`
+  }
+}
+
+/** 缩略区内容：文件夹图标 / 原比例缩略图 / 音频音色图形 */
+export function mediaOf(a: Asset): ReactNode {
+  const ratio = a.w && a.h ? a.w / a.h : 1
+  switch (a.kind) {
+    case 'folder':
+      return <AssetFolder kind={a.root} />
+    case 'video':
+      return <AssetThumb src={a.src} videoSrc={a.src ? undefined : a.file} alt={a.name} ratio={ratio} video />
+    case 'image':
+      if (a.gen) return <GenThumb a={a} ratio={ratio} />
+      return <AssetThumb src={a.src} alt={a.name} ratio={ratio} />
+    case 'human':
+    case 'product':
+      return <AssetThumb src={a.src} alt={a.name} ratio={ratio} />
+    case 'audio':
+      return (
+        <AssetGlyph tone="accent">
+          <AssetWave values={a.wave ?? []} />
+        </AssetGlyph>
+      )
+    case 'voice':
+      return (
+        <AssetGlyph tone="violet" shape="circle">
+          <AudioWaveform size={40} />
+        </AssetGlyph>
+      )
+  }
+}
+
+const ico = (I: typeof WxOpen) => <I size={16} className="text-fg-3" />
+
+/** 卡片操作：paste 仅在剪贴板可粘贴时传入；download 仅素材库文件；derive 仅数字人；regen 数字人 / 素材库图片 */
+export type ItemOps = { open: () => void; edit: () => void; move: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; remove: () => void }
+export type ItemDrag = { count: number; dimmed: boolean; canDrop: (dragId: string) => boolean; onDropIn: (dragId: string) => void }
+
+/** 标题前状态标签：系统文件夹「置顶」· 视频「已拆解」（accent）· 数字人「N衍生」（数字人主题色 blue） */
+function badgeOf(a: Asset, items: Asset[]) {
+  if (a.locked) return <Tag>置顶</Tag>
+  if (a.kind === 'video' && a.analyzed) return <Tag tone="accent">已拆解</Tag>
+  const n = a.kind === 'human' ? derivedOf(items, a.id).length : 0
+  if (n) return <Tag tone="blue">{n}衍生</Tag>
+  return undefined
+}
+
+export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag }) {
+  if (a.gen) return <GenCard a={a} items={items} />
+  const folder = a.kind === 'folder'
+  // 菜单分四组，组间以横向分割线分隔：查看 / 剪贴与移动 / 编辑（数字人：形象衍生、重新生成）与下载 / 删除
+  // 系统文件夹（爆点切片）：只保留打开 / 复制 / 粘贴到此文件夹，不可剪切、移动、重命名、删除
+  const lock = !!a.locked
+  const regen: CardAction[] = ops.regen ? [{ label: '重新生成', icon: ico(RefreshCw), group: 'edit', onSelect: ops.regen }] : []
+  // 素材库图片：「重新生成」位于「编辑」上方；数字人保持在「形象衍生」之后
+  const image = a.kind === 'image'
+  const all: CardAction[] = [
+    folder ? { label: '打开', icon: ico(WxOpen), group: 'view', onSelect: ops.open } : { label: `查看${KIND_NAME[a.kind]}`, icon: ico(Eye), group: 'view', onSelect: ops.open },
+    { label: '复制', icon: ico(WxCopy), group: 'clip', onSelect: ops.copy },
+    { label: '剪切', icon: ico(WxCut), group: 'clip', onSelect: ops.cut },
+    ...(ops.paste ? [{ label: folder ? '粘贴到此文件夹' : '粘贴', icon: ico(WxPaste), group: 'clip', onSelect: ops.paste }] : []),
+    { label: '移动', icon: ico(WxMove), group: 'clip', onSelect: ops.move },
+    ...(image ? regen : []),
+    // 文件夹保留「重命名」（行内）；文件为「编辑」
+    folder ? { label: '重命名', icon: ico(WxRename), group: 'edit', onSelect: ops.edit } : { label: '编辑', icon: ico(WxEdit), group: 'edit', onSelect: ops.edit },
+    ...(ops.derive ? [{ label: '形象衍生', icon: ico(Sparkles), group: 'edit', onSelect: ops.derive }] : []),
+    ...(image ? [] : regen),
+    ...(ops.download ? [{ label: `下载${KIND_NAME[a.kind]}`, icon: ico(Download), group: 'edit', onSelect: ops.download }] : []),
+    { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
+  ]
+  const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
+  return (
+    <AssetCard
+      media={mediaOf(a)}
+      title={renaming ? <InlineName value={a.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" /> : a.name}
+      badge={badgeOf(a, items)}
+      moreTitle={a.name}
+      sub={subOf(a, items)}
+      actions={actions}
+      selected={selected}
+      selecting={selecting}
+      onSelect={onSelect}
+      onOpen={renaming ? undefined : ops.open}
+      // 未传 drag 时卡片不可拖拽 / 不作为放置目标
+      dragId={drag && !renaming && !lock ? a.id : undefined}
+      dragCount={drag?.count}
+      dimmed={drag?.dimmed}
+      dropId={drag && folder ? a.id : undefined}
+      canDrop={folder ? drag?.canDrop : undefined}
+      onDropIn={folder ? drag?.onDropIn : undefined}
+    />
+  )
+}
+
+/** 小号缩略（列表行 / 弹窗内使用） */
+export function MiniThumb({ a }: { a: Asset }) {
+  if (a.kind === 'folder') return <AssetFolder kind={a.root} className="h-7" />
+  if (a.src) return <img src={a.src} alt="" draggable={false} className="size-10 rounded-sm object-cover" />
+  return (
+    <span className="grid size-10 place-items-center rounded-sm bg-accent-soft text-accent">
+      <AudioWaveform size={20} />
+    </span>
+  )
+}
+
+/* ================= AI 生图中 ================= */
+/** 按开始 / 预计完成时间推算进度（完成前停在 99%） */
+function useGenProgress({ start, end }: { start: number; end: number }) {
+  const calc = () => Math.min(99, Math.max(0, ((Date.now() - start) / Math.max(1, end - start)) * 100))
+  const [p, setP] = useState(calc)
+  useEffect(() => {
+    const t = setInterval(() => setP(calc()), 200)
+    return () => clearInterval(t)
+  }, [start, end]) // eslint-disable-line react-hooks/exhaustive-deps
+  return p
+}
+
+/**
+ * 生成任务缩略：按输出比例的占位块（图生图时参考图模糊垫底）+ 遮罩。
+ * 生成中：骨架流光 + 进度环；失败：错误提示，悬浮卡片时切换为「重试」。
+ * 遮罩画在缩略区内，卡片右上角的更多操作（层级更高）不受影响。
+ */
+function GenThumb({ a, ratio }: { a: Asset; ratio: number }) {
+  const g = a.gen!
+  return (
+    <div className={`relative max-h-full max-w-full overflow-hidden rounded-md ${g.failed ? 'bg-surface-2' : 'skeleton'} ${ratio >= 4 / 3 ? 'w-full' : 'h-full'}`} style={{ aspectRatio: ratio }}>
+      {g.ref && <img src={g.ref} alt="" draggable={false} className={`size-full scale-110 object-cover blur-md ${g.failed ? 'opacity-20 grayscale' : 'opacity-40'}`} />}
+      {g.failed ? <GenFailed a={a} /> : <GenLoading gen={g} />}
+    </div>
+  )
+}
+
+function GenLoading({ gen }: { gen: { start: number; end: number } }) {
+  const p = useGenProgress(gen)
+  return (
+    <div className="absolute inset-0 flex cursor-progress flex-col items-center justify-center gap-2 bg-[var(--glass)] backdrop-blur-[2px]" role="status" aria-label="AI生图中">
+      <ProgressRing value={p} size={48} />
+      <span className="flex items-center gap-1 text-[12px] font-semibold text-fg">
+        <WxAiImage size={16} className="text-accent" />
+        AI生图中
+      </span>
+    </div>
+  )
+}
+
+function GenFailed({ a }: { a: Asset }) {
+  return (
+    <div className="absolute inset-0 bg-[var(--glass)]">
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-danger transition-opacity duration-200 group-hover/c:opacity-0">
+        <CircleAlert size={24} />
+        <span className="text-[12px] font-semibold">生成失败</span>
+      </div>
+      <div className="absolute inset-0 grid place-items-center opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 focus-within:opacity-100">
+        <Btn
+          v="secondary"
+          s="sm"
+          onClick={(e) => {
+            e.stopPropagation()
+            retryAiImage(a.id)
+            toast.info(`正在重新生成「${a.name}」`)
+          }}
+        >
+          <RotateCcw size={16} />
+          重试
+        </Btn>
+      </div>
+    </div>
+  )
+}
+
+/** 生成中 / 失败的图片卡片：不可选中 / 打开 / 拖拽；更多操作与右键菜单仅保留「取消任务」。生成成功后由 store 移除 gen 变为正常卡片 */
+function GenCard({ a, items }: { a: Asset; items: Asset[] }) {
+  const failed = !!a.gen?.failed
+  const actions: CardAction[] = [
+    {
+      label: '取消任务',
+      icon: <WxCancel size={16} />,
+      danger: true,
+      group: 'danger',
+      onSelect: () => {
+        cancelAiImage(a.id)
+        toast.info(`已取消「${a.name}」生成任务`)
+      },
+    },
+  ]
+  return (
+    <div className="min-w-0" aria-busy={!failed} aria-label={`${a.name}，${failed ? 'AI生图失败' : 'AI生图中'}`}>
+      <AssetCard media={mediaOf(a)} title={a.name} badge={failed ? <Tag tone="danger">失败</Tag> : undefined} sub={subOf(a, items)} moreTitle={a.name} actions={actions} />
+    </div>
+  )
+}

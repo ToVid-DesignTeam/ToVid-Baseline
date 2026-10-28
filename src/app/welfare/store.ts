@@ -1,0 +1,39 @@
+import { useSyncExternalStore } from 'react'
+import { grantBeans } from '../beans'
+
+/** 新人福利（临时数据，接入账户体系与审核流程后替换） */
+export const WELFARE_BEANS = 500
+export const WELFARE_DAYS = 7
+
+export type WelfareProfile = { role: string; company: string; industry: string; size: string; name: string; phone: string; channel: string }
+
+/** claimed 已领取；banner 顶部横幅是否展示；open 表单弹窗是否打开 */
+type State = { claimed: boolean; banner: boolean; open: boolean; profile?: WelfareProfile }
+
+let state: State = { claimed: false, banner: true, open: false }
+const subs = new Set<() => void>()
+const set = (p: Partial<State>) => {
+  state = { ...state, ...p }
+  subs.forEach((f) => f())
+}
+
+export function useWelfare() {
+  return useSyncExternalStore(
+    (f) => (subs.add(f), () => void subs.delete(f)),
+    () => state,
+  )
+}
+
+export const openWelfare = () => !state.claimed && set({ open: true })
+
+/** 关闭弹窗（提交成功或直接关闭）：顶部横幅同时收起；未领取时入口保留在用户悬浮卡片 */
+export const closeWelfare = () => set({ open: false, banner: false })
+
+export const dismissBanner = () => set({ banner: false })
+
+/** 提交资料并发放新人影豆（演示环境：提交即视为审核通过） */
+export function claimWelfare(profile: WelfareProfile) {
+  if (state.claimed) return
+  grantBeans(WELFARE_BEANS)
+  set({ claimed: true, profile })
+}

@@ -1,0 +1,1206 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE, type ReactNode } from 'react'
+import {
+  BoxSelect, Breadcrumb, Group, Pencil, Cable, ModalBody, TitleHead, Zap, Drawer, ClipboardPaste, Copy, CopyPlus, FolderOpen, Hand, LayoutGrid, Lock, MapIcon, Maximize, Minus, MousePointer2,
+  Plus, Redo2, Scissors, Trash2, TopBar, Undo2, Unlock, UploadIcon, toast, useGrid, type LucideIcon,
+} from '@/aurora-kit'
+import { navigate } from '@/app/router'
+import { MaterialPickerModal } from '@/components/MaterialPicker'
+import type { Asset } from '@/pages/assets/store'
+import { renameCanvas, saveCanvas, wave } from '../store'
+import { EST_H, GRID, HEAD_H, NODE_W, bezier, bezierMid, nodeW, portPos, snap } from '../geometry'
+import { TYPES, makeNode, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodeType } from '../types'
+import NodeCard, { type Pick } from './NodeCard'
+import { ACCEPT, generate, ASSET_KINDS_ALL, kindOf, pickFile, readFile, type MediaKind } from './media'
+
+/** 素材库（图片 / 视频 / 音频）→ 节点内容 */
+const LIB_KINDS: MediaKind[] = ['image', 'video', 'audio']
+function assetContent(a: Asset): Content {
+  if (a.kind === 'video') return { kind: 'video', url: a.file, poster: a.src, w: a.w ?? 1080, h: a.h ?? 1920, duration: a.duration ?? 5, name: a.name }
+  if (a.kind === 'audio') return { kind: 'audio', url: a.file, duration: a.duration ?? 10, wave: a.wave ?? wave(48, a.name.length), name: a.name }
+  return { kind: 'image', url: a.src ?? '', w: a.w ?? 1024, h: a.h ?? 1024, name: a.name }
+}
+
+/* ================= 画布专属规格 ================= */
+const MINI = { w: 200, h: 128 }
+const ZMIN = 0.25
+const ZMAX = 2
+const SNAP_D = 6 // 节点边缘吸附阈值（世界坐标）
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+const key = (k: string) => (isMac ? `⌘${k}` : `Ctrl+${k}`)
+
+type View = { x: number; y: number; k: number }
+type Tool = 'select' | 'box' | 'hand' | 'connect'
+type Snap = { nodes: CNode[]; edges: CEdge[]; groups: CGroup[] }
+/** 右键菜单：node 为节点菜单，group 为编组菜单（在编组背景上右键），都缺省时为画布菜单 */
+type Menu = { sx: number; sy: number; wx: number; wy: number; node?: string; group?: string }
+
+/* ---------------- 小组件 ---------------- */
+function ToolBtn({ icon: I, label, active, onClick, disabled }: { icon: LucideIcon; label: string; active?: boolean; onClick?: () => void; disabled?: boolean }) {
+  return (
+    <button
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={`grid size-8 shrink-0 place-items-center rounded-sm transition-colors duration-150 disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)] ${active ? 'bg-accent-soft text-accent' : 'text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]'}`}
+    >
+      <I size={16} />
+    </button>
+  )
+}
+const Sep = () => <span className="mx-1 h-5 w-px bg-[var(--border)]" />
+/** 左侧快捷栏按钮：仅图标，悬停在右侧显示名称；color 为节点类型主色（添加节点按钮图标与节点同色） */
+function RailBtn({ icon: I, label, onClick, disabled, color }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; color?: string }) {
+  return (
+    <button
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="group/i relative grid size-9 place-items-center rounded-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-hover)] disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]"
+    >
+      <I size={18} style={color ? { color } : undefined} />
+      <span className="pointer-events-none absolute left-full ml-2 rounded-xs bg-surface-3 px-2 py-1 text-[12px] whitespace-nowrap text-[var(--text-primary)] opacity-0 shadow-[var(--shadow-lg)] transition-opacity duration-150 group-hover/i:opacity-100">{label}</span>
+    </button>
+  )
+}
+
+function MenuItem({ icon: I, label, hint, danger, disabled, onClick, color }: { icon: LucideIcon; label: string; hint?: string; danger?: boolean; disabled?: boolean; onClick: () => void; color?: string }) {
+  return (
+    <button disabled={disabled} onClick={onClick} className={`flex w-full items-center gap-2.5 rounded-sm px-2 py-1.5 text-left text-[14px] transition-colors hover:bg-[var(--surface-hover)] disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)] ${danger ? 'text-[var(--error)]' : 'text-[var(--text-primary)]'}`}>
+      <I size={16} className="shrink-0" style={{ color: danger ? undefined : (color ?? 'var(--text-secondary)') }} />
+      <span className="flex-1">{label}</span>
+      {hint && <span className="num text-[11px] text-[var(--text-tertiary)]">{hint}</span>}
+    </button>
+  )
+}
+const MenuSep = () => <div className="mx-2 my-1 h-px bg-[var(--border)]" />
+const MenuTitle = ({ children }: { children: ReactNode }) => <div className="px-2 pt-1.5 pb-1 text-[11px] font-semibold text-[var(--text-tertiary)]">{children}</div>
+
+/** 面包屑当前层级：点击行内修改画布名称（同步外层项目卡片标题） */
+function DocName({ id, name }: { id: string; name: string }) {
+  const [edit, setEdit] = useState(false)
+  const [v, setV] = useState(name)
+  const done = (save: boolean) => {
+    const x = v.trim()
+    if (save && x && x !== name) (renameCanvas(id, x), toast.success('已重命名'))
+    setEdit(false)
+  }
+  if (edit)
+    return (
+      <input
+        autoFocus
+        value={v}
+        maxLength={30}
+        onFocus={(e) => e.currentTarget.select()}
+        onChange={(e) => setV(e.target.value)}
+        onKeyDown={(e) => (e.key === 'Enter' ? done(true) : e.key === 'Escape' && done(false))}
+        onBlur={() => done(true)}
+        aria-label="画布名称"
+        className="h-7 rounded-xs border border-accent bg-surface-2 px-1.5 text-[13px] font-bold text-fg shadow-[var(--glow-accent)] outline-none"
+        style={{ width: `calc(${Math.max(4, [...v].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 2 : 1), 0))}ch + 16px)` }}
+      />
+    )
+  return (
+    <button aria-current="page" onClick={() => (setV(name), setEdit(true))} title="点击重命名" className="group/n flex max-w-[280px] min-w-0 items-center gap-1 rounded-xs px-1 py-0.5 font-bold text-fg transition-colors hover:bg-surface-2">
+      <span className="truncate">{name}</span>
+      <Pencil size={12} className="shrink-0 text-fg-3 opacity-0 transition-opacity group-hover/n:opacity-100" />
+    </button>
+  )
+}
+
+/**
+ * 编组容器：位于连线与节点下层（不影响组内节点交互）；背景可交互 —— 选择工具下光标为小手，左键拖动整组，右键打开编组批量操作菜单。
+ * 左上方外侧为名称（单击选中整组，双击行内改名）。
+ */
+const GROUP_PAD = 24
+type GroupBoxProps = {
+  g: CGroup
+  box: { x: number; y: number; w: number; h: number }
+  locked: boolean
+  /** 可拖动整组（选择工具且未锁定）：背景显示小手光标 */
+  grab: boolean
+  onSelect: () => void
+  onRename: (v: string) => void
+  onDown: (e: RPE) => void
+  onContext: (e: React.MouseEvent) => void
+}
+function GroupBox({ g, box, locked, grab, onSelect, onRename, onDown, onContext }: GroupBoxProps) {
+  const [edit, setEdit] = useState(false)
+  const [v, setV] = useState(g.name)
+  const done = (save: boolean) => {
+    const x = v.trim()
+    if (save && x && x !== g.name) onRename(x)
+    setEdit(false)
+  }
+  return (
+    <div data-group={g.id} onPointerDown={onDown} onContextMenu={onContext} className={`absolute rounded-xl border border-accent/25 bg-surface-3 ${grab ? 'cursor-grab active:cursor-grabbing' : ''}`} style={{ left: box.x, top: box.y, width: box.w, height: box.h }}>
+      <div className="absolute bottom-full left-0 mb-1.5 cursor-default" onPointerDown={(e) => e.stopPropagation()}>
+        {edit ? (
+          <input
+            autoFocus
+            value={v}
+            maxLength={20}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => setV(e.target.value)}
+            onKeyDown={(e) => (e.stopPropagation(), e.key === 'Enter' ? done(true) : e.key === 'Escape' && done(false))}
+            onBlur={() => done(true)}
+            aria-label="编组名称"
+            className="h-6 w-40 rounded-xs border border-accent bg-surface-2 px-1.5 text-[12px] font-semibold text-fg shadow-[var(--glow-accent)] outline-none"
+          />
+        ) : (
+          <button onClick={onSelect} onDoubleClick={() => !locked && (setV(g.name), setEdit(true))} title="单击选中整组，双击重命名" className="flex h-6 max-w-60 items-center gap-1 rounded-xs px-1.5 text-[12px] font-semibold text-accent transition-colors hover:bg-accent-soft">
+            <Group size={12} className="shrink-0" />
+            <span className="truncate">{g.name}</span>
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** 抽屉内节点列表 */
+function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<string>; onPick: (id: string) => void }) {
+  if (!nodes.length) return <p className="py-10 text-center text-[13px] text-fg-3">画布中还没有其他节点</p>
+  return (
+    <div className="space-y-2">
+      {nodes.map((n) => {
+        const T = TYPES[n.type]
+        const c = n.content
+        const thumb = c?.kind === 'image' ? c.url : c?.kind === 'video' ? c.poster : undefined
+        const on = linked.has(n.id)
+        return (
+          <button key={n.id} disabled={on} onClick={() => onPick(n.id)} className="flex w-full items-center gap-3 rounded-md bg-surface-2 p-2.5 text-left transition-colors hover:bg-surface-3 disabled:cursor-default disabled:opacity-[var(--disabled-opacity)] disabled:hover:bg-surface-2">
+            <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-sm" style={{ background: `color-mix(in srgb, ${T.color} 12%, var(--surface-3))` }}>
+              {thumb ? <img src={thumb} alt="" className="size-full object-cover" /> : <T.icon size={18} style={{ color: T.color }} />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold text-fg">{n.name}</span>
+              <span className="mt-0.5 block truncate text-[12px] text-fg-3">{T.label}{c?.kind === 'text' ? ` · ${c.text.slice(0, 24)}` : c ? '' : ' · 暂无内容'}</span>
+            </span>
+            {on && <span className="shrink-0 text-[12px] text-fg-3">已连接</span>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 快捷操作：右上角下拉清单 */
+const QA: [string, [string, string][]][] = [
+  ['工具', [['选择', 'V'], ['框选', 'M'], ['抓手', 'H'], ['连线', 'C'], ['临时拖动画布', 'Space + 拖拽']]],
+  ['编辑', [['撤销', key('Z')], ['重做', isMac ? '⌘⇧Z' : 'Ctrl+Y'], ['剪切', key('X')], ['创建副本', key('D')], ['编组', key('G')]]],
+  ['视图', [['平移画布', '滚轮'], ['横向平移', 'Shift + 滚轮 / 横向滚轮'], ['缩放画布', `${isMac ? '⌘' : 'Ctrl'} + 滚轮`]]],
+]
+/** 快捷操作清单（右上角控制条下方；有小地图时排在小地图下方） */
+function QuickList({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const off = (e: MouseEvent) => !(e.target as HTMLElement).closest('[data-qa]') && onClose()
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('mousedown', off)
+    window.addEventListener('keydown', esc)
+    return () => (window.removeEventListener('mousedown', off), window.removeEventListener('keydown', esc))
+  }, [onClose])
+  return (
+    <div data-qa className="anim-fade-up pointer-events-auto w-72 rounded-lg border border-[var(--border)] bg-surface p-1.5 shadow-[var(--shadow-xl)]">
+      {QA.map(([g, list], i) => (
+        <div key={g}>
+          {i > 0 && <MenuSep />}
+          <MenuTitle>{g}</MenuTitle>
+          {list.map(([label, k]) => (
+            <div key={label} className="flex items-center justify-between gap-3 rounded-sm px-2 py-1.5 text-[13px] text-[var(--text-primary)]">
+              <span>{label}</span>
+              <span className="num shrink-0 rounded-xs bg-surface-2 px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]">{k}</span>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const ADDABLE: NodeType[] = ['text', 'image', 'audio', 'video', 'script', 'avatar']
+
+/* ================= 画布 ================= */
+export default function Editor({ doc }: { doc: CanvasDoc }) {
+  const { PAD } = useGrid()
+  const wrap = useRef<HTMLDivElement>(null)
+  const [nodes, setNodes] = useState<CNode[]>(doc.nodes)
+  const [edges, setEdges] = useState<CEdge[]>(doc.edges)
+  const [groups, setGroups] = useState<CGroup[]>(doc.groups ?? [])
+  const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
+  const [sel, setSel] = useState<string[]>([])
+  const [selEdge, setSelEdge] = useState<string | null>(null)
+  const [hoverEdge, setHoverEdge] = useState<string | null>(null)
+  const [tool, setTool] = useState<Tool>('select')
+  const [locked, setLocked] = useState(false)
+  const [showMini, setShowMini] = useState(false) // 进入画布时默认不打开小地图
+  const [temp, setTemp] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } } | null>(null)
+  const [box, setBox] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
+  const [dragIds, setDragIds] = useState<string[]>([])
+  const [guides, setGuides] = useState<{ x?: number; y?: number }>({})
+  const [menu, setMenu] = useState<Menu | null>(null)
+  const [size, setSize] = useState({ w: 1200, h: 800 })
+  const [heights, setHeights] = useState<Record<string, number>>({})
+  /** 素材库选择：node 填充该节点 / at 在画布该位置新建节点 / link 作为该节点的参考（新建节点并自动连接）；human 时从数字人库选择 */
+  const [picker, setPicker] = useState<{ node?: string; kind?: MediaKind; at?: { x: number; y: number }; link?: string; human?: boolean } | null>(null)
+  const [linkFor, setLinkFor] = useState<string | null>(null) // 抽屉：为该节点选择画布节点作为输入
+  const [qa, setQa] = useState(false) // 快捷操作清单
+  const closeQa = useCallback(() => setQa(false), [])
+  const [panning, setPanning] = useState(false)
+  const [, force] = useState(0)
+  const space = useRef(false)
+  const clip = useRef<{ nodes: CNode[]; edges: CEdge[]; groups?: CGroup[] }>({ nodes: [], edges: [] })
+  const past = useRef<Snap[]>([])
+  const future = useRef<Snap[]>([])
+  const pointer = useRef({ x: 0, y: 0 })
+  const moved = useRef(false)
+  const live = useRef({ nodes, edges, groups, view, size, sel })
+  live.current = { nodes, edges, groups, view, size, sel }
+
+  /* ---------- 保存 ---------- */
+  useEffect(() => {
+    const id = setTimeout(() => saveCanvas(doc.id, nodes, edges, groups), 400)
+    return () => clearTimeout(id)
+  }, [nodes, edges, groups, doc.id])
+
+  /* ---------- 历史 ---------- */
+  const commit = useCallback(() => {
+    past.current.push({ nodes: live.current.nodes, edges: live.current.edges, groups: live.current.groups })
+    if (past.current.length > 60) past.current.shift()
+    future.current = []
+    force((x) => x + 1)
+  }, [])
+  const undo = () => {
+    const p = past.current.pop()
+    if (!p) return
+    future.current.push({ nodes, edges, groups })
+    setNodes(p.nodes)
+    setEdges(p.edges)
+    setGroups(p.groups)
+  }
+  const redo = () => {
+    const f = future.current.pop()
+    if (!f) return
+    past.current.push({ nodes, edges, groups })
+    setNodes(f.nodes)
+    setEdges(f.edges)
+    setGroups(f.groups)
+  }
+
+  /* ---------- 尺寸 / 测量 ---------- */
+  useEffect(() => {
+    const el = wrap.current!
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const obs = useRef<ResizeObserver | null>(null)
+  if (!obs.current && typeof ResizeObserver !== 'undefined')
+    obs.current = new ResizeObserver((es) =>
+      setHeights((h) => {
+        const next = { ...h }
+        es.forEach((e) => (next[(e.target as HTMLElement).dataset.node!] = (e.target as HTMLElement).offsetHeight))
+        return next
+      }),
+    )
+  const measure = useCallback((el: HTMLDivElement | null) => el && obs.current?.observe(el), [])
+  useEffect(() => () => obs.current?.disconnect(), [])
+  const hOf = useCallback((n: CNode) => (n.collapsed ? HEAD_H : (heights[n.id] ?? EST_H)), [heights])
+
+  /* ---------- 坐标 / 缩放 ---------- */
+  const toWorld = (cx: number, cy: number) => {
+    const r = wrap.current!.getBoundingClientRect()
+    const v = live.current.view
+    return { x: (cx - r.left - v.x) / v.k, y: (cy - r.top - v.y) / v.k }
+  }
+  const zoomAt = (k: number, sx = live.current.size.w / 2, sy = live.current.size.h / 2) =>
+    setView((v) => {
+      const nk = Math.min(ZMAX, Math.max(ZMIN, k))
+      return { k: nk, x: sx - ((sx - v.x) / v.k) * nk, y: sy - ((sy - v.y) / v.k) * nk }
+    })
+
+  const fit = useCallback(() => {
+    const { nodes: ns, size: sz } = live.current
+    if (!ns.length) return setView({ x: sz.w / 2 - NODE_W / 2, y: sz.h / 2 - 120, k: 1 })
+    const x0 = Math.min(...ns.map((n) => n.x)),
+      y0 = Math.min(...ns.map((n) => n.y))
+    const x1 = Math.max(...ns.map((n) => n.x + nodeW(n))),
+      y1 = Math.max(...ns.map((n) => n.y + hOf(n)))
+    const padX = 96,
+      top = 112,
+      bottom = 96
+    const k = Math.min(1.2, Math.max(ZMIN, Math.min((sz.w - padX * 2) / (x1 - x0), (sz.h - top - bottom) / (y1 - y0))))
+    setView({ k, x: (sz.w - (x1 - x0) * k) / 2 - x0 * k, y: top + (sz.h - top - bottom - (y1 - y0) * k) / 2 - y0 * k })
+  }, [hOf])
+  const fitted = useRef(false)
+  useEffect(() => {
+    if (fitted.current || size.w < 10) return
+    fitted.current = true
+    setTimeout(fit, 60)
+  }, [size.w, fit])
+
+  // Ctrl/Cmd + 滚轮缩放（任意位置均生效，包括 AI 对话框等悬浮层上）；
+  // 普通滚轮平移（无限画布）：纵向滚轮上下平移，横向滚轮（第二滚轮 / 拇指轮 / 滚轮左右倾斜）左右平移；
+  // 悬浮层内与节点内可纵向滚动的区域优先自身滚动
+  useEffect(() => {
+    const el = wrap.current!
+    const on = (e: WheelEvent) => {
+      const t = e.target as HTMLElement
+      const zoom = e.ctrlKey || e.metaKey
+      // 统一为像素：部分浏览器 / 鼠标按「行」或「页」上报
+      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1
+      let dx = e.deltaX * unit,
+        dy = e.deltaY * unit
+      if (!zoom) {
+        if (t.closest('[data-overlay]')) return
+        // 部分鼠标的横向滚轮以 Shift + 纵向滚动上报（未自带 deltaX 时转为横向）
+        if (e.shiftKey && !dx) (dx = dy), (dy = 0)
+        const sc = t.closest<HTMLElement>('[data-scroll]')
+        if (sc && Math.abs(dy) > Math.abs(dx) && sc.scrollHeight > sc.clientHeight) return
+      }
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      if (zoom) zoomAt(live.current.view.k * Math.exp(-dy * 0.0022), e.clientX - r.left, e.clientY - r.top)
+      else setView((v) => ({ ...v, x: v.x - dx, y: v.y - dy }))
+    }
+    el.addEventListener('wheel', on, { passive: false })
+    return () => el.removeEventListener('wheel', on)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* ---------- 通用拖拽 ---------- */
+  const drag = (move: (e: PointerEvent) => void, up?: (e: PointerEvent) => void) => {
+    const m = (e: PointerEvent) => move(e)
+    const u = (e: PointerEvent) => {
+      window.removeEventListener('pointermove', m)
+      window.removeEventListener('pointerup', u)
+      up?.(e)
+    }
+    window.addEventListener('pointermove', m)
+    window.addEventListener('pointerup', u)
+  }
+  const pan = (e: RPE | PointerEvent) => {
+    const v0 = live.current.view,
+      sx = e.clientX,
+      sy = e.clientY
+    setPanning(true)
+    drag(
+      (ev) => setView({ ...v0, x: v0.x + ev.clientX - sx, y: v0.y + ev.clientY - sy }),
+      () => setPanning(false),
+    )
+  }
+  const startBox = (e: RPE) => {
+    const r = wrap.current!.getBoundingClientRect()
+    const b0 = { x0: e.clientX - r.left, y0: e.clientY - r.top, x1: e.clientX - r.left, y1: e.clientY - r.top }
+    const additive = e.shiftKey ? live.current.sel : []
+    setBox(b0)
+    drag(
+      (ev) => setBox({ ...b0, x1: ev.clientX - r.left, y1: ev.clientY - r.top }),
+      (ev) => {
+        const v = live.current.view
+        const ax = (Math.min(b0.x0, ev.clientX - r.left) - v.x) / v.k,
+          ay = (Math.min(b0.y0, ev.clientY - r.top) - v.y) / v.k
+        const bx = (Math.max(b0.x0, ev.clientX - r.left) - v.x) / v.k,
+          by = (Math.max(b0.y0, ev.clientY - r.top) - v.y) / v.k
+        if (Math.abs(bx - ax) > 4 || Math.abs(by - ay) > 4) {
+          const hit = live.current.nodes.filter((n) => n.x < bx && n.x + nodeW(n) > ax && n.y < by && n.y + hOf(n) > ay).map((n) => n.id)
+          setSel([...new Set([...additive, ...hit])])
+        }
+        setBox(null)
+      },
+    )
+  }
+
+  /* ---------- 画布空白处 ---------- */
+  const onBgDown = (e: RPE) => {
+    const t = e.target as HTMLElement
+    if (t !== e.currentTarget && !t.dataset.bg) return
+    setMenu(null)
+    if (e.button === 2) return
+    if (tool === 'hand' || space.current || e.button === 1) return pan(e)
+    setSelEdge(null)
+    if (!e.shiftKey) setSel([])
+    startBox(e)
+  }
+  // 中键：任意位置平移
+  const onDownCapture = (e: RPE) => {
+    if (e.button === 1) {
+      e.preventDefault()
+      e.stopPropagation()
+      pan(e)
+    }
+  }
+
+  /* ---------- 节点拖拽（吸附网格 / 节点边缘，Alt 复制） ---------- */
+  const onHeadDown = (n: CNode) => (e: RPE) => {
+    if (e.button !== 0 || locked || tool !== 'select' || space.current) return
+    e.stopPropagation()
+    setMenu(null)
+    setSelEdge(null)
+    moved.current = false
+    if (e.shiftKey) return setSel((s) => (s.includes(n.id) ? s.filter((x) => x !== n.id) : [...s, n.id]))
+    if (!sel.includes(n.id)) setSel([n.id])
+    dragNodes(e, sel.includes(n.id) ? sel : [n.id], e.altKey)
+  }
+  /** 拖动一组节点：以首个节点为主节点吸附网格 / 其他节点边缘；alt 为复制拖动 */
+  const dragNodes = (e: RPE, ids0: string[], alt: boolean) => {
+    let ids = ids0
+    const start = toWorld(e.clientX, e.clientY)
+    let origin = new Map(live.current.nodes.filter((x) => ids.includes(x.id)).map((x) => [x.id, { x: x.x, y: x.y }]))
+    let began = false
+    const begin = (alt: boolean) => {
+      began = true
+      commit()
+      if (alt) {
+        const copies = live.current.nodes.filter((x) => ids.includes(x.id)).map((x) => ({ ...x, id: uid(), status: 'idle' as const }))
+        setNodes((ns) => [...ns, ...copies])
+        origin = new Map(copies.map((c) => [c.id, { x: c.x, y: c.y }]))
+        ids = copies.map((c) => c.id)
+      }
+      setSel(ids)
+      setDragIds(ids)
+    }
+    const others = live.current.nodes.filter((x) => !ids.includes(x.id))
+    const lead = live.current.nodes.find((x) => x.id === ids[0])
+    const pw = lead ? nodeW(lead) : NODE_W // 主节点宽度（吸附右边缘对齐）
+    drag(
+      (ev) => {
+        const p = toWorld(ev.clientX, ev.clientY)
+        const dx = p.x - start.x,
+          dy = p.y - start.y
+        if (!began) {
+          if (Math.hypot(dx, dy) * live.current.view.k < 3) return
+          begin(alt)
+        }
+        moved.current = true
+        // 主节点吸附：先找其他节点边缘，否则对齐网格
+        const o = origin.get(ids[0]) ?? origin.values().next().value!
+        let nx = o.x + dx,
+          ny = o.y + dy
+        let gx: number | undefined, gy: number | undefined
+        for (const m of others) {
+          const mw = nodeW(m)
+          for (const c of [m.x, m.x + mw - pw, m.x + mw]) if (gx === undefined && Math.abs(nx - c) < SNAP_D) (nx = c), (gx = c)
+          if (gx === undefined && Math.abs(nx + pw - m.x) < SNAP_D) (nx = m.x - pw), (gx = m.x)
+          if (gy === undefined && Math.abs(ny - m.y) < SNAP_D) (ny = m.y), (gy = m.y)
+        }
+        if (gx === undefined) nx = snap(nx)
+        if (gy === undefined) ny = snap(ny)
+        const ddx = nx - o.x,
+          ddy = ny - o.y
+        setGuides({ x: gx, y: gy })
+        setNodes((ns) => ns.map((x) => (origin.has(x.id) ? { ...x, x: origin.get(x.id)!.x + ddx, y: origin.get(x.id)!.y + ddy } : x)))
+      },
+      () => {
+        setDragIds([])
+        setGuides({})
+      },
+    )
+  }
+
+  /* ---------- 连线：输出桩 → 输入桩；拖出已连接的输入桩可断开 / 改接 ---------- */
+  /** 连接 from → to：任何内容可互连、输入数量不限；同一对节点只保留一条 */
+  const link = (from: string, to: string, save = true) => {
+    if (from === to) return
+    const a = live.current.nodes.find((x) => x.id === from),
+      b = live.current.nodes.find((x) => x.id === to)
+    if (!a || !b || !TYPES[a.type].outs[0] || !TYPES[b.type].ins[0]) return
+    if (save) commit()
+    setEdges((es) => [...es.filter((x) => !(x.from === from && x.to === to)), { id: uid('e'), from, fp: 'out', to, tp: 'in' }])
+  }
+  const unlink = (from: string, to: string) => {
+    commit()
+    setEdges((es) => es.filter((x) => !(x.from === from && x.to === to)))
+  }
+  const nodeAt = (ev: PointerEvent) => {
+    const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+    const nid = el?.closest<HTMLElement>('[data-node]')?.dataset.node
+    return live.current.nodes.find((x) => x.id === nid)
+  }
+  /** 输入侧加号：反向拖出，松手在其他节点上即把它接为当前节点的输入 */
+  const connectTo = (to: CNode, e: RPE) => {
+    const b = portPos(to, 'in', hOf(to))
+    setTemp({ a: toWorld(e.clientX, e.clientY), b })
+    drag(
+      (ev) => setTemp({ a: toWorld(ev.clientX, ev.clientY), b }),
+      (ev) => {
+        setTemp(null)
+        const src = nodeAt(ev)
+        if (src && src.id !== to.id) link(src.id, to.id)
+      },
+    )
+  }
+  const connectFrom = (from: CNode, fp: string, e: RPE | PointerEvent, removed?: CEdge) => {
+    const a = portPos(from, 'out', hOf(from))
+    setTemp({ a, b: toWorld(e.clientX, e.clientY) })
+    drag(
+      (ev) => setTemp({ a, b: toWorld(ev.clientX, ev.clientY) }),
+      (ev) => {
+        setTemp(null)
+        const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
+        void el
+        // 松手在节点上：接到输入桩（不限格式与数量）
+        const target = nodeAt(ev)
+        const inp = target && TYPES[target.type].ins[0]
+        const to = inp ? target!.id : undefined,
+          tp = inp ? inp.id : undefined
+        if (!to || !tp || to === from.id) {
+          if (removed) toast('已断开连线')
+          return
+        }
+        if (!removed) commit()
+        // 任何内容可互连、输入数量不限；同一对节点只保留一条连线
+        setEdges((es) => [...es.filter((x) => !(x.from === from.id && x.to === to)), { id: uid('e'), from: from.id, fp, to: to!, tp: tp! }])
+      },
+    )
+  }
+  const onPortDown = (n: CNode) => (e: RPE, pid: string) => {
+    if (locked || e.button !== 0) return
+    e.stopPropagation()
+    connectFrom(n, pid, e)
+  }
+  const onInPortDown = (n: CNode) => (e: RPE) => {
+    if (locked || e.button !== 0) return
+    e.stopPropagation()
+    connectTo(n, e)
+  }
+
+  /* ---------- 节点按下：选择 / 工具分发 ---------- */
+  const onNodeDown = (n: CNode) => (e: RPE) => {
+    if (e.button === 1) return
+    e.stopPropagation()
+    setMenu(null)
+    setSelEdge(null)
+    if (tool === 'hand' || space.current) return pan(e)
+    if (tool === 'box') return startBox(e)
+    if (tool === 'connect' && !locked && TYPES[n.type].outs[0]) return connectFrom(n, TYPES[n.type].outs[0].id, e)
+    if (e.shiftKey) setSel((s) => (s.includes(n.id) ? s.filter((x) => x !== n.id) : [...s, n.id]))
+    else if (!sel.includes(n.id)) setSel([n.id])
+  }
+
+  /* ---------- 编组背景：拖动整组 / 右键批量操作 ---------- */
+  const groupIds = (gid: string) => (live.current.groups.find((g) => g.id === gid)?.ids ?? []).filter((id) => live.current.nodes.some((n) => n.id === id))
+  const onGroupDown = (gid: string) => (e: RPE) => {
+    if (e.button !== 0) return // 右键交给编组菜单，中键由捕获阶段平移
+    e.stopPropagation()
+    setMenu(null)
+    setSelEdge(null)
+    if (tool === 'hand' || space.current) return pan(e)
+    if (tool !== 'select') return startBox(e) // 框选 / 连线工具：与画布空白处一致
+    const ids = groupIds(gid)
+    if (e.shiftKey) return setSel((s) => [...new Set([...s, ...ids])])
+    setSel(ids)
+    moved.current = false
+    if (!locked) dragNodes(e, ids, false)
+  }
+  const onGroupContext = (gid: string) => (e: React.MouseEvent) => {
+    setSel(groupIds(gid))
+    openMenu(e, undefined, gid)
+  }
+  const cut = (ids: string[]) => {
+    if (locked || !copy(ids, false)) return
+    removeNodes(ids)
+    toast.success(`已剪切 ${ids.length} 个节点`)
+  }
+
+  /* ---------- 编辑操作 ---------- */
+  const patch = (id: string, p: Partial<CNode>, rec = false) => {
+    if (rec) commit()
+    setNodes((ns) => ns.map((n) => (n.id === id ? { ...n, ...p } : n)))
+  }
+  const removeNodes = (ids: string[]) => {
+    if (!ids.length || locked) return
+    commit()
+    setNodes((ns) => ns.filter((x) => !ids.includes(x.id)))
+    setEdges((es) => es.filter((x) => !ids.includes(x.from) && !ids.includes(x.to)))
+    setGroups((gs) => gs.map((g) => ({ ...g, ids: g.ids.filter((i) => !ids.includes(i)) })).filter((g) => g.ids.length))
+    setSel([])
+  }
+  /** 编组：选中节点（单选 / 多选）外层加容器；节点只属于一个编组，重新编组时从原编组移出 */
+  const group = (ids: string[]) => {
+    if (!ids.length || locked) return
+    commit()
+    const n = live.current.groups.length + 1
+    setGroups((gs) => [...gs.map((g) => ({ ...g, ids: g.ids.filter((i) => !ids.includes(i)) })).filter((g) => g.ids.length), { id: uid('g'), name: `编组 ${n}`, ids }])
+    setMenu(null)
+    toast.success(`已编组 ${ids.length} 个节点`)
+  }
+  const renameGroup = (id: string, name: string) => {
+    commit()
+    setGroups((gs) => gs.map((g) => (g.id === id ? { ...g, name } : g)))
+  }
+  const del = () => {
+    if (locked) return
+    if (selEdge) {
+      commit()
+      setEdges((es) => es.filter((x) => x.id !== selEdge))
+      setSelEdge(null)
+    } else removeNodes(sel)
+  }
+  /** 复制：保留节点间连线；成员全部被复制的编组一并复制（粘贴后仍为编组） */
+  const copy = (ids: string[], notify = true) => {
+    const { nodes: all, edges: es, groups: gs } = live.current
+    const ns = all.filter((n) => ids.includes(n.id))
+    if (!ns.length) return false
+    clip.current = { nodes: ns, edges: es.filter((e) => ids.includes(e.from) && ids.includes(e.to)), groups: gs.filter((g) => g.ids.length && g.ids.every((i) => ids.includes(i))) }
+    if (notify) toast.success(`已复制 ${ns.length} 个节点`)
+    force((x) => x + 1)
+    return true
+  }
+  /** 粘贴 / 副本：保留节点间连线，整体平移到目标点 */
+  const place = (src: { nodes: CNode[]; edges: CEdge[]; groups?: CGroup[] }, at: { x: number; y: number } | { dx: number; dy: number }) => {
+    if (!src.nodes.length || locked) return
+    commit()
+    const x0 = Math.min(...src.nodes.map((n) => n.x)),
+      y0 = Math.min(...src.nodes.map((n) => n.y))
+    const [dx, dy] = 'dx' in at ? [at.dx, at.dy] : [snap(at.x) - x0, snap(at.y) - y0]
+    const map = new Map(src.nodes.map((n) => [n.id, uid()]))
+    const ns = src.nodes.map((n) => ({ ...n, id: map.get(n.id)!, x: n.x + dx, y: n.y + dy, status: 'idle' as const }))
+    const es = src.edges.map((e) => ({ ...e, id: uid('e'), from: map.get(e.from)!, to: map.get(e.to)! }))
+    setNodes((x) => [...x, ...ns])
+    setEdges((x) => [...x, ...es])
+    if (src.groups?.length) setGroups((x) => [...x, ...src.groups!.map((g) => ({ ...g, id: uid('g'), ids: g.ids.map((i) => map.get(i)!) }))])
+    setSel(ns.map((n) => n.id))
+  }
+  const duplicate = (ids: string[]) => place({ nodes: nodes.filter((n) => ids.includes(n.id)), edges: edges.filter((e) => ids.includes(e.from) && ids.includes(e.to)) }, { dx: GRID, dy: GRID })
+  const paste = (at = pointer.current) => place(clip.current, at)
+
+  const addNode = (type: NodeType, at?: { x: number; y: number }, p: Partial<CNode> = {}) => {
+    if (locked) return
+    commit()
+    const c = at ?? toWorld(wrap.current!.getBoundingClientRect().left + size.w / 2 - NODE_W / 2, wrap.current!.getBoundingClientRect().top + size.h / 2 - 100)
+    const n = makeNode(type, snap(c.x), snap(c.y), p)
+    setNodes((ns) => [...ns, n])
+    setSel([n.id])
+    setMenu(null)
+    return n.id
+  }
+
+  const autoLayout = () => {
+    if (!nodes.length) return
+    commit()
+    const lvl = new Map<string, number>()
+    const depth = (id: string, seen = new Set<string>()): number => {
+      if (lvl.has(id)) return lvl.get(id)!
+      if (seen.has(id)) return 0
+      seen.add(id)
+      const d = Math.max(-1, ...edges.filter((e) => e.to === id).map((e) => depth(e.from, seen))) + 1
+      lvl.set(id, d)
+      return d
+    }
+    nodes.forEach((n) => depth(n.id))
+    const cols = new Map<number, CNode[]>()
+    nodes.forEach((n) => cols.set(lvl.get(n.id)!, [...(cols.get(lvl.get(n.id)!) ?? []), n]))
+    const pos = new Map<string, { x: number; y: number }>()
+    cols.forEach((list, d) => {
+      let y = 0
+      list.sort((a, b) => a.y - b.y).forEach((n) => {
+        pos.set(n.id, { x: d * (NODE_W + 120), y }) // 列宽取标准宽度（≥ 任意节点宽度）
+        y += snap(hOf(n) + 60)
+      })
+    })
+    setNodes((ns) => ns.map((n) => ({ ...n, ...pos.get(n.id)! })))
+    setTimeout(fit, 60)
+  }
+
+  /* ---------- 生成（含连线流光） ---------- */
+  const upstreamOf = (id: string, ns = nodes) => edges.filter((e) => e.to === id).map((e) => ns.find((n) => n.id === e.from)).filter(Boolean) as CNode[]
+  const run = async (id: string) => {
+    const n = live.current.nodes.find((x) => x.id === id)
+    if (!n || n.status === 'running') return
+    const ups = upstreamOf(id, live.current.nodes)
+    const refs = ups.filter((u) => u.content)
+    if (n.params.mode === 'i2i' && !refs.some((u) => u.content?.kind === 'image')) return patch(id, { status: 'error', error: '图生图需要先连接参考图' })
+    if (n.type === 'avatar' && n.params.mode !== 't2a' && !refs.some((u) => u.content?.kind === 'image')) return patch(id, { status: 'error', error: '需要先连接一张人物图片' })
+    if (!n.prompt.trim() && !refs.length) return toast.warning('请先输入提示词，或连接带内容的上游节点')
+    patch(id, { status: 'running', error: undefined })
+    await new Promise((r) => setTimeout(r, 1800))
+    const cur = live.current.nodes.find((x) => x.id === id)
+    if (!cur) return
+    patch(id, { status: 'success', content: generate(cur, refs), editing: false })
+    toast.success(`「${cur.name}」生成完成 · 消耗 ${TYPES[cur.type].cost} 影豆`)
+    setTimeout(() => setNodes((ns) => ns.map((x) => (x.id === id && x.status === 'success' ? { ...x, status: 'idle' } : x))), 1600)
+  }
+
+  /* ---------- 素材：上传 / 素材库 ---------- */
+  const mediaKindOf = (t: NodeType): MediaKind | undefined => (t === 'avatar' ? 'image' : t === 'image' || t === 'audio' || t === 'video' ? t : undefined)
+  const upload = async (id?: string, at?: { x: number; y: number }) => {
+    const n = nodes.find((x) => x.id === id)
+    const want = n ? mediaKindOf(n.type) : undefined
+    const f = await pickFile(want ? ACCEPT[want] : [ACCEPT.image, ACCEPT.audio, ACCEPT.video].join(','))
+    if (!f) return
+    const k = kindOf(f)
+    if (!k || (want && k !== want)) return toast.error(want ? `请选择 ${ACCEPT[want].split(',').filter((x) => x.startsWith('.')).join(' / ').toUpperCase()} 格式` : '不支持该文件格式')
+    const t = toast.loading('正在读取文件…')
+    try {
+      const c = await readFile(f, k)
+      t.update('已上传', 'success')
+      setContent(id, k, c, at, f.name.replace(/\.\w+$/, ''))
+    } catch {
+      t.update('文件读取失败', 'error')
+    }
+  }
+  /** 对话框内本地上传：按文件类型新建素材节点，放在当前节点左侧并自动接为输入 */
+  const uploadLinked = async (id: string) => {
+    const cur = nodes.find((x) => x.id === id)
+    if (!cur || locked) return
+    const f = await pickFile(ASSET_KINDS_ALL)
+    if (!f) return
+    const k = kindOf(f)
+    if (!k) return toast.error('不支持该文件格式')
+    const t = toast.loading('正在读取文件…')
+    try {
+      const c = await readFile(f, k)
+      const n = upstreamOf(id).length
+      const nid = addNode(k, { x: cur.x - NODE_W - 160, y: cur.y + n * 40 }, { content: c, name: f.name.replace(/\.\w+$/, '').slice(0, 16) })
+      if (nid) {
+        // 新节点尚未写入 live，直接追加连线
+        setEdges((es) => [...es, { id: uid('e'), from: nid, fp: 'out', to: id, tp: 'in' }])
+        setSel([id])
+      }
+      t.update('已上传并连接到当前节点', 'success')
+    } catch {
+      t.update('文件读取失败', 'error')
+    }
+  }
+  const setContent = (id: string | undefined, k: MediaKind, c: Content, at?: { x: number; y: number }, name?: string) => {
+    if (id) return patch(id, { content: c, status: 'idle', error: undefined }, true)
+    addNode(k, at, { content: c, name: name?.slice(0, 16) ?? TYPES[k].label })
+  }
+  /** 对话框内素材库选择：每个素材新建节点，放在当前节点左侧并自动接为输入 */
+  const linkAssets = (id: string, list: Asset[]) => {
+    const cur = nodes.find((x) => x.id === id)
+    if (!cur || locked || !list.length) return
+    commit()
+    const base = upstreamOf(id).length
+    const ns = list.map((a, i) => makeNode(a.kind as MediaKind, snap(cur.x - NODE_W - 160), snap(cur.y + (base + i) * 40), { content: assetContent(a), name: a.name.slice(0, 16) }))
+    setNodes((x) => [...x, ...ns])
+    setEdges((es) => [...es, ...ns.map((x) => ({ id: uid('e'), from: x.id, fp: 'out', to: id, tp: 'in' }))])
+    setSel([id])
+    toast.success(`已从素材库添加 ${ns.length} 个参考并连接到当前节点`)
+  }
+  const onLibPick = (list: Asset[]) => {
+    const p = picker
+    setPicker(null)
+    if (!p) return
+    if (p.link) return linkAssets(p.link, list)
+    const a = list[0]
+    if (a) setContent(p.node, a.kind as MediaKind, assetContent(a), p.at, a.name)
+  }
+  const onPick = (id: string) => (p: Pick) => {
+    const n = nodes.find((x) => x.id === id)!
+    if (p === 'upload') upload(id)
+    else if (n.type === 'avatar') setPicker({ node: id, human: true })
+    else setPicker({ node: id, kind: mediaKindOf(n.type) })
+  }
+
+  /* ---------- 键盘 ---------- */
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (t.isContentEditable || t.closest('input, textarea, [role="dialog"]')) return
+      const mod = e.metaKey || e.ctrlKey
+      const k = e.key.toLowerCase()
+      if (e.key === 'Escape') {
+        setMenu(null)
+        setSel([])
+        setSelEdge(null)
+      } else if (e.key === ' ') {
+        space.current = true
+        e.preventDefault()
+      } else if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault()
+        del()
+      } else if (mod && k === 'z') {
+        e.preventDefault()
+        ;(e.shiftKey ? redo : undo)()
+      } else if (mod && k === 'y') redo()
+      else if (mod && k === 'c') copy(live.current.sel)
+      else if (mod && k === 'x') cut(live.current.sel)
+      else if (mod && k === 'v') paste()
+      else if (mod && k === 'd') {
+        e.preventDefault()
+        duplicate(live.current.sel)
+      } else if (mod && k === 'g') {
+        e.preventDefault()
+        group(live.current.sel)
+      } else if (mod && k === 'a') {
+        e.preventDefault()
+        setSel(live.current.nodes.map((n) => n.id))
+      } else if (!mod && k === 'v') setTool('select')
+      else if (!mod && k === 'm') setTool('box')
+      else if (!mod && k === 'h') setTool('hand')
+      else if (!mod && k === 'c') setTool('connect')
+    }
+    const up = (e: KeyboardEvent) => e.key === ' ' && (space.current = false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => (window.removeEventListener('keydown', down), window.removeEventListener('keyup', up))
+  })
+
+  /* ---------- 右键菜单：超出画布时翻转 ---------- */
+  const openMenu = (e: React.MouseEvent, node?: string, group?: string) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const r = wrap.current!.getBoundingClientRect()
+    const w = 224,
+      h = node ? 216 : group ? 168 : 372
+    let sx = e.clientX - r.left,
+      sy = e.clientY - r.top
+    if (sx + w > size.w - 8) sx -= w
+    if (sy + h > size.h - 8) sy = Math.max(8, sy - h)
+    const wp = toWorld(e.clientX, e.clientY)
+    if (node && !sel.includes(node)) setSel([node])
+    setMenu({ sx: Math.max(8, sx), sy, wx: wp.x, wy: wp.y, node, group })
+  }
+  const onBgContext = (e: React.MouseEvent) => {
+    const t = e.target as HTMLElement
+    if (t !== e.currentTarget && !t.dataset.bg) return
+    openMenu(e)
+  }
+
+  /* ---------- 派生 ---------- */
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes])
+  const connected = useMemo(() => new Set(edges.map((e) => `${e.to}:in`)), [edges])
+  const single = sel.length === 1 ? sel[0] : null
+
+  const mm = useMemo(() => {
+    const vx0 = -view.x / view.k,
+      vy0 = -view.y / view.k,
+      vx1 = vx0 + size.w / view.k,
+      vy1 = vy0 + size.h / view.k
+    const xs = [...nodes.flatMap((n) => [n.x, n.x + nodeW(n)]), vx0, vx1]
+    const ys = [...nodes.flatMap((n) => [n.y, n.y + hOf(n)]), vy0, vy1]
+    const x0 = Math.min(...xs) - 40,
+      y0 = Math.min(...ys) - 40
+    const s = Math.min(MINI.w / (Math.max(...xs) + 40 - x0), MINI.h / (Math.max(...ys) + 40 - y0))
+    return { x0, y0, s, vp: { x: (vx0 - x0) * s, y: (vy0 - y0) * s, w: (vx1 - vx0) * s, h: (vy1 - vy0) * s } }
+  }, [nodes, view, size, hOf])
+  const onMini = (e: RPE) => {
+    e.stopPropagation()
+    const r = e.currentTarget.getBoundingClientRect()
+    const go = (cx: number, cy: number) => {
+      const wx = (cx - r.left) / mm.s + mm.x0,
+        wy = (cy - r.top) / mm.s + mm.y0
+      setView((v) => ({ ...v, x: size.w / 2 - wx * v.k, y: size.h / 2 - wy * v.k }))
+    }
+    go(e.clientX, e.clientY)
+    drag((ev) => go(ev.clientX, ev.clientY))
+  }
+
+  const cursor = panning ? 'cursor-grabbing' : tool === 'hand' ? 'cursor-grab' : tool === 'box' || tool === 'connect' ? 'cursor-crosshair' : ''
+  const midSel = (() => {
+    const e = edges.find((x) => x.id === selEdge)
+    const a = e && byId.get(e.from),
+      b = e && byId.get(e.to)
+    if (!e || !a || !b) return null
+    const m = bezierMid(portPos(a, 'out', hOf(a)), portPos(b, 'in', hOf(b)))
+    return { x: m.x * view.k + view.x, y: m.y * view.k + view.y }
+  })()
+  const menuNode = menu?.node ? byId.get(menu.node) : undefined
+  const menuGroup = menu?.group ? groups.find((g) => g.id === menu.group) : undefined
+
+  return (
+    <div className="relative h-screen" style={{ marginInline: -PAD }}>
+      <div
+        ref={wrap}
+        onPointerDownCapture={onDownCapture}
+        onPointerDown={onBgDown}
+        onPointerMove={(e) => wrap.current && (pointer.current = toWorld(e.clientX, e.clientY))}
+        onContextMenu={onBgContext}
+        data-bg="1"
+        className={`absolute inset-0 overflow-hidden bg-[var(--canvas-bg)] outline-none select-none ${cursor}`}
+        style={{
+          backgroundImage: 'radial-gradient(var(--canvas-grid) 1.2px, transparent 1.2px)',
+          backgroundSize: `${GRID * view.k}px ${GRID * view.k}px`,
+          backgroundPosition: `${view.x}px ${view.y}px`,
+        }}
+      >
+        {/* 世界层 */}
+        <div className="absolute top-0 left-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.k})` }} data-bg="1">
+          {/* 编组容器：位于连线与节点下层，范围按成员节点实时计算 */}
+          {groups.map((g) => {
+            const ms = g.ids.map((id) => byId.get(id)).filter(Boolean) as CNode[]
+            if (!ms.length) return null
+            const x0 = Math.min(...ms.map((n) => n.x)) - GROUP_PAD,
+              y0 = Math.min(...ms.map((n) => n.y)) - GROUP_PAD,
+              x1 = Math.max(...ms.map((n) => n.x + nodeW(n))) + GROUP_PAD,
+              y1 = Math.max(...ms.map((n) => n.y + hOf(n))) + GROUP_PAD
+            return (
+              <GroupBox
+                key={g.id}
+                g={g}
+                locked={locked}
+                grab={tool === 'select' && !locked}
+                box={{ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }}
+                onSelect={() => setSel(ms.map((n) => n.id))}
+                onRename={(v) => renameGroup(g.id, v)}
+                onDown={onGroupDown(g.id)}
+                onContext={onGroupContext(g.id)}
+              />
+            )
+          })}
+          <svg className="pointer-events-none absolute overflow-visible" style={{ left: 0, top: 0, width: 1, height: 1 }}>
+            {edges.map((e) => {
+              const a = byId.get(e.from),
+                b = byId.get(e.to)
+              if (!a || !b) return null
+              const p = portPos(a, 'out', hOf(a)),
+                q = portPos(b, 'in', hOf(b))
+              const d = bezier(p, q)
+              const run = b.status === 'running'
+              const err = b.status === 'error'
+              const on = selEdge === e.id
+              const hot = on || hoverEdge === e.id
+              const color = err ? 'var(--error)' : run || hot ? 'var(--accent)' : 'var(--border-strong)'
+              const m = bezierMid(p, q)
+              return (
+                <g key={e.id}>
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="transparent"
+                    strokeWidth={16}
+                    className="pointer-events-auto cursor-pointer"
+                    onPointerDown={(ev) => {
+                      if (tool === 'hand' || space.current || ev.button !== 0) return
+                      ev.stopPropagation()
+                      setMenu(null)
+                      setSel([])
+                      setSelEdge(e.id)
+                    }}
+                    onPointerEnter={() => setHoverEdge(e.id)}
+                    onPointerLeave={() => setHoverEdge(null)}
+                  />
+                  <path d={d} fill="none" stroke={color} strokeWidth={hot || run ? 2.5 : 1.75} strokeLinecap="round" strokeDasharray={on || run ? '6 4' : undefined} style={{ animation: on || run ? `edge-flow ${run ? 0.6 : 1.2}s linear infinite` : undefined, transition: 'stroke .2s, stroke-width .2s' }} />
+                  {/* 流光：数据传输时沿连线从输出桩流向输入桩 */}
+                  {run && <path d={d} pathLength={100} fill="none" stroke="var(--accent-hover)" strokeWidth={4} strokeLinecap="round" className="edge-shine" />}
+                  {e.label && (
+                    <foreignObject x={m.x - 40} y={m.y - 11} width={80} height={22} className="pointer-events-none overflow-visible">
+                      <div className="mx-auto w-fit rounded-xs bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] shadow-[var(--shadow-md)]">{e.label}</div>
+                    </foreignObject>
+                  )}
+                </g>
+              )
+            })}
+            {temp && <path d={bezier(temp.a, temp.b)} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeDasharray="6 6" strokeLinecap="round" />}
+            {guides.x !== undefined && <line x1={guides.x} x2={guides.x} y1={-1e5} y2={1e5} stroke="var(--accent)" strokeWidth={1 / view.k} strokeDasharray="4 4" opacity={0.6} />}
+            {guides.y !== undefined && <line y1={guides.y} y2={guides.y} x1={-1e5} x2={1e5} stroke="var(--accent)" strokeWidth={1 / view.k} strokeDasharray="4 4" opacity={0.6} />}
+          </svg>
+          {nodes.map((n) => (
+            <NodeCard
+              key={n.id}
+              n={n}
+              selected={sel.includes(n.id)}
+              single={single === n.id}
+              dragging={dragIds.includes(n.id)}
+              locked={locked}
+              connected={connected}
+              upstream={upstreamOf(n.id)}
+              measure={measure}
+              wasDragged={() => moved.current}
+              onPointerDown={onNodeDown(n)}
+              onHeadDown={onHeadDown(n)}
+              onPortDown={onPortDown(n)}
+              onInPortDown={onInPortDown(n)}
+              onContext={(e) => openMenu(e, n.id)}
+              onPatch={(p, c) => patch(n.id, p, c)}
+              onPick={onPick(n.id)}
+              zoom={view.k}
+              onLinkPick={() => setLinkFor(n.id)}
+              onUpload={() => uploadLinked(n.id)}
+              onLibrary={() => setPicker({ link: n.id })}
+              onUnlink={(from) => unlink(from, n.id)}
+              onGenerate={() => run(n.id)}
+            />
+          ))}
+        </div>
+
+        {/* 框选 */}
+        {box && <div className="pointer-events-none absolute rounded-xs border border-accent bg-accent-soft" style={{ left: Math.min(box.x0, box.x1), top: Math.min(box.y0, box.y1), width: Math.abs(box.x1 - box.x0), height: Math.abs(box.y1 - box.y0) }} />}
+
+        {/* 选中连线：中点剪刀按钮 */}
+        {midSel && !locked && (
+          <button
+            data-overlay
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              commit()
+              setEdges((es) => es.filter((x) => x.id !== selEdge))
+              setSelEdge(null)
+              toast('已断开连线')
+            }}
+            aria-label="断开连线"
+            title="断开连线"
+            className="anim-fade-up absolute z-20 grid size-8 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-accent bg-surface text-accent transition-[background-color,color,box-shadow] duration-150 hover:bg-[var(--surface-hover)] hover:text-accent-hover hover:shadow-[var(--glow-accent)]"
+            style={{ left: midSel.x, top: midSel.y }}
+          >
+            <Scissors size={16} />
+          </button>
+        )}
+
+        {/* 空画布引导 */}
+        {!nodes.length && (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center">
+            <div className="text-center">
+              <div className="text-[16px] font-semibold text-[var(--text-secondary)]">右键画布添加第一个节点</div>
+              <div className="pointer-events-auto mt-4 flex justify-center gap-2" data-overlay onPointerDown={(e) => e.stopPropagation()}>
+                {ADDABLE.map((t) => {
+                  const T = TYPES[t]
+                  return (
+                    <button key={t} onClick={() => addNode(t)} className="flex h-9 items-center gap-1.5 rounded-sm bg-surface px-3 text-[13px] text-fg-2 shadow-[var(--shadow-md)] transition-colors hover:bg-[var(--surface-hover)] hover:text-fg">
+                      <T.icon size={16} style={{ color: T.color }} />
+                      {T.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 右键菜单 */}
+        {menu && (
+          <div
+            data-overlay
+            onPointerDown={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+            className="anim-fade-up absolute z-40 w-56 rounded-lg bg-surface p-1.5 shadow-[var(--shadow-xl)]"
+            style={{ left: menu.sx, top: menu.sy }}
+          >
+            {menuGroup ? (
+              <>
+                <MenuTitle>{menuGroup.name}</MenuTitle>
+                <MenuItem icon={Copy} label="复制" hint={key('C')} onClick={() => (copy(groupIds(menuGroup.id)), setMenu(null))} />
+                <MenuItem icon={Scissors} label="剪切" hint={key('X')} disabled={locked} onClick={() => (cut(groupIds(menuGroup.id)), setMenu(null))} />
+                <MenuSep />
+                <MenuItem icon={Trash2} label="删除" hint="Delete" danger disabled={locked} onClick={() => (removeNodes(groupIds(menuGroup.id)), setMenu(null))} />
+              </>
+            ) : menuNode ? (
+              <>
+                <MenuItem icon={Copy} label="复制" hint={key('C')} onClick={() => (copy(sel.includes(menuNode.id) ? sel : [menuNode.id]), setMenu(null))} />
+                <MenuItem icon={CopyPlus} label="创建副本" hint={key('D')} disabled={locked} onClick={() => (duplicate(sel.includes(menuNode.id) ? sel : [menuNode.id]), setMenu(null))} />
+                <MenuItem icon={ClipboardPaste} label="粘贴" hint={key('V')} disabled={!clip.current.nodes.length || locked} onClick={() => (paste({ x: menu.wx, y: menu.wy }), setMenu(null))} />
+                <MenuItem icon={Group} label="编组" hint={key('G')} disabled={locked} onClick={() => group(sel.includes(menuNode.id) ? sel : [menuNode.id])} />
+                <MenuSep />
+                <MenuItem icon={Trash2} label="删除" hint="Delete" danger disabled={locked} onClick={() => (removeNodes(sel.includes(menuNode.id) ? sel : [menuNode.id]), setMenu(null))} />
+              </>
+            ) : (
+              <>
+                <MenuTitle>添加节点</MenuTitle>
+                {ADDABLE.map((t) => (
+                  <MenuItem key={t} icon={TYPES[t].icon} label={TYPES[t].label} disabled={locked} onClick={() => addNode(t, { x: menu.wx, y: menu.wy })} />
+                ))}
+                <MenuSep />
+                <MenuTitle>素材</MenuTitle>
+                <MenuItem icon={UploadIcon} label="上传" disabled={locked} onClick={() => (upload(undefined, { x: menu.wx, y: menu.wy }), setMenu(null))} />
+                <MenuItem icon={FolderOpen} label="素材库选择" disabled={locked} onClick={() => (setPicker({ at: { x: menu.wx, y: menu.wy } }), setMenu(null))} />
+                <MenuSep />
+                <MenuItem icon={ClipboardPaste} label="粘贴" hint={key('V')} disabled={!clip.current.nodes.length || locked} onClick={() => (paste({ x: menu.wx, y: menu.wy }), setMenu(null))} />
+                <MenuItem icon={Undo2} label="撤销" hint={key('Z')} disabled={!past.current.length} onClick={() => (undo(), setMenu(null))} />
+              </>
+            )}
+          </div>
+        )}
+
+        {/* 左侧快捷栏：与右键菜单一致的添加节点 / 素材操作，新建在视口中央 */}
+        <div data-overlay onPointerDown={(e) => e.stopPropagation()} role="toolbar" aria-orientation="vertical" aria-label="添加节点与素材" className="absolute top-1/2 left-4 z-30 flex -translate-y-1/2 flex-col items-center gap-0.5 rounded-lg bg-surface p-1 shadow-[var(--shadow-lg)]">
+          {ADDABLE.map((t) => (
+            <RailBtn key={t} icon={TYPES[t].icon} label={TYPES[t].label} color={TYPES[t].color} disabled={locked} onClick={() => addNode(t)} />
+          ))}
+          <span aria-hidden className="my-1 h-px w-5 bg-[var(--border)]" />
+          <RailBtn icon={UploadIcon} label="上传" disabled={locked} onClick={() => upload()} />
+          <RailBtn icon={FolderOpen} label="素材库选择" disabled={locked} onClick={() => setPicker({})} />
+        </div>
+
+        {/* 底部浮动工具栏 */}
+        <div data-overlay onPointerDown={(e) => e.stopPropagation()} className="absolute bottom-6 left-1/2 z-30 flex -translate-x-1/2 items-center gap-0.5 rounded-lg bg-surface p-1 shadow-[var(--shadow-lg)]">
+          <ToolBtn icon={MousePointer2} label="选择 (V)" active={tool === 'select'} onClick={() => setTool('select')} />
+          <ToolBtn icon={BoxSelect} label="框选 (M)" active={tool === 'box'} onClick={() => setTool('box')} />
+          <ToolBtn icon={Hand} label="手型 (H) · 空格拖拽" active={tool === 'hand'} onClick={() => setTool('hand')} />
+          <ToolBtn icon={Cable} label="连线 (C)：从节点拖到另一个节点" active={tool === 'connect'} onClick={() => setTool('connect')} />
+          <Sep />
+          <ToolBtn icon={Undo2} label={`撤销 (${key('Z')})`} onClick={undo} disabled={!past.current.length} />
+          <ToolBtn icon={Redo2} label={`重做 (${isMac ? '⇧⌘Z' : 'Ctrl+Y'})`} onClick={redo} disabled={!future.current.length} />
+          <ToolBtn icon={Trash2} label="删除 (Delete)" onClick={del} disabled={(!sel.length && !selEdge) || locked} />
+          <Sep />
+          <ToolBtn icon={LayoutGrid} label="自动布局" onClick={autoLayout} disabled={locked || nodes.length < 2} />
+        </div>
+
+        {locked && (
+          <div className="pointer-events-none absolute bottom-20 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[12px] text-[var(--text-secondary)] shadow-[var(--shadow-md)]">
+            <Lock size={16} /> 画布已锁定，节点不可编辑、移动与连线
+          </div>
+        )}
+      </div>
+
+      {/* 顶栏：叠加在画布上，左侧层级面包屑，右侧画布控制条 */}
+      <div data-overlay className="pointer-events-none absolute inset-x-0 top-0 z-30" style={{ paddingInline: PAD }}>
+        <TopBar
+          left={
+            <span className="pointer-events-auto inline-flex max-w-full">
+              <Breadcrumb path={doc.folderId ? ['万象画布', '全部画布', doc.name] : ['万象画布', doc.name]} onGo={(d) => navigate(d === 0 ? 'canvas' : 'canvas/all')} last={<DocName id={doc.id} name={doc.name} />} />
+            </span>
+          }
+          right={
+            <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 p-[var(--space-1)]">
+              <ToolBtn icon={Minus} label="缩小" onClick={() => zoomAt(view.k / 1.2)} />
+              <button onClick={() => zoomAt(1)} title="重置为 100%" className="mono h-8 w-12 rounded-sm text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]">
+                {Math.round(view.k * 100)}%
+              </button>
+              <ToolBtn icon={Plus} label="放大" onClick={() => zoomAt(view.k * 1.2)} />
+              <ToolBtn icon={Maximize} label="适应画布" onClick={fit} />
+              <ToolBtn icon={locked ? Lock : Unlock} label={locked ? '解锁画布' : '锁定画布'} active={locked} onClick={() => setLocked((l) => !l)} />
+              <ToolBtn icon={MapIcon} label={showMini ? '隐藏小地图' : '显示小地图'} active={showMini} onClick={() => setShowMini((s) => !s)} />
+              <span data-qa className="contents">
+                <ToolBtn icon={Zap} label="快捷操作" active={qa} onClick={() => setQa((v) => !v)} />
+              </span>
+            </div>
+          }
+        />
+        {/* 控制条下方靠右：小地图 → 快捷操作清单，依次纵向排列 */}
+        <div className="mt-2 flex flex-col items-end gap-2">
+        {showMini && (
+          <div className="anim-fade-up flex justify-end">
+            <div onPointerDown={onMini} className="pointer-events-auto relative cursor-pointer overflow-hidden rounded-lg border border-[var(--border)] bg-surface shadow-[var(--shadow-lg)]" style={{ width: MINI.w, height: MINI.h }} title="点击或拖拽跳转视口">
+              {nodes.map((n) => (
+                <span key={n.id} className="absolute rounded-xs" style={{ left: (n.x - mm.x0) * mm.s, top: (n.y - mm.y0) * mm.s, width: nodeW(n) * mm.s, height: hOf(n) * mm.s, background: TYPES[n.type].color, opacity: sel.includes(n.id) ? 0.95 : 0.55 }} />
+              ))}
+              <span className="pointer-events-none absolute rounded-xs border border-accent bg-accent-soft" style={{ left: mm.vp.x, top: mm.vp.y, width: mm.vp.w, height: mm.vp.h }} />
+            </div>
+          </div>
+        )}
+        {qa && <QuickList onClose={closeQa} />}
+        </div>
+      </div>
+
+      <MaterialPickerModal
+        open={!!picker}
+        onClose={() => setPicker(null)}
+        onPick={onLibPick}
+        kind={picker?.human ? 'human' : (picker?.kind ?? LIB_KINDS)}
+        root={picker?.human ? 'human' : 'material'}
+        multi={!!picker?.link}
+        max={9}
+        title={picker?.human ? '从数字人库选择' : picker?.link ? '从素材库选择参考' : `从素材库选择${picker?.kind ? TYPES[picker.kind].label : '素材'}`}
+      />
+      {/* 选择画布节点：右侧抽屉，点击节点即接为当前节点的输入 */}
+      <Drawer open={!!linkFor} onClose={() => setLinkFor(null)} side="right" label="选择画布节点">
+        <TitleHead title="选择画布节点" />
+        <ModalBody>
+          <NodeList
+            nodes={nodes.filter((x) => x.id !== linkFor && TYPES[x.type].outs[0])}
+            linked={new Set(linkFor ? upstreamOf(linkFor).map((u) => u.id) : [])}
+            onPick={(id) => {
+              const to = linkFor!
+              link(id, to)
+              setSel([to])
+              setLinkFor(null)
+              toast.success(`已连接「${nodes.find((x) => x.id === id)?.name}」`)
+            }}
+          />
+        </ModalBody>
+      </Drawer>
+    </div>
+  )
+}
