@@ -1,6 +1,5 @@
 {
-  "title": "万象拓影ToVid",
-  "description": "Provides a streamlined project framework setup enabling developers to quickly initiate projects without predefined content, enhancing workflow efficiency.",
+  "description": "Prepares an imported project for Figma Make by validating bootstrap, deployment, and preview setup, helping teams confirm it’s ready for initial deployment.",
   "robots": {
     "index": false
   },
