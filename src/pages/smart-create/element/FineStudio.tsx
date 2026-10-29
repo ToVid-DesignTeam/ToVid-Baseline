@@ -115,7 +115,7 @@ export function FineStudio({
       </>
     )
   } else {
-    body = <LipSync act={act} st={st} fs={fs} set={set} player={player} clipOps={clipOps} onFinal={onFinal} />
+    body = <LipSync act={act} st={st} fs={fs} set={set} player={player} clipOps={clipOps} onFinal={onFinal} onPreview={onPreview} />
     hint = '选择画面视频与口播音频后，点击「生成片段视频」完成口型对齐'
     nav = (
       <Btn v="secondary" onClick={() => go(1)}>
@@ -468,7 +468,7 @@ function AudioCard({ a, player, onRemove, onRevoice, on, onPick }: { a: Audio; p
 
 /* ================= 步骤 3 · 口型对齐 ================= */
 
-function LipSync({ act, st, fs, set, player, clipOps, onFinal }: StepProps & { player: Player; clipOps: ClipOps; onFinal: (model: string) => void }) {
+function LipSync({ act, st, fs, set, player, clipOps, onFinal, onPreview }: StepProps & { player: Player; clipOps: ClipOps; onFinal: (model: string) => void; onPreview: (c: GenClip, label: string) => void }) {
   const video = fs.visuals.find((v) => v.id === fs.video) ?? fs.visuals[fs.visuals.length - 1]
   const audio = fs.audios.find((a) => a.id === fs.audio) ?? fs.audios[fs.audios.length - 1]
   const bgm = { id: `bgm-${act.id}`, duration: BGM.duration }
@@ -492,7 +492,7 @@ function LipSync({ act, st, fs, set, player, clipOps, onFinal }: StepProps & { p
             <ScrollArea axis="x" className="-m-1">
               <div role="radiogroup" aria-label="选择画面视频" className="flex w-max gap-3 p-1">
                 {fs.visuals.map((v) => (
-                  <VideoOption key={v.id} c={v} on={v.id === video?.id} onPick={() => set((s) => ({ ...s, video: v.id }))} />
+                  <VideoOption key={v.id} c={v} on={v.id === video?.id} onPick={() => set((s) => ({ ...s, video: v.id }))} onPlay={() => onPreview(v, `画面 ${v.label}`)} />
                 ))}
               </div>
             </ScrollArea>
@@ -534,15 +534,16 @@ function LipSync({ act, st, fs, set, player, clipOps, onFinal }: StepProps & { p
             <span className="ml-1 truncate text-[12px] text-fg-3">{st.generating ? '生成中，可切换到其他片段继续编辑' : '按所选视频、音频、BGM 与模型完成口型对齐；悬浮卡片可选择使用'}</span>
           </SectionTitle>
         </div>
-        <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} />
+        <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} orig={false} />
       </div>
     </>
   )
 }
 
-/** 画面视频选项（3:4 缩略图），选中时主题色描边 + 对勾 */
-function VideoOption({ c, on, onPick }: { c: GenClip; on: boolean; onPick: () => void }) {
+/** 画面视频选项（3:4 缩略图），选中时主题色描边 + 对勾；悬浮缩略图出现播放按钮，点击打开纯媒体预览 */
+function VideoOption({ c, on, onPick, onPlay }: { c: GenClip; on: boolean; onPick: () => void; onPlay: () => void }) {
   return (
+    <div className="group/v relative w-[96px] shrink-0">
     <button type="button" role="radio" aria-checked={on} aria-label={`选择画面 ${c.label}`} onClick={onPick} className="group w-[96px] shrink-0 text-left outline-none">
       <span className={`relative block aspect-[3/4] overflow-hidden rounded-md bg-surface-2 transition-shadow duration-200 group-focus-visible:ring-2 group-focus-visible:ring-accent/40 ${on ? 'ring-2 ring-accent' : 'opacity-80 group-hover:opacity-100'}`}>
         {c.cover ? <img src={c.cover} alt="" className="size-full object-cover" /> : <MediaBlank size={24} />}
@@ -553,6 +554,10 @@ function VideoOption({ c, on, onPick }: { c: GenClip; on: boolean; onPick: () =>
       <span className={`mt-1.5 block truncate text-[12px] ${on ? 'font-semibold text-fg' : 'text-fg-2'}`}>画面 {c.label.replace('生成 ', '')}</span>
       <span className="block truncate text-[11px] text-fg-3">{fmtStamp(c.createdAt)}</span>
     </button>
+      <button type="button" onClick={onPlay} aria-label={`播放画面 ${c.label}`} title="播放预览" className="absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-[calc(50%+20px)] place-items-center rounded-full bg-[var(--glass)] text-fg opacity-0 backdrop-blur-md outline-none transition-opacity duration-200 group-hover/v:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40">
+        <Play size={16} variant="solid" />
+      </button>
+    </div>
   )
 }
 

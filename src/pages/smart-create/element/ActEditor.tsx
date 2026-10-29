@@ -295,8 +295,7 @@ export type ClipOps = { select: (id: string) => void; preview: (id: string) => v
  * actions：生成卡片悬浮层保留的操作（默认四项，如精细模式「画面」只保留预览）；genLabel：生成按钮文字。
  */
 export function ClipList({ act, state, onGenerate, ops, wrap, orig = true, actions = ALL_ACTIONS, genLabel = '生成片段视频' }: { act: Act; state: Pick<ActState, 'clips' | 'selected' | 'generating'>; onGenerate: () => void; ops: ClipOps; wrap?: boolean; orig?: boolean; actions?: ClipAction[]; genLabel?: string }) {
-  const body = (
-    <div className={`flex items-start gap-3 p-1 ${wrap ? 'flex-wrap' : 'w-max'}`}>
+  const gen = (
       <button onClick={onGenerate} disabled={state.generating} className="group flex aspect-[3/4] w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
         {state.generating ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
         <span className="text-[13px] font-semibold">{state.generating ? '生成中...' : genLabel}</span>
@@ -305,6 +304,9 @@ export function ClipList({ act, state, onGenerate, ops, wrap, orig = true, actio
           {genCost(act)}
         </span>
       </button>
+  )
+  const cards = (
+    <>
       {orig && <ClipCard title="原视频" sub={fmtRange(act)} cover={act.cover} on={state.selected === 'orig'} id="orig" ops={ops} actions={actions} />}
       {state.clips.map((c) => (
         <ClipCard key={c.id} title={fmtStamp(c.createdAt)} sub={c.model} cover={c.cover} on={state.selected === c.id} id={c.id} ops={ops} removable={!!ops.remove} actions={actions} />
@@ -319,9 +321,26 @@ export function ClipList({ act, state, onGenerate, ops, wrap, orig = true, actio
           <div className="skeleton mt-1.5 h-3 w-16 rounded-xs" />
         </div>
       )}
+    </>
+  )
+  if (wrap)
+    return (
+      <div className="ew-clips -m-1">
+        <div className="flex flex-wrap items-start gap-3 p-1">
+          {gen}
+          {cards}
+        </div>
+      </div>
+    )
+  // 生成按钮固定在左侧，仅右侧卡片列表横向滚动
+  return (
+    <div className="ew-clips -m-1 flex items-start">
+      <div className="m-1 mr-2 shrink-0">{gen}</div>
+      <ScrollArea axis="x" className="min-w-0 flex-1">
+        <div className="flex w-max items-start gap-3 p-1">{cards}</div>
+      </ScrollArea>
     </div>
   )
-  return wrap ? <div className="ew-clips -m-1">{body}</div> : <ScrollArea axis="x" className="ew-clips -m-1">{body}</ScrollArea>
 }
 
 /** 悬浮层四宫格的入场延迟：选择 → 预览（50ms）→ 下载 → 保存，依次浮现；移出时同时淡出 */
