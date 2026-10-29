@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ConfirmModal, Field, Film, Loader2, MediaBlank, Mic, Music, Pause, Play, ScrollArea, SlidersHorizontal, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, Check, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ConfirmModal, Field, Film, Loader2, MediaBlank, Mic, Music, Pause, Play, ScrollArea, SlidersHorizontal, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
@@ -13,7 +13,7 @@ import { fmtStamp, makeClip, oid, type Act, type ActState, type GenClip, type Ma
 /* ================= 数据 ================= */
 
 /** 口播音频（音色克隆抽卡结果） */
-export type Audio = { id: string; label: string; voice: string; duration: number; wave: number[]; createdAt: number }
+export type Audio = { id: string; label: string; voice: string; duration: number; wave: number[]; createdAt: number; /** 由哪条音频更换音色得到（内容不变） */ from?: string }
 /** 克隆音色来源：画面中替换的数字人 / 素材库音色 */
 export type VoiceSrc = { kind: 'human' | 'asset'; name: string; thumb?: string }
 /** 精细模式单个片段的本地状态：子步骤 0 画面 · 1 口播 · 2 口型对齐；最终合成的片段视频仍存于 ActState.clips（供剪辑合成使用） */
@@ -228,6 +228,21 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
 
 function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps & { patchAct: (p: Partial<ActState>) => void; defer: (fn: () => void, ms: number) => void; humans: Material[]; player: Player }) {
   const [picking, setPicking] = useState(false)
+  /** 更换音色：所选音频与弹窗内选中的新音色 */
+  const [revoice, setRevoice] = useState<Audio | null>(null)
+  const [next, setNext] = useState<VoiceSrc | null>(null)
+  const doRevoice = () => {
+    const src = revoice
+    if (!src || !next || fs.audioGen) return
+    const voice = next.name
+    setRevoice(null)
+    set((s) => ({ ...s, audioGen: true }))
+    defer(() => {
+      // 只更换音色：时长与波形（音频内容）沿用原音频
+      set((s) => ({ ...s, audioGen: false, audios: [...s.audios, { id: oid('aud'), label: `音频 ${s.audios.length + 1}`, voice, duration: src.duration, wave: src.wave, createdAt: Date.now(), from: src.label }] }))
+      toast.success(`已将「${src.label}」更换为「${voice}」音色`)
+    }, CLONE_MS)
+  }
   // 选项：本片段替换的数字人 + 已从素材库选择的音色
   const options: VoiceSrc[] = [...humans.map((h) => ({ kind: 'human' as const, name: h.name, thumb: h.thumb })), ...fs.assets]
   const isOn = (v: VoiceSrc) => fs.voice?.kind === v.kind && fs.voice.name === v.name
@@ -299,9 +314,33 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
             audios={fs.audios}
             generating={fs.audioGen}
             player={player}
+            onRevoice={(a) => (setNext(null), setRevoice(a))}
             onRemove={(id) => (player.stop(), set((s) => ({ ...s, audios: s.audios.filter((a) => a.id !== id), audio: s.audio === id ? null : s.audio })), toast.success('已删除该音频'))} />
         </div>
       </div>
+      <Modal open={!!revoice} onClose={() => setRevoice(null)} size="md" label="更换音色">
+        <TitleHead title={`更换音色 · ${revoice?.label ?? ''}`} />
+        <ModalBody>
+          <p className="mb-3 text-[12px] text-fg-3">
+            保持「{revoice?.label}」的口播内容不变，仅替换为新的音色；当前音色：<span className="text-fg-2">{revoice?.voice}</span>
+          </p>
+          {options.length ? (
+            <div role="radiogroup" aria-label="选择新音色" className="flex flex-wrap gap-2.5">
+              {options.map((v) => (
+                <VoiceOption key={`${v.kind}:${v.name}`} v={v} on={next?.kind === v.kind && next.name === v.name} onPick={() => setNext(v)} />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-md bg-surface-2 px-4 py-6 text-center text-[13px] text-fg-3">暂无可选音色，请先在「音色克隆」中从素材库选择音色</p>
+          )}
+        </ModalBody>
+        <ModalFoot>
+          <Btn v="ghost" onClick={() => setRevoice(null)}>
+            取消
+          </Btn>
+          <CreditBtn label="重新生成" cost={CLONE_COST} disabled={!next || next.name === revoice?.voice || fs.audioGen} onClick={doRevoice} />
+        </ModalFoot>
+      </Modal>
       <MaterialPickerModal
         open={picking}
         onClose={() => setPicking(false)}
@@ -345,12 +384,12 @@ function VoiceOption({ v, on, onPick }: { v: VoiceSrc; on: boolean; onPick: () =
 
 /** 音频抽卡列表：横向滚动；生成中在末尾显示占位 */
 /** lead：固定在最左侧、不随列表滚动的内容（如「音色克隆」生成按钮，与音频卡片同高 128） */
-function AudioList({ audios, generating, player, onRemove, pick, lead }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; pick?: { value: string | undefined; onChange: (id: string) => void }; lead?: ReactNode }) {
+function AudioList({ audios, generating, player, onRemove, onRevoice, pick, lead }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; onRevoice?: (a: Audio) => void; pick?: { value: string | undefined; onChange: (id: string) => void }; lead?: ReactNode }) {
   const list =
     !audios.length && !generating ? (
       <div className="grid h-32 min-w-0 flex-1 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击左侧「音色克隆」生成</div>
     ) : (
-      <AudioScroll audios={audios} generating={generating} player={player} onRemove={onRemove} pick={pick} />
+      <AudioScroll audios={audios} generating={generating} player={player} onRemove={onRemove} onRevoice={onRevoice} pick={pick} />
     )
   if (!lead) return list
   return (
@@ -361,12 +400,12 @@ function AudioList({ audios, generating, player, onRemove, pick, lead }: { audio
   )
 }
 
-function AudioScroll({ audios, generating, player, onRemove, pick }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; pick?: { value: string | undefined; onChange: (id: string) => void } }) {
+function AudioScroll({ audios, generating, player, onRemove, onRevoice, pick }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; onRevoice?: (a: Audio) => void; pick?: { value: string | undefined; onChange: (id: string) => void } }) {
   return (
     <ScrollArea axis="x" className="-m-1 min-w-0 flex-1">
       <div role={pick ? 'radiogroup' : undefined} aria-label={pick ? '选择口播音频' : undefined} className="flex w-max items-stretch gap-3 p-1">
         {audios.map((a) => (
-          <AudioCard key={a.id} a={a} player={player} onRemove={onRemove && (() => onRemove(a.id))} on={pick ? pick.value === a.id : undefined} onPick={pick && (() => pick.onChange(a.id))} />
+          <AudioCard key={a.id} a={a} player={player} onRemove={onRemove && (() => onRemove(a.id))} onRevoice={onRevoice && (() => onRevoice(a))} on={pick ? pick.value === a.id : undefined} onPick={pick && (() => pick.onChange(a.id))} />
         ))}
         {generating && (
           <div role="status" aria-label="音频生成中" className="skeleton flex h-32 w-[240px] shrink-0 items-center justify-center gap-2 rounded-md text-[12px] text-fg-3">
@@ -379,8 +418,8 @@ function AudioScroll({ audios, generating, player, onRemove, pick }: { audios: A
   )
 }
 
-/** 音频卡片：播放 / 暂停 + 名称 + 音色 · 时长 + 波形进度；可删除；pick 时整卡可选 */
-function AudioCard({ a, player, onRemove, on, onPick }: { a: Audio; player: Player; onRemove?: () => void; on?: boolean; onPick?: () => void }) {
+/** 音频卡片：播放 / 暂停 + 名称 + 音色 · 时长 + 波形进度；可删除、可更换音色（右上角）；pick 时整卡可选 */
+function AudioCard({ a, player, onRemove, onRevoice, on, onPick }: { a: Audio; player: Player; onRemove?: () => void; onRevoice?: () => void; on?: boolean; onPick?: () => void }) {
   const track = { id: a.id, duration: a.duration }
   const playing = player.isOn(a.id)
   const t = player.timeOf(a.id)
@@ -392,16 +431,22 @@ function AudioCard({ a, player, onRemove, on, onPick }: { a: Audio; player: Play
           {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
         </button>
       )}
-      <div className="flex items-center gap-2.5 pr-6">
+      <div className={`flex items-center gap-2.5 ${onPick ? 'pr-6' : ''}`}>
         <button type="button" aria-label={playing ? `暂停${a.label}` : `试听${a.label}`} onClick={(e) => (e.stopPropagation(), player.toggle(track))} className="grid size-9 shrink-0 place-items-center rounded-full bg-accent text-white outline-none transition-transform duration-150 active:scale-95 focus-visible:ring-4 focus-visible:ring-accent/25">
           {playing ? <Pause size={16} /> : <Play size={16} className="translate-x-px" />}
         </button>
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-semibold text-fg">{a.label}</div>
-          <div className="truncate text-[11px] text-fg-3">
+          <div className="truncate text-[11px] text-fg-3" title={a.from ? `由${a.from}更换音色` : undefined}>
             {a.voice} · <span className="num">{fmtSec(a.duration)}</span>
           </div>
         </div>
+        {onRevoice && (
+          <button type="button" onClick={(e) => (e.stopPropagation(), onRevoice())} className="-mt-1 -mr-1 flex h-6 shrink-0 items-center gap-1 self-start rounded-xs px-1.5 text-[11px] font-medium text-accent outline-none transition-colors hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent/40">
+            <Repeat size={12} />
+            更换音色
+          </button>
+        )}
       </div>
       <div aria-hidden className="mt-2.5 flex h-7 items-center gap-[2px]">
         {a.wave.map((v, i) => (
