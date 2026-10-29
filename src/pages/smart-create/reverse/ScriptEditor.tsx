@@ -474,15 +474,6 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
                   </div>
                   {bound.length > 0 && (
                     <div className="anim-fade-up mt-2.5 flex items-center gap-1.5 rounded-sm bg-surface p-1.5">
-                      <button
-                        type="button"
-                        aria-label={`为「${el.name}」继续添加素材`}
-                        title="继续添加"
-                        onClick={() => setBinding(el)}
-                        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-sm border border-dashed border-fg-3/40 text-fg-3 transition-colors duration-200 outline-none hover:border-accent/70 hover:text-accent focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/20"
-                      >
-                        <Plus size={16} />
-                      </button>
                       <BoundStack list={bound} onRemove={(m) => onUnbind(el, m.id)} />
                     </div>
                   )}
