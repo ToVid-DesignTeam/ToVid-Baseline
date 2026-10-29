@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ConfirmModal, CreditBtn, Field, Film, Loader2, MediaBlank, Mic, Music, Pause, Play, ScrollArea, SlidersHorizontal, Trash2, Wand2, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, Check, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ConfirmModal, Field, Film, Loader2, MediaBlank, Mic, Music, Pause, Play, ScrollArea, SlidersHorizontal, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
@@ -25,13 +25,15 @@ export type FineState = {
   audios: Audio[]
   audioGen: boolean
   voice: VoiceSrc | null
+  /** 从素材库选择的音色（可多选，追加到待选列表） */
+  assets: VoiceSrc[]
   /** 口型对齐选用的画面视频 / 口播音频 id（未选时默认最新一条） */
   video: string | null
   audio: string | null
   bgm: boolean
   model: string
 }
-export const initFine = (model: string): FineState => ({ sub: 0, prompt: '', visuals: [], visualGen: false, audios: [], audioGen: false, voice: null, video: null, audio: null, bgm: false, model })
+export const initFine = (model: string): FineState => ({ sub: 0, prompt: '', visuals: [], visualGen: false, audios: [], audioGen: false, voice: null, assets: [], video: null, audio: null, bgm: false, model })
 
 const SUBS = ['画面', '口播', '口型对齐']
 const GEN_MS = 4500
@@ -227,7 +229,7 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
 function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps & { patchAct: (p: Partial<ActState>) => void; defer: (fn: () => void, ms: number) => void; humans: Material[]; player: Player }) {
   const [picking, setPicking] = useState(false)
   // 选项：本片段替换的数字人 + 已从素材库选择的音色
-  const options: VoiceSrc[] = [...humans.map((h) => ({ kind: 'human' as const, name: h.name, thumb: h.thumb })), ...(fs.voice?.kind === 'asset' ? [fs.voice] : [])]
+  const options: VoiceSrc[] = [...humans.map((h) => ({ kind: 'human' as const, name: h.name, thumb: h.thumb })), ...fs.assets]
   const isOn = (v: VoiceSrc) => fs.voice?.kind === v.kind && fs.voice.name === v.name
   const clone = () => {
     if (!fs.voice) return toast.warning('请先选择克隆音色')
@@ -256,53 +258,63 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
         <Field kind="textarea" rows={3} className="[&>label]:hidden" value={st.voice} onChange={(v) => patchAct({ voice: v })} placeholder="请输入口播文案..." max={300} />
       </div>
       <div>
-        <div className="mb-3 flex items-center justify-between gap-3">
+        <div className="mb-3">
           <SectionTitle icon={AudioWaveform} title="音色克隆">
             <span className="ml-1 truncate text-[12px] text-fg-3">选择数字人或素材库音色，克隆后按口播文案生成音频</span>
           </SectionTitle>
-          <CreditBtn
-            s="sm"
-            label={
-              fs.audioGen ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" />
-                  克隆中...
-                </>
-              ) : (
-                '音色克隆'
-              )
-            }
-            cost={CLONE_COST}
-            disabled={!fs.voice || fs.audioGen}
-            onClick={clone}
-          />
         </div>
-        <div role="radiogroup" aria-label="克隆音色" className="flex flex-wrap gap-2.5">
-          {options.map((v) => (
-            <VoiceOption key={`${v.kind}:${v.name}`} v={v} on={isOn(v)} onPick={() => set((s) => ({ ...s, voice: v }))} />
-          ))}
+        {/* 待选音色：「从素材库选择」固定在最左侧，音色选项超出后横向滚动 */}
+        <div className="flex items-stretch gap-2.5">
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="flex h-14 items-center gap-2 rounded-md border border-dashed border-line-2 px-4 text-[13px] font-medium text-fg-2 outline-none transition-colors duration-200 hover:border-accent/70 hover:text-accent focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/20"
+            className="flex h-14 shrink-0 items-center gap-2 rounded-md border border-dashed border-line-2 px-4 text-[13px] font-medium text-fg-2 outline-none transition-colors duration-200 hover:border-accent/70 hover:text-accent focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/20"
           >
             <WxMaterialLibrary size={16} />
-            {fs.voice?.kind === 'asset' ? '更换素材库音色' : '从素材库选择音色'}
+            从素材库选择音色
           </button>
+          {options.length > 0 && (
+            <ScrollArea axis="x" className="-my-1 min-w-0 flex-1">
+              <div role="radiogroup" aria-label="克隆音色" className="flex w-max gap-2.5 px-px py-1">
+                {options.map((v) => (
+                  <VoiceOption key={`${v.kind}:${v.name}`} v={v} on={isOn(v)} onPick={() => set((s) => ({ ...s, voice: v }))} />
+                ))}
+              </div>
+            </ScrollArea>
+          )}
         </div>
         {!humans.length && <p className="mt-2 text-[12px] text-fg-3">本片段在左侧「全局元素替换」中未替换数字人，可从素材库选择音色</p>}
         <div className="mt-4">
-          <AudioList audios={fs.audios} generating={fs.audioGen} player={player} onRemove={(id) => (player.stop(), set((s) => ({ ...s, audios: s.audios.filter((a) => a.id !== id), audio: s.audio === id ? null : s.audio })), toast.success('已删除该音频'))} />
+          <AudioList
+            lead={
+              <button type="button" onClick={clone} disabled={fs.audioGen} className="flex h-32 w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
+                {fs.audioGen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
+                <span className="text-[13px] font-semibold">{fs.audioGen ? '克隆中...' : '音色克隆'}</span>
+                <span className="num inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-fg-2">
+                  <WxBean size={16} />
+                  {CLONE_COST}
+                </span>
+              </button>
+            }
+            audios={fs.audios}
+            generating={fs.audioGen}
+            player={player}
+            onRemove={(id) => (player.stop(), set((s) => ({ ...s, audios: s.audios.filter((a) => a.id !== id), audio: s.audio === id ? null : s.audio })), toast.success('已删除该音频'))} />
         </div>
       </div>
       <MaterialPickerModal
         open={picking}
         onClose={() => setPicking(false)}
         kind="voice"
+        multi
+        max={Infinity}
         title="从素材库选择音色"
-        onPick={([a]) => {
+        onPick={(list) => {
           setPicking(false)
-          if (a) set((s) => ({ ...s, voice: { kind: 'asset', name: a.name } }))
+          if (!list.length) return
+          const picked = list.map((a): VoiceSrc => ({ kind: 'asset', name: a.name }))
+          // 追加到待选列表（同名去重），并选中最后一个
+          set((s) => ({ ...s, assets: [...s.assets, ...picked.filter((p) => !s.assets.some((x) => x.name === p.name))], voice: picked[picked.length - 1] }))
         }}
       />
     </>
@@ -332,16 +344,32 @@ function VoiceOption({ v, on, onPick }: { v: VoiceSrc; on: boolean; onPick: () =
 }
 
 /** 音频抽卡列表：横向滚动；生成中在末尾显示占位 */
-function AudioList({ audios, generating, player, onRemove, pick }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; pick?: { value: string | undefined; onChange: (id: string) => void } }) {
-  if (!audios.length && !generating) return <div className="grid h-20 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击「音色克隆」生成</div>
+/** lead：固定在最左侧、不随列表滚动的内容（如「音色克隆」生成按钮，与音频卡片同高 128） */
+function AudioList({ audios, generating, player, onRemove, pick, lead }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; pick?: { value: string | undefined; onChange: (id: string) => void }; lead?: ReactNode }) {
+  const list =
+    !audios.length && !generating ? (
+      <div className="grid h-32 min-w-0 flex-1 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击左侧「音色克隆」生成</div>
+    ) : (
+      <AudioScroll audios={audios} generating={generating} player={player} onRemove={onRemove} pick={pick} />
+    )
+  if (!lead) return list
   return (
-    <ScrollArea axis="x" className="-m-1">
+    <div className="flex items-start gap-3">
+      {lead}
+      {list}
+    </div>
+  )
+}
+
+function AudioScroll({ audios, generating, player, onRemove, pick }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; pick?: { value: string | undefined; onChange: (id: string) => void } }) {
+  return (
+    <ScrollArea axis="x" className="-m-1 min-w-0 flex-1">
       <div role={pick ? 'radiogroup' : undefined} aria-label={pick ? '选择口播音频' : undefined} className="flex w-max items-stretch gap-3 p-1">
         {audios.map((a) => (
           <AudioCard key={a.id} a={a} player={player} onRemove={onRemove && (() => onRemove(a.id))} on={pick ? pick.value === a.id : undefined} onPick={pick && (() => pick.onChange(a.id))} />
         ))}
         {generating && (
-          <div role="status" aria-label="音频生成中" className="skeleton flex w-[240px] shrink-0 items-center justify-center gap-2 rounded-md text-[12px] text-fg-3">
+          <div role="status" aria-label="音频生成中" className="skeleton flex h-32 w-[240px] shrink-0 items-center justify-center gap-2 rounded-md text-[12px] text-fg-3">
             <Loader2 size={16} className="animate-spin" />
             音频 {audios.length + 1} 生成中
           </div>
@@ -358,7 +386,7 @@ function AudioCard({ a, player, onRemove, on, onPick }: { a: Audio; player: Play
   const t = player.timeOf(a.id)
   const pct = a.duration ? t / a.duration : 0
   return (
-    <div className={`group/a anim-fade-up relative w-[240px] shrink-0 rounded-md p-3 transition-[background-color,box-shadow] duration-200 ${on ? 'bg-accent-soft ring-1 ring-accent' : 'bg-surface-2 ring-1 ring-transparent'} ${onPick ? 'cursor-pointer hover:ring-line-2' : ''}`} onClick={onPick}>
+    <div className={`group/a anim-fade-up relative h-32 w-[240px] shrink-0 rounded-md p-3 transition-[background-color,box-shadow] duration-200 ${on ? 'bg-accent-soft ring-1 ring-accent' : 'bg-surface-2 ring-1 ring-transparent'} ${onPick ? 'cursor-pointer hover:ring-line-2' : ''}`} onClick={onPick}>
       {onPick && (
         <button type="button" role="radio" aria-checked={!!on} aria-label={`选择${a.label}`} onClick={(e) => (e.stopPropagation(), onPick())} className="absolute top-3 right-3 grid size-4 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent/40">
           {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
