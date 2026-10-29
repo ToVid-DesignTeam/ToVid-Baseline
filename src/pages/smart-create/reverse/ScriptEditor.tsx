@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AtSign, Btn, Camera, ChevronDown, FIELD_GAP, Field, Grid3x3, Image as ImageIcon, Link, MessageSquare, Minus, Modal, ModalBody, ModalFoot, Pencil, Plus, ScrollArea, ScrollText, Tag, TitleHead, Unlink, User, toast, type LucideIcon } from '@/aurora-kit'
+import { AtSign, Btn, Camera, ChevronDown, FIELD_GAP, Field, Grid3x3, Image as ImageIcon, Link, MessageSquare, Minus, Modal, ModalBody, ModalFoot, Pencil, Plus, ScrollArea, ScrollText, Tag, TitleHead, User, X, toast, type LucideIcon } from '@/aurora-kit'
 import { fmtSec } from '../element/analyze'
 import { SectionTitle } from '../element/ActEditor'
 import { Frame, IconBtn } from '../element/ElementPanel'
@@ -8,12 +8,12 @@ import { TONE } from '../element/WorkshopModals'
 import type { Act } from '../element/workshopData'
 import { MatThumb } from './MaterialPanel'
 import { ScriptTableModal } from './ScriptTable'
-import { EL_CHIP, EL_TEXT, MAT_NAME, fmtShot, fmtShotRange, lineNames, type BindEl, type BindType, type Mat, type Scripts, type ShotScript } from './script'
+import { EL_CHIP, EL_TEXT, MAT_NAME, boundMats, fmtShot, fmtShotRange, lineNames, type BindEl, type BindType, type Mat, type Scripts, type ShotScript } from './script'
 
 /* ======================= 富文本脚本输入（纯文本存储，标签回显） ======================= */
 
 type Ref = { name: string; thumb?: string; kind: 'mat' | 'line' }
-type Deco = { refs: Ref[]; els: { id: string; name: string; type: BindType; mat?: Mat }[] }
+type Deco = { refs: Ref[]; els: { id: string; name: string; type: BindType; mats: Mat[] }[] }
 type Mention = { name: string; thumb?: string; group: string; kind: Ref['kind'] }
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!)
@@ -22,8 +22,12 @@ const X_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" strok
 
 const refChip = (r: Ref) =>
   `<span contenteditable="false" data-ref="${esc(r.name)}" class="mx-0.5 inline-flex h-5 items-center gap-1 rounded-xs px-1.5 align-middle text-[12px] leading-none font-medium ${r.kind === 'line' ? 'bg-violet/15 text-violet' : 'bg-accent-soft text-accent'}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" class="size-3.5 rounded-xs object-cover" draggable="false">` : ''}${esc(r.name)}</span>`
-const bindChip = (e: Deco['els'][number]) =>
-  `<span contenteditable="false" data-bind class="mr-0.5 ml-1 inline-flex h-5 items-center gap-1 rounded-full pr-1 pl-0.5 align-middle text-[12px] leading-none font-medium ${EL_CHIP[e.type]}">${e.mat?.thumb ? `<img src="${esc(e.mat.thumb)}" alt="" class="size-4 rounded-full object-cover" draggable="false">` : ''}${esc(e.mat!.name)}<span data-unbind="${e.id}" role="button" aria-label="解除绑定" title="解除绑定" class="grid size-4 cursor-pointer place-items-center rounded-full transition-colors hover:bg-surface">${X_SVG}</span></span>`
+/** 绑定胶囊：单个素材显示缩略图 + 名称；多个素材显示叠放缩略图 + 数量 */
+const bindChip = (e: Deco['els'][number]) => {
+  const thumbs = e.mats.filter((m) => m.thumb).slice(0, 3)
+  const label = e.mats.length > 1 ? `${e.mats.length} 个素材` : e.mats[0].name
+  return `<span contenteditable="false" data-bind title="${esc(e.mats.map((m) => m.name).join('、'))}" class="mr-0.5 ml-1 inline-flex h-5 items-center gap-1 rounded-full pr-1 pl-0.5 align-middle text-[12px] leading-none font-medium ${EL_CHIP[e.type]}">${thumbs.length ? `<span class="inline-flex -space-x-1.5">${thumbs.map((m) => `<img src="${esc(m.thumb!)}" alt="" class="size-4 rounded-full object-cover ring-1 ring-surface" draggable="false">`).join('')}</span>` : ''}${esc(label)}<span data-unbind="${e.id}" role="button" aria-label="解除绑定" title="解除绑定" class="grid size-4 cursor-pointer place-items-center rounded-full transition-colors hover:bg-surface">${X_SVG}</span></span>`
+}
 
 function toHtml(text: string, d: Deco) {
   const tokens = [...d.refs.map((r) => `@${r.name}`), ...d.els.map((e) => e.name)].filter((t) => t.replace('@', '')).sort((a, b) => b.length - a.length)
@@ -35,7 +39,7 @@ function toHtml(text: string, d: Deco) {
     const t = m[0]
     const r = t.startsWith('@') && d.refs.find((x) => `@${x.name}` === t)
     const e = !r && d.els.find((x) => x.name === t)
-    out += r ? refChip(r) : e ? `<span data-el class="font-medium ${EL_TEXT[e.type]}">${esc(t)}</span>${e.mat ? bindChip(e) : ''}` : esc(t)
+    out += r ? refChip(r) : e ? `<span data-el class="font-medium ${EL_TEXT[e.type]}">${esc(t)}</span>${e.mats.length ? bindChip(e) : ''}` : esc(t)
     last = m.index + t.length
   }
   return out + esc(text.slice(last))
@@ -209,7 +213,7 @@ export function ScriptView({ text, shots, els, mats }: { text: string; shots: Sh
     const names = lineNames(shots)
     return {
       refs: [...mats.filter((m) => !m.generating).map((m) => ({ name: m.name, thumb: m.thumb, kind: 'mat' as const })), ...[...names.values()].map((n) => ({ name: n, kind: 'line' as const }))],
-      els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mat: mats.find((m) => m.id === e.mat) })),
+      els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mats: boundMats(e, mats) })),
     }
   }, [shots, els, mats])
   return <span className="[&_[data-unbind]]:hidden" dangerouslySetInnerHTML={{ __html: toHtml(text, deco) }} />
@@ -227,7 +231,7 @@ export function usedMats(shots: ShotScript[], els: BindEl[], mats: Mat[]) {
   const text = shots.map((s) => [s.camera, s.desc, ...s.lines.map((l) => l.text)].join('\n')).join('\n')
   const used = new Set<string>()
   mats.forEach((m) => !m.generating && text.includes(`@${m.name}`) && used.add(m.id))
-  els.forEach((e) => e.mat && text.includes(e.name) && used.add(e.mat))
+  els.forEach((e) => text.includes(e.name) && e.bound?.forEach((id) => used.add(id)))
   const list = mats.filter((m) => used.has(m.id))
   return { image: list.length, human: list.filter((m) => m.kind === 'human').length }
 }
@@ -249,7 +253,7 @@ export function ActScript({ act, shots, els, mats, onPatch, onBoundary, onUnbind
   const deco = useMemo<Deco>(
     () => ({
       refs: [...mats.filter((m) => !m.generating).map((m) => ({ name: m.name, thumb: m.thumb, kind: 'mat' as const })), ...[...names.values()].map((n) => ({ name: n, kind: 'line' as const }))],
-      els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mat: mats.find((m) => m.id === e.mat) })),
+      els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mats: boundMats(e, mats) })),
     }),
     [mats, els, names],
   )
@@ -323,7 +327,7 @@ export function ActProse({ act, shots, els, mats, onPatch, onDuration, onUnbind 
   const deco = useMemo<Deco>(
     () => ({
       refs: [...mats.filter((m) => !m.generating).map((m) => ({ name: m.name, thumb: m.thumb, kind: 'mat' as const })), ...[...names.values()].map((n) => ({ name: n, kind: 'line' as const }))],
-      els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mat: mats.find((m) => m.id === e.mat) })),
+      els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mats: boundMats(e, mats) })),
     }),
     [mats, els, names],
   )
@@ -431,7 +435,7 @@ function DurationInput({ value, disabled, onCommit, min = 1, label = '分镜时�
 
 /* ======================= 全局绑定元素 ======================= */
 
-export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbind }: { els: BindEl[]; acts: Act[]; mats: Mat[]; /** 各片段分镜脚本：传入时标题右侧显示「分镜拆解表」按钮 */ scripts?: Scripts; /** 不传时元素卡片不显示「重命名」 */ onRename?: (el: BindEl, name: string) => void; onBind: (el: BindEl, matId: string) => void; onUnbind: (el: BindEl) => void }) {
+export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbind }: { els: BindEl[]; acts: Act[]; mats: Mat[]; /** 各片段分镜脚本：传入时标题右侧显示「分镜拆解表」按钮 */ scripts?: Scripts; /** 不传时元素卡片不显示「重命名」 */ onRename?: (el: BindEl, name: string) => void; onBind: (el: BindEl, matIds: string[]) => void; /** 不传 matId 时解除全部绑定 */ onUnbind: (el: BindEl, matId?: string) => void }) {
   const [table, setTable] = useState(false)
   const [renaming, setRenaming] = useState<BindEl | null>(null)
   const [binding, setBinding] = useState<BindEl | null>(null)
@@ -455,9 +459,9 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
         <ScrollArea axis="x" buttons>
           <ul className="flex items-stretch gap-2.5">
             {els.map((el) => {
-              const m = mats.find((x) => x.id === el.mat)
+              const bound = boundMats(el, mats)
               return (
-                <li key={el.id} className={`flex w-[264px] shrink-0 flex-col rounded-md p-3 transition-colors duration-200 ${m ? 'bg-accent-soft' : 'bg-surface-2'}`}>
+                <li key={el.id} className={`flex w-[264px] shrink-0 flex-col rounded-md p-3 transition-colors duration-200 ${bound.length ? 'bg-accent-soft' : 'bg-surface-2'}`}>
                   <div className="flex items-center gap-2.5">
                     <Frame el={el} act={acts.find((a) => el.acts.includes(a.id) && (a.cover || a.clip))} />
                     <span className="min-w-0 flex-1">
@@ -468,14 +472,18 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
                     </span>
                     <Tag tone={TONE[el.type]}>{el.typeName}</Tag>
                   </div>
-                  {m && (
-                    <div className="anim-fade-up mt-2.5 flex items-center gap-2.5 rounded-sm bg-surface p-1.5 pr-1">
-                      <MatThumb m={m} className="size-8" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12.5px] font-medium text-fg">{m.name}</span>
-                        <span className="block text-[11px] text-fg-3">已绑定 · {el.acts.length} 个片段</span>
-                      </span>
-                      <IconBtn icon={Unlink} label="解除绑定" onClick={() => onUnbind(el)} />
+                  {bound.length > 0 && (
+                    <div className="anim-fade-up mt-2.5 flex items-center gap-1.5 rounded-sm bg-surface p-1.5">
+                      <button
+                        type="button"
+                        aria-label={`为「${el.name}」继续添加素材`}
+                        title="继续添加"
+                        onClick={() => setBinding(el)}
+                        className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-sm border border-dashed border-fg-3/40 text-fg-3 transition-colors duration-200 outline-none hover:border-accent/70 hover:text-accent focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/20"
+                      >
+                        <Plus size={16} />
+                      </button>
+                      <BoundStack list={bound} onRemove={(m) => onUnbind(el, m.id)} />
                     </div>
                   )}
                   <div className={`mt-auto grid gap-2 pt-3 ${onRename ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -487,7 +495,7 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
                     )}
                     <Btn v="secondary" s="sm" onClick={() => setBinding(el)}>
                       <Link size={16} />
-                      {m ? '更换素材' : '绑定素材'}
+                      {bound.length ? `管理素材 ${bound.length}` : '绑定素材'}
                     </Btn>
                   </div>
                 </li>
@@ -499,9 +507,51 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
         <p className="rounded-md bg-surface-2 px-4 py-6 text-center text-[12.5px] text-fg-3">当前拆解结果中没有可绑定的人物、商品或场景元素</p>
       )}
       <RenameModal el={renaming} taken={(n) => els.some((e) => e.id !== renaming?.id && e.name === n)} onClose={() => setRenaming(null)} onSave={(n) => (renaming && onRename?.(renaming, n), setRenaming(null))} />
-      <BindModal el={binding} mats={mats} onClose={() => setBinding(null)} onBind={(id) => (binding && onBind(binding, id), setBinding(null))} />
+      <BindModal el={binding} mats={mats} onClose={() => setBinding(null)} onBind={(ids) => (binding && onBind(binding, ids), setBinding(null))} />
       {scripts && <ScriptTableModal open={table} onClose={() => setTable(false)} acts={acts} scripts={scripts} els={els} mats={mats} />}
     </section>
+  )
+}
+
+const THUMB = 40
+const THUMB_GAP = 6
+
+/** 已绑定素材缩略图：按绑定顺序横向排列；超出展示区域时收拢为扑克牌式堆叠，悬停 / 聚焦的素材浮至最上层 */
+function BoundStack({ list, onRemove }: { list: Mat[]; onRemove: (m: Mat) => void }) {
+  const ref = useRef<HTMLUListElement>(null)
+  const [w, setW] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setW(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const n = list.length
+  const step = n > 1 && w ? Math.max(8, Math.min(THUMB + THUMB_GAP, (w - THUMB) / (n - 1))) : THUMB + THUMB_GAP
+  const stacked = step < THUMB + THUMB_GAP
+  return (
+    <ul ref={ref} aria-label="已绑定素材" className="relative h-10 min-w-0 flex-1">
+      {list.map((m, i) => (
+        <li
+          key={m.id}
+          title={m.name}
+          style={{ left: i * step, '--z': i + 1 } as CSSProperties}
+          className="group/mat absolute top-0 z-[var(--z)] transition-[left,translate] duration-200 focus-within:z-50 focus-within:-translate-y-0.5 hover:z-50 hover:-translate-y-0.5"
+        >
+          <MatThumb m={m} className={`size-10 ring-2 ring-surface ${stacked ? 'shadow-[-4px_0_8px_-3px_rgb(0_0_0/0.22)]' : ''}`} />
+          <button
+            type="button"
+            aria-label={`移除「${m.name}」`}
+            title="移除"
+            onClick={() => onRemove(m)}
+            className="absolute -top-1 -right-1 grid size-4 cursor-pointer place-items-center rounded-full bg-fg/80 text-surface opacity-0 transition-opacity duration-150 outline-none group-hover/mat:opacity-100 hover:bg-danger focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40"
+          >
+            <X size={10} strokeWidth={3} />
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -531,13 +581,15 @@ function RenameModal({ el, onClose, onSave, taken }: { el: BindEl | null; onClos
   )
 }
 
-function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat[]; onClose: () => void; onBind: (matId: string) => void }) {
-  const [sel, setSel] = useState<string | null>(null)
-  useEffect(() => void (el && setSel(el.mat ?? null)), [el])
+function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat[]; onClose: () => void; onBind: (matIds: string[]) => void }) {
+  const [sel, setSel] = useState<string[]>([])
+  useEffect(() => void (el && setSel(boundMats(el, mats).map((m) => m.id))), [el])
   const ready = mats.filter((m) => !m.generating)
+  const toggle = (id: string) => setSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
+  const had = !!el?.bound?.length
   return (
-    <Modal open={!!el} onClose={onClose} size="md" label="绑定素材">
-      <TitleHead title={`绑定素材 · ${el?.name ?? ''}`} />
+    <Modal open={!!el} onClose={onClose} size="md" label={had ? '管理素材' : '绑定素材'}>
+      <TitleHead title={`${had ? '管理素材' : '绑定素材'} · ${el?.name ?? ''}`} />
       <ModalBody className="space-y-4">
         {ready.length ? (
           (['image', 'human'] as const).map((k) => {
@@ -547,12 +599,16 @@ function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat
                 <div key={k}>
                   <div className="mb-2 text-[12px] font-medium text-fg-3">{MAT_NAME[k]}</div>
                   <div className="grid grid-cols-4 gap-2.5">
-                    {list.map((m) => (
-                      <Btn key={m.id} v="ghost" aria-pressed={sel === m.id} onClick={() => setSel(m.id)} className={`!h-auto flex-col !items-stretch gap-1.5 !p-1.5 ${sel === m.id ? '!bg-accent-soft ring-2 ring-accent' : '!bg-surface-2'}`}>
-                        <MatThumb m={m} className="aspect-square w-full" />
-                        <span className="truncate text-[12px] text-fg">{m.name}</span>
-                      </Btn>
-                    ))}
+                    {list.map((m) => {
+                      const no = sel.indexOf(m.id) + 1
+                      return (
+                        <Btn key={m.id} v="ghost" aria-pressed={!!no} onClick={() => toggle(m.id)} className={`relative !h-auto flex-col !items-stretch gap-1.5 !p-1.5 ${no ? '!bg-accent-soft ring-2 ring-accent' : '!bg-surface-2'}`}>
+                          <MatThumb m={m} className="aspect-square w-full" />
+                          <span className="truncate text-[12px] text-fg">{m.name}</span>
+                          {no > 0 && <span className="num absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white shadow-sm">{no}</span>}
+                        </Btn>
+                      )
+                    })}
                   </div>
                 </div>
               )
@@ -562,12 +618,12 @@ function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat
           <p className="rounded-md bg-surface-2 px-4 py-8 text-center text-[13px] text-fg-3">左侧「素材选择」暂无可用素材，请先添加图片或数字人</p>
         )}
       </ModalBody>
-      <ModalFoot note="仅可选择左侧「素材选择」中的素材">
+      <ModalFoot note="可多选，按选择顺序排列；仅可选择左侧「素材选择」中的素材">
         <Btn v="ghost" onClick={onClose}>
           取消
         </Btn>
-        <Btn disabled={!sel} onClick={() => sel && onBind(sel)}>
-          确认绑定
+        <Btn disabled={!sel.length && !had} onClick={() => onBind(sel)}>
+          {sel.length ? `确认绑定（${sel.length}）` : '解除全部绑定'}
         </Btn>
       </ModalFoot>
     </Modal>
