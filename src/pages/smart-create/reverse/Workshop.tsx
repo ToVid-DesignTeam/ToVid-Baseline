@@ -52,7 +52,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
   /* ---------- 脚本编辑 ---------- */
   const setShots = (id: string, f: (s: Scripts[string]) => Scripts[string]) => setScripts((all) => ({ ...all, [id]: f(all[id]) }))
   const patchShot = (id: string) => (i: number, p: ShotPatch) =>
-    setShots(id, (list) => list.map((s, k) => (k !== i ? s : { ...s, ...(p.camera !== undefined && { camera: p.camera }), ...(p.desc !== undefined && { desc: p.desc }), lines: p.line ? s.lines.map((l) => (l.id === p.line!.id ? { ...l, text: p.line!.text } : l)) : s.lines })))
+    setShots(id, (list) => list.map((s, k) => (k !== i ? s : { ...s, ...(p.camera !== undefined && { camera: p.camera }), ...(p.desc !== undefined && { desc: p.desc }), lines: p.line ? s.lines.map((l) => (l.id === p.line!.id ? { ...l, text: p.line!.text } : l)) : s.lines, ...(p.hide && { hidden: [...(s.hidden ?? []), p.hide] }) })))
   /** 修改相邻分镜的分界时间：前一镜结束 = 后一镜开始，保证时间连续且每镜至少 1 秒 */
   const boundary = (id: string) => (i: number, t: number) => {
     const shots = scripts[id]
@@ -194,7 +194,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
               <div className="divide-y divide-line">
                 {acts.map((a) => (
                   <div key={a.id} data-act-script={a.id} className="scroll-mt-4 py-5 last:pb-0" onFocusCapture={() => setActive(a.id)}>
-                    <ActProse act={a} shots={scripts[a.id]} els={els} mats={mats} onPatch={patchShot(a.id)} onDuration={(d) => resize(a.id, d)} onUnbind={unbind} />
+                    <ActProse act={a} shots={scripts[a.id]} els={els} mats={mats} onPatch={patchShot(a.id)} onDuration={(d) => resize(a.id, d)} />
                   </div>
                 ))}
               </div>
@@ -205,7 +205,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
                 <ActTabs acts={acts} states={states} active={act.id} onPick={setActive} />
               </div>
               <div data-act-script className="scroll-mt-28">
-                <ActScript key={act.id} act={act} shots={shots} els={els} mats={mats} onPatch={patchShot(act.id)} onBoundary={boundary(act.id)} onUnbind={unbind} />
+                <ActScript key={act.id} act={act} shots={shots} els={els} mats={mats} onPatch={patchShot(act.id)} onBoundary={boundary(act.id)} />
               </div>
               <section className="rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
                 <header className="mb-3">

@@ -19,7 +19,10 @@ export type BindEl = { id: string; type: BindType; typeName: string; /** 当前�
 export const boundMats = (e: Pick<BindEl, 'bound'>, mats: Mat[]) => (e.bound ?? []).flatMap((id) => mats.filter((m) => m.id === id))
 
 export type Line = { id: string; text: string }
-export type ShotScript = { no: number; name: string; start: number; end: number; /** 分镜镜头 */ camera: string; /** 画面描述 */ desc: string; lines: Line[] }
+export type ShotScript = { no: number; name: string; start: number; end: number; /** 分镜镜头 */ camera: string; /** 画面描述 */ desc: string; lines: Line[]; /** 脚本中单独移除的绑定素材标签「字段:元素id:素材id」（字段为 camera / desc / 台词 id），不影响全局绑定 */ hidden?: string[] }
+
+/** 某字段中已移除的绑定素材标签「元素id:素材id」 */
+export const hiddenIn = (s: ShotScript, field: string) => (s.hidden ?? []).flatMap((k) => (k.startsWith(`${field}:`) ? [k.slice(field.length + 1)] : []))
 export type Scripts = Record<string, ShotScript[]>
 export type ScriptField = 'camera' | 'desc' | 'line'
 

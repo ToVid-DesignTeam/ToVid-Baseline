@@ -8,7 +8,7 @@ import { TONE } from '../element/WorkshopModals'
 import type { Act } from '../element/workshopData'
 import { MatThumb } from './MaterialPanel'
 import { ScriptTableModal } from './ScriptTable'
-import { EL_CHIP, EL_TEXT, MAT_NAME, boundMats, fmtShot, fmtShotRange, lineNames, type BindEl, type BindType, type Mat, type Scripts, type ShotScript } from './script'
+import { EL_CHIP, EL_TEXT, MAT_NAME, boundMats, hiddenIn, fmtShot, fmtShotRange, lineNames, type BindEl, type BindType, type Mat, type Scripts, type ShotScript } from './script'
 
 /* ======================= 富文本脚本输入（纯文本存储，标签回显） ======================= */
 
@@ -22,14 +22,12 @@ const X_SVG = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" strok
 
 const refChip = (r: Ref) =>
   `<span contenteditable="false" data-ref="${esc(r.name)}" class="mx-0.5 inline-flex h-5 items-center gap-1 rounded-xs px-1.5 align-middle text-[12px] leading-none font-medium ${r.kind === 'line' ? 'bg-violet/15 text-violet' : 'bg-accent-soft text-accent'}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="" class="size-3.5 rounded-xs object-cover" draggable="false">` : ''}${esc(r.name)}</span>`
-/** 绑定胶囊：单个素材显示缩略图 + 名称；多个素材显示叠放缩略图 + 数量 */
-const bindChip = (e: Deco['els'][number]) => {
-  const thumbs = e.mats.filter((m) => m.thumb).slice(0, 3)
-  const label = e.mats.length > 1 ? `${e.mats.length} 个素材` : e.mats[0].name
-  return `<span contenteditable="false" data-bind title="${esc(e.mats.map((m) => m.name).join('、'))}" class="mr-0.5 ml-1 inline-flex h-5 items-center gap-1 rounded-full pr-1 pl-0.5 align-middle text-[12px] leading-none font-medium ${EL_CHIP[e.type]}">${thumbs.length ? `<span class="inline-flex -space-x-1.5">${thumbs.map((m) => `<img src="${esc(m.thumb!)}" alt="" class="size-4 rounded-full object-cover ring-1 ring-surface" draggable="false">`).join('')}</span>` : ''}${esc(label)}<span data-unbind="${e.id}" role="button" aria-label="解除绑定" title="解除绑定" class="grid size-4 cursor-pointer place-items-center rounded-full transition-colors hover:bg-surface">${X_SVG}</span></span>`
-}
+/** 绑定素材标签：元素绑定的每个素材各一个完整标签（缩略图 + 名称 + 移除），按绑定顺序排列 */
+const bindChip = (e: Deco['els'][number], m: Mat) =>
+  `<span contenteditable="false" data-bind class="mr-0.5 ml-1 inline-flex h-5 items-center gap-1 rounded-full pr-1 ${m.thumb ? 'pl-0.5' : 'pl-2'} align-middle text-[12px] leading-none font-medium ${EL_CHIP[e.type]}">${m.thumb ? `<img src="${esc(m.thumb)}" alt="" class="size-4 rounded-full object-cover" draggable="false">` : ''}${esc(m.name)}<span data-unbind="${e.id}" data-mat="${m.id}" role="button" aria-label="移除标签" title="移除标签（不影响全局绑定）" class="grid size-4 cursor-pointer place-items-center rounded-full transition-colors hover:bg-surface">${X_SVG}</span></span>`
 
-function toHtml(text: string, d: Deco) {
+/** hidden：该字段中已移除的标签「元素id:素材id」 */
+function toHtml(text: string, d: Deco, hidden: string[] = []) {
   const tokens = [...d.refs.map((r) => `@${r.name}`), ...d.els.map((e) => e.name)].filter((t) => t.replace('@', '')).sort((a, b) => b.length - a.length)
   if (!tokens.length) return esc(text)
   let out = ''
@@ -39,7 +37,7 @@ function toHtml(text: string, d: Deco) {
     const t = m[0]
     const r = t.startsWith('@') && d.refs.find((x) => `@${x.name}` === t)
     const e = !r && d.els.find((x) => x.name === t)
-    out += r ? refChip(r) : e ? `<span data-el class="font-medium ${EL_TEXT[e.type]}">${esc(t)}</span>${e.mats.length ? bindChip(e) : ''}` : esc(t)
+    out += r ? refChip(r) : e ? `<span data-el class="font-medium ${EL_TEXT[e.type]}">${esc(t)}</span>${e.mats.filter((m) => !hidden.includes(`${e.id}:${m.id}`)).map((m) => bindChip(e, m)).join('')}` : esc(t)
     last = m.index + t.length
   }
   return out + esc(text.slice(last))
@@ -57,15 +55,15 @@ function toText(n: Node): string {
 }
 
 /** 脚本文字行内编辑：点击即可修改；输入 @ 弹出素材候选；元素名称高亮，绑定素材 / 引用以标签显示 */
-function ScriptText({ value, onChange, deco, mentions, label, placeholder, onUnbind, inline }: { value: string; onChange: (v: string) => void; deco: Deco; mentions: Mention[]; label: string; placeholder: string; onUnbind: (elId: string) => void; /** 行内排版：嵌在连续段落中（小说式脚本） */ inline?: boolean }) {
+function ScriptText({ value, onChange, deco, hidden, mentions, label, placeholder, onUnbind, inline }: { value: string; onChange: (v: string) => void; deco: Deco; /** 该字段中已移除的绑定素材标签 */ hidden: string[]; mentions: Mention[]; label: string; placeholder: string; /** 移除单个绑定素材标签（仅作用于该字段） */ onUnbind: (key: string) => void; /** 行内排版：嵌在连续段落中（小说式脚本） */ inline?: boolean }) {
   const el = useRef<HTMLDivElement>(null)
   const [focused, setFocused] = useState(false)
   const anchor = useRef<{ node: Text; at: number } | null>(null)
   const [pop, setPop] = useState<{ x: number; y: number; q: string } | null>(null)
   const [hi, setHi] = useState(0)
-  const sig = useMemo(() => JSON.stringify(deco), [deco])
+  const sig = useMemo(() => JSON.stringify([deco, hidden]), [deco, hidden])
   useLayoutEffect(() => {
-    if (el.current && !focused) el.current.innerHTML = toHtml(value, deco)
+    if (el.current && !focused) el.current.innerHTML = toHtml(value, deco, hidden)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, sig, focused])
 
@@ -133,7 +131,7 @@ function ScriptText({ value, onChange, deco, mentions, label, placeholder, onUnb
         onPaste={(e) => (e.preventDefault(), document.execCommand('insertText', false, e.clipboardData.getData('text/plain').replace(/\s*\n\s*/g, ' ')))}
         onMouseDown={(e) => {
           const u = (e.target as HTMLElement).closest<HTMLElement>('[data-unbind]')
-          if (u) (e.preventDefault(), e.stopPropagation(), onUnbind(u.dataset.unbind!))
+          if (u) (e.preventDefault(), e.stopPropagation(), onUnbind(`${u.dataset.unbind}:${u.dataset.mat}`))
         }}
         onKeyDown={(e) => {
           if (pop && list.length) {
@@ -208,7 +206,7 @@ function TimeInput({ value, onCommit, locked, label }: { value: number; onCommit
 }
 
 /** 只读脚本文字（如自主创作 v2 片段生成）：元素名称高亮，绑定素材 / @ 引用以标签显示；解除绑定按钮隐藏 */
-export function ScriptView({ text, shots, els, mats }: { text: string; shots: ShotScript[]; els: BindEl[]; mats: Mat[] }) {
+export function ScriptView({ text, shots, els, mats, hidden }: { text: string; shots: ShotScript[]; els: BindEl[]; mats: Mat[]; /** 该字段中已移除的绑定素材标签（hiddenIn） */ hidden?: string[] }) {
   const deco = useMemo<Deco>(() => {
     const names = lineNames(shots)
     return {
@@ -216,22 +214,25 @@ export function ScriptView({ text, shots, els, mats }: { text: string; shots: Sh
       els: els.map((e) => ({ id: e.id, name: e.name, type: e.type, mats: boundMats(e, mats) })),
     }
   }, [shots, els, mats])
-  return <span className="[&_[data-unbind]]:hidden" dangerouslySetInnerHTML={{ __html: toHtml(text, deco) }} />
+  return <span className="[&_[data-unbind]]:hidden" dangerouslySetInnerHTML={{ __html: toHtml(text, deco, hidden) }} />
 }
 
 /* ======================= 当前幕脚本 ======================= */
 
-export type ShotPatch = Partial<Pick<ShotScript, 'camera' | 'desc'>> & { line?: { id: string; text: string } }
+export type ShotPatch = Partial<Pick<ShotScript, 'camera' | 'desc'>> & { line?: { id: string; text: string }; /** 移除单个绑定素材标签「字段:元素id:素材id」 */ hide?: string }
 
 /** 单个片段可引用的素材上限：数字人同时占用一个图片名额 */
 export const MAX_IMAGE = 9
 const MAX_HUMAN = 3
 /** 统计片段脚本中已引用的素材：@ 引用 + 出现在脚本中的已绑定元素（按素材去重） */
 export function usedMats(shots: ShotScript[], els: BindEl[], mats: Mat[]) {
-  const text = shots.map((s) => [s.camera, s.desc, ...s.lines.map((l) => l.text)].join('\n')).join('\n')
   const used = new Set<string>()
-  mats.forEach((m) => !m.generating && text.includes(`@${m.name}`) && used.add(m.id))
-  els.forEach((e) => text.includes(e.name) && e.bound?.forEach((id) => used.add(id)))
+  shots.forEach((s) =>
+    [['camera', s.camera], ['desc', s.desc], ...s.lines.map((l) => [l.id, l.text])].forEach(([f, text]) => {
+      mats.forEach((m) => !m.generating && text.includes(`@${m.name}`) && used.add(m.id))
+      els.forEach((e) => text.includes(e.name) && e.bound?.forEach((id) => !s.hidden?.includes(`${f}:${e.id}:${id}`) && used.add(id)))
+    }),
+  )
   const list = mats.filter((m) => used.has(m.id))
   return { image: list.length, human: list.filter((m) => m.kind === 'human').length }
 }
@@ -248,7 +249,7 @@ export function UsageTag({ icon: I, label, used, max, title }: { icon: LucideIco
 }
 
 /** 当前幕脚本编辑区：展示片段全部分镜，分镜时长 / 镜头 / 画面描述 / 台词可行内编辑 */
-export function ActScript({ act, shots, els, mats, onPatch, onBoundary, onUnbind }: { act: Act; shots: ShotScript[]; els: BindEl[]; mats: Mat[]; onPatch: (i: number, p: ShotPatch) => void; /** 修改第 i 与 i+1 个分镜之间的分界时间 */ onBoundary: (i: number, t: number) => void; onUnbind: (elId: string) => void }) {
+export function ActScript({ act, shots, els, mats, onPatch, onBoundary }: { act: Act; shots: ShotScript[]; els: BindEl[]; mats: Mat[]; onPatch: (i: number, p: ShotPatch) => void; /** 修改第 i 与 i+1 个分镜之间的分界时间 */ onBoundary: (i: number, t: number) => void }) {
   const names = useMemo(() => lineNames(shots), [shots])
   const deco = useMemo<Deco>(
     () => ({
@@ -293,13 +294,13 @@ export function ActScript({ act, shots, els, mats, onPatch, onBoundary, onUnbind
               </div>
               <div className="grid grid-cols-[84px_minmax(0,1fr)] items-start gap-x-3 gap-y-1">
                 <RowLabel icon={Camera}>分镜镜头</RowLabel>
-                <ScriptText label={`${fmtShot(s)} 分镜镜头`} placeholder="描述景别与运镜" value={s.camera} onChange={(v) => v !== s.camera && onPatch(i, { camera: v })} deco={deco} mentions={matMentions} onUnbind={onUnbind} />
+                <ScriptText label={`${fmtShot(s)} 分镜镜头`} placeholder="描述景别与运镜" value={s.camera} onChange={(v) => v !== s.camera && onPatch(i, { camera: v })} deco={deco} hidden={hiddenIn(s, 'camera')} mentions={matMentions} onUnbind={(k) => onPatch(i, { hide: `camera:${k}` })} />
                 <RowLabel icon={ImageIcon}>画面描述</RowLabel>
-                <ScriptText label={`${fmtShot(s)} 画面描述`} placeholder="描述画面内容，输入 @ 引用素材或台词" value={s.desc} onChange={(v) => v !== s.desc && onPatch(i, { desc: v })} deco={deco} mentions={descMentions} onUnbind={onUnbind} />
+                <ScriptText label={`${fmtShot(s)} 画面描述`} placeholder="描述画面内容，输入 @ 引用素材或台词" value={s.desc} onChange={(v) => v !== s.desc && onPatch(i, { desc: v })} deco={deco} hidden={hiddenIn(s, 'desc')} mentions={descMentions} onUnbind={(k) => onPatch(i, { hide: `desc:${k}` })} />
                 {s.lines.length ? (
                   s.lines.map((l) => (
                     <LineRow key={l.id} name={names.get(l.id)!}>
-                      <ScriptText label={`${fmtShot(s)} ${names.get(l.id)}`} placeholder="输入台词" value={l.text} onChange={(v) => v !== l.text && onPatch(i, { line: { id: l.id, text: v } })} deco={deco} mentions={matMentions} onUnbind={onUnbind} />
+                      <ScriptText label={`${fmtShot(s)} ${names.get(l.id)}`} placeholder="输入台词" value={l.text} onChange={(v) => v !== l.text && onPatch(i, { line: { id: l.id, text: v } })} deco={deco} hidden={hiddenIn(s, l.id)} mentions={matMentions} onUnbind={(k) => onPatch(i, { hide: `${l.id}:${k}` })} />
                     </LineRow>
                   ))
                 ) : (
@@ -322,7 +323,7 @@ export function ActScript({ act, shots, els, mats, onPatch, onBoundary, onUnbind
  * 每个分镜依次为「镜头，画面。“台词”」，各部分行内可编辑，分镜数据结构不变（片段生成按分镜出画板）。
  * 标题行：片段名 · 起止时间（只读，随时长变化）· 片段总时长（可编辑，至少每个分镜 1 秒）· 素材引用统计。
  */
-export function ActProse({ act, shots, els, mats, onPatch, onDuration, onUnbind }: { act: Act; shots: ShotScript[]; els: BindEl[]; mats: Mat[]; onPatch: (i: number, p: ShotPatch) => void; /** 修改片段总时长（秒） */ onDuration: (d: number) => void; onUnbind: (elId: string) => void }) {
+export function ActProse({ act, shots, els, mats, onPatch, onDuration }: { act: Act; shots: ShotScript[]; els: BindEl[]; mats: Mat[]; onPatch: (i: number, p: ShotPatch) => void; /** 修改片段总时长（秒） */ onDuration: (d: number) => void }) {
   const names = useMemo(() => lineNames(shots), [shots])
   const deco = useMemo<Deco>(
     () => ({
@@ -355,14 +356,14 @@ export function ActProse({ act, shots, els, mats, onPatch, onDuration, onUnbind 
       <div className="rounded-md bg-surface-2/60 px-5 py-4 text-[14px] leading-8 text-fg indent-[2em]">
         {shots.map((s, i) => (
           <span key={s.no}>
-            <ScriptText inline label={`${fmtShot(s)} 分镜镜头`} placeholder="镜头" value={s.camera} onChange={(v) => v !== s.camera && onPatch(i, { camera: v })} deco={deco} mentions={matMentions} onUnbind={onUnbind} />
+            <ScriptText inline label={`${fmtShot(s)} 分镜镜头`} placeholder="镜头" value={s.camera} onChange={(v) => v !== s.camera && onPatch(i, { camera: v })} deco={deco} hidden={hiddenIn(s, 'camera')} mentions={matMentions} onUnbind={(k) => onPatch(i, { hide: `camera:${k}` })} />
             <span className={mark}>，</span>
-            <ScriptText inline label={`${fmtShot(s)} 画面描述`} placeholder="画面" value={s.desc} onChange={(v) => v !== s.desc && onPatch(i, { desc: v })} deco={deco} mentions={descMentions} onUnbind={onUnbind} />
+            <ScriptText inline label={`${fmtShot(s)} 画面描述`} placeholder="画面" value={s.desc} onChange={(v) => v !== s.desc && onPatch(i, { desc: v })} deco={deco} hidden={hiddenIn(s, 'desc')} mentions={descMentions} onUnbind={(k) => onPatch(i, { hide: `desc:${k}` })} />
             <span className={mark}>。</span>
             {s.lines.map((l) => (
               <span key={l.id}>
                 <span className={mark}>“</span>
-                <ScriptText inline label={`${fmtShot(s)} ${names.get(l.id)}`} placeholder="台词" value={l.text} onChange={(v) => v !== l.text && onPatch(i, { line: { id: l.id, text: v } })} deco={deco} mentions={matMentions} onUnbind={onUnbind} />
+                <ScriptText inline label={`${fmtShot(s)} ${names.get(l.id)}`} placeholder="台词" value={l.text} onChange={(v) => v !== l.text && onPatch(i, { line: { id: l.id, text: v } })} deco={deco} hidden={hiddenIn(s, l.id)} mentions={matMentions} onUnbind={(k) => onPatch(i, { hide: `${l.id}:${k}` })} />
                 <span className={mark}>”</span>
               </span>
             ))}
