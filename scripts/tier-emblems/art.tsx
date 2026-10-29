@@ -1,6 +1,7 @@
-import { useId } from 'react'
-
 /**
+ * 会员等级徽章源稿（仅供生成 SVG 文件，不在应用中直接引用）：
+ * 运行 `node scripts/tier-emblems/build.mjs` 输出到 src/assets/tier-emblems/，应用通过 src/app/TierEmblem.tsx 以 <img> 引用这些文件。
+ *
  * 会员等级徽章 · 星体 / 天体演变（深空、极简、微光）：
  * 0 免费体验 灰岩星体 → 1 个人 科技行星（细星环）→ 2 创作者 星芒核心（品牌紫，最聚焦）
  * → 3 团队 双星系统（流线光轨）→ 4 旗舰 耀金超新星（多层星芒 + 极光星环 + 克制流光）。
@@ -8,6 +9,8 @@ import { useId } from 'react'
  * size：16 剪影版（仅轮廓 + 颜色：圆 / 带环圆 / 四芒星 / 双圆 / 八芒星）· 32 展示版 · 48+ 大卡版（完整光影层次）。
  */
 export type EmblemSize = 16 | 32 | 48 | 64
+export const SLUGS = ['free', 'personal', 'creator', 'team', 'flagship'] as const
+export const SIZES: EmblemSize[] = [16, 32, 48, 64]
 
 type Pal = { hi: string; mid: string; deep: string; glow: string }
 const PAL: Pal[] = [
@@ -18,14 +21,14 @@ const PAL: Pal[] = [
   { hi: '#F7EBCB', mid: '#C2A061', deep: '#4F3812', glow: '#E9CD8C' }, // 香槟金
 ]
 
-export function TierEmblem({ level, size = 32, className = '' }: { level: number; size?: EmblemSize; className?: string }) {
-  const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
+export function TierEmblemArt({ level, size }: { level: number; size: EmblemSize }) {
+  const uid = `${SLUGS[level]}${size}`
   const lv = Math.max(0, Math.min(4, level))
   const lod = size >= 48 ? 2 : size >= 32 ? 1 : 0
   const ctx: Ctx = { lod, id: (k) => `te${uid}${k}`, url: (k) => `url(#te${uid}${k})`, p: PAL[lv] }
   const Body = [Rock, Planet, Core, Binary, Nova][lv]
   return (
-    <svg viewBox={['6 6 52 52', '4 4 56 56', '2 2 60 60'][lod]} width={size} height={size} aria-hidden className={`shrink-0 overflow-visible ${className}`}>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={['6 6 52 52', '4 4 56 56', '2 2 60 60'][lod]} width={size} height={size}>
       <defs>
         {/* 极细边缘反光：顶部最亮，向下迅速衰减 */}
         <linearGradient id={ctx.id('rim')} x1="0" y1="0" x2="0" y2="1">

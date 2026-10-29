@@ -1,18 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, ChevronRight, Copy, Crown, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
-import { daysToExpire, setProfileSection, useUser, type ProfileSection, type Tier } from './user'
+import TierEmblem from './TierEmblem'
+import { daysToExpire, setProfileSection, useUser, type ProfileSection } from './user'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
-
-/** 会员等级图标：临时占位，会员体系搭建后统一替换 */
-function TierIcon({ size = 16 }: { tier: Tier; size?: 16 | 20 }) {
-  return <Crown size={size} variant="solid" className={`text-warning ${size === 16 ? 'scale-75' : ''}`} />
-}
 
 /** 用户头像：未上传时以万象拓影图形 LOGO（降低透明度）作为缺省头像 */
 function Avatar({ size = 32 }: { size?: 32 | 48 }) {
@@ -111,7 +107,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
       {/* 会员信息 */}
       <div className="rounded-md bg-surface-2 p-4">
         <div className="flex items-center gap-2">
-          <TierIcon tier={USER.tier} size={20} />
+          <TierEmblem tier={USER.tier} size={32} className="-my-1.5 -ml-1.5" />
           <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-fg">{USER.tier}会员</span>
           {/* 胶囊按钮：品牌渐变仅用于会员场景 */}
           <button
@@ -259,7 +255,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
                   <span className="flex items-center gap-0.5 leading-none">
                     <span className="relative size-3 shrink-0">
                       <span className="absolute top-1/2 left-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center">
-                        <TierIcon tier={USER.tier} />
+                        <TierEmblem tier={USER.tier} size={16} />
                       </span>
                     </span>
                     {USER.tier}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Crown, PageTitle, TopBar, WxBean } from '@/aurora-kit'
+import { PageTitle, TopBar, WxBean } from '@/aurora-kit'
+import TierEmblem from '@/app/TierEmblem'
 import { beansLeft, useBeans } from '@/app/beans'
 import { onRechargeFocus, takeRechargeFocus, type RechargeFocus } from '@/app/recharge'
 import { daysToExpire, useUser } from '@/app/user'
@@ -64,7 +65,7 @@ function Status() {
   return (
     <div className="flex items-center gap-4 text-[12px] text-fg-2">
       <span className="flex items-center gap-1.5">
-        <Crown size={16} variant="solid" className="text-warning" />
+        <TierEmblem tier={user.tier} size={16} />
         {user.tier}会员 · 剩余 <span className="num text-fg">{daysToExpire()}</span> 天
       </span>
       <span aria-hidden className="h-3 w-px bg-line-2" />

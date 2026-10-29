@@ -531,7 +531,7 @@ function BoundStack({ list, onRemove }: { list: Mat[]; onRemove: (m: Mat) => voi
           style={{ left: i * step, '--z': i + 1 } as CSSProperties}
           className="group/mat absolute top-0 z-[var(--z)] transition-[left,translate] duration-200 focus-within:z-50 focus-within:-translate-y-0.5 hover:z-50 hover:-translate-y-0.5"
         >
-          <MatThumb m={m} className={`size-10 ring-2 ring-surface ${stacked ? 'shadow-[-4px_0_8px_-3px_rgb(0_0_0/0.22)]' : ''}`} />
+          <MatThumb m={m} className={`size-10 ring-2 ring-surface ${stacked ? 'shadow-[var(--shadow-1)]' : ''}`} />
           <button
             type="button"
             aria-label={`移除「${m.name}」`}

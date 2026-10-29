@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Btn, ConfirmModal, Crown, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, Tag, TitleHead, toast } from '@/aurora-kit'
+import { Btn, ConfirmModal, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, Tag, TitleHead, toast } from '@/aurora-kit'
+import TierEmblem from '@/app/TierEmblem'
 import { Ledger, buildLedger, type Entry } from './Beans'
 import { BeansCard, DataTable, GlassBtn, LinkBtn, fmtTime, type Col } from './parts'
 
 /** 团队套餐（演示）：旗舰版 8 个席位（含主账号）；已用席位 = 成员数 */
-const PLAN = { name: '旗舰版', seats: 8 }
+const PLAN = { name: '旗舰版', tier: '旗舰' as const, seats: 8 }
 /** 团队影豆（演示）：剩余 = 赠送 + 会员 + 充值 */
 const TEAM_BEANS = { gift: 200, member: 23377, recharge: 9300, total: 35500 }
 
@@ -144,7 +145,7 @@ function SeatCard({ used, onAdd }: { used: number; onAdd: () => void }) {
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Crown size={20} />
+            <TierEmblem tier={PLAN.tier} size={32} className="-my-1.5 -ml-1.5" />
             <span className="truncate text-[18px] font-bold">{PLAN.name}</span>
           </div>
           <div className="mt-2 flex items-center gap-1 text-[12px] text-white/70">

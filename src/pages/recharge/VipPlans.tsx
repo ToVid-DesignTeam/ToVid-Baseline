@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AutoGrid, Btn, CheckIcon, Sparkles, Tag, X } from '@/aurora-kit'
 import { TIERS, useUser, type Tier } from '@/app/user'
-import { TierEmblem } from './TierEmblem'
+import TierEmblem from '@/app/TierEmblem'
 import { PERIODS, PLANS, orderId, periodOf, planPrice, type OrderDraft, type Period, type Plan } from './data'
 
 /** 会员套餐：5 张深色毛玻璃卡片横向并排（窄屏按宽度自动降列） */
@@ -74,7 +74,7 @@ function PlanCard({ plan, rel, current, onBuy }: { plan: Plan; rel: number; curr
 
       {/* 名称 + 简介 */}
       <div className="flex items-center gap-2.5">
-        <TierEmblem level={TIERS.indexOf(plan.tier)} size={48} className="-my-2 -ml-1" />
+        <TierEmblem tier={plan.tier} size={48} className="-my-2 -ml-1" />
         <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-fg">{plan.name}</span>
         {isCur && <Tag tone="success">当前</Tag>}
       </div>
