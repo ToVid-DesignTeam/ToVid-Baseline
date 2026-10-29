@@ -318,14 +318,15 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
             onRemove={(id) => (player.stop(), set((s) => ({ ...s, audios: s.audios.filter((a) => a.id !== id), audio: s.audio === id ? null : s.audio })), toast.success('已删除该音频'))} />
         </div>
       </div>
-      <Modal open={!!revoice} onClose={() => setRevoice(null)} size="md" label="更换音色">
+      {/* 宽度保证一行至少三张音色卡片（3 × 240 + 间距 + 内边距） */}
+      <Modal open={!!revoice} onClose={() => setRevoice(null)} width={800} label="更换音色">
         <TitleHead title={`更换音色 · ${revoice?.label ?? ''}`} />
         <ModalBody>
           <p className="mb-3 text-[12px] text-fg-3">
             保持「{revoice?.label}」的口播内容不变，仅替换为新的音色；当前音色：<span className="text-fg-2">{revoice?.voice}</span>
           </p>
           {options.length ? (
-            <div role="radiogroup" aria-label="选择新音色" className="flex flex-wrap gap-2.5">
+            <div role="radiogroup" aria-label="选择新音色" className="grid grid-cols-3 gap-2.5">
               {options.map((v) => (
                 <VoiceOption key={`${v.kind}:${v.name}`} v={v} on={next?.kind === v.kind && next.name === v.name} onPick={() => setNext(v)} />
               ))}
