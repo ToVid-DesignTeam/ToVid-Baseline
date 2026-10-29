@@ -44,7 +44,7 @@
 | `IconBtn` | 行内图标操作按钮 | `n` 图标名，`label`，`tone: default \| danger \| accent` | `ds/glyphs.tsx` |
 | `Tag` | 状态标签 | `tone: neutral \| accent \| success \| warning \| danger \| pink \| blue \| violet`（视频「已拆解」用 accent，数字人「N衍生」用 blue；作品来源：自主创作 accent · 元素工坊 pink · 逆向工坊 warning · 批量复刻 violet · 切片裂变 blue） | `ds/ui.tsx` |
 | `Icon` / `G` / `AnimIcon` | 规范内置图标 / 字形 / 动效图标 | `name`，`size` | `ds/ui.tsx`，`ds/glyphs.tsx`，`ds/animIcons.tsx` |
-| 内置图标库（338 个：万象拓影 111 个产品专属图标，导出名以 `Wx` 开头，如 `WxInspirationHub`、`WxRatio9x16`、`WxRes4K`；通用 227 个。分类见 `ICON_CATEGORIES`，清单见 `ICONS`；规范页“图标”可搜索预览） | 线性 / 面性图标，与 lucide-react 同名同 API；`variant: 'line' \| 'solid'`（只有 `ICONS[].solid` 为真的图标提供面性，其余图标只用线性）；`ICONS[].zh` 为中文名；不传 `strokeWidth` 时按线宽规范自动取值（`strokeFor(size)`）；与组件重名的用 `CheckIcon` / `UploadIcon` / `TagIcon` / `MenuIcon` / `LineChartIcon` / `PieChartIcon` 等别名 | `size`，`variant`，`strokeWidth`，`className` | `ds/icons.tsx` |
+| 内置图标库（339 个：万象拓影 112 个产品专属图标，导出名以 `Wx` 开头，如 `WxInspirationHub`、`WxRatio9x16`、`WxRes4K`；通用 227 个。分类见 `ICON_CATEGORIES`，清单见 `ICONS`；规范页“图标”可搜索预览） | 线性 / 面性图标，与 lucide-react 同名同 API；`variant: 'line' \| 'solid'`（只有 `ICONS[].solid` 为真的图标提供面性，其余图标只用线性）；`ICONS[].zh` 为中文名；不传 `strokeWidth` 时按线宽规范自动取值（`strokeFor(size)`）；与组件重名的用 `CheckIcon` / `UploadIcon` / `TagIcon` / `MenuIcon` / `LineChartIcon` / `PieChartIcon` 等别名 | `size`，`variant`，`strokeWidth`，`className` | `ds/icons.tsx` |
 | `AuroraLogo` | 品牌 Logo | `size` | `ds/logo.tsx` |
 
 ## 卡片 / 面板

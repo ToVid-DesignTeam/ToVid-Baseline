@@ -215,7 +215,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
         className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
       >
         <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
-          <Icons.WxAiModel size={compact ? 15 : 20} />
+          <Icons.WxModel size={compact ? 15 : 20} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-fg">{cur.name}</span>
@@ -239,7 +239,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                   className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                 >
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
-                    <Icons.WxAiModel size={18} />
+                    <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
