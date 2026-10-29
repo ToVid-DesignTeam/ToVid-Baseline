@@ -12,8 +12,9 @@ import { ElementPanel, type Sources } from './ElementPanel'
 import type { ActSnap } from './editor/model'
 import { ClipPreviewModal, ProductInfoModal, ShotTableModal, UploadImageModal, type PreviewTarget } from './WorkshopModals'
 import { aiVoice, buildWorkshop, fmtRange, fmtStamp, makeClip, oid, type ActState, type Element, type ElementOp, type Material } from './workshopData'
+import type { Mode } from './ModePicker'
 
-export type Analysis = { video: VideoSource; segments: Segment[]; sel: Set<number>; res: string; /** 第一步选择的模型 id */ model: string }
+export type Analysis = { video: VideoSource; segments: Segment[]; sel: Set<number>; res: string; /** 第一步选择的模型 id */ model: string; /** 第一步选择的复刻模式（元素工坊） */ mode?: Mode }
 
 const RES_SIZE: Record<string, { w: number; h: number }> = { '480P': { w: 480, h: 854 }, '720P': { w: 720, h: 1280 }, '1080P': { w: 1080, h: 1920 } }
 const GEN_MS = 4500

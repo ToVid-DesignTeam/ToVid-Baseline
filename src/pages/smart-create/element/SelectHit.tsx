@@ -17,6 +17,7 @@ import {
   type Model,
   type Resolution,
 } from "./Picker"
+import { CurrentModeCard, ModeCards, type Mode } from "./ModePicker"
 import { ReportCard, ReportModal } from "./Report"
 import { ShotError, ShotGrid, ShotLoading } from "./Shots"
 
@@ -28,6 +29,9 @@ import { ShotError, ShotGrid, ShotLoading } from "./Shots"
 export type Phase = "idle" | "picked" | "analyzing" | "done" | "failed"
 
 const COST = 50
+/** 居中布局：参数区与上方分割线、大框底边的间距 */
+const PARAMS_TOP = 24
+const PARAMS_BOTTOM = 28
 const DURATION = 500
 const EASE = "cubic-bezier(0.22, 1, 0.36, 1)"
 
@@ -79,12 +83,24 @@ export default function SelectHit({
   const [sel, setSel] = useState<Set<number>>(new Set())
   const [res, setRes] = useState<Resolution>("720P")
   const [model, setModel] = useState<Model>(MODELS[0])
+  const [mode, setMode] = useState<Mode>("classic")
   const [report, setReport] = useState(false)
   const run = useRef(0)
   const split = phase === "analyzing" || phase === "done" || phase === "failed"
   const stage = useRef<HTMLDivElement>(null)
   const params = useRef<HTMLDivElement>(null)
   const snap = useSharedLayout(split ? "split" : "center", [stage, params])
+  // 居中布局：参数区（复刻模式 + 模型 / 分辨率）叠在大框下部，大框底部留白按参数区实际高度预留
+  const [paramsH, setParamsH] = useState(0)
+  useLayoutEffect(() => {
+    const el = params.current
+    if (split || !el) return
+    const measure = () => setParamsH(el.offsetHeight)
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [split])
 
   const finish = (list: Segment[]) => {
     setSegments(list)
@@ -134,7 +150,7 @@ export default function SelectHit({
   const total = shotsOf(segments).length
   const next = () =>
     video &&
-    (onResult({ video, segments, sel: new Set(sel), res, model: model.id }),
+    (onResult({ video, segments, sel: new Set(sel), res, model: model.id, mode }),
     onGo(STEP.workshop))
 
   return (
@@ -159,8 +175,9 @@ export default function SelectHit({
           className={`ew-stage col-start-1 row-start-1 rounded-lg transition-[background-color,border-color] duration-500 ${
             split
               ? "border border-line bg-surface p-5"
-              : "border-2 border-dashed border-line-2 bg-surface pb-[104px]"
+              : "border-2 border-dashed border-line-2 bg-surface"
           }`}
+          style={split ? undefined : { paddingBottom: paramsH + PARAMS_TOP + PARAMS_BOTTOM }}
         >
           {split ? (
             <div key="split" className="ew-fade-in">
@@ -211,9 +228,18 @@ export default function SelectHit({
           className={`ew-params z-10 ${split ? "w-[300px]" : "w-[564px]"} ${
             split
               ? "sticky top-[88px] col-start-2 row-start-1 space-y-4"
-              : "col-start-1 row-start-2 -mt-[92px] justify-self-center px-0 py-0"
+              : "col-start-1 row-start-2 justify-self-center px-0 py-0"
           }`}
+          style={split ? undefined : { marginTop: -(paramsH + PARAMS_BOTTOM) }}
         >
+          {/* 复刻模式：居中时位于分割线下方、模型与分辨率上方；分栏时为右侧栏顶部独立卡片 */}
+          {split ? (
+            <CurrentModeCard value={mode} onChange={setMode} disabled={busy} />
+          ) : (
+            <div className="mb-6">
+              <ModeCards value={mode} onChange={setMode} />
+            </div>
+          )}
           <div
             className={
               split ? "rounded-lg border border-line bg-surface p-5" : ""
