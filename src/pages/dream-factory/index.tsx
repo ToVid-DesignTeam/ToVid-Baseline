@@ -6,7 +6,9 @@ import Dashboard from './Dashboard'
 import Detail, { type DetailActions } from './Detail'
 import { bindLibrary, createTask, launch, markTried, useFactory, validate, type Ref } from './store'
 
-const TABS = ['产能看板', '任务详情']
+const TABS = ['任务详情', '产能看板']
+const DETAIL = 0
+const BOARD = 1
 
 /** 进入一键梦工厂时收起左侧导航，离开时恢复进入前的状态 */
 function useCollapsedNav() {
@@ -28,7 +30,7 @@ export default function DreamFactoryPage() {
   useCollapsedNav()
   const { tasks } = useFactory()
   const { items } = useAssets()
-  const [tab, setTab] = useState(0)
+  const [tab, setTab] = useState(DETAIL)
   const [range, setRange] = useState<DateRange>(() => lastDays(7))
   const [taskId, setTaskId] = useState<string | null>(null)
 
@@ -42,11 +44,11 @@ export default function DreamFactoryPage() {
   const create = () => {
     const t = createTask()
     setTaskId(t.id)
-    setTab(1)
+    setTab(DETAIL)
   }
   const openDetail = (id: string) => {
     setTaskId(id)
-    setTab(1)
+    setTab(DETAIL)
   }
 
   const incomplete = (id: string) => {
@@ -69,11 +71,11 @@ export default function DreamFactoryPage() {
   }
 
   return (
-    <div className={`g-sec content-start ${tab === 1 ? 'pb-6' : 'pb-10'}`}>
+    <div className={`g-sec content-start ${tab === DETAIL ? 'pb-6' : 'pb-10'}`}>
       <TopBar
         left={<UnderlineTabs tabs={TABS} value={tab} onChange={setTab} />}
         right={
-          tab === 0 ? (
+          tab === BOARD ? (
             <div className="flex items-center gap-2">
               <DateRangePicker value={range} onChange={setRange} />
               <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={create}>
@@ -83,7 +85,7 @@ export default function DreamFactoryPage() {
           ) : undefined
         }
       />
-      {tab === 0 ? <Dashboard range={range} onDetail={openDetail} /> : <Detail sel={taskId} onSelect={setTaskId} onCreate={create} {...actions} />}
+      {tab === BOARD ? <Dashboard range={range} onDetail={openDetail} /> : <Detail sel={taskId} onSelect={setTaskId} onCreate={create} {...actions} />}
     </div>
   )
 }
