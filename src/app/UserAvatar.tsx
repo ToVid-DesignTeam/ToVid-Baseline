@@ -251,13 +251,9 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[14px] font-bold text-fg">{USER.name}</span>
                 <Tag tone="warning">
-                  {/* 图标（16 缩至 12）绝对居中于 12px 占位，文字行高收紧，二者按同一中线对齐 */}
+                  {/* 32 档徽章：可见星体约 19px，与 20px 标签等高；图片框用负边距上下溢出，不撑高标签，文字行高收紧按同一中线对齐 */}
                   <span className="flex items-center gap-0.5 leading-none">
-                    <span className="relative size-3 shrink-0">
-                      <span className="absolute top-1/2 left-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center">
-                        <TierEmblem tier={USER.tier} size={16} />
-                      </span>
-                    </span>
+                    <TierEmblem tier={USER.tier} size={32} className="-my-1.5 -mr-1 -ml-1.5" />
                     {USER.tier}
                   </span>
                 </Tag>

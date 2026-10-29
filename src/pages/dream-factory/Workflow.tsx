@@ -82,7 +82,7 @@ const FOCUS = ['50% 50%', '30% 40%', '70% 45%', '50% 25%', '45% 70%']
 
 /* ================= 群聊时间线 ================= */
 
-type Kind = 'scripts' | 'clips' | 'videos'
+type Kind = 'scripts' | 'videos'
 type Msg = { key: string; agent: AgentId; at: number; text: string; danger?: boolean; kind?: Kind }
 
 function buildChat(t: Task, logs: Log[]): Msg[] {
@@ -97,7 +97,7 @@ function buildChat(t: Task, logs: Log[]): Msg[] {
     out.push({ key: 'v0', agent: 'video', at: m0 + 3000, text: `收到 @Script Agent。${t.human ? `已匹配数字人「${t.human.name}」出镜` : '未指定主角，采用商品实拍风格'}，开始生成 ${t.videos} 条视频素材。` })
   }
   if (m1) {
-    out.push({ key: 'v1', agent: 'video', at: m1, text: `${t.videos} 条视频素材已全部生成，镜头与口播已对齐。@Edit Agent 请接手剪辑。`, kind: 'clips' })
+    out.push({ key: 'v1', agent: 'video', at: m1, text: `${t.videos} 条视频素材已全部生成，镜头与口播已对齐。@Edit Agent 请接手剪辑。` })
     out.push({ key: 'e0', agent: 'edit', at: m1 + 3000, text: '收到 @Video Agent，开始添加字幕、匹配配乐节拍并处理转场。' })
   }
   if (t.status === 'done' && t.finishedAt) out.push({ key: 'e1', agent: 'edit', at: t.finishedAt, text: `老板好，${t.videos} 条成片已全部剪辑完成，请验收。`, kind: 'videos' })
@@ -135,6 +135,8 @@ export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; c
   const msgs = useMemo(() => buildChat(t, logs), [t, logs])
   const scripts = useMemo(() => scriptsOf(t), [t.scripts, t.types, t.duration, t.product, t.human, t.issue]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = t.status === 'running' || t.status === 'paused'
+  // 脚本阶段已写完的份数：写完第 1 份即可在进度气泡中查看
+  const ready = live && stageOf(t.progress) === 0 ? doneScripts(t) : 0
 
   // 贴底跟随：用户上翻查看历史时不打断
   const box = useRef<HTMLDivElement>(null)
@@ -142,7 +144,7 @@ export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; c
   useLayoutEffect(() => {
     const el = box.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [msgs.length, live && stageOf(t.progress)])
+  }, [msgs.length, live && stageOf(t.progress), ready])
 
   return (
     <section className="flex min-h-0 min-w-0 flex-[7] flex-col" aria-label="工作流实况">
@@ -174,13 +176,12 @@ export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; c
             {i > 0 && msgs[i - 1].agent !== m.agent && <Handoff t={t} id={m.agent} />}
             <Bubble m={m}>
               {m.kind === 'scripts' && <ScriptsFold t={t} list={scripts} />}
-              {m.kind === 'clips' && <ClipsFold t={t} list={scripts} />}
               {m.kind === 'videos' && <Deliverables t={t} list={scripts} compact={compact} />}
             </Bubble>
           </Fragment>
         ))}
         {live && msgs.length > 0 && msgs[msgs.length - 1].agent !== AGENTS[stageOf(t.progress)].id && <Handoff t={t} id={AGENTS[stageOf(t.progress)].id} />}
-        {live && <Working t={t} />}
+        {live && <Working t={t} scripts={scripts.slice(0, ready)} />}
       </div>
     </section>
   )
@@ -297,13 +298,17 @@ function Bubble({ m, children }: { m: Msg; children?: ReactNode }) {
   )
 }
 
-/** 处理中的 Agent：实时进度气泡 */
-function Working({ t }: { t: Task }) {
+/** 脚本阶段已写完的份数（按阶段内进度折算） */
+const doneScripts = (t: Task) => Math.min(t.scripts, Math.floor(Math.min(1, Math.max(0, localPct(t.progress))) * t.scripts))
+
+/** 处理中的 Agent：实时进度气泡；Script Agent 写完的脚本即时追加到气泡内，可随时展开查看 */
+function Working({ t, scripts }: { t: Task; scripts: Script[] }) {
   const st = stageOf(t.progress)
   const a = AGENTS[st]
   const pct = Math.min(1, Math.max(0, localPct(t.progress)))
   const total = st === 0 ? t.scripts : t.videos
   const k = Math.min(total, Math.floor(pct * total) + 1)
+  const partial = st === 0 && scripts.length > 0
   const unit = ['份脚本', '条视频', '条成片'][st]
   const paused = t.status === 'paused'
   return (
@@ -311,7 +316,7 @@ function Working({ t }: { t: Task }) {
       <span className="shrink-0 rounded-full" style={paused ? undefined : { animation: 'node-breathe 2.4s ease-in-out infinite' }}>
         <img src={avatarUrl(a.avatar)} alt={a.name} loading="lazy" draggable={false} className="size-8 rounded-full bg-surface-3 object-cover" />
       </span>
-      <div className="w-full max-w-[360px] min-w-0">
+      <div className={`w-full min-w-0 ${partial ? 'max-w-[600px]' : 'max-w-[360px]'}`}>
         <Who id={a.id} />
         <div className={`rounded-md ${isRight(a.id) ? 'rounded-tr-xs' : 'rounded-tl-xs'} bg-surface-2 px-3.5 py-2.5`}>
           <div className="flex items-center gap-2 text-[12px]">
@@ -323,6 +328,11 @@ function Working({ t }: { t: Task }) {
             <span className="num ml-auto text-[11px] text-fg-3">{Math.floor(pct * 100)}%</span>
           </div>
           <Bar value={pct * 100} tone={paused ? 'bg-warning' : TONE[a.tone].bg} className="mt-2" />
+          {partial && (
+            <div className="mt-3">
+              <ScriptsFold t={t} list={scripts} label="查看已生成脚本" />
+            </div>
+          )}
         </div>
       </div>
     </div>
@@ -354,12 +364,12 @@ function Fold({ icon, label, count, right, children }: { icon: ReactNode; label:
 const TYPE_TONE = ['accent', 'pink', 'blue', 'success', 'violet', 'warning'] as const
 const typeTone = (v: VideoType) => TYPE_TONE[VIDEO_TYPES.indexOf(v) % TYPE_TONE.length]
 
-function ScriptsFold({ t, list }: { t: Task; list: Script[] }) {
+function ScriptsFold({ t, list, label = '查看脚本' }: { t: Task; list: Script[]; label?: string }) {
   const file = `${taskName(t)}-脚本.txt`
   return (
     <Fold
       icon={<FileText size={16} />}
-      label="查看脚本"
+      label={label}
       count={list.length}
       right={
         <Btn v="ghost" s="sm" onClick={() => downloadText(file, scriptText(t, list))}>
@@ -408,22 +418,6 @@ function Frame({ t, no, className = '', children }: { t: Task; no: number; class
       )}
       {children}
     </span>
-  )
-}
-
-function ClipsFold({ t, list }: { t: Task; list: Script[] }) {
-  const clips = clipsOf(t, list)
-  const wide = t.ratio === '16:9' || t.ratio === '4:3'
-  return (
-    <Fold icon={<Film size={16} />} label="查看镜头素材" count={clips.length}>
-      <div className="scroll-hover grid max-h-[320px] gap-2 overflow-y-auto border-t border-line p-3" style={{ gridTemplateColumns: `repeat(${wide ? 3 : 6}, minmax(0, 1fr))` }}>
-        {clips.map((c) => (
-          <Frame key={c.no} t={t} no={c.no} className="rounded-xs">
-            <span className="num absolute bottom-1 left-1 rounded-xs bg-[var(--glass)] px-1 text-[10px] text-fg">{pad(c.no)}</span>
-          </Frame>
-        ))}
-      </div>
-    </Fold>
   )
 }
 
