@@ -42,7 +42,7 @@ export function MaterialPanel({ mats, onChange, collapsed, onCollapse, onRename,
   const modals = (
     <>
       <MaterialPickerModal open={modal === 'pickImage'} onClose={() => setModal(null)} kind="image" multi max={Infinity} title="从素材库选择图片" onPick={(l) => add(l.map(fromAsset('image')))} />
-      <MaterialPickerModal open={modal === 'pickHuman'} onClose={() => setModal(null)} kind="human" root="human" multi max={9} title="选择数字人" onPick={(l) => add(l.map(fromAsset('human')))} />
+      <MaterialPickerModal open={modal === 'pickHuman'} onClose={() => setModal(null)} kind="human" root="human" multi max={Infinity} title="选择数字人" onPick={(l) => add(l.map(fromAsset('human')))} />
       <CreateHumanModal open={modal === 'createHuman'} onClose={() => setModal(null)} mode="text" context="保存后将直接加入素材选择，任务进度不受影响" onCreated={(a) => add([fromAsset('human')(a)])} />
       <UploadModal open={modal === 'upload'} onClose={() => setModal(null)} onUpload={(m) => add([m])} onGenerate={(m, r) => (setModal(null), generate(m, r))} />
       <EditModal mat={editing} onClose={() => setEditing(null)} taken={(n) => mats.some((x) => x.id !== editing?.id && x.name === n)} onSave={(name, desc) => {
