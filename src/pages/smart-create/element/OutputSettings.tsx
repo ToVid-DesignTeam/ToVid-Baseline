@@ -37,11 +37,9 @@ export function OutputSettings({ value, onChange }: { value: Output; onChange: (
         <ModalBody>
           {/* 选择方式同第一步拆解后右侧「输出设置」：下拉选择模型 + 分辨率选项卡 */}
           <div className="mb-4">
-            <div className="mb-2 text-[12px] text-fg-3">选择模型</div>
             <ModelCard value={cur.id} onChange={pickModel} />
           </div>
           <div>
-            <div className="mb-2 text-[12px] text-fg-3">输出分辨率</div>
             <ResolutionTabs value={draft.res} onChange={(res) => setDraft((d) => ({ ...d, res }))} allowed={cur.res} />
           </div>
         </ModalBody>

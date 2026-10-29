@@ -255,7 +255,6 @@ export default function SelectHit({
             {/* 选择模型：位于输出分辨率上方 */}
             {split && (
               <div className="mb-4">
-                <div className="mb-2 text-[12px] text-fg-3">选择模型</div>
                 <ModelCard
                   value={model.id}
                   onChange={pickModel}
@@ -275,9 +274,6 @@ export default function SelectHit({
                   split ? "" : "w-[300px] shrink-0"
                 }`}
               >
-                {split && (
-                  <div className="mb-2 text-[12px] text-fg-3">选择分辨率</div>
-                )}
                 <ResolutionTabs
                   value={res}
                   onChange={setRes}

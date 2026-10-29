@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react'
-import { AudioWaveform, Btn, CheckCircle2, ChevronDown, Zap, toast, type LucideIcon } from '@/aurora-kit'
+import { AudioWaveform, CheckCircle2, Zap, toast, type LucideIcon } from '@/aurora-kit'
 
 /** 复刻模式：经典（整体生成片段视频）/ 精细（画面、音色、口型分步调整） */
 export type Mode = 'classic' | 'fine'
@@ -36,7 +35,9 @@ function ModeOption({ m, on, disabled, onPick }: { m: (typeof MODES)[number]; on
           {m.name}
           <span className="font-normal text-fg-3">（{m.tag}）</span>
         </span>
-        <span className="mt-0.5 block text-[12px] leading-5 whitespace-normal text-fg-3">{m.desc}</span>
+        <span className="mt-0.5 block truncate text-[12px] leading-5 text-fg-3" title={m.desc}>
+          {m.desc}
+        </span>
       </span>
       <span aria-hidden className="absolute top-3 right-3 grid size-4 place-items-center">
         {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
@@ -58,44 +59,21 @@ export function ModeCards({ value, onChange }: { value: Mode; onChange: (m: Mode
   )
 }
 
-/** 拆解后右侧栏顶部「当前模式」卡片：展示当前模式与说明；「切换模式」在卡片内展开两个选项 */
+/** 拆解后右侧栏顶部「当前模式」卡片：两种模式卡片纵向排列，点击即切换 */
 export function CurrentModeCard({ value, onChange, disabled }: { value: Mode; onChange: (m: Mode) => void; disabled?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const cur = modeOf(value)
-  useEffect(() => void (disabled && setOpen(false)), [disabled])
   const pick = (id: Mode) => {
-    setOpen(false)
     if (id === value) return
     onChange(id)
     toast.success(`已切换为${modeOf(id).name}`)
   }
   return (
     <section aria-label="当前复刻模式" className="rounded-lg border border-line bg-surface p-5">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="text-[14px] font-semibold text-fg">当前模式</h3>
-        <Btn v="ghost" s="sm" aria-expanded={open} disabled={disabled} onClick={() => setOpen((o) => !o)} className="-my-1.5 -mr-2 !px-2 !text-accent">
-          {open ? '收起' : '切换模式'}
-          <ChevronDown size={16} className={`transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
-        </Btn>
+      <h3 className="mb-3 text-[14px] font-semibold text-fg">当前模式</h3>
+      <div role="radiogroup" aria-label="切换复刻模式" className="space-y-2">
+        {MODES.map((m) => (
+          <ModeOption key={m.id} m={m} on={m.id === value} disabled={disabled} onPick={() => pick(m.id)} />
+        ))}
       </div>
-      {open ? (
-        <div role="radiogroup" aria-label="切换复刻模式" className="anim-fade-down space-y-2">
-          {MODES.map((m) => (
-            <ModeOption key={m.id} m={m} on={m.id === value} onPick={() => pick(m.id)} />
-          ))}
-        </div>
-      ) : (
-        <div key={cur.id} className="anim-fade-up flex items-start gap-3 rounded-md bg-surface-2 p-3">
-          <ModeIcon m={cur} on />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-semibold text-fg">
-              {cur.name}
-              <span className="font-normal text-fg-3">（{cur.tag}）</span>
-            </span>
-            <span className="mt-0.5 block text-[12px] leading-5 text-fg-3">{cur.desc}</span>
-          </span>
-        </div>
-      )}
     </section>
   )
 }
