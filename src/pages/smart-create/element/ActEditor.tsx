@@ -283,26 +283,31 @@ function Slot({ op, onChange, sources }: { op: ElementOp; onChange: (p: Partial<
 
 /* ================= 片段视频列表 ================= */
 
+/** 卡片悬浮操作（选择 / 预览 / 下载 / 保存） */
+export type ClipAction = 'pick' | 'preview' | 'download' | 'save'
+const ALL_ACTIONS: ClipAction[] = ['pick', 'preview', 'download', 'save']
+
 export type ClipOps = { select: (id: string) => void; preview: (id: string) => void; download: (id: string) => void; save: (id: string) => void; /** 删除生成结果（传入后生成卡片信息区悬浮显示删除按钮；原视频不可删除） */ remove?: (id: string) => void }
 
 /**
  * 片段视频列表：超出宽度时按规范横向滚动（ScrollArea x：滚轮映射为横向 + 按住左键拖拽内容），生成按钮 · 原视频 · 已生成片段 · 生成中占位。
  * wrap：卡片换行排列（纵向滚动由外层容器负责）；orig=false：无原视频卡片（如自主创作，没有原片）。
+ * actions：生成卡片悬浮层保留的操作（默认四项，如精细模式「画面」只保留预览）；genLabel：生成按钮文字。
  */
-export function ClipList({ act, state, onGenerate, ops, wrap, orig = true }: { act: Act; state: ActState; onGenerate: () => void; ops: ClipOps; wrap?: boolean; orig?: boolean }) {
+export function ClipList({ act, state, onGenerate, ops, wrap, orig = true, actions = ALL_ACTIONS, genLabel = '生成片段视频' }: { act: Act; state: Pick<ActState, 'clips' | 'selected' | 'generating'>; onGenerate: () => void; ops: ClipOps; wrap?: boolean; orig?: boolean; actions?: ClipAction[]; genLabel?: string }) {
   const body = (
     <div className={`flex items-start gap-3 p-1 ${wrap ? 'flex-wrap' : 'w-max'}`}>
       <button onClick={onGenerate} disabled={state.generating} className="group flex aspect-[3/4] w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
         {state.generating ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
-        <span className="text-[13px] font-semibold">{state.generating ? '生成中...' : '生成片段视频'}</span>
+        <span className="text-[13px] font-semibold">{state.generating ? '生成中...' : genLabel}</span>
         <span className="num inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-fg-2">
           <WxBean size={16} />
           {genCost(act)}
         </span>
       </button>
-      {orig && <ClipCard title="原视频" sub={fmtRange(act)} cover={act.cover} on={state.selected === 'orig'} id="orig" ops={ops} />}
+      {orig && <ClipCard title="原视频" sub={fmtRange(act)} cover={act.cover} on={state.selected === 'orig'} id="orig" ops={ops} actions={actions} />}
       {state.clips.map((c) => (
-        <ClipCard key={c.id} title={fmtStamp(c.createdAt)} sub={c.model} cover={c.cover} on={state.selected === c.id} id={c.id} ops={ops} removable={!!ops.remove} />
+        <ClipCard key={c.id} title={fmtStamp(c.createdAt)} sub={c.model} cover={c.cover} on={state.selected === c.id} id={c.id} ops={ops} removable={!!ops.remove} actions={actions} />
       ))}
       {state.generating && (
         <div className="w-[148px] shrink-0" role="status" aria-label="片段生成中">
@@ -328,7 +333,7 @@ const CELL_IN = 'translate-y-1 opacity-0 transition-[opacity,translate] duration
  * 由未选中切换为选中时播放爱心动画（HeartPick）。
  * removable：信息区右侧悬浮显示删除按钮，确认后卡片缩小淡出再移除。
  */
-function ClipCard({ id, title, sub, cover, on, ops, removable }: { id: string; title: string; sub: string; cover?: string; on: boolean; ops: ClipOps; removable?: boolean }) {
+function ClipCard({ id, title, sub, cover, on, ops, removable, actions = ALL_ACTIONS }: { id: string; title: string; sub: string; cover?: string; on: boolean; ops: ClipOps; removable?: boolean; actions?: ClipAction[] }) {
   const [burst, setBurst] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -340,12 +345,15 @@ function ClipCard({ id, title, sub, cover, on, ops, removable }: { id: string; t
     if (!on) setBurst((n) => n + 1)
     ops.select(id)
   }
-  const cells: { key: string; label: string; aria: string; icon: ReactNode; onClick: () => void; pressed?: boolean }[] = [
+  const all: { key: ClipAction; label: string; aria: string; icon: ReactNode; onClick: () => void; pressed?: boolean }[] = [
     { key: 'pick', label: on ? '已选择' : '选择', aria: on ? `${title}（当前使用）` : `选择${title}`, icon: <HeartPick on={on} burst={burst} />, onClick: pick, pressed: on },
     { key: 'preview', label: '预览', aria: `预览${title}`, icon: <Eye size={20} />, onClick: () => ops.preview(id) },
     { key: 'download', label: '下载', aria: `下载${title}`, icon: <Download size={20} />, onClick: () => ops.download(id) },
     { key: 'save', label: '保存', aria: `保存${title}`, icon: <Save size={20} />, onClick: () => ops.save(id) },
   ]
+  const cells = all.filter((c) => actions.includes(c.key))
+  // 操作数决定悬浮层格子：1 项整卡、2 项左右平分、其余 2 × 2
+  const grid = cells.length === 1 ? 'grid-cols-1 grid-rows-1' : cells.length === 2 ? 'grid-cols-2 grid-rows-1' : 'grid-cols-2 grid-rows-2'
   return (
     <div aria-hidden={leaving || undefined} className={`ew-clip group/c w-[148px] shrink-0 transition-[opacity,scale] duration-200 ease-in motion-reduce:transition-none ${leaving ? 'pointer-events-none scale-90 opacity-0' : 'anim-fade-up'}`}>
       <div className={`relative aspect-[3/4] overflow-hidden rounded-md bg-surface-2 transition-shadow duration-200 ${on ? 'ring-2 ring-accent' : ''}`}>
@@ -356,10 +364,10 @@ function ClipCard({ id, title, sub, cover, on, ops, removable }: { id: string; t
           </span>
         )}
         {/* 悬浮操作层：遮罩先淡入，四个操作按序浮现 */}
-        <div role="group" aria-label={`${title}操作`} className="absolute inset-0 grid grid-cols-2 grid-rows-2 bg-black/45 opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 group-has-[:focus-visible]/c:opacity-100">
-          {/* 淡十字分割线 */}
-          <span aria-hidden className={`pointer-events-none absolute inset-y-3 left-1/2 w-px -translate-x-1/2 bg-white/15 opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 group-has-[:focus-visible]/c:opacity-100`} />
-          <span aria-hidden className={`pointer-events-none absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-white/15 opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 group-has-[:focus-visible]/c:opacity-100`} />
+        <div role="group" aria-label={`${title}操作`} className={`absolute inset-0 grid ${grid} bg-black/45 opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 group-has-[:focus-visible]/c:opacity-100`}>
+          {/* 淡十字分割线（按格子数显示竖线 / 横线） */}
+          {cells.length > 1 && <span aria-hidden className={`pointer-events-none absolute inset-y-3 left-1/2 w-px -translate-x-1/2 bg-white/15 opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 group-has-[:focus-visible]/c:opacity-100`} />}
+          {cells.length > 2 && <span aria-hidden className={`pointer-events-none absolute inset-x-3 top-1/2 h-px -translate-y-1/2 bg-white/15 opacity-0 transition-opacity duration-200 group-hover/c:opacity-100 group-has-[:focus-visible]/c:opacity-100`} />}
           {cells.map((c, i) => (
             <button
               key={c.key}
