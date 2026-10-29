@@ -154,11 +154,11 @@ export function FineStudio({
   )
 }
 
-/** 子步骤条（规范 L1 · 仅步骤数 · 分段条）：左侧当前步骤名称，右侧步骤数 */
+/** 子步骤条（规范 L1 · 仅步骤数 · 分段条）：左右拉通与卡片内容区同宽；左侧当前步骤名称，右侧步骤数 */
 function SubSteps({ cur }: { cur: number }) {
   const n = SUBS.length
   return (
-    <div className="mx-auto w-full max-w-[480px]">
+    <div className="w-full">
       <div className="mb-2 flex items-baseline justify-between">
         <span className="text-[14px] font-semibold text-fg">{SUBS[cur]}</span>
         <span className="text-[13px] font-semibold text-fg">
