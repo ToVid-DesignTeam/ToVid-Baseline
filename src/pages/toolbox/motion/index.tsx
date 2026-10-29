@@ -58,7 +58,7 @@ export default function MotionPage() {
           onPreview={setPreview}
           onDownload={(t) => (download(t.motion.file, motionFileName(t)), toast.success(`开始下载「${motionFileName(t)}」`))}
           onSave={save}
-          onGenerate={(t) => toast.info(`已选择动作参考「${t.motion.name}」，生成成片功能即将上线`)}
+          onGenerate={(t) => toast.info(`已选择动作参考「${t.motion.name}」，动作复刻功能即将上线`)}
           onDelete={setDel}
         />
       </div>

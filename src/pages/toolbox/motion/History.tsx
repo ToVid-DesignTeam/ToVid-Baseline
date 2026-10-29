@@ -121,7 +121,7 @@ function Row({
         <div className="flex items-center justify-end gap-1">
           {done ? (
             <>
-              <Op icon={<Clapperboard size={14} />} label="生成成片" disabled={false} onClick={onGenerate} />
+              <Op icon={<Clapperboard size={14} />} label="动作复刻" disabled={false} onClick={onGenerate} />
               <Op icon={<Download size={14} />} label="下载" disabled={false} onClick={onDownload} />
               <Op icon={<WxSave size={14} />} label="保存" disabled={false} onClick={onSave} />
               <Op icon={<WxDelete size={14} />} label="删除" disabled={false} danger onClick={onDelete} />
