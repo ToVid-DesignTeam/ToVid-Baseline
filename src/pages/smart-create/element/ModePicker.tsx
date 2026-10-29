@@ -36,7 +36,7 @@ function ModeOption({ m, on, disabled, onPick }: { m: (typeof MODES)[number]; on
           {m.name}
           <span className="font-normal text-fg-3">（{m.tag}）</span>
         </span>
-        <span className="mt-0.5 block text-[12px] leading-5 text-fg-3">{m.desc}</span>
+        <span className="mt-0.5 block text-[12px] leading-5 whitespace-normal text-fg-3">{m.desc}</span>
       </span>
       <span aria-hidden className="absolute top-3 right-3 grid size-4 place-items-center">
         {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
@@ -45,11 +45,10 @@ function ModeOption({ m, on, disabled, onPick }: { m: (typeof MODES)[number]; on
   )
 }
 
-/** 选择爆款（居中大框）：「选择复刻模式」标题 + 两张横向并排的模式卡片 */
+/** 选择爆款（居中大框）：两张横向并排的模式卡片；宽于下方模型 / 分辨率行，并相对其居中，保证说明单行完整显示 */
 export function ModeCards({ value, onChange }: { value: Mode; onChange: (m: Mode) => void }) {
   return (
-    <div>
-      <div className="mb-2 text-[12px] text-fg-3">选择复刻模式</div>
+    <div className="relative left-1/2 w-[720px] -translate-x-1/2">
       <div role="radiogroup" aria-label="选择复刻模式" className="grid grid-cols-2 gap-3">
         {MODES.map((m) => (
           <ModeOption key={m.id} m={m} on={m.id === value} onPick={() => onChange(m.id)} />
