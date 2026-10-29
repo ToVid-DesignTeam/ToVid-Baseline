@@ -99,7 +99,7 @@ export default function ErasePage() {
       <ConfirmModal
         open={!!del}
         onClose={() => setDel(null)}
-        title={`删除字幕清除记录「${del?.clip.name ?? ''}」？`}
+        title="删除字幕清除记录"
         desc="删除后该条处理记录与去字幕视频将无法恢复，已保存至素材库的内容不受影响。"
         confirm="删除"
         onConfirm={() => {

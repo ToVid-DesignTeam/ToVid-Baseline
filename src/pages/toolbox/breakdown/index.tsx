@@ -50,7 +50,7 @@ export default function BreakdownPage() {
       <ConfirmModal
         open={!!del}
         onClose={() => setDel(null)}
-        title={`删除拆解记录「${del?.video.name ?? ''}」？`}
+        title="删除拆解记录"
         desc="删除后该条爆款拆解记录与拆解报告将无法恢复。"
         confirm="删除"
         onConfirm={() => {

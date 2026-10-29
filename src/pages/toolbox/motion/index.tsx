@@ -68,7 +68,7 @@ export default function MotionPage() {
       <ConfirmModal
         open={!!del}
         onClose={() => setDel(null)}
-        title={`删除动作提取记录「${del?.src.name ?? ''}」？`}
+        title="删除动作提取记录"
         desc="删除后该条提取记录与动作参考视频将无法恢复，已保存至素材库的内容不受影响。"
         confirm="删除"
         onConfirm={() => {

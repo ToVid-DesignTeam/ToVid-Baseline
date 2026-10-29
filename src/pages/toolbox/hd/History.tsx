@@ -264,7 +264,7 @@ function Row({ t, flash, onPreview, onDownload, onSave, onDelete }: { t: Task; f
             <>
               <Op icon={<Download size={14} />} label="下载" disabled={false} onClick={onDownload} />
               <Op icon={<WxSave size={14} />} label="保存" disabled={false} onClick={onSave} />
-              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} onClick={onDelete} />
+              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} danger onClick={onDelete} />
             </>
           ) : t.status === 'failed' ? (
             <>
@@ -290,9 +290,9 @@ export function BeanCost({ n }: { n: number }) {
   )
 }
 
-export function Op({ icon, label, disabled, onClick }: { icon: ReactNode; label: string; disabled: boolean; onClick: () => void }) {
+export function Op({ icon, label, disabled, danger, onClick }: { icon: ReactNode; label: string; disabled: boolean; danger?: boolean; onClick: () => void }) {
   return (
-    <Btn v="ghost" s="sm" disabled={disabled} onClick={onClick} className="!px-2 disabled:opacity-40">
+    <Btn v="ghost" s="sm" disabled={disabled} onClick={onClick} className={`!px-2 disabled:opacity-40 ${danger ? '!text-danger hover:!bg-danger/10' : ''}`}>
       {icon}
       {label}
     </Btn>

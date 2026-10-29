@@ -90,7 +90,7 @@ function Row({ r, flash, on, t, active, onListen, onDownload, onSave, onDelete }
           <Op icon={on ? <Pause size={14} /> : <Play size={14} />} label={on ? '暂停' : '试听'} disabled={false} onClick={onListen} />
           <Op icon={<Download size={14} />} label="下载" disabled={false} onClick={onDownload} />
           <Op icon={<WxSave size={14} />} label="保存" disabled={false} onClick={onSave} />
-          <Op icon={<WxDelete size={14} />} label="删除" disabled={false} onClick={onDelete} />
+          <Op icon={<WxDelete size={14} />} label="删除" disabled={false} danger onClick={onDelete} />
         </div>
       </td>
     </tr>

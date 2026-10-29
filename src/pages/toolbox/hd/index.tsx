@@ -87,7 +87,7 @@ export default function HdPage() {
       <ConfirmModal
         open={!!del}
         onClose={() => setDel(null)}
-        title={`删除高清记录「${del?.clip.name ?? ''}」？`}
+        title="删除高清记录"
         desc="删除后该条高清处理记录与视频将无法恢复，已保存至素材库的内容不受影响。"
         confirm="删除"
         onConfirm={() => {

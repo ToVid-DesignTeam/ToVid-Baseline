@@ -81,7 +81,7 @@ function Row({ t, flash, onReport, onReplicate, onDelete }: { t: Task; flash: bo
             <>
               <Op icon={<FileText size={14} />} label="查看报告" disabled={false} onClick={onReport} />
               <Op icon={<Repeat size={14} />} label="去复刻" disabled={false} onClick={onReplicate} />
-              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} onClick={onDelete} />
+              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} danger onClick={onDelete} />
             </>
           ) : t.status === 'failed' ? (
             <>
