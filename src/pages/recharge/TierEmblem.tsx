@@ -1,255 +1,267 @@
-import { useId, type ReactNode } from 'react'
+import { useId } from 'react'
 
 /**
- * 会员等级徽章 · 几何星体 / 科技徽章演变体系（2.5D 玻璃质感，顶部极细边缘高光）：
- * 0 免费体验 灰色单线圆环 → 1 个人 科技蓝发光菱形 → 2 创作者 品牌紫多面体 + 星芒（最醒目）
- * → 3 团队 青绿双星环绕 / 多节点 → 4 旗舰 金色皇冠 + 超新星光芒，流光扫过与克制的呼吸微光。
- * size：16 微缩版（仅剪影、无发光无动效）/ 32 UI 展示版（层次 + 发光）/ 64 详情大图版（完整材质与装饰）。
- * 等级越高，发光与内阴影层次越丰富；动效遵循 prefers-reduced-motion。
+ * 会员等级徽章 · 星体 / 天体演变（深空、极简、微光）：
+ * 0 免费体验 灰岩星体 → 1 个人 科技行星（细星环）→ 2 创作者 星芒核心（品牌紫，最聚焦）
+ * → 3 团队 双星系统（流线光轨）→ 4 旗舰 耀金超新星（多层星芒 + 极光星环 + 克制流光）。
+ * 统一材质：2.5D 玻璃球体 = 低饱和径向渐变 + 边缘内阴影 + 底部透亮回光 + 顶部高光 + 极细边缘反光。
+ * size：16 剪影版（仅轮廓 + 颜色：圆 / 带环圆 / 四芒星 / 双圆 / 八芒星）· 32 展示版 · 48+ 大卡版（完整光影层次）。
  */
-export type EmblemSize = 16 | 32 | 64
+export type EmblemSize = 16 | 32 | 48 | 64
+
+type Pal = { hi: string; mid: string; deep: string; glow: string }
+const PAL: Pal[] = [
+  { hi: '#D5DAE3', mid: '#8B92A1', deep: '#353B48', glow: '#9AA3B5' }, // 灰岩
+  { hi: '#A9C3F2', mid: '#4566B5', deep: '#141F4A', glow: '#6F98EE' }, // 科技蓝
+  { hi: '#DCD2FF', mid: '#7B66DB', deep: '#26195E', glow: '#9B87F7' }, // 品牌紫
+  { hi: '#B5EDE4', mid: '#3D9E93', deep: '#0C3B38', glow: '#6FD8C9' }, // 青绿
+  { hi: '#F7EBCB', mid: '#C2A061', deep: '#4F3812', glow: '#E9CD8C' }, // 香槟金
+]
 
 export function TierEmblem({ level, size = 32, className = '' }: { level: number; size?: EmblemSize; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, '')
-  const lod = size >= 64 ? 2 : size >= 32 ? 1 : 0
-  const id = (k: string) => `te${uid}${k}`
-  const url = (k: string) => `url(#${id(k)})`
-  // 小尺寸收紧视框放大剪影占比；发光溢出由 overflow-visible 承接，详情版保留完整超新星光芒
-  const viewBox = ['6 6 52 52', '4 4 56 56', '0 0 64 64'][lod]
-  const rimW = lod === 2 ? 1 : 1.4
-  const Lv = [Ring, Diamond, Polyhedron, Binary, Crown][Math.max(0, Math.min(4, level))]
+  const lv = Math.max(0, Math.min(4, level))
+  const lod = size >= 48 ? 2 : size >= 32 ? 1 : 0
+  const ctx: Ctx = { lod, id: (k) => `te${uid}${k}`, url: (k) => `url(#te${uid}${k})`, p: PAL[lv] }
+  const Body = [Rock, Planet, Core, Binary, Nova][lv]
   return (
-    <svg viewBox={viewBox} width={size} height={size} aria-hidden className={`shrink-0 overflow-visible ${level <= 0 ? 'text-fg-3' : ''} ${className}`}>
+    <svg viewBox={['6 6 52 52', '4 4 56 56', '2 2 60 60'][lod]} width={size} height={size} aria-hidden className={`shrink-0 overflow-visible ${className}`}>
       <defs>
-        {/* 顶部边缘高光：白色自上而下快速衰减的描边 */}
-        <linearGradient id={id('rim')} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.95" />
-          <stop offset="0.38" stopColor="#fff" stopOpacity="0.12" />
-          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        {/* 极细边缘反光：顶部最亮，向下迅速衰减 */}
+        <linearGradient id={ctx.id('rim')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.9" />
+          <stop offset="0.45" stopColor="#fff" stopOpacity="0.08" />
+          <stop offset="0.85" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0.18" />
         </linearGradient>
-        {[3, 4.5, 6].map((d) => (
-          <filter key={d} id={id(`blur${String(d).replace('.', '')}`)} x="-60%" y="-60%" width="220%" height="220%">
+        {/* 顶部高光：柔和的椭圆渐隐 */}
+        <radialGradient id={ctx.id('spec')} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fff" stopOpacity="0.6" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </radialGradient>
+        {[2, 3.5, 5].map((d) => (
+          <filter key={d} id={ctx.id(`b${d * 10}`)} x="-80%" y="-80%" width="260%" height="260%">
             <feGaussianBlur stdDeviation={d} />
           </filter>
         ))}
       </defs>
-      {level >= 4 && lod > 0 && (
+      {lv === 4 && lod > 0 && (
         <style>{`
-          @keyframes te-breathe { 0%, 100% { opacity: .42 } 50% { opacity: .9 } }
-          @keyframes te-sweep { 0% { transform: translateX(0) } 55%, 100% { transform: translateX(80px) } }
-          .te-breathe { opacity: .7; animation: te-breathe 3.6s ease-in-out infinite }
-          .te-sweep { animation: te-sweep 4.2s cubic-bezier(.4, 0, .2, 1) infinite }
+          @keyframes te-breathe { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+          @keyframes te-sweep { 0% { transform: translateX(0) } 60%, 100% { transform: translateX(44px) } }
+          .te-breathe { animation: te-breathe 4s ease-in-out infinite }
+          .te-sweep { animation: te-sweep 5s cubic-bezier(.4, 0, .2, 1) infinite }
           @media (prefers-reduced-motion: reduce) { .te-breathe, .te-sweep { animation: none } }
         `}</style>
       )}
-      <Lv lod={lod} id={id} url={url} rimW={rimW} />
+      <Body {...ctx} />
     </svg>
   )
 }
 
-type P = { lod: number; id: (k: string) => string; url: (k: string) => string; rimW: number }
+type Ctx = { lod: number; id: (k: string) => string; url: (k: string) => string; p: Pal }
 
-const Grad = ({ id, stops, x2 = 0, y2 = 1 }: { id: string; stops: [number, string, number?][]; x2?: number; y2?: number }) => (
-  <linearGradient id={id} x1="0" y1="0" x2={x2} y2={y2}>
-    {stops.map(([o, c, a = 1]) => (
-      <stop key={o} offset={o} stopColor={c} stopOpacity={a} />
-    ))}
-  </linearGradient>
-)
-/** 内阴影：中心透明、边缘压暗的径向层，叠加在主体上形成玻璃厚度 */
-const Inner = ({ id, color, a = 0.45 }: { id: string; color: string; a?: number }) => (
-  <radialGradient id={id} cx="0.5" cy="0.42" r="0.62">
-    <stop offset="0.55" stopColor={color} stopOpacity="0" />
-    <stop offset="1" stopColor={color} stopOpacity={a} />
-  </radialGradient>
-)
-const Defs = ({ children }: { children: ReactNode }) => <defs>{children}</defs>
-
-/* ---------- 0 免费体验：极简灰色单线圆环 ---------- */
-function Ring({ lod, rimW }: P) {
-  if (!lod) return <circle cx="32" cy="32" r="19" fill="none" stroke="currentColor" strokeWidth="6.5" />
+/** 玻璃球体：所有等级共用的材质 */
+function Orb({ cx, cy, r, k, lod, id, url, p, glow = 0.45 }: Ctx & { cx: number; cy: number; r: number; k: string; glow?: number }) {
   return (
     <g>
-      {lod === 2 && <circle cx="32" cy="32" r="16" fill="currentColor" fillOpacity="0.06" />}
-      <circle cx="32" cy="32" r="18" fill="none" stroke="currentColor" strokeWidth={lod === 2 ? 3 : 3.6} />
-      {lod === 2 && <path d="M16.27 20.98A19.2 19.2 0 0 1 47.73 20.98" fill="none" stroke="#fff" strokeOpacity="0.5" strokeWidth={rimW} strokeLinecap="round" />}
-    </g>
-  )
-}
-
-/* ---------- 1 个人：科技蓝单层发光菱形 ---------- */
-const DIAMOND = 'M32 10 52.5 32 32 54 11.5 32Z'
-function Diamond({ lod, id, url, rimW }: P) {
-  return (
-    <g>
-      <Defs>
-        <Grad id={id('d')} stops={[[0, '#9FD0FF'], [0.5, '#4A8BFF'], [1, '#1D4FD8']]} />
-        <Inner id={id('di')} color="#0B2A8A" a={0.5} />
-      </Defs>
-      {lod > 0 && <path d={DIAMOND} fill="#3D7BFF" opacity="0.5" filter={url('blur3')} />}
-      <path d={DIAMOND} fill={url('d')} fillOpacity={lod ? 0.92 : 1} strokeLinejoin="round" />
-      <path d="M32 10 52.5 32H11.5Z" fill="#fff" fillOpacity={lod ? 0.18 : 0.22} />
-      {lod > 0 && <path d={DIAMOND} fill={url('di')} />}
-      {lod === 2 && <path d="M32 19 44 32 32 45 20 32Z" fill="none" stroke="#fff" strokeOpacity="0.28" strokeWidth="1" strokeLinejoin="round" />}
-      {lod > 0 && <path d={DIAMOND} fill="none" stroke={url('rim')} strokeWidth={rimW} strokeLinejoin="round" />}
-    </g>
-  )
-}
-
-/* ---------- 2 创作者：品牌紫多面体 + 微弱星芒（最醒目） ---------- */
-const HEX = 'M32 12 50.2 22.5V43.5L32 54 13.8 43.5V22.5Z'
-const sparkle = (x: number, y: number, r: number) => `M${x} ${y - r}Q${x + r * 0.14} ${y - r * 0.14} ${x + r} ${y}Q${x + r * 0.14} ${y + r * 0.14} ${x} ${y + r}Q${x - r * 0.14} ${y + r * 0.14} ${x - r} ${y}Q${x - r * 0.14} ${y - r * 0.14} ${x} ${y - r}Z`
-function Polyhedron({ lod, id, url, rimW }: P) {
-  return (
-    <g>
-      <Defs>
-        <Grad id={id('pt')} stops={[[0, '#F1E8FF'], [1, '#BFA2FF']]} />
-        <Grad id={id('pl')} stops={[[0, '#A385FF'], [1, '#7048F5']]} />
-        <Grad id={id('pr')} stops={[[0, '#6E45E8'], [1, '#4521B5']]} />
-        <Inner id={id('pi')} color="#2A0F7A" a={0.5} />
-        <radialGradient id={id('ray')} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#E9DDFF" stopOpacity="0.9" />
-          <stop offset="1" stopColor="#8261FF" stopOpacity="0" />
+      <defs>
+        <radialGradient id={id(`${k}b`)} cx="0.38" cy="0.3" r="0.78">
+          <stop offset="0" stopColor={p.hi} />
+          <stop offset="0.48" stopColor={p.mid} />
+          <stop offset="1" stopColor={p.deep} />
         </radialGradient>
-      </Defs>
-      {/* 星芒：详情版为背后的十字长芒 */}
-      {lod === 2 && <path d={sparkle(32, 33, 31)} fill={url('ray')} opacity="0.55" />}
-      {lod > 0 && <path d={HEX} fill="#8261FF" opacity="0.72" filter={url('blur45')} />}
-      <path d="M32 12 50.2 22.5 32 33 13.8 22.5Z" fill={url('pt')} />
-      <path d="M13.8 22.5 32 33V54L13.8 43.5Z" fill={url('pl')} />
-      <path d="M50.2 22.5V43.5L32 54V33Z" fill={url('pr')} />
-      {lod > 0 && <path d={HEX} fill={url('pi')} />}
-      {lod > 0 && <path d="M13.8 22.5 32 33 50.2 22.5M32 33V54" fill="none" stroke="#fff" strokeOpacity={lod === 2 ? 0.4 : 0.32} strokeWidth={rimW * 0.8} strokeLinejoin="round" />}
-      {lod > 0 && <path d={HEX} fill="none" stroke={url('rim')} strokeWidth={rimW} strokeLinejoin="round" />}
+        {/* 边缘内阴影 */}
+        <radialGradient id={id(`${k}i`)} cx="0.5" cy="0.45" r="0.55">
+          <stop offset="0.7" stopColor={p.deep} stopOpacity="0" />
+          <stop offset="1" stopColor={p.deep} stopOpacity="0.55" />
+        </radialGradient>
+        {/* 底部透亮回光：玻璃内部的微光 */}
+        <radialGradient id={id(`${k}g`)} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor={p.glow} stopOpacity="0.55" />
+          <stop offset="1" stopColor={p.glow} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {lod > 0 && glow > 0 && <circle cx={cx} cy={cy} r={r} fill={p.glow} opacity={glow} filter={url(lod === 2 ? 'b50' : 'b35')} />}
+      <circle cx={cx} cy={cy} r={r} fill={url(`${k}b`)} />
       {lod > 0 && (
         <>
-          <path d={sparkle(49.5, 13.5, lod === 2 ? 7.5 : 8)} fill="#C9B4FF" filter={url('blur3')} opacity="0.9" />
-          <path d={sparkle(49.5, 13.5, lod === 2 ? 7 : 7.5)} fill="#fff" />
+          <ellipse cx={cx + r * 0.08} cy={cy + r * 0.5} rx={r * 0.62} ry={r * 0.36} fill={url(`${k}g`)} />
+          <circle cx={cx} cy={cy} r={r} fill={url(`${k}i`)} />
+          <ellipse cx={cx - r * 0.12} cy={cy - r * 0.52} rx={r * 0.55} ry={r * 0.3} fill={url('spec')} />
+          <circle cx={cx} cy={cy} r={r - 0.4} fill="none" stroke={url('rim')} strokeWidth={lod === 2 ? 0.8 : 1} />
         </>
       )}
-      {lod === 2 && <path d={sparkle(14.5, 50, 3.6)} fill="#fff" opacity="0.75" />}
     </g>
   )
 }
 
-/* ---------- 3 团队：青绿双星相互环绕 / 多节点连接 ---------- */
-function Binary({ lod, id, url, rimW }: P) {
-  const orb = (cx: number, cy: number, r: number, k: string) => (
-    <g>
-      {lod > 0 && <circle cx={cx} cy={cy} r={r} fill="#14B8A6" opacity="0.6" filter={url('blur3')} />}
-      <circle cx={cx} cy={cy} r={r} fill={url(k)} />
-      {lod > 0 && <circle cx={cx} cy={cy} r={r} fill={url('bi')} />}
-      {lod > 0 && <circle cx={cx} cy={cy} r={r - rimW / 2} fill="none" stroke={url('rim')} strokeWidth={rimW} />}
+/** 四芒星芒形：r 为芒长，w 为腰部收窄比例 */
+const star = (x: number, y: number, r: number, w = 0.16) => {
+  const q = r * w
+  return `M${x} ${y - r}Q${x + q} ${y - q} ${x + r} ${y}Q${x + q} ${y + q} ${x} ${y + r}Q${x - q} ${y + q} ${x - r} ${y}Q${x - q} ${y - q} ${x} ${y - r}Z`
+}
+
+/* ---------- 0 免费体验 · 灰岩星体：冷灰实心球 + 微弱陨石坑 ---------- */
+function Rock(c: Ctx) {
+  const crater = (x: number, y: number, rx: number, ry: number) => (
+    <g key={x}>
+      <ellipse cx={x} cy={y} rx={rx} ry={ry} fill={c.p.deep} opacity="0.32" />
+      <path d={`M${x - rx * 0.9} ${y + ry * 0.2}A${rx} ${ry} 0 0 0 ${x + rx * 0.9} ${y + ry * 0.2}`} fill="none" stroke="#fff" strokeOpacity="0.22" strokeWidth="0.7" />
     </g>
   )
-  const orbGrad = (k: string) => (
-    <radialGradient id={id(k)} cx="0.36" cy="0.3" r="0.8">
-      <stop offset="0" stopColor="#D5FFF6" />
-      <stop offset="0.45" stopColor="#2DD4BF" />
-      <stop offset="1" stopColor="#0B6E66" />
-    </radialGradient>
-  )
-  if (!lod)
-    return (
-      <g>
-        <Defs>{orbGrad('ba')}</Defs>
-        <circle cx="23" cy="37" r="11.5" fill={url('ba')} />
-        <circle cx="42" cy="27" r="9.5" fill={url('ba')} />
-      </g>
-    )
   return (
     <g>
-      <Defs>
-        {orbGrad('ba')}
-        {orbGrad('bb')}
-        <Inner id={id('bi')} color="#053F3A" a={0.45} />
-      </Defs>
-      {/* 外层青色晕：比个人 / 创作者多一层氛围光 */}
-      <ellipse cx="32" cy="32" rx="24" ry="16" transform="rotate(-28 32 32)" fill="#2DD4BF" opacity="0.22" filter={url('blur6')} />
-      {/* 轨道后半圈（在星体之后） */}
-      <ellipse cx="32" cy="32" rx="25" ry="8.5" transform="rotate(-28 32 32)" fill="none" stroke="#2DD4BF" strokeOpacity="0.5" strokeWidth={lod === 2 ? 1.2 : 1.8} />
-      {lod === 2 && <path d="M23 37 42 27" stroke="#99F6E4" strokeOpacity="0.6" strokeWidth="1.2" strokeDasharray="2 2.4" />}
-      {orb(23, 37, 9.5, 'ba')}
-      {orb(42, 27, 7.5, 'bb')}
-      {/* 轨道前半圈（压在星体之上，形成环绕） */}
-      <g transform="rotate(-28 32 32)">
-        <path d="M7 32A25 8.5 0 0 0 57 32" fill="none" stroke="#2DD4BF" strokeOpacity="1" strokeWidth={lod === 2 ? 1.4 : 2} strokeLinecap="round" />
-        {/* 轨道上的卫星节点 */}
-        <circle cx="7" cy="32" r={lod === 2 ? 2.4 : 2.8} fill="#CCFBF1" />
-        {lod === 2 && <circle cx="44" cy="39.6" r="2" fill="#CCFBF1" />}
+      <Orb {...c} cx={32} cy={32} r={17} k="o" glow={0} />
+      {c.lod > 0 && [crater(26, 35, 3.6, 2.6), crater(37.5, 39.5, 2.4, 1.7), ...(c.lod === 2 ? [crater(38, 27.5, 1.8, 1.3)] : [])]}
+    </g>
+  )
+}
+
+/* ---------- 1 个人 · 科技行星：深蓝球体 + 极细倾斜星环 ---------- */
+function Planet(c: Ctx) {
+  const ring = { cx: 32, cy: 32, rx: 25, ry: 6.2 }
+  const w = [3.2, 1.5, 1.1][c.lod]
+  return (
+    <g>
+      <defs>
+        <linearGradient id={c.id('ring')} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={c.p.glow} stopOpacity="0.35" />
+          <stop offset="0.5" stopColor={c.p.hi} stopOpacity="1" />
+          <stop offset="1" stopColor={c.p.glow} stopOpacity="0.35" />
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-20 32 32)">
+        {/* 星环后半圈 */}
+        <path d={`M${ring.cx - ring.rx} ${ring.cy}A${ring.rx} ${ring.ry} 0 0 1 ${ring.cx + ring.rx} ${ring.cy}`} fill="none" stroke={c.lod ? c.url('ring') : c.p.mid} strokeOpacity={c.lod ? 0.55 : 1} strokeWidth={w} />
+      </g>
+      <Orb {...c} cx={32} cy={32} r={14.5} k="o" glow={0.4} />
+      <g transform="rotate(-20 32 32)">
+        {/* 星环前半圈压在球体之上 */}
+        <path d={`M${ring.cx - ring.rx} ${ring.cy}A${ring.rx} ${ring.ry} 0 0 0 ${ring.cx + ring.rx} ${ring.cy}`} fill="none" stroke={c.lod ? c.url('ring') : c.p.hi} strokeWidth={w} strokeLinecap="round" />
       </g>
     </g>
   )
 }
 
-/* ---------- 4 旗舰：金色尊贵皇冠 + 超新星，流光扫过与呼吸微光 ---------- */
-const CROWN = 'M12 23 22 33.5 32 15 42 33.5 52 23 48.5 45H15.5Z'
-function Crown({ lod, id, url, rimW }: P) {
-  const tips: [number, number][] = [
-    [12, 23],
-    [32, 15],
-    [52, 23],
-  ]
-  if (!lod)
+/* ---------- 2 创作者 · 星芒核心：品牌紫球体，中心汇聚高亮十字星芒（系列最聚焦） ---------- */
+function Core(c: Ctx) {
+  if (!c.lod)
     return (
       <g>
-        <Defs>
-          <Grad id={id('c')} stops={[[0, '#FFE9A0'], [0.55, '#F5B82E'], [1, '#B97207']]} />
-        </Defs>
-        <path d={CROWN} fill={url('c')} strokeLinejoin="round" />
-        <rect x="15.5" y="44" width="33" height="7.5" rx="2" fill="#C98510" />
+        <defs>
+          <radialGradient id={c.id('s')} cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor={c.p.hi} />
+            <stop offset="1" stopColor={c.p.mid} />
+          </radialGradient>
+        </defs>
+        <path d={star(32, 32, 24, 0.3)} fill={c.url('s')} />
+        <circle cx="32" cy="32" r="5.5" fill="#fff" />
       </g>
     )
   return (
     <g>
-      <Defs>
-        <Grad id={id('c')} stops={[[0, '#FFF6CF'], [0.45, '#F8C84A'], [1, '#C17A08']]} />
-        <Grad id={id('cb')} stops={[[0, '#EDB232'], [1, '#93560A']]} />
-        <Inner id={id('ci')} color="#6B3A00" a={0.5} />
-        <Grad id={id('sw')} x2={1} y2={0} stops={[[0, '#fff', 0], [0.5, '#fff', 0.85], [1, '#fff', 0]]} />
-        <radialGradient id={id('nova')} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="#FFE7A3" stopOpacity="0.95" />
-          <stop offset="0.5" stopColor="#F5B82E" stopOpacity="0.4" />
-          <stop offset="1" stopColor="#F5B82E" stopOpacity="0" />
+      <defs>
+        <radialGradient id={c.id('flare')} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="0.35" stopColor={c.p.hi} stopOpacity="0.9" />
+          <stop offset="1" stopColor={c.p.glow} stopOpacity="0" />
         </radialGradient>
-        <clipPath id={id('clip')}>
-          <path d={CROWN} />
-          <rect x="15.5" y="44" width="33" height="7.5" rx="2" />
-          {tips.map(([x, y]) => (
-            <circle key={x} cx={x} cy={y} r="3.2" />
-          ))}
+      </defs>
+      <Orb {...c} cx={32} cy={32} r={15.5} k="o" glow={0.6} />
+      {/* 星芒：长芒溢出球体，与内核光晕 + 亮芯三层汇聚 */}
+      <path d={star(32, 32, c.lod === 2 ? 26 : 24, 0.07)} fill={c.url('flare')} />
+      {c.lod === 2 && <path d={star(32, 32, 12, 0.12)} fill="#fff" opacity="0.5" transform="rotate(45 32 32)" />}
+      <circle cx="32" cy="32" r="5" fill={c.p.hi} opacity="0.85" filter={c.url('b20')} />
+      <circle cx="32" cy="32" r="2.2" fill="#fff" />
+    </g>
+  )
+}
+
+/* ---------- 3 团队 · 双星系统：两颗青绿星体相互环绕，流线光轨穿过其间 ---------- */
+function Binary(c: Ctx) {
+  const a = { x: 23.5, y: 36 }
+  const b = { x: 40.5, y: 28 }
+  if (!c.lod)
+    return (
+      <g>
+        <circle cx={a.x} cy={a.y} r="11" fill={c.p.mid} />
+        <circle cx={b.x} cy={b.y} r="11" fill={c.p.hi} />
+      </g>
+    )
+  // 流线光轨：自左下绕过 A 下方、穿过两星之间、再绕过 B 上方，两端渐隐
+  const trail = 'M9 47C15 49 27 46 32 32S48 15 55 17'
+  return (
+    <g>
+      <defs>
+        <linearGradient id={c.id('trail')} x1="9" y1="47" x2="55" y2="17" gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor={c.p.glow} stopOpacity="0" />
+          <stop offset="0.5" stopColor="#E6FFFA" stopOpacity="1" />
+          <stop offset="1" stopColor={c.p.glow} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      {c.lod === 2 && <ellipse cx="32" cy="32" rx="22" ry="12" transform="rotate(-25 32 32)" fill="none" stroke={c.p.glow} strokeOpacity="0.22" strokeWidth="0.8" />}
+      <Orb {...c} cx={a.x} cy={a.y} r={10} k="a" glow={0.5} />
+      <Orb {...c} cx={b.x} cy={b.y} r={8.5} k="b" glow={0.5} />
+      <path d={trail} fill="none" stroke={c.p.glow} strokeOpacity="0.6" strokeWidth="3" filter={c.url('b20')} />
+      <path d={trail} fill="none" stroke={c.url('trail')} strokeWidth={c.lod === 2 ? 1.2 : 1.6} strokeLinecap="round" />
+    </g>
+  )
+}
+
+/* ---------- 4 旗舰 · 耀金超新星：多层星芒叠加的星核 + 环绕极光星环 + 克制流光 ---------- */
+function Nova(c: Ctx) {
+  if (!c.lod)
+    return (
+      <g>
+        <path d={star(32, 32, 25, 0.26)} fill={c.p.mid} />
+        <path d={star(32, 32, 18, 0.3)} fill={c.p.mid} transform="rotate(45 32 32)" />
+        <circle cx="32" cy="32" r="8" fill={c.p.hi} />
+      </g>
+    )
+  return (
+    <g>
+      <defs>
+        <radialGradient id={c.id('ray')} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#FFF8E6" />
+          <stop offset="0.4" stopColor={c.p.hi} stopOpacity="0.85" />
+          <stop offset="1" stopColor={c.p.glow} stopOpacity="0" />
+        </radialGradient>
+        {/* 极光星环：香槟金 → 微青 → 微紫，低饱和流转 */}
+        <linearGradient id={c.id('aur')} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#9B87F7" stopOpacity="0.1" />
+          <stop offset="0.3" stopColor="#6FD8C9" stopOpacity="0.55" />
+          <stop offset="0.6" stopColor={c.p.hi} stopOpacity="0.95" />
+          <stop offset="1" stopColor={c.p.glow} stopOpacity="0.15" />
+        </linearGradient>
+        <linearGradient id={c.id('sw')} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset="0.5" stopColor="#fff" stopOpacity="0.7" />
+          <stop offset="1" stopColor="#fff" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id={c.id('clip')}>
+          <circle cx="32" cy="32" r="11.5" />
         </clipPath>
-      </Defs>
-      {/* 超新星：呼吸的金色核心光 + 详情版放射光芒 */}
-      <circle className="te-breathe" cx="32" cy="32" r={lod === 2 ? 30 : 27} fill={url('nova')} />
-      {lod === 2 && (
-        <g className="te-breathe" stroke="#FFE7A3" strokeLinecap="round">
-          {Array.from({ length: 8 }, (_, i) => {
-            const a = (i * Math.PI) / 4 - Math.PI / 2
-            const [r0, r1] = i % 2 ? [24, 29] : [25, 32]
-            return <line key={i} x1={32 + Math.cos(a) * r0} y1={32 + Math.sin(a) * r0} x2={32 + Math.cos(a) * r1} y2={32 + Math.sin(a) * r1} strokeWidth={i % 2 ? 1 : 1.4} strokeOpacity={i % 2 ? 0.5 : 0.8} />
-          })}
-        </g>
-      )}
-      <path d={CROWN} fill="#F5B82E" opacity="0.55" filter={url('blur45')} />
-      <path d={CROWN} fill={url('c')} strokeLinejoin="round" />
-      <path d={CROWN} fill={url('ci')} />
-      <rect x="15.5" y="44" width="33" height="7.5" rx="2" fill={url('cb')} />
-      {/* 冠带宝石 */}
-      <path d="M32 44.6 35 47.75 32 50.9 29 47.75Z" fill="#FFF3C4" />
-      {lod === 2 && (
-        <>
-          <circle cx="22" cy="47.75" r="1.3" fill="#FFF3C4" opacity="0.85" />
-          <circle cx="42" cy="47.75" r="1.3" fill="#FFF3C4" opacity="0.85" />
-        </>
-      )}
-      {tips.map(([x, y]) => (
-        <circle key={x} cx={x} cy={y} r="3.2" fill="#FFE9A0" stroke="#B97207" strokeWidth={rimW * 0.7} />
-      ))}
-      <path d={CROWN} fill="none" stroke={url('rim')} strokeWidth={rimW} strokeLinejoin="round" />
-      {/* 流光：斜向高光带周期性扫过冠体 */}
-      <g clipPath={url('clip')}>
-        <path className="te-sweep" d="M-6 8h10L-8 58h-10Z" fill={url('sw')} />
+      </defs>
+      {/* 星环后半圈 */}
+      <g transform="rotate(-24 32 32)">
+        <path d="M8 32A24 7 0 0 1 56 32" fill="none" stroke={c.url('aur')} strokeOpacity="0.5" strokeWidth={c.lod === 2 ? 0.9 : 1.2} />
+      </g>
+      {/* 多层星芒（呼吸） */}
+      <g className="te-breathe">
+        <path d={star(32, 32, c.lod === 2 ? 28 : 26, 0.06)} fill={c.url('ray')} />
+        <path d={star(32, 32, c.lod === 2 ? 19 : 17, 0.08)} fill={c.url('ray')} transform="rotate(45 32 32)" />
+        {c.lod === 2 && <path d={star(32, 32, 14, 0.1)} fill={c.url('ray')} opacity="0.6" transform="rotate(22.5 32 32)" />}
+      </g>
+      <Orb {...c} cx={32} cy={32} r={11.5} k="o" glow={0.7} />
+      {/* 流光：高光带周期性扫过星核 */}
+      <g clipPath={c.url('clip')}>
+        <path className="te-sweep" d="M14 16h6l-6 32h-6Z" fill={c.url('sw')} />
+      </g>
+      <circle cx="32" cy="32" r="3.2" fill="#FFF8E6" opacity="0.9" filter={c.url('b20')} />
+      {/* 星环前半圈 */}
+      <g transform="rotate(-24 32 32)">
+        <path d="M8 32A24 7 0 0 0 56 32" fill="none" stroke={c.url('aur')} strokeWidth={c.lod === 2 ? 1.1 : 1.4} strokeLinecap="round" />
       </g>
     </g>
   )

@@ -74,7 +74,7 @@ function PlanCard({ plan, rel, current, onBuy }: { plan: Plan; rel: number; curr
 
       {/* 名称 + 简介 */}
       <div className="flex items-center gap-2.5">
-        <TierEmblem level={TIERS.indexOf(plan.tier)} />
+        <TierEmblem level={TIERS.indexOf(plan.tier)} size={48} className="-my-2 -ml-1" />
         <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-fg">{plan.name}</span>
         {isCur && <Tag tone="success">当前</Tag>}
       </div>
