@@ -1,8 +1,8 @@
 import { type KeyboardEvent, type RefObject } from 'react'
-import { Btn, FileText, Repeat, RotateCcw, Tag, toast } from '@/aurora-kit'
+import { FileText, Repeat, RotateCcw, Tag, WxDelete, X, toast } from '@/aurora-kit'
 import { HistoryPanel, Op, td, type Col } from '../hd/History'
 import { timeText } from '../hd/store'
-import { ORIGIN, retry, type Task } from './store'
+import { ORIGIN, removeTask, retry, type Task } from './store'
 import { Poster, sourceText } from './Workbench'
 
 const COLS: Col[] = [
@@ -10,7 +10,7 @@ const COLS: Col[] = [
   ['视频信息', undefined],
   ['视频来源', 144],
   ['状态', 168],
-  ['操作', 240],
+  ['操作', 264],
 ]
 
 type Props = {
@@ -25,25 +25,27 @@ type Props = {
   onCollapse: () => void
   onReport: (t: Task) => void
   onReplicate: (t: Task) => void
+  onDelete: (t: Task) => void
 }
 
 /** 爆款拆解记录：折叠 / 展开交互同一键高清（HistoryPanel） */
-export function History({ onReport, onReplicate, ...rest }: Props) {
+export function History({ onReport, onReplicate, onDelete, ...rest }: Props) {
   return (
     <HistoryPanel
       {...rest}
       label="拆解记录"
       cols={COLS}
       empty="暂无拆解记录，粘贴链接或上传视频开始第一次拆解"
-      row={(t, flash) => <Row key={t.id} t={t} flash={flash} onReport={() => onReport(t)} onReplicate={() => onReplicate(t)} />}
+      row={(t, flash) => <Row key={t.id} t={t} flash={flash} onReport={() => onReport(t)} onReplicate={() => onReplicate(t)} onDelete={() => onDelete(t)} />}
     />
   )
 }
 
-function Row({ t, flash, onReport, onReplicate }: { t: Task; flash: boolean; onReport: () => void; onReplicate: () => void }) {
+function Row({ t, flash, onReport, onReplicate, onDelete }: { t: Task; flash: boolean; onReport: () => void; onReplicate: () => void; onDelete: () => void }) {
   const at = timeText(t.at)
   const done = t.status === 'done'
   const v = t.video
+  const cancel = () => (removeTask(t.id), toast.info(`已取消「${v.name}」的拆解任务`))
   // 已完成的记录：点击视频信息即可查看报告
   const open = done
     ? { role: 'button', tabIndex: 0, 'aria-label': `查看「${v.name}」的拆解报告`, onClick: onReport, onKeyDown: (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onReport()) }
@@ -75,16 +77,19 @@ function Row({ t, flash, onReport, onReplicate }: { t: Task; flash: boolean; onR
       </td>
       <td className={td}>
         <div className="flex items-center justify-end gap-1">
-          {t.status === 'failed' ? (
-            <Btn v="ghost" s="sm" onClick={() => (retry(t.id), toast.success(`「${v.name}」已重新加入拆解队列`))}>
-              <RotateCcw size={16} />
-              重新拆解
-            </Btn>
-          ) : (
+          {done ? (
             <>
-              <Op icon={<FileText size={16} />} label="查看报告" disabled={!done} onClick={onReport} />
-              <Op icon={<Repeat size={16} />} label="去复刻" disabled={!done} onClick={onReplicate} />
+              <Op icon={<FileText size={14} />} label="查看报告" disabled={false} onClick={onReport} />
+              <Op icon={<Repeat size={14} />} label="去复刻" disabled={false} onClick={onReplicate} />
+              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} onClick={onDelete} />
             </>
+          ) : t.status === 'failed' ? (
+            <>
+              <Op icon={<RotateCcw size={14} />} label="重试" disabled={false} onClick={() => (retry(t.id), toast.success(`「${v.name}」已重新加入拆解队列`))} />
+              <Op icon={<X size={14} />} label="取消" disabled={false} onClick={cancel} />
+            </>
+          ) : (
+            <Op icon={<X size={14} />} label="取消" disabled={false} onClick={cancel} />
           )}
         </div>
       </td>
@@ -92,13 +97,13 @@ function Row({ t, flash, onReport, onReplicate }: { t: Task; flash: boolean; onR
   )
 }
 
-/** 状态：排队中 / 拆解中（附进度）/ 已完成 / 拆解失败（悬浮显示原因） */
+/** 状态：拆解中（含排队与进度）/ 已完成 / 失败（悬浮显示原因） */
 function StatusCell({ t }: { t: Task }) {
   const [tone, label] = {
-    queued: ['neutral', '排队中'] as const,
+    queued: ['accent', '拆解中 · 排队'] as const,
     running: ['accent', `拆解中 ${Math.floor(t.progress)}%`] as const,
     done: ['success', '已完成'] as const,
-    failed: ['danger', '拆解失败'] as const,
+    failed: ['danger', '失败'] as const,
   }[t.status]
   return (
     <span title={t.status === 'failed' ? t.error : undefined}>

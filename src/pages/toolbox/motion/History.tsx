@@ -1,17 +1,17 @@
 import { type RefObject } from 'react'
-import { Clapperboard, Download, Tag, WxDelete, WxMotionRef, WxSave } from '@/aurora-kit'
+import { Clapperboard, Download, RotateCcw, Tag, WxDelete, WxMotionRef, WxSave, X, toast } from '@/aurora-kit'
 import { BeanCost, HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, sizeText, timeText, type Clip } from '../hd/store'
-import { type Task } from './store'
+import { removeTask, retry, type Task } from './store'
 
 const COLS: Col[] = [
   ['任务时间', 136],
   ['原片', undefined],
   ['动作参考', undefined],
-  ['状态', 120],
+  ['状态', 136],
   ['消耗影豆', 100],
-  ['操作', 356],
+  ['操作', 316],
 ]
 
 type Props = {
@@ -78,6 +78,7 @@ function Row({
 }) {
   const at = timeText(t.at)
   const done = t.status === 'done'
+  const cancel = () => (removeTask(t.id), toast.info(`已取消「${t.src.name}」的动作提取任务`))
   return (
     <tr className={`group/r ${flash ? 'hd-flash' : ''}`}>
       <td className={td}>
@@ -118,23 +119,34 @@ function Row({
       </td>
       <td className={td}>
         <div className="flex items-center justify-end gap-1">
-          <Op icon={<Download size={14} />} label="下载" disabled={!done} onClick={onDownload} />
-          <Op icon={<WxSave size={14} />} label="保存至素材库" disabled={!done} onClick={onSave} />
-          <Op icon={<Clapperboard size={14} />} label="生成成片" disabled={!done} onClick={onGenerate} />
-          <Op icon={<WxDelete size={14} />} label="删除" disabled={false} onClick={onDelete} />
+          {done ? (
+            <>
+              <Op icon={<Clapperboard size={14} />} label="生成成片" disabled={false} onClick={onGenerate} />
+              <Op icon={<Download size={14} />} label="下载" disabled={false} onClick={onDownload} />
+              <Op icon={<WxSave size={14} />} label="保存" disabled={false} onClick={onSave} />
+              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} onClick={onDelete} />
+            </>
+          ) : t.status === 'failed' ? (
+            <>
+              <Op icon={<RotateCcw size={14} />} label="重试" disabled={false} onClick={() => (retry(t.id), toast.success(`「${t.src.name}」已重新加入提取队列`))} />
+              <Op icon={<X size={14} />} label="取消" disabled={false} onClick={cancel} />
+            </>
+          ) : (
+            <Op icon={<X size={14} />} label="取消" disabled={false} onClick={cancel} />
+          )}
         </div>
       </td>
     </tr>
   )
 }
 
-/** 状态列：排队中 / 提取中（附进度）/ 已完成 / 提取失败（悬浮显示原因） */
+/** 状态列：处理中（含排队与进度）/ 已完成 / 失败（悬浮显示原因） */
 function StatusCell({ t }: { t: Task }) {
   const [tone, label] = {
-    queued: ['neutral', '排队中'] as const,
-    running: ['accent', `提取中 ${Math.floor(t.progress)}%`] as const,
+    queued: ['accent', '处理中 · 排队'] as const,
+    running: ['accent', `处理中 ${Math.floor(t.progress)}%`] as const,
     done: ['success', '已完成'] as const,
-    failed: ['danger', '提取失败'] as const,
+    failed: ['danger', '失败'] as const,
   }[t.status]
   return (
     <span title={t.status === 'failed' ? t.error : undefined}>
