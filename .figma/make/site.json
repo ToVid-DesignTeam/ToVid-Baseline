@@ -1,5 +1,5 @@
 {
-  "description": "Prepares an imported project for Figma Make by validating bootstrap, deployment, and preview setup, helping teams confirm it’s ready for initial deployment.",
+  "description": "让创作者在脚本编辑器中为片段绑定并管理多个素材，以缩略图快速查看人物、商品和场景素材，提升视频内容制作效率。",
   "robots": {
     "index": false
   },
