@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
-import { Btn, CheckIcon, CloudUpload, Field, FileText, Loader2, RotateCcw, Tag, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
+import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Btn, CheckIcon, CloudUpload, Field, FileText, Loader2, Play, RotateCcw, Tag, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { type Asset } from '@/pages/assets/store'
-import { CLIPS, dur, sizeText, uid } from '../hd/store'
+import { VideoPreview } from '../hd/parts'
+import { CLIPS, dur, sizeText, uid, type Clip } from '../hd/store'
 import { LIMIT_TEXT, ORIGIN, parseLink, retry, videoFromLink, type Task, type Video } from './store'
 import { UploadVideoModal, outOfRange } from './UploadVideoModal'
 
@@ -172,16 +173,32 @@ function Picker({ onPick }: { onPick: (v: Video) => void }) {
 
 /* ================= 状态 2：待提交 ================= */
 
-/** 视频缩略图：有封面用封面，否则取视频首帧；右下角时长。宽度与圆角由 className 指定 */
-export function Poster({ video, className }: { video: Video; className: string }) {
+/** 视频缩略图：有封面用封面，否则取视频首帧；右下角时长；传入 onPlay 时悬浮出现播放按钮。宽度与圆角由 className 指定 */
+export function Poster({ video, className, onPlay }: { video: Video; className: string; onPlay?: () => void }) {
   return (
-    <div className={`relative aspect-video shrink-0 overflow-hidden bg-surface-3 ${className}`}>
+    <div
+      onClick={onPlay}
+      {...(onPlay && {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': `播放「${video.name}」`,
+        onKeyDown: (e: ReactKeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), onPlay()),
+      })}
+      className={`group/t relative aspect-video shrink-0 overflow-hidden bg-surface-3 ${className} ${onPlay ? 'cursor-pointer' : ''}`}
+    >
       {video.poster ? (
         <img src={video.poster} alt="" loading="lazy" className="size-full object-cover" />
       ) : video.file ? (
         <video src={`${video.file}#t=0.5`} preload="metadata" muted playsInline className="size-full object-cover" />
       ) : null}
       {video.duration !== undefined && <span className="num absolute right-1 bottom-1 rounded-xs bg-black/60 px-1 text-[11px] leading-4 text-white">{dur(video.duration)}</span>}
+      {onPlay && (
+        <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition-all duration-200 group-hover/t:bg-black/35 group-hover/t:opacity-100">
+          <span className="grid size-9 place-items-center rounded-full bg-[var(--glass)] text-white backdrop-blur-sm">
+            <Play size={16} variant="solid" className="translate-x-px" />
+          </span>
+        </span>
+      )}
     </div>
   )
 }
@@ -190,11 +207,23 @@ export function Poster({ video, className }: { video: Video; className: string }
 export const sourceText = (v: Video) => v.url ?? (v.sizeMB !== undefined ? sizeText(v.sizeMB) : '')
 
 function Ready({ video, creating, onRemove, onCreate }: { video: Video; creating: boolean; onRemove: () => void; onCreate: () => void }) {
+  const [playing, setPlaying] = useState(false)
+  const clip: Clip = {
+    id: video.id,
+    name: video.name,
+    file: video.file ?? CLIPS.flower,
+    poster: video.poster,
+    w: 1280,
+    h: 720,
+    duration: video.duration ?? 15,
+    fps: 30,
+    sizeMB: video.sizeMB ?? 8,
+  }
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
         <div className="flex w-full max-w-160 items-center gap-5 rounded-lg bg-surface-2 p-4">
-          <Poster video={video} className="w-44 rounded-sm" />
+          <Poster video={video} className="w-44 rounded-sm" onPlay={() => setPlaying(true)} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold text-fg" title={video.name}>
               {video.name}
@@ -230,6 +259,7 @@ function Ready({ video, creating, onRemove, onCreate }: { video: Video; creating
           {creating ? '正在创建' : '创建拆解任务'}
         </Btn>
       </footer>
+      <VideoPreview clip={playing ? clip : null} onClose={() => setPlaying(false)} />
     </>
   )
 }

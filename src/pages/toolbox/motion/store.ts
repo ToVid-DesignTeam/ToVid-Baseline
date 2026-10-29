@@ -1,8 +1,31 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
-import { CLIPS, type Clip, type Status } from '../hd/store'
+import { GEN_COVERS, oid, type ElementOp } from '@/pages/smart-create/element/workshopData'
+import { CLIPS, uid, type Clip, type Status } from '../hd/store'
 
 /* ================= 提取动作 · 数据与任务模拟 ================= */
+
+/** 动作复刻生成的视频卡片（保存生成时的元素操作与提示词快照，选中时回填左侧） */
+export type ReplicateClip = {
+  id: string
+  src: string
+  cover: string
+  duration: number
+  label: string
+  createdAt: number
+  opsSnap: ElementOp[]
+  promptSnap: string
+}
+
+/** 单条任务的动作复刻子级工作区状态 */
+export type ReplicateState = {
+  ops: ElementOp[]
+  prompt: string
+  clips: ReplicateClip[]
+  /** 当前选中的卡片 id；默认不自动选中，再次点击可取消选中 */
+  selected: string | null
+  generating: boolean
+}
 
 export type Task = {
   id: string
@@ -15,9 +38,11 @@ export type Task = {
   status: Status
   progress: number
   error?: string
+  rep: ReplicateState
 }
 
 const PLAY = Object.values(CLIPS)
+export const REPLICATE_COST = 15
 
 const SRC_NAMES = [
   '街舞卡点教学_横版.mp4',
@@ -79,6 +104,40 @@ const ERRORS = ['未检测到清晰的人体骨骼主体，请更换全身或半
 
 export const costOf = (duration: number) => Math.max(2, Math.ceil(duration / 5) * 2)
 
+const SAMPLE_PROMPTS = [
+  '保持原动作节奏与镜头景别，主体替换为都市街头穿搭风格，自然光柔和',
+  '暖调室内棚拍光线，背景干净简洁，突出人物肢体动作与服装质感',
+  '电影感冷暖对比色调，镜头平稳跟随人物转身节奏',
+]
+
+function seedRep(i: number, duration: number, at: number, done: boolean): ReplicateState {
+  if (!done || i > 4) return { ops: [], prompt: '', clips: [], selected: null, generating: false }
+  const count = i === 0 ? 3 : 2
+  const clips: ReplicateClip[] = Array.from({ length: count }, (_, k) => {
+    const promptSnap = SAMPLE_PROMPTS[(i + k) % SAMPLE_PROMPTS.length]
+    const opsSnap: ElementOp[] = [
+      {
+        id: `seed-op-${i}-${k}`,
+        type: 'replace',
+        target: k % 2 === 0 ? '画面中的人物' : '背景场景',
+        material: { name: k % 2 === 0 ? '新锐穿搭模特' : '极简摄影棚', thumb: SRC_POSTERS[(i + k + 3) % SRC_POSTERS.length] },
+        materialDesc: k % 2 === 0 ? '新锐穿搭模特' : '极简摄影棚',
+      },
+    ]
+    return {
+      id: `rep-seed-${i}-${k}`,
+      src: PLAY[(i + k) % PLAY.length],
+      cover: `https://images.unsplash.com/${GEN_COVERS[(i + k) % GEN_COVERS.length]}?auto=format&fit=crop&w=480&h=640&q=70`,
+      duration,
+      label: `复刻 ${k + 1}`,
+      createdAt: at + (k + 1) * 45_000,
+      opsSnap,
+      promptSnap,
+    }
+  })
+  return { ops: [], prompt: '', clips, selected: null, generating: false }
+}
+
 function seed(): Task[] {
   const out: Task[] = []
   let at = Date.now() - 3 * 60_000
@@ -119,6 +178,7 @@ function seed(): Task[] {
       status,
       progress: status === 'running' ? 62 : status === 'done' ? 100 : 0,
       error: status === 'failed' ? ERRORS[i % ERRORS.length] : undefined,
+      rep: seedRep(i, duration, at, status === 'done'),
     })
     at -= (15 + ((i * 41) % 120)) * 60_000
   }
@@ -138,6 +198,43 @@ export function useTasks() {
   )
 }
 
+/** 提交提取动作任务：若传入截取区间 [start, end]，按截取后的时长计费并记录 */
+let submitSeq = 0
+export function submit(clip: Clip, range?: [number, number]): string {
+  const idx = submitSeq++
+  const duration = range ? Math.max(2, Math.min(30, Math.round(range[1] - range[0]))) : clip.duration
+  const ratio = clip.duration > 0 ? duration / clip.duration : 1
+  const src: Clip = {
+    ...clip,
+    duration,
+    sizeMB: +(clip.sizeMB * ratio).toFixed(1),
+  }
+  const m = MOTION_ITEMS[idx % MOTION_ITEMS.length]
+  const motion: Clip = {
+    id: uid('mo-ref'),
+    name: `${clip.name.replace(/\.[^.]+$/, '')}_动作参考.mp4`,
+    file: clip.file || PLAY[idx % PLAY.length],
+    poster: grayPoster(m.photo),
+    w: clip.w,
+    h: clip.h,
+    duration,
+    fps: clip.fps,
+    sizeMB: +(src.sizeMB * 0.65).toFixed(1),
+  }
+  const t: Task = {
+    id: uid('mo'),
+    at: Date.now(),
+    src,
+    motion,
+    cost: costOf(duration),
+    status: 'queued',
+    progress: 0,
+    rep: { ops: [], prompt: '', clips: [], selected: null, generating: false },
+  }
+  set([t, ...tasks])
+  return t.id
+}
+
 export function removeTask(id: string) {
   set(tasks.filter((t) => t.id !== id))
 }
@@ -146,6 +243,86 @@ export function retry(id: string) {
   set(tasks.map((t) => (t.id === id ? { ...t, status: 'queued', progress: 0, error: undefined, at: Date.now() } : t)))
 }
 
+/** 更新指定任务的动作复刻编辑状态 */
+export function patchReplicate(id: string, patch: Partial<Pick<ReplicateState, 'ops' | 'prompt'>>) {
+  tasks = tasks.map((t) => (t.id === id ? { ...t, rep: { ...t.rep, ...patch } } : t))
+  emit()
+}
+
+/** 点击卡片「选择」：未选中时选中并将生成该视频时的左侧设置重新应用到左侧；已选中时再次点击取消选择 */
+export function toggleReplicateSelect(taskId: string, clipId: string) {
+  tasks = tasks.map((t) => {
+    if (t.id !== taskId) return t
+    if (t.rep.selected === clipId) return { ...t, rep: { ...t.rep, selected: null } }
+    const c = t.rep.clips.find((x) => x.id === clipId)
+    if (!c) return t
+    return {
+      ...t,
+      rep: {
+        ...t.rep,
+        selected: clipId,
+        ops: c.opsSnap.map((o) => ({ ...o })),
+        prompt: c.promptSnap,
+      },
+    }
+  })
+  emit()
+}
+
+/** 删除某张动作复刻结果卡片 */
+export function removeReplicateClip(taskId: string, clipId: string) {
+  tasks = tasks.map((t) =>
+    t.id === taskId
+      ? {
+          ...t,
+          rep: {
+            ...t.rep,
+            clips: t.rep.clips.filter((c) => c.id !== clipId),
+            selected: t.rep.selected === clipId ? null : t.rep.selected,
+          },
+        }
+      : t,
+  )
+  emit()
+}
+
+/** 触发动作复刻生成：新生成的视频卡片追加到右侧结果区，默认不自动选中 */
+let repGenSeq = 0
+export function runReplicate(taskId: string) {
+  const cur = tasks.find((x) => x.id === taskId)
+  if (!cur || cur.rep.generating) return
+  const opsSnap = cur.rep.ops.map((o) => ({ ...o }))
+  const promptSnap = cur.rep.prompt
+  tasks = tasks.map((t) => (t.id === taskId ? { ...t, rep: { ...t.rep, generating: true } } : t))
+  emit()
+  setTimeout(() => {
+    const k = repGenSeq++
+    tasks = tasks.map((t) => {
+      if (t.id !== taskId) return t
+      const n = t.rep.clips.length + 1
+      const clip: ReplicateClip = {
+        id: oid('mrep'),
+        src: PLAY[k % PLAY.length],
+        cover: `https://images.unsplash.com/${GEN_COVERS[k % GEN_COVERS.length]}?auto=format&fit=crop&w=480&h=640&q=70`,
+        duration: t.motion.duration,
+        label: `复刻 ${n}`,
+        createdAt: Date.now(),
+        opsSnap,
+        promptSnap,
+      }
+      return {
+        ...t,
+        rep: {
+          ...t.rep,
+          generating: false,
+          clips: [...t.rep.clips, clip],
+        },
+      }
+    })
+    emit()
+    toast.success('动作复刻视频已生成')
+  }, 3200)
+}
 const PARALLEL = 2
 let timer: ReturnType<typeof setInterval> | null = null
 function step() {

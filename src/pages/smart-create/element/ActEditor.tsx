@@ -352,7 +352,7 @@ const CELL_IN = 'translate-y-1 opacity-0 transition-[opacity,translate] duration
  * 由未选中切换为选中时播放爱心动画（HeartPick）。
  * removable：信息区右侧悬浮显示删除按钮，确认后卡片缩小淡出再移除。
  */
-function ClipCard({ id, title, sub, cover, on, ops, removable, actions = ALL_ACTIONS }: { id: string; title: string; sub: string; cover?: string; on: boolean; ops: ClipOps; removable?: boolean; actions?: ClipAction[] }) {
+export function ClipCard({ id, title, sub, cover, on, ops, removable, actions = ALL_ACTIONS }: { id: string; title: string; sub: string; cover?: string; on: boolean; ops: ClipOps; removable?: boolean; actions?: ClipAction[] }) {
   const [burst, setBurst] = useState(0)
   const [confirming, setConfirming] = useState(false)
   const [leaving, setLeaving] = useState(false)
