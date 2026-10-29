@@ -162,7 +162,7 @@ export default function SelectHit({
       <div
         className={`ew-layout ew-layout--${
           split ? "split" : "center"
-        } ew-phase--${phase} grid flex-1 content-start items-start ${
+        } ew-phase--${phase} @container grid flex-1 content-start items-start ${
           split
             ? "grid-cols-[minmax(0,1fr)_300px] gap-4"
             : "mx-auto w-full max-w-[880px] grid-cols-1 pt-[6vh]"
@@ -238,6 +238,8 @@ export default function SelectHit({
           ) : (
             <div className="mb-6">
               <ModeCards value={mode} onChange={setMode} />
+              {/* 与上方分割线同宽：大框宽度 − 边框 4 − 左右各 32 */}
+              <div className="relative left-1/2 mt-6 w-[calc(100cqw-68px)] -translate-x-1/2 border-t border-dashed border-line-2" />
             </div>
           )}
           <div
@@ -262,12 +264,9 @@ export default function SelectHit({
               </div>
             )}
             {/* 居中布局：选择模型与输出分辨率同一行（同逆向工坊） */}
-            <div className={split ? "" : "flex items-end gap-6"}>
+            <div className={split ? "" : "flex items-center gap-6"}>
               {!split && (
                 <div className="w-[240px] shrink-0">
-                  <div className="mb-2 text-center text-[12px] text-fg-3">
-                    选择模型
-                  </div>
                   <ModelCard compact value={model.id} onChange={pickModel} />
                 </div>
               )}
@@ -276,13 +275,9 @@ export default function SelectHit({
                   split ? "" : "w-[300px] shrink-0"
                 }`}
               >
-                <div
-                  className={`mb-2 text-[12px] text-fg-3 ${
-                    split ? "" : "text-center"
-                  }`}
-                >
-                  选择分辨率
-                </div>
+                {split && (
+                  <div className="mb-2 text-[12px] text-fg-3">选择分辨率</div>
+                )}
                 <ResolutionTabs
                   value={res}
                   onChange={setRes}
