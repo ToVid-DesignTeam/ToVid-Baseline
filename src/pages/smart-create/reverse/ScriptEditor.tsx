@@ -353,7 +353,7 @@ export function ActProse({ act, shots, els, mats, onPatch, onDuration }: { act: 
           <UsageTag icon={User} label="数字人" used={usage.human} max={MAX_HUMAN} />
         </span>
       </header>
-      <div className="rounded-md bg-surface-2/60 px-5 py-4 text-[14px] leading-8 text-fg indent-[2em]">
+      <div className="rounded-md bg-surface-2/60 px-5 py-4 text-[14px] leading-8 text-fg indent-[2em] [&_[data-bind]]:indent-0 [&_[data-ref]]:indent-0">
         {shots.map((s, i) => (
           <span key={s.no}>
             <ScriptText inline label={`${fmtShot(s)} 分镜镜头`} placeholder="镜头" value={s.camera} onChange={(v) => v !== s.camera && onPatch(i, { camera: v })} deco={deco} hidden={hiddenIn(s, 'camera')} mentions={matMentions} onUnbind={(k) => onPatch(i, { hide: `camera:${k}` })} />
