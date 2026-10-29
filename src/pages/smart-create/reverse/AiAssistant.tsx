@@ -83,7 +83,11 @@ export function AiAssistant({
       <aside aria-label="AI 脚本助手（已收起）" className="rw-assistant mb-6 flex w-14 shrink-0 flex-col items-center gap-2 rounded-lg bg-surface py-3 shadow-[var(--shadow-card)]">
         <ToggleBtn label="展开 AI 助手" onClick={() => setCollapsed(false)} />
         <Bot size={16} className="mt-2 text-accent" />
-        <span className="text-[12px] font-medium tracking-[0.2em] text-fg-3 [writing-mode:vertical-rl]">AI 助手</span>
+        <span className="text-[12px] font-medium tracking-[0.2em] text-fg-3 [writing-mode:vertical-rl]">
+          {/* AI 横排为一个整体，不随竖排旋转 */}
+          <span className="tracking-normal [text-combine-upright:all]">AI</span>
+          助手
+        </span>
         {busy && <Loader2 size={14} aria-label="修改中" className="mt-1 animate-spin text-accent" />}
       </aside>
     )
