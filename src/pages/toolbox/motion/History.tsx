@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { ChevronUp, Clapperboard, CreditBtn, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, CheckIcon, ChevronDown, ChevronUp, Clapperboard, WxBean, CreditBtn, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
 import { ClipCard, SectionTitle, type ClipOps } from '@/pages/smart-create/element/ActEditor'
 import { type Sources } from '@/pages/smart-create/element/ElementPanel'
 import { fmtStamp, oid } from '@/pages/smart-create/element/workshopData'
@@ -214,6 +214,8 @@ function ReplicateChildRow({
   onSaveRepClip: (c: ReplicateClip) => void
 }) {
   const { rep } = t
+  const [model, setModel] = useState(REP_MODELS[0])
+  const [res, setRes] = useState(REP_RES[1])
   const findClip = (id: string) => rep.clips.find((c) => c.id === id)
   const clipOps: ClipOps = {
     select: (id) => {
@@ -256,7 +258,7 @@ function ReplicateChildRow({
 
   return (
     <div className="anim-fade-down flex items-stretch gap-4 px-6 py-5">
-      {/* 左侧操作区：万象画布同款 AI 对话框（顶部参考 + 下方提示词）+ 等宽动作复刻按钮 */}
+      {/* 左侧操作区：万象画布同款 AI 对话框（顶部参考 · 中间提示词 · 底栏模型 / 分辨率 / 生成） */}
       <div className="flex min-w-[320px] flex-1 flex-col gap-3">
         <CanvasPromptBox
           refs={rep.refs}
@@ -265,23 +267,11 @@ function ReplicateChildRow({
           running={rep.generating}
           onChangeRefs={(refs) => patchReplicate(t.id, { refs })}
           onChangePrompt={(prompt) => patchReplicate(t.id, { prompt })}
+          model={model}
+          res={res}
+          onModel={setModel}
+          onRes={setRes}
           onGenerate={() => runReplicate(t.id)}
-        />
-        <CreditBtn
-          label={
-            rep.generating ? (
-              <>
-                <Loader2 size={16} className="animate-spin" />
-                生成中...
-              </>
-            ) : (
-              '动作复刻'
-            )
-          }
-          cost={REPLICATE_COST}
-          disabled={rep.generating}
-          onClick={() => runReplicate(t.id)}
-          className="w-full justify-center"
         />
       </div>
 
@@ -574,7 +564,15 @@ function CanvasPromptBox({
   onChangeRefs,
   onChangePrompt,
   onGenerate,
+  model,
+  res,
+  onModel,
+  onRes,
 }: {
+  model: string
+  res: string
+  onModel: (v: string) => void
+  onRes: (v: string) => void
   refs: RefItem[]
   prompt: string
   sources: Sources
@@ -609,7 +607,7 @@ function CanvasPromptBox({
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 rounded-lg border border-line bg-surface p-4 shadow-[var(--shadow-1)]">
+    <div className="flex flex-1 flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-lg)]">
       {/* 顶部：添加参考 + 参考素材缩略图 */}
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 pt-1 pr-1.5">
@@ -670,6 +668,49 @@ function CanvasPromptBox({
           </Pop>
         )}
       </div>
+
+      {/* 底栏：选择模型 · 视频分辨率 | 影豆消耗 · 生成（同万象画布 AI 对话框） */}
+      <div className="flex items-center gap-0.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
+          <Chip strong label="选择模型" value={model} options={REP_MODELS} onChange={onModel} />
+          <Chip label="视频分辨率" value={res} options={REP_RES} onChange={onRes} />
+        </div>
+        <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${REPLICATE_COST} 影豆`}>
+          <WxBean size={16} />
+          {REPLICATE_COST}
+        </span>
+        <button type="button" onClick={onGenerate} disabled={running} aria-label={running ? '生成中' : '动作复刻'} title="动作复刻（⌘ / Ctrl + Enter）" className="ml-2 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition-all duration-200 ease-[var(--ease-ui8)] hover:bg-accent-hover hover:shadow-[var(--shadow-glow)] active:scale-95 disabled:bg-surface-3 disabled:text-fg-3 disabled:shadow-none">
+          {running ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={16} />}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+const REP_MODELS = ['万象影动 1.5', 'Kling 2.1', 'Vidu Q1']
+const REP_RES = ['720p', '1080p']
+
+/** 底栏参数选择：胶囊按钮 + 向下展开的选项菜单（同万象画布 AI 对话框） */
+function Chip({ label, value, options, onChange, strong }: { label: string; value: string; options: string[]; onChange: (v: string) => void; strong?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const ref = useOutside(open, () => setOpen(false))
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-label={`${label}：${value}`} aria-expanded={open} className={`flex h-7 items-center gap-1 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : `${strong ? 'text-fg' : 'text-fg-2'} hover:bg-surface-2 hover:text-fg`}`}>
+        <span className="num max-w-[112px] truncate">{value}</span>
+        <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <Pop className="top-full left-0 mt-1 w-auto min-w-32">
+          <PopTitle>{label}</PopTitle>
+          {options.map((o) => (
+            <button key={o} type="button" onClick={() => (onChange(o), setOpen(false))} className={`flex w-full items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}>
+              {o}
+              {o === value && <CheckIcon size={14} />}
+            </button>
+          ))}
+        </Pop>
+      )}
     </div>
   )
 }
