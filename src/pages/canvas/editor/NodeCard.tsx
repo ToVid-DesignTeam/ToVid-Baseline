@@ -14,16 +14,17 @@ export type NodeAction = 'extract' | 'download' | 'save' | 'zoom'
 /** 节点已有内容（文本需非空）：有内容的节点不再提供 AI 对话框 */
 export const hasContent = (n: CNode) => !!n.content && (n.content.kind !== 'text' || !!n.content.text.trim())
 
-/** 已有内容时的顶部悬浮操作栏：按节点类型逐步开放（目前仅视频）；primary 为图标 + 文字，tools 为图标按钮组 */
+/** 已有内容时的顶部悬浮操作栏：按节点类型逐步开放（目前开放视频 / 图片 / 音频）；primary 为图标 + 文字，tools 为图标按钮组 */
 type BarItem = { id: NodeAction; label: string; icon: LucideIcon }
+const DOWNLOAD: BarItem = { id: 'download', label: '下载', icon: Download }
+const SAVE: BarItem = { id: 'save', label: '保存至素材库', icon: WxSave }
+const ZOOM: BarItem = { id: 'zoom', label: '放大预览', icon: Maximize2 }
 const TOOLBARS: Partial<Record<NodeType, { primary: BarItem[]; tools: BarItem[] }>> = {
+  image: { primary: [], tools: [DOWNLOAD, SAVE, ZOOM] },
+  audio: { primary: [], tools: [DOWNLOAD, SAVE] },
   video: {
     primary: [{ id: 'extract', label: '提取动作', icon: WxMotionRef }],
-    tools: [
-      { id: 'download', label: '下载', icon: Download },
-      { id: 'save', label: '保存至素材库', icon: WxSave },
-      { id: 'zoom', label: '放大预览', icon: Maximize2 },
-    ],
+    tools: [DOWNLOAD, SAVE, ZOOM],
   },
 }
 

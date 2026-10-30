@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE, type ReactNode } from 'react'
 import {
-  BoxSelect, Breadcrumb, Group, Pencil, Cable, ModalBody, TitleHead, Zap, Drawer, ClipboardPaste, Copy, CopyPlus, FolderOpen, Hand, LayoutGrid, Lock, MapIcon, Maximize, Minus, MousePointer2,
+  BoxSelect, Breadcrumb, Modal, Group, Pencil, Cable, ModalBody, TitleHead, Zap, Drawer, ClipboardPaste, Copy, CopyPlus, FolderOpen, Hand, LayoutGrid, Lock, MapIcon, Maximize, Minus, MousePointer2,
   Plus, Redo2, Scissors, Trash2, TopBar, Undo2, Unlock, UploadIcon, toast, useGrid, type LucideIcon,
 } from '@/aurora-kit'
 import { navigate } from '@/app/router'
@@ -253,6 +253,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const [linkFor, setLinkFor] = useState<string | null>(null) // 抽屉：为该节点选择画布节点作为输入
   const [saving, setSaving] = useState<SaveItem | null>(null) // 保存至素材库弹窗
   const [preview, setPreview] = useState<Clip | null>(null) // 纯媒体预览弹窗
+  const [imgPreview, setImgPreview] = useState<{ url: string; name: string; w: number; h: number } | null>(null)
   const [qa, setQa] = useState(false) // 快捷操作清单
   const closeQa = useCallback(() => setQa(false), [])
   const [panning, setPanning] = useState(false)
@@ -759,6 +760,24 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   }
   const onAction = (n: CNode) => (a: NodeAction) => {
     const c = n.content
+    const source = `万象画布 · ${doc.name}`
+    if (c?.kind === 'image') {
+      const ext = c.url.startsWith('data:image/png') ? 'png' : 'jpg'
+      if (a === 'download') return void (download(c.url, `${n.name}.${ext}`), toast.success(`开始下载「${n.name}.${ext}」`))
+      if (a === 'zoom') return setImgPreview({ url: c.url, name: n.name, w: c.w, h: c.h })
+      if (a === 'save')
+        setSaving({ kind: 'image', name: n.name, desc: n.prompt || undefined, src: c.url, w: c.w, h: c.h, format: ext.toUpperCase(), meta: [['分辨率', `${c.w}×${c.h}`], ['来源', source]] })
+      return
+    }
+    if (c?.kind === 'audio') {
+      if (a === 'download') {
+        if (!c.url) return void toast.warning('该音频暂无可下载的源文件')
+        return void (download(c.url, `${n.name}.mp3`), toast.success(`开始下载「${n.name}.mp3」`))
+      }
+      if (a === 'save')
+        setSaving({ kind: 'audio', name: n.name, desc: n.prompt || undefined, file: c.url, wave: c.wave, duration: Math.round(c.duration), format: 'MP3', meta: [['时长', `${Math.round(c.duration)}s`], ['来源', source]] })
+      return
+    }
     if (c?.kind !== 'video') return
     const fname = `${n.name}.mp4`
     if (a === 'extract') return extractFrom(n)
@@ -777,7 +796,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
       meta: [
         ['分辨率', `${c.w}×${c.h}`],
         ['时长', `${Math.round(c.duration)}s`],
-        ['来源', `万象画布 · ${doc.name}`],
+        ['来源', source],
       ],
     })
   }
@@ -1265,6 +1284,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
       />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
       <VideoPreview clip={preview} onClose={() => setPreview(null)} />
+      <ImagePreview img={imgPreview} onClose={() => setImgPreview(null)} />
       {/* 选择画布节点：右侧抽屉，点击节点即接为当前节点的输入 */}
       <Drawer open={!!linkFor} onClose={() => setLinkFor(null)} side="right" label="选择画布节点">
         <TitleHead title="选择画布节点" />
@@ -1283,5 +1303,17 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
         </ModalBody>
       </Drawer>
     </div>
+  )
+}
+
+/** 图片纯预览弹窗（与视频预览同款裸弹窗） */
+function ImagePreview({ img, onClose }: { img: { url: string; name: string; w: number; h: number } | null; onClose: () => void }) {
+  const [last, setLast] = useState(img)
+  if (img && img !== last) setLast(img)
+  const cur = img ?? last
+  return (
+    <Modal open={!!img} onClose={onClose} variant="bare" label={cur?.name ?? '图片预览'}>
+      {cur && <img src={cur.url} alt={cur.name} draggable={false} className="pointer-events-auto block rounded-md bg-bg object-contain shadow-[var(--shadow-4)]" style={{ maxWidth: 'calc(100vw - 192px)', maxHeight: 'calc(100vh - 128px)' }} />}
+    </Modal>
   )
 }
