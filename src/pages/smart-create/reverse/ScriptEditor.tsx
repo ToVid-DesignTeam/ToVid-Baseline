@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AtSign, Btn, Camera, ChevronDown, FIELD_GAP, Field, Grid3x3, Image as ImageIcon, Link, MessageSquare, Minus, Modal, ModalBody, ModalFoot, Pencil, Plus, ScrollArea, ScrollText, Tag, TitleHead, User, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AtSign, Btn, Camera, CheckIcon, ChevronDown, FIELD_GAP, Field, Grid3x3, Image as ImageIcon, Link, MessageSquare, Minus, Modal, ModalBody, ModalFoot, Pencil, Plus, RotateCcw, ScrollArea, ScrollText, Tag, TitleHead, User, X, toast, type LucideIcon } from '@/aurora-kit'
 import { fmtSec } from '../element/analyze'
 import { SectionTitle } from '../element/ActEditor'
 import { Frame, IconBtn } from '../element/ElementPanel'
@@ -436,6 +436,10 @@ function DurationInput({ value, disabled, onCommit, min = 1, label = '分镜时�
 
 /* ======================= 全局绑定元素 ======================= */
 
+/** 单选绑定的元素类型：人物元素（绑定数字人）只绑定一个素材，回显为独占一行的素材卡片；其余类型可多选 */
+const SINGLE_BIND: Partial<Record<BindType, true>> = { character: true }
+const isSingle = (el: Pick<BindEl, 'type'>) => !!SINGLE_BIND[el.type]
+
 export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbind }: { els: BindEl[]; acts: Act[]; mats: Mat[]; /** 各片段分镜脚本：传入时标题右侧显示「分镜拆解表」按钮 */ scripts?: Scripts; /** 不传时元素卡片不显示「重命名」 */ onRename?: (el: BindEl, name: string) => void; onBind: (el: BindEl, matIds: string[]) => void; /** 不传 matId 时解除全部绑定 */ onUnbind: (el: BindEl, matId?: string) => void }) {
   const [table, setTable] = useState(false)
   const [renaming, setRenaming] = useState<BindEl | null>(null)
@@ -460,7 +464,9 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
         <ScrollArea axis="x" buttons>
           <ul className="flex items-stretch gap-2.5">
             {els.map((el) => {
-              const bound = boundMats(el, mats)
+              const single = isSingle(el)
+              const all = boundMats(el, mats)
+              const bound = single ? all.slice(0, 1) : all
               return (
                 <li key={el.id} className={`flex w-[264px] shrink-0 flex-col rounded-md p-3 transition-colors duration-200 ${bound.length ? 'bg-accent-soft' : 'bg-surface-2'}`}>
                   <div className="flex items-center gap-2.5">
@@ -475,7 +481,7 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
                   </div>
                   {bound.length > 0 && (
                     <div className="anim-fade-up mt-2.5 flex items-center gap-1.5 rounded-sm bg-surface p-1.5">
-                      <BoundStack list={bound} onRemove={(m) => onUnbind(el, m.id)} />
+                      {single ? <BoundOne m={bound[0]} onRemove={() => onUnbind(el)} /> : <BoundStack list={bound} onRemove={(m) => onUnbind(el, m.id)} />}
                     </div>
                   )}
                   <div className={`mt-auto grid gap-2 pt-3 ${onRename ? 'grid-cols-2' : 'grid-cols-1'}`}>
@@ -486,8 +492,8 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
                       </Btn>
                     )}
                     <Btn v="secondary" s="sm" onClick={() => setBinding(el)}>
-                      <Link size={16} />
-                      {bound.length ? `管理素材 ${bound.length}` : '绑定素材'}
+                      {single && bound.length ? <RotateCcw size={16} /> : <Link size={16} />}
+                      {!bound.length ? '绑定素材' : single ? '重新选择' : `管理素材 ${bound.length}`}
                     </Btn>
                   </div>
                 </li>
@@ -507,6 +513,33 @@ export function ElementBar({ els, acts, mats, scripts, onRename, onBind, onUnbin
 
 const THUMB = 40
 const THUMB_GAP = 6
+
+/** 单选绑定的素材：独占一行，左侧缩略图、右侧名称与类型 / 描述；悬停时右上角出现与多选缩略图一致的移除按钮 */
+function BoundOne({ m, onRemove }: { m: Mat; onRemove: () => void }) {
+  const sub = m.desc ? `${MAT_NAME[m.kind]} · ${m.desc}` : MAT_NAME[m.kind]
+  return (
+    <div className="group/mat relative flex min-w-0 flex-1 items-center gap-2.5">
+      <MatThumb m={m} className="size-10" />
+      <span className="min-w-0 flex-1 pr-3">
+        <span className="block truncate text-[13px] font-medium text-fg" title={m.name}>
+          {m.name}
+        </span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-fg-3" title={sub}>
+          {sub}
+        </span>
+      </span>
+      <button
+        type="button"
+        aria-label={`移除「${m.name}」`}
+        title="移除"
+        onClick={onRemove}
+        className="absolute -top-2.5 -right-2.5 grid size-4 cursor-pointer place-items-center rounded-full bg-fg/80 text-surface opacity-0 transition-opacity duration-150 outline-none group-hover/mat:opacity-100 hover:bg-danger focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        <X size={10} strokeWidth={3} />
+      </button>
+    </div>
+  )
+}
 
 /** 已绑定素材缩略图：按绑定顺序横向排列；超出展示区域时收拢为扑克牌式堆叠，悬停 / 聚焦的素材浮至最上层 */
 function BoundStack({ list, onRemove }: { list: Mat[]; onRemove: (m: Mat) => void }) {
@@ -575,13 +608,22 @@ function RenameModal({ el, onClose, onSave, taken }: { el: BindEl | null; onClos
 
 function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat[]; onClose: () => void; onBind: (matIds: string[]) => void }) {
   const [sel, setSel] = useState<string[]>([])
-  useEffect(() => void (el && setSel(boundMats(el, mats).map((m) => m.id))), [el])
+  const [single, setSingle] = useState(false) // 关闭动画期间保持打开时的模式
+  useEffect(() => {
+    if (!el) return
+    const s = isSingle(el)
+    setSingle(s)
+    const ids = boundMats(el, mats).map((m) => m.id)
+    setSel(s ? ids.slice(0, 1) : ids)
+  }, [el]) // eslint-disable-line react-hooks/exhaustive-deps
   const ready = mats.filter((m) => !m.generating)
-  const toggle = (id: string) => setSel((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
+  // 单选：点击即替换为当前素材；多选：加选 / 反选
+  const toggle = (id: string) => setSel((l) => (single ? [id] : l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))
   const had = !!el?.bound?.length
+  const title = single && had ? '重新选择' : had ? '管理素材' : '绑定素材'
   return (
-    <Modal open={!!el} onClose={onClose} size="md" label={had ? '管理素材' : '绑定素材'}>
-      <TitleHead title={`${had ? '管理素材' : '绑定素材'} · ${el?.name ?? ''}`} />
+    <Modal open={!!el} onClose={onClose} size="md" label={title}>
+      <TitleHead title={`${title} · ${el?.name ?? ''}`} />
       <ModalBody className="space-y-4">
         {ready.length ? (
           (['image', 'human'] as const).map((k) => {
@@ -597,7 +639,7 @@ function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat
                         <Btn key={m.id} v="ghost" aria-pressed={!!no} onClick={() => toggle(m.id)} className={`relative !h-auto flex-col !items-stretch gap-1.5 !p-1.5 ${no ? '!bg-accent-soft ring-2 ring-accent' : '!bg-surface-2'}`}>
                           <MatThumb m={m} className="aspect-square w-full" />
                           <span className="truncate text-[12px] text-fg">{m.name}</span>
-                          {no > 0 && <span className="num absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white shadow-sm">{no}</span>}
+                          {no > 0 && <span className="num absolute top-2.5 right-2.5 grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white shadow-sm">{single ? <CheckIcon size={12} strokeWidth={3} /> : no}</span>}
                         </Btn>
                       )
                     })}
@@ -610,13 +652,19 @@ function BindModal({ el, mats, onClose, onBind }: { el: BindEl | null; mats: Mat
           <p className="rounded-md bg-surface-2 px-4 py-8 text-center text-[13px] text-fg-3">左侧「素材选择」暂无可用素材，请先添加图片或数字人</p>
         )}
       </ModalBody>
-      <ModalFoot note="可多选，按选择顺序排列；仅可选择左侧「素材选择」中的素材">
+      <ModalFoot note={single ? '单选，确认后替换当前绑定；仅可选择左侧「素材选择」中的素材' : '可多选，按选择顺序排列；仅可选择左侧「素材选择」中的素材'}>
         <Btn v="ghost" onClick={onClose}>
           取消
         </Btn>
-        <Btn disabled={!sel.length && !had} onClick={() => onBind(sel)}>
-          {sel.length ? `确认绑定（${sel.length}）` : '解除全部绑定'}
-        </Btn>
+        {single ? (
+          <Btn disabled={!sel.length} onClick={() => onBind(sel)}>
+            确认绑定
+          </Btn>
+        ) : (
+          <Btn disabled={!sel.length && !had} onClick={() => onBind(sel)}>
+            {sel.length ? `确认绑定（${sel.length}）` : '解除全部绑定'}
+          </Btn>
+        )}
       </ModalFoot>
     </Modal>
   )
