@@ -170,6 +170,14 @@ const CLOSE_MS = 250
 function ChildCollapse({ open, children }: { open: boolean; children: ReactNode }) {
   const [mounted, setMounted] = useState(open)
   const [shown, setShown] = useState(open)
+  const [settled, setSettled] = useState(open) // 展开动画结束后取消裁切，弹出菜单可超出子级区
+  useEffect(() => {
+    setSettled(false)
+    if (open) {
+      const t = window.setTimeout(() => setSettled(true), OPEN_MS)
+      return () => clearTimeout(t)
+    }
+  }, [open])
   useEffect(() => {
     if (open) {
       setMounted(true)
@@ -186,7 +194,7 @@ function ChildCollapse({ open, children }: { open: boolean; children: ReactNode 
     <tr>
       <td colSpan={5} className="bg-surface-2/65 p-0">
         <div className="grid ease-linear" style={{ gridTemplateRows: shown ? '1fr' : '0fr', transition: `grid-template-rows ${shown ? OPEN_MS : CLOSE_MS}ms linear` }}>
-          <div className="min-h-0 overflow-hidden">{children}</div>
+          <div className={`min-h-0 ${settled && shown ? 'overflow-visible' : 'overflow-hidden'}`}>{children}</div>
         </div>
       </td>
     </tr>
@@ -697,7 +705,8 @@ function Chip({ label, value, options, onChange, strong }: { label: string; valu
         <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <Pop className="top-full left-0 mt-1 w-auto min-w-32">
+        // 对话框底栏位于子级区底部：选项菜单向上展开，避免被下方数据行 / 折叠容器遮挡
+        <Pop className="bottom-full left-0 mb-1 w-auto min-w-32">
           <PopTitle>{label}</PopTitle>
           {options.map((o) => (
             <button key={o} type="button" onClick={() => (onChange(o), setOpen(false))} className={`flex w-full items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}>
