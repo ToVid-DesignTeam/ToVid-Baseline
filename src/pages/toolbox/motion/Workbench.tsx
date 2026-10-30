@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react'
-import { Btn, CloudUpload, CreditBtn, Play, RotateCcw, Tag, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
+import { Btn, CloudUpload, Play, RotateCcw, Tag, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { type Asset } from '@/pages/assets/store'
 import { CLIPS, dur, sizeText, uid, type Clip } from '../hd/store'
-import { costOf } from './store'
 
 const MIN_SEC = 2
 const MAX_SEC = 30
@@ -111,7 +110,6 @@ export function Workbench({ onSubmit }: Props) {
 
   // 选中后统一进入截取状态：默认 [0, min(30s, 时长)]
   const segSec = picked ? Math.round(range[1] - range[0]) : 0
-  const cost = picked ? costOf(segSec) : 0
 
   const handleCreate = () => {
     if (!picked) return
@@ -163,7 +161,9 @@ export function Workbench({ onSubmit }: Props) {
           )}
         </div>
         <div className="ml-auto">
-          <CreditBtn label="创建提取任务" cost={cost} disabled={!picked} onClick={handleCreate} />
+          <Btn disabled={!picked} onClick={handleCreate}>
+            创建提取任务
+          </Btn>
         </div>
       </footer>
 

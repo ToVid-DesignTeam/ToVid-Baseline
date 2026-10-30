@@ -1,9 +1,9 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { ArrowUp, CheckIcon, ChevronDown, ChevronUp, Clapperboard, WxBean, CreditBtn, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, CheckIcon, ChevronDown, ChevronUp, Clapperboard, WxBean, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
 import { ClipCard, SectionTitle, type ClipOps } from '@/pages/smart-create/element/ActEditor'
 import { type Sources } from '@/pages/smart-create/element/ElementPanel'
 import { fmtStamp, oid } from '@/pages/smart-create/element/workshopData'
-import { BeanCost, HistoryPanel, Op, td, type Col } from '../hd/History'
+import { HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, sizeText, timeText, type Clip } from '../hd/store'
 import { REPLICATE_COST, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
@@ -13,7 +13,6 @@ const COLS: Col[] = [
   ['原片', undefined],
   ['动作参考', undefined],
   ['状态', 136],
-  ['消耗影豆', 100],
   ['操作', 316],
 ]
 
@@ -134,9 +133,6 @@ function Row({
           <StatusCell t={t} />
         </td>
         <td className={`${td} ${expanded ? '!bg-surface-2' : ''}`}>
-          <BeanCost n={t.cost} />
-        </td>
-        <td className={`${td} ${expanded ? '!bg-surface-2' : ''}`}>
           <div className="flex items-center justify-end gap-1">
             {done ? (
               <>
@@ -188,7 +184,7 @@ function ChildCollapse({ open, children }: { open: boolean; children: ReactNode 
   if (!mounted) return null
   return (
     <tr>
-      <td colSpan={6} className="bg-surface-2/65 p-0">
+      <td colSpan={5} className="bg-surface-2/65 p-0">
         <div className="grid ease-linear" style={{ gridTemplateRows: shown ? '1fr' : '0fr', transition: `grid-template-rows ${shown ? OPEN_MS : CLOSE_MS}ms linear` }}>
           <div className="min-h-0 overflow-hidden">{children}</div>
         </div>

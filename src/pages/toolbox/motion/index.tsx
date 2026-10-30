@@ -1,6 +1,5 @@
 import { useLayoutEffect, useState } from 'react'
 import { Breadcrumb, ConfirmModal, TopBar, toast } from '@/aurora-kit'
-import { spendBeans } from '@/app/beans'
 import { navigate } from '@/app/router'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
@@ -14,7 +13,7 @@ import { VideoPreview } from '../hd/parts'
 import { type Clip } from '../hd/store'
 import { History } from './History'
 import { Workbench } from './Workbench'
-import { costOf, removeTask, submit, useTasks, type ReplicateClip, type Task } from './store'
+import { removeTask, submit, useTasks, type ReplicateClip, type Task } from './store'
 
 const motionFileName = (t: Task) => (t.motion.name.endsWith('.mp4') ? t.motion.name : `${t.motion.name}.mp4`)
 
@@ -45,12 +44,9 @@ export default function MotionPage() {
   const doneSource = (m: Material) => (srcModal?.cb(m), setSrcModal(null))
 
   const handleSubmit = (clip: Clip, range?: [number, number]) => {
-    const sec = range ? Math.max(2, Math.min(30, Math.round(range[1] - range[0]))) : clip.duration
-    const cost = costOf(sec)
-    if (!spendBeans(cost)) return void toast.warning('影豆余额不足')
     const id = submit(clip, range)
     fold.flash([id])
-    toast.success(`已创建动作提取任务，消耗 ${cost} 影豆`)
+    toast.success('已创建动作提取任务')
   }
 
   const save = (t: Task) =>
