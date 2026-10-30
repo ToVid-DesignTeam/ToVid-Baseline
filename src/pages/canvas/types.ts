@@ -26,9 +26,12 @@ export type CNode = {
   /** 文本 / 脚本节点：仅点击「手动编辑内容」（或双击内容）后进入富文本编辑，失焦后退出 */
   editing?: boolean
   content?: Content
+  /** 「提取动作」节点（尚未提取）：原视频与截取范围；提取完成后清除，节点即为普通视频节点 */
+  extract?: { src: VideoContent; range: [number, number] }
   prompt: string
   params: Record<string, string>
 }
+export type VideoContent = Extract<Content, { kind: 'video' }>
 export type CEdge = { id: string; from: string; fp: string; to: string; tp: string; label?: string }
 
 /** 编组：仅记录成员，容器范围按成员节点实时计算 */

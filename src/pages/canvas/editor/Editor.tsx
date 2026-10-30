@@ -5,11 +5,17 @@ import {
 } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
+import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
+import { spendBeans } from '@/app/beans'
+import { download } from '@/pages/assets/Modals'
 import type { Asset } from '@/pages/assets/store'
+import { VideoPreview } from '@/pages/toolbox/hd/parts'
+import { CLIPS, type Clip } from '@/pages/toolbox/hd/store'
+import { costOf } from '@/pages/toolbox/motion/store'
 import { renameCanvas, saveCanvas, wave } from '../store'
 import { EST_H, GRID, HEAD_H, NODE_W, bezier, bezierMid, nodeW, portPos, snap } from '../geometry'
-import { TYPES, makeNode, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodeType } from '../types'
-import NodeCard, { type Pick } from './NodeCard'
+import { TYPES, makeNode, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodeType, type VideoContent } from '../types'
+import NodeCard, { type NodeAction, type Pick } from './NodeCard'
 import { ACCEPT, generate, ASSET_KINDS_ALL, kindOf, pickFile, readFile, type MediaKind } from './media'
 
 /** 素材库（图片 / 视频 / 音频）→ 节点内容 */
@@ -245,6 +251,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   /** 素材库选择：node 填充该节点 / at 在画布该位置新建节点 / link 作为该节点的参考（新建节点并自动连接）；human 时从数字人库选择 */
   const [picker, setPicker] = useState<{ node?: string; kind?: MediaKind; at?: { x: number; y: number }; link?: string; human?: boolean } | null>(null)
   const [linkFor, setLinkFor] = useState<string | null>(null) // 抽屉：为该节点选择画布节点作为输入
+  const [saving, setSaving] = useState<SaveItem | null>(null) // 保存至素材库弹窗
+  const [preview, setPreview] = useState<Clip | null>(null) // 纯媒体预览弹窗
   const [qa, setQa] = useState(false) // 快捷操作清单
   const closeQa = useCallback(() => setQa(false), [])
   const [panning, setPanning] = useState(false)
@@ -722,6 +730,75 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
     setTimeout(() => setNodes((ns) => ns.map((x) => (x.id === id && x.status === 'success' ? { ...x, status: 'idle' } : x))), 1600)
   }
 
+  /* ---------- 顶部悬浮操作栏：提取动作 / 下载 / 保存 / 放大 ---------- */
+  // 生成的视频仅有封面（无真实文件）时，以演示视频代替下载 / 保存 / 预览的播放地址
+  const fileOf = (c: VideoContent) => c.url ?? Object.values(CLIPS)[0]
+  /** 在原节点右侧找一块不与任何节点重叠的位置：逐列向右，每列按 原位 / 下 / 上 交替尝试 */
+  const freeSpot = (src: CNode, w: number, h: number) => {
+    const GAP = 120,
+      PAD = 40
+    const rects = live.current.nodes.map((n) => ({ x: n.x, y: n.y, w: nodeW(n), h: hOf(n) }))
+    const hit = (x: number, y: number) => rects.some((r) => x < r.x + r.w + PAD && x + w + PAD > r.x && y < r.y + r.h + PAD && y + h + PAD > r.y)
+    for (let col = 0; col < 8; col++) {
+      const x = snap(src.x + nodeW(src) + GAP + col * (NODE_W + GAP))
+      for (let i = 0; i < 9; i++) {
+        const step = Math.ceil(i / 2) * (i % 2 ? 1 : -1)
+        const y = snap(src.y + step * (h + PAD))
+        if (!hit(x, y)) return { x, y }
+      }
+    }
+    return { x: snap(src.x), y: snap(src.y + hOf(src) + PAD * 2) }
+  }
+  const extractFrom = (src: CNode) => {
+    const c = src.content
+    if (locked || c?.kind !== 'video') return
+    const at = freeSpot(src, nodeW(src), hOf(src))
+    const nid = addNode('video', at, { name: '提取动作', extract: { src: c, range: [0, Math.min(30, c.duration)] } })
+    if (!nid) return
+    setEdges((es) => [...es, { id: uid('e'), from: src.id, fp: 'out', to: nid, tp: 'in' }])
+  }
+  const onAction = (n: CNode) => (a: NodeAction) => {
+    const c = n.content
+    if (c?.kind !== 'video') return
+    const fname = `${n.name}.mp4`
+    if (a === 'extract') return extractFrom(n)
+    if (a === 'download') return void (download(fileOf(c), fname), toast.success(`开始下载「${fname}」`))
+    if (a === 'zoom') return setPreview({ id: n.id, name: n.name, file: fileOf(c), poster: c.poster, w: c.w, h: c.h, duration: c.duration, fps: 30, sizeMB: 0 })
+    setSaving({
+      kind: 'video',
+      name: n.name,
+      desc: n.prompt || undefined,
+      src: c.poster,
+      file: fileOf(c),
+      w: c.w,
+      h: c.h,
+      duration: Math.round(c.duration),
+      format: 'MP4',
+      meta: [
+        ['分辨率', `${c.w}×${c.h}`],
+        ['时长', `${Math.round(c.duration)}s`],
+        ['来源', `万象画布 · ${doc.name}`],
+      ],
+    })
+  }
+  /** 「提取动作」节点：按截取片段扣除影豆，完成后结果写入节点，成为普通视频节点 */
+  const runExtract = async (id: string) => {
+    const n = live.current.nodes.find((x) => x.id === id)
+    if (!n?.extract || n.status === 'running') return
+    const [s, e] = n.extract.range
+    const sec = Math.max(2, Math.min(30, Math.round(e - s)))
+    const cost = costOf(sec)
+    if (!spendBeans(cost)) return void toast.warning('影豆余额不足')
+    patch(id, { status: 'running', error: undefined })
+    await new Promise((r) => setTimeout(r, 2400))
+    const cur = live.current.nodes.find((x) => x.id === id)
+    if (!cur?.extract) return
+    commit()
+    patch(id, { status: 'success', content: { ...cur.extract.src, duration: sec, name: cur.name }, extract: undefined })
+    toast.success(`「${cur.name}」提取完成 · 消耗 ${cost} 影豆`)
+    setTimeout(() => setNodes((ns) => ns.map((x) => (x.id === id && x.status === 'success' ? { ...x, status: 'idle' } : x))), 1600)
+  }
+
   /* ---------- 素材：上传 / 素材库 ---------- */
   const mediaKindOf = (t: NodeType): MediaKind | undefined => (t === 'avatar' ? 'image' : t === 'image' || t === 'audio' || t === 'video' ? t : undefined)
   const upload = async (id?: string, at?: { x: number; y: number }) => {
@@ -1012,6 +1089,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
               onLibrary={() => setPicker({ link: n.id })}
               onUnlink={(from) => unlink(from, n.id)}
               onGenerate={() => run(n.id)}
+              onAction={onAction(n)}
+              onExtract={() => runExtract(n.id)}
             />
           ))}
         </div>
@@ -1184,6 +1263,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
         max={9}
         title={picker?.human ? '从数字人库选择' : picker?.link ? '从素材库选择参考' : `从素材库选择${picker?.kind ? TYPES[picker.kind].label : '素材'}`}
       />
+      <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
+      <VideoPreview clip={preview} onClose={() => setPreview(null)} />
       {/* 选择画布节点：右侧抽屉，点击节点即接为当前节点的输入 */}
       <Drawer open={!!linkFor} onClose={() => setLinkFor(null)} side="right" label="选择画布节点">
         <TitleHead title="选择画布节点" />

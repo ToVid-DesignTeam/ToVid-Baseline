@@ -262,8 +262,6 @@ function TrimmerArea({
   const total = clip.duration
   const [start, end] = range
   const videoRef = useRef<HTMLVideoElement>(null)
-  const trackRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<DragState | null>(null)
   const [playTime, setPlayTime] = useState(0)
 
   const seekVideo = (sec: number) => {
@@ -275,57 +273,6 @@ function TrimmerArea({
       // 忽略未加载完成时的 seek 异常
     }
   }
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const d = dragRef.current
-      const tr = trackRef.current
-      if (!d || !tr) return
-      const w = tr.clientWidth || 1
-      const deltaSec = ((e.clientX - d.startX) / w) * total
-      if (d.mode === 'move') {
-        const len = d.initEnd - d.initStart
-        const ns = Math.round(Math.max(0, Math.min(total - len, d.initStart + deltaSec)))
-        const ne = ns + len
-        onChangeRange([ns, ne])
-        seekVideo(ns)
-      } else if (d.mode === 'left') {
-        const minS = Math.max(0, d.initEnd - MAX_SEC)
-        const maxS = d.initEnd - MIN_SEC
-        const ns = Math.round(Math.max(minS, Math.min(maxS, d.initStart + deltaSec)))
-        onChangeRange([ns, d.initEnd])
-        seekVideo(ns)
-      } else {
-        const minE = d.initStart + MIN_SEC
-        const maxE = Math.min(total, d.initStart + MAX_SEC)
-        const ne = Math.round(Math.max(minE, Math.min(maxE, d.initEnd + deltaSec)))
-        onChangeRange([d.initStart, ne])
-        seekVideo(ne)
-      }
-    }
-    const onUp = () => {
-      dragRef.current = null
-    }
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    return () => {
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-    }
-  })
-
-  const beginDrag = (mode: DragState['mode']) => (e: ReactPointerEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    dragRef.current = { mode, startX: e.clientX, initStart: start, initEnd: end }
-  }
-
-  const leftPct = (start / total) * 100
-  const widthPct = ((end - start) / total) * 100
-  const playPct = Math.max(0, Math.min(100, (playTime / total) * 100))
-  // 生成 6 个主时间刻度与细分刻度
-  const majorCount = 5
-  const ticks = Array.from({ length: majorCount + 1 }, (_, i) => Math.round((total * i) / majorCount))
 
   return (
     <div className="anim-fade-up flex flex-col items-center px-6 py-6">
@@ -363,104 +310,7 @@ function TrimmerArea({
         </div>
 
         {/* 时间刻度 + 双滑块范围选择器 */}
-        <div className="mt-4 rounded-md bg-surface-2 px-4 pt-3 pb-4">
-          <div className="mb-2 flex items-center justify-between text-[12px]">
-            <span className="text-fg-2">
-              截取范围：<span className="num font-semibold text-fg">{dur(start)} – {dur(end)}</span>
-            </span>
-            <span className="text-fg-3">
-              已选时长 <span className="num font-semibold text-accent">{Math.round(end - start)}s</span>（支持 2–30s，可拖动区间或两侧滑块）
-            </span>
-          </div>
-
-          {/* 时间刻度尺 */}
-          <div aria-hidden className="mb-1.5 select-none">
-            <div className="flex justify-between text-[11px] text-fg-3">
-              {ticks.map((t, i) => (
-                <span key={i} className="num">
-                  {dur(t)}
-                </span>
-              ))}
-            </div>
-            <div className="mt-1 flex h-2 items-end justify-between px-0.5">
-              {Array.from({ length: 21 }, (_, i) => (
-                <span key={i} className={`w-px ${i % 4 === 0 ? 'h-2 bg-fg-3/60' : 'h-1 bg-line-2'}`} />
-              ))}
-            </div>
-          </div>
-
-          {/* 双滑块轨道 */}
-          <div ref={trackRef} className="relative h-10 select-none overflow-hidden rounded-sm bg-surface-3">
-            {/* 轨道底纹：模拟视频帧条 */}
-            <div aria-hidden className="absolute inset-0 flex opacity-25">
-              {Array.from({ length: 12 }, (_, i) => (
-                <div key={i} className="flex-1 border-r border-line last:border-r-0">
-                  {clip.poster && <img src={clip.poster} alt="" className="size-full object-cover" draggable={false} />}
-                </div>
-              ))}
-            </div>
-
-            {/* 左右未选中遮罩 */}
-            <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-bg/70" style={{ width: `${leftPct}%` }} />
-            <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 bg-bg/70" style={{ width: `${Math.max(0, 100 - leftPct - widthPct)}%` }} />
-
-            {/* 当前播放进度指示线 */}
-            <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-white/75" style={{ left: `${playPct}%` }} />
-
-            {/* 选中范围框（中间可整体拖动平移，左右两个滑块调整宽度） */}
-            <div
-              role="group"
-              aria-label="截取片段范围"
-              onPointerDown={beginDrag('move')}
-              style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-              className="absolute inset-y-0 z-20 cursor-grab border-y-2 border-accent bg-accent/15 active:cursor-grabbing"
-            >
-              {/* 左滑块 */}
-              <div
-                role="slider"
-                tabIndex={0}
-                aria-label="起始时间滑块"
-                aria-valuemin={0}
-                aria-valuemax={end - MIN_SEC}
-                aria-valuenow={start}
-                onPointerDown={beginDrag('left')}
-                onKeyDown={(e) => {
-                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-                  e.preventDefault()
-                  const step = e.key === 'ArrowRight' ? 1 : -1
-                  const ns = Math.max(Math.max(0, end - MAX_SEC), Math.min(end - MIN_SEC, start + step))
-                  onChangeRange([ns, end])
-                  seekVideo(ns)
-                }}
-                className="absolute inset-y-0 left-0 flex w-3.5 cursor-ew-resize items-center justify-center rounded-l-xs bg-accent text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <span className="h-4 w-0.5 rounded-full bg-white/90" />
-              </div>
-
-              {/* 右滑块 */}
-              <div
-                role="slider"
-                tabIndex={0}
-                aria-label="结束时间滑块"
-                aria-valuemin={start + MIN_SEC}
-                aria-valuemax={Math.min(total, start + MAX_SEC)}
-                aria-valuenow={end}
-                onPointerDown={beginDrag('right')}
-                onKeyDown={(e) => {
-                  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
-                  e.preventDefault()
-                  const step = e.key === 'ArrowRight' ? 1 : -1
-                  const ne = Math.max(start + MIN_SEC, Math.min(Math.min(total, start + MAX_SEC), end + step))
-                  onChangeRange([start, ne])
-                  seekVideo(ne)
-                }}
-                className="absolute inset-y-0 right-0 flex w-3.5 cursor-ew-resize items-center justify-center rounded-r-xs bg-accent text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
-              >
-                <span className="h-4 w-0.5 rounded-full bg-white/90" />
-              </div>
-            </div>
-          </div>
-        </div>
+        <RangeSelector total={total} range={range} onChange={onChangeRange} poster={clip.poster} playTime={playTime} onSeek={seekVideo} className="mt-4" />
 
         {/* 最下方 [重新选择] 按钮 */}
         <div className="mt-4 flex justify-center">
@@ -468,6 +318,187 @@ function TrimmerArea({
             <RotateCcw size={14} />
             重新选择
           </Btn>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * 时间刻度 + 双滑块范围选择器（最短 MIN_SEC、最长 MAX_SEC）：可拖动中间区间整体平移，或拖动左右滑块调整长度。
+ * 百宝箱 · 提取动作工作区与万象画布「提取动作」节点共用。
+ */
+export function RangeSelector({
+  total,
+  range,
+  onChange,
+  poster,
+  playTime,
+  onSeek,
+  className = '',
+}: {
+  total: number
+  range: [number, number]
+  onChange: (r: [number, number]) => void
+  /** 轨道底纹（模拟视频帧条） */
+  poster?: string
+  /** 当前播放进度（秒）；缺省时不显示进度指示线 */
+  playTime?: number
+  /** 拖动滑块时同步跳转视频 */
+  onSeek?: (sec: number) => void
+  className?: string
+}) {
+  const [start, end] = range
+  const trackRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<DragState | null>(null)
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current
+      const tr = trackRef.current
+      if (!d || !tr) return
+      const w = tr.clientWidth || 1
+      const deltaSec = ((e.clientX - d.startX) / w) * total
+      if (d.mode === 'move') {
+        const len = d.initEnd - d.initStart
+        const ns = Math.round(Math.max(0, Math.min(total - len, d.initStart + deltaSec)))
+        const ne = ns + len
+        onChange([ns, ne])
+        onSeek?.(ns)
+      } else if (d.mode === 'left') {
+        const minS = Math.max(0, d.initEnd - MAX_SEC)
+        const maxS = d.initEnd - MIN_SEC
+        const ns = Math.round(Math.max(minS, Math.min(maxS, d.initStart + deltaSec)))
+        onChange([ns, d.initEnd])
+        onSeek?.(ns)
+      } else {
+        const minE = d.initStart + MIN_SEC
+        const maxE = Math.min(total, d.initStart + MAX_SEC)
+        const ne = Math.round(Math.max(minE, Math.min(maxE, d.initEnd + deltaSec)))
+        onChange([d.initStart, ne])
+        onSeek?.(ne)
+      }
+    }
+    const onUp = () => {
+      dragRef.current = null
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+  })
+
+  const beginDrag = (mode: DragState['mode']) => (e: ReactPointerEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragRef.current = { mode, startX: e.clientX, initStart: start, initEnd: end }
+  }
+
+  const leftPct = (start / total) * 100
+  const widthPct = ((end - start) / total) * 100
+  const playPct = playTime === undefined ? null : Math.max(0, Math.min(100, (playTime / total) * 100))
+  // 生成 6 个主时间刻度与细分刻度
+  const majorCount = 5
+  const ticks = Array.from({ length: majorCount + 1 }, (_, i) => Math.round((total * i) / majorCount))
+
+  return (
+    <div className={`rounded-md bg-surface-2 px-4 pt-3 pb-4 ${className}`}>
+      <div className="mb-2 flex items-center justify-between text-[12px]">
+        <span className="text-fg-2">
+          截取范围：<span className="num font-semibold text-fg">{dur(start)} – {dur(end)}</span>
+        </span>
+        <span className="text-fg-3">
+          已选时长 <span className="num font-semibold text-accent">{Math.round(end - start)}s</span>（支持 2–30s，可拖动区间或两侧滑块）
+        </span>
+      </div>
+
+      {/* 时间刻度尺 */}
+      <div aria-hidden className="mb-1.5 select-none">
+        <div className="flex justify-between text-[11px] text-fg-3">
+          {ticks.map((t, i) => (
+            <span key={i} className="num">
+              {dur(t)}
+            </span>
+          ))}
+        </div>
+        <div className="mt-1 flex h-2 items-end justify-between px-0.5">
+          {Array.from({ length: 21 }, (_, i) => (
+            <span key={i} className={`w-px ${i % 4 === 0 ? 'h-2 bg-fg-3/60' : 'h-1 bg-line-2'}`} />
+          ))}
+        </div>
+      </div>
+
+      {/* 双滑块轨道 */}
+      <div ref={trackRef} className="relative h-10 select-none overflow-hidden rounded-sm bg-surface-3">
+        {/* 轨道底纹：模拟视频帧条 */}
+        <div aria-hidden className="absolute inset-0 flex opacity-25">
+          {Array.from({ length: 12 }, (_, i) => (
+            <div key={i} className="flex-1 border-r border-line last:border-r-0">
+              {poster && <img src={poster} alt="" className="size-full object-cover" draggable={false} />}
+            </div>
+          ))}
+        </div>
+
+        {/* 左右未选中遮罩 */}
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 left-0 bg-bg/70" style={{ width: `${leftPct}%` }} />
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 bg-bg/70" style={{ width: `${Math.max(0, 100 - leftPct - widthPct)}%` }} />
+
+        {/* 当前播放进度指示线 */}
+        {playPct !== null && <div aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-white/75" style={{ left: `${playPct}%` }} />}
+
+        {/* 选中范围框（中间可整体拖动平移，左右两个滑块调整宽度） */}
+        <div
+          role="group"
+          aria-label="截取片段范围"
+          onPointerDown={beginDrag('move')}
+          style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
+          className="absolute inset-y-0 z-20 cursor-grab border-y-2 border-accent bg-accent/15 active:cursor-grabbing"
+        >
+          {/* 左滑块 */}
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label="起始时间滑块"
+            aria-valuemin={0}
+            aria-valuemax={end - MIN_SEC}
+            aria-valuenow={start}
+            onPointerDown={beginDrag('left')}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+              e.preventDefault()
+              const step = e.key === 'ArrowRight' ? 1 : -1
+              const ns = Math.max(Math.max(0, end - MAX_SEC), Math.min(end - MIN_SEC, start + step))
+              onChange([ns, end])
+              onSeek?.(ns)
+            }}
+            className="absolute inset-y-0 left-0 flex w-3.5 cursor-ew-resize items-center justify-center rounded-l-xs bg-accent text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="h-4 w-0.5 rounded-full bg-white/90" />
+          </div>
+
+          {/* 右滑块 */}
+          <div
+            role="slider"
+            tabIndex={0}
+            aria-label="结束时间滑块"
+            aria-valuemin={start + MIN_SEC}
+            aria-valuemax={Math.min(total, start + MAX_SEC)}
+            aria-valuenow={end}
+            onPointerDown={beginDrag('right')}
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+              e.preventDefault()
+              const step = e.key === 'ArrowRight' ? 1 : -1
+              const ne = Math.max(start + MIN_SEC, Math.min(Math.min(total, start + MAX_SEC), end + step))
+              onChange([start, ne])
+              onSeek?.(ne)
+            }}
+            className="absolute inset-y-0 right-0 flex w-3.5 cursor-ew-resize items-center justify-center rounded-r-xs bg-accent text-white outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <span className="h-4 w-0.5 rounded-full bg-white/90" />
+          </div>
         </div>
       </div>
     </div>
