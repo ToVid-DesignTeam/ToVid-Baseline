@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, Check, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, ChevronLeft, ChevronRight, Clapperboard, ConfirmModal, Field, Film, Loader2, MediaBlank, Mic, Music, Pause, Play, ScrollArea, SlidersHorizontal, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, ConfirmModal, Field, Loader2, MediaBlank, Mic, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
 import { ClipList, OpsEditor, SectionTitle, type ClipOps } from './ActEditor'
 import { fmtSec } from './analyze'
 import type { Sources } from './ElementPanel'
-import { MODELS, ModelCard } from './Picker'
+import { MODELS } from './Picker'
 import { modelOf, type Output } from './OutputSettings'
-import { fmtStamp, makeClip, oid, type Act, type ActState, type GenClip, type Material } from './workshopData'
+import { fmtStamp, genCost, makeClip, oid, type Act, type ActState, type GenClip, type Material } from './workshopData'
 
 /* ================= 数据 ================= */
 
@@ -35,17 +35,15 @@ export type FineState = {
 }
 export const initFine = (model: string): FineState => ({ sub: 0, prompt: '', visuals: [], visualGen: false, audios: [], audioGen: false, voice: null, assets: [], video: null, audio: null, bgm: false, model })
 
-const SUBS = ['画面', '口播', '口型对齐']
 const GEN_MS = 4500
 const CLONE_MS = 3000
 const CLONE_COST = 10
-const BGM = { name: '轻快律动', sub: '默认配乐 · 自动匹配片段节奏', duration: 30 }
 
 /* ================= 工作台 ================= */
 
 /**
- * 元素工坊 · 专业模式工作台（.ew-fine）：将「一键生成」拆为 画面 → 口播 → 口型对齐 三个片段内子步骤。
- * 子步骤条与前进 / 后退按钮都在本卡片内部，与页面底部全局悬浮操作栏（大步骤上一步 / 下一步）相互独立。
+ * 元素工坊 · 专业模式工作台（.ew-fine）：画面（生成静音视频）→ 口播 → 口型对齐（片段视频）自上而下一次完成，三部分以虚线分隔。
+ * 口型对齐使用上方两部分中选中的静音视频与口播音频；与页面底部全局悬浮操作栏（大步骤上一步 / 下一步）相互独立。
  * 生成任务按片段 id 回写，生成中切换片段不影响结果。
  */
 export function FineStudio({
@@ -83,99 +81,52 @@ export function FineStudio({
   const player = usePlayer()
   const [cancel, setCancel] = useState(false)
   const set = (f: (s: FineState) => FineState) => setFine(act.id, f)
-  const go = (sub: number) => (player.stop(), set((s) => ({ ...s, sub })))
-  const pristine = fs.sub === 0 && !fs.prompt && !fs.visuals.length && !fs.visualGen && !fs.audios.length
-
-  // 子步骤内容
-  let body: ReactNode
-  let hint: ReactNode
-  let nav: ReactNode
-  if (fs.sub === 0) {
-    body = <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
-    hint = fs.visuals.length ? `已生成 ${fs.visuals.length} 条画面视频，可进入口播配置` : '生成至少 1 条画面视频后，可进入下一步'
-    nav = (
-      <Btn disabled={!fs.visuals.length} onClick={() => go(1)}>
-        下一步：配置口播
-        <ChevronRight size={16} />
-      </Btn>
-    )
-  } else if (fs.sub === 1) {
-    body = <Voice act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} humans={humans} player={player} />
-    hint = fs.audios.length ? `已生成 ${fs.audios.length} 条口播音频，可进入口型对齐` : '克隆生成至少 1 条口播音频后，可进入下一步'
-    nav = (
-      <>
-        <Btn v="secondary" onClick={() => go(0)}>
-          <ChevronLeft size={16} />
-          上一步
-        </Btn>
-        <Btn disabled={!fs.audios.length} onClick={() => go(2)}>
-          下一步：口型对齐
-          <ChevronRight size={16} />
-        </Btn>
-      </>
-    )
-  } else {
-    body = <LipSync act={act} st={st} fs={fs} set={set} player={player} clipOps={clipOps} onFinal={onFinal} onPreview={onPreview} />
-    hint = '选择画面视频与口播音频后，点击「生成片段视频」完成口型对齐'
-    nav = (
-      <Btn v="secondary" onClick={() => go(1)}>
-        <ChevronLeft size={16} />
-        上一步：配置口播
-      </Btn>
-    )
-  }
+  const pristine = !fs.prompt && !fs.visuals.length && !fs.visualGen && !fs.audios.length
+  const hint = !fs.audios.length ? '生成静音视频并克隆口播音频后，在下方「片段视频」完成口型对齐' : '已选择画面与口播，可在下方「片段视频」生成口型对齐后的片段'
 
   return (
     <section aria-label="专业模式工作台" className="ew-fine rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-      <SubSteps cur={fs.sub} />
-      <div key={fs.sub} className="anim-fade-up mt-6 space-y-6">
-        {body}
+      {/* 画面 → 口播 → 口型对齐：自上而下一次完成，三部分之间以虚线分隔 */}
+      <div className="space-y-6">
+        <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
       </div>
-      {/* 卡片内操作区：仅取消 + 子步骤前进 / 后退（与底部全局悬浮栏的大步骤操作隔离） */}
+      <Divider />
+      <div className="space-y-6">
+        <Voice act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} humans={humans} player={player} />
+      </div>
+      <Divider />
+      <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
       <footer className="mt-6 flex items-center gap-2">
         <span className="mr-auto min-w-0 truncate text-[12px] text-fg-3">{hint}</span>
         <Btn v="ghost" disabled={pristine} onClick={() => setCancel(true)}>
           取消
         </Btn>
-        {nav}
       </footer>
       <ConfirmModal
         open={cancel}
         onClose={() => setCancel(false)}
         tone="warning"
         title="放弃当前片段的专业模式进度？"
-        desc="已生成的画面视频、口播音频与合成配置将被清空，并回到「画面」步骤；已生成的片段视频会保留。"
+        desc="已生成的静音视频、口播音频与选择将被清空；已生成的片段视频会保留。"
         confirm="放弃进度"
         onConfirm={() => {
           player.stop()
           setFine(act.id, () => initFine(fs.model))
-          toast.info(`片段 ${act.no} 已回到「画面」步骤`)
+          toast.info(`片段 ${act.no} 的专业模式进度已清空`)
         }}
       />
     </section>
   )
 }
 
-/** 子步骤条（规范 L1 · 仅步骤数 · 分段条）：左右拉通与卡片内容区同宽；左侧当前步骤名称，右侧步骤数 */
-function SubSteps({ cur }: { cur: number }) {
-  const n = SUBS.length
-  return (
-    <div className="w-full">
-      <div className="mb-2 flex items-baseline justify-between">
-        <span className="text-[14px] font-semibold text-fg">{SUBS[cur]}</span>
-        <span className="text-[13px] font-semibold text-fg">
-          <span className="num text-[15px]">{cur + 1}</span>
-          <span className="text-fg-3"> / {n}</span>
-        </span>
-      </div>
-      <div className="flex gap-1.5" role="progressbar" aria-label="专业模式步骤" aria-valuemin={1} aria-valuemax={n} aria-valuenow={cur + 1} aria-valuetext={`第 ${cur + 1} 步，共 ${n} 步：${SUBS[cur]}`}>
-        {SUBS.map((s, i) => (
-          <span key={s} className={`h-1 flex-1 rounded-full transition-colors duration-300 ease-[var(--ease-ui8)] ${i < cur ? 'bg-accent' : i === cur ? 'bg-accent/45' : 'bg-surface-3'}`} />
-        ))}
-      </div>
-    </div>
-  )
-}
+/** 三部分之间的横向虚线分割线 */
+const Divider = () => <div aria-hidden className="my-6 border-t border-dashed border-line-2" />
+
+/** 原视频的静音版本：作为「生成静音视频」列表的第一项，可直接用于口型对齐 */
+const origClip = (act: Act): GenClip => ({ id: 'orig', src: act.clip ?? '', cover: act.cover ?? '', duration: act.end - act.start, label: '原视频', createdAt: 0, model: '', res: '', voiceSnap: '', opsSnap: [] })
+/** 口型对齐使用的画面 / 音频：已选优先，否则取最新一条（画面无生成结果时为原视频静音版） */
+const pickedVideo = (act: Act, fs: FineState) => (fs.video === 'orig' ? origClip(act) : (fs.visuals.find((v) => v.id === fs.video) ?? fs.visuals[fs.visuals.length - 1] ?? origClip(act)))
+const pickedAudio = (fs: FineState) => fs.audios.find((a) => a.id === fs.audio) ?? fs.audios[fs.audios.length - 1]
 
 type StepProps = { act: Act; st: ActState; fs: FineState; set: (f: (s: FineState) => FineState) => void }
 
@@ -192,6 +143,7 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
       toast.success(`片段 ${act.no} 已生成新的画面视频`)
     }, GEN_MS)
   }
+  const cur = pickedVideo(act, fs)
   const noop = () => {}
   const ops: ClipOps = {
     select: noop,
@@ -201,7 +153,7 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
       const c = fs.visuals.find((x) => x.id === id)
       if (c) onPreview(c, `画面 ${c.label}`)
     },
-    remove: (id) => (set((s) => ({ ...s, visuals: s.visuals.filter((c) => c.id !== id), video: s.video === id ? null : s.video })), toast.success('已删除该画面视频')),
+    remove: (id) => (set((s) => ({ ...s, visuals: s.visuals.filter((c) => c.id !== id), video: s.video === id ? null : s.video })), toast.success('已删除该静音视频')),
   }
   return (
     <>
@@ -214,11 +166,40 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
       </div>
       <div>
         <div className="mb-3">
-          <SectionTitle icon={Clapperboard} title="生成视频">
-            <span className="ml-1 truncate text-[12px] text-fg-3">{fs.visualGen ? '生成中，可切换到其他片段继续编辑' : '按元素操作与整体提示词生成画面，可多次生成后择优'}</span>
+          <SectionTitle icon={Clapperboard} title="生成静音视频">
+            <span className="ml-1 truncate text-[12px] text-fg-3">此处生成的视频为静音视频，用来确认视频画面是否符合预期</span>
           </SectionTitle>
         </div>
-        <ClipList act={act} state={{ clips: fs.visuals, selected: '', generating: fs.visualGen }} onGenerate={generate} ops={ops} orig={false} actions={['preview']} genLabel="生成视频" />
+        {/* 生成按钮固定在左侧；右侧首项为原视频静音版，卡片悬浮播放预览、点击选择（同口型对齐选择视频） */}
+        <div className="-m-1 flex items-start">
+          <div className="m-1 mr-2 shrink-0">
+            <button onClick={generate} disabled={fs.visualGen} className="flex aspect-[3/4] w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
+              {fs.visualGen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
+              <span className="text-[13px] font-semibold">{fs.visualGen ? '生成中...' : '生成静音视频'}</span>
+              <span className="num inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-fg-2">
+                <WxBean size={16} />
+                {genCost(act)}
+              </span>
+            </button>
+          </div>
+          <ScrollArea axis="x" className="min-w-0 flex-1">
+            <div role="radiogroup" aria-label="选择静音视频" className="flex w-max items-start gap-3 p-1">
+              {[origClip(act), ...fs.visuals].map((v) => (
+                <VideoOption key={v.id} c={v} on={v.id === cur.id} onPick={() => set((s) => ({ ...s, video: v.id }))} onPlay={() => onPreview(v, v.id === 'orig' ? '原视频（静音）' : `画面 ${v.label}`)} onRemove={v.id === 'orig' ? undefined : () => ops.remove?.(v.id)} />
+              ))}
+              {fs.visualGen && (
+                <div className="w-[148px] shrink-0" role="status" aria-label="静音视频生成中">
+                  <div className="skeleton flex aspect-[3/4] flex-col items-center justify-center gap-2 rounded-md text-[12px] text-fg-3">
+                    <Loader2 size={16} className="animate-spin" />
+                    生成 {fs.visuals.length + 1}
+                  </div>
+                  <div className="skeleton mt-2 h-3.5 w-24 rounded-xs" />
+                  <div className="skeleton mt-1.5 h-3 w-16 rounded-xs" />
+                </div>
+              )}
+            </div>
+          </ScrollArea>
+        </div>
       </div>
     </>
   )
@@ -314,6 +295,7 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
             audios={fs.audios}
             generating={fs.audioGen}
             player={player}
+            pick={{ value: pickedAudio(fs)?.id, onChange: (id) => set((s) => ({ ...s, audio: id })) }}
             onRevoice={(a) => (setNext(null), setRevoice(a))}
             onRemove={(id) => (player.stop(), set((s) => ({ ...s, audios: s.audios.filter((a) => a.id !== id), audio: s.audio === id ? null : s.audio })), toast.success('已删除该音频'))} />
         </div>
@@ -442,12 +424,6 @@ function AudioCard({ a, player, onRemove, onRevoice, on, onPick }: { a: Audio; p
             {a.voice} · <span className="num">{fmtSec(a.duration)}</span>
           </div>
         </div>
-        {onRevoice && (
-          <button type="button" onClick={(e) => (e.stopPropagation(), onRevoice())} className="-mt-1 -mr-1 flex h-6 shrink-0 items-center gap-1 self-start rounded-xs px-1.5 text-[11px] font-medium text-accent outline-none transition-colors hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-accent/40">
-            <Repeat size={12} />
-            更换音色
-          </button>
-        )}
       </div>
       <div aria-hidden className="mt-2.5 flex h-7 items-center gap-[2px]">
         {a.wave.map((v, i) => (
@@ -456,11 +432,18 @@ function AudioCard({ a, player, onRemove, onRevoice, on, onPick }: { a: Audio; p
       </div>
       <div className="mt-1.5 flex items-center justify-between text-[11px] text-fg-3">
         <span>{fmtStamp(a.createdAt)}</span>
+        <span className="flex items-center gap-0.5">
+        {onRevoice && (
+          <button type="button" onClick={(e) => (e.stopPropagation(), onRevoice())} aria-label={`更换${a.label}的音色`} title="更换音色" className="grid size-6 place-items-center rounded-xs opacity-0 transition-[opacity,color,background-color] duration-200 group-hover/a:opacity-100 hover:bg-accent/10 hover:text-accent focus-visible:opacity-100">
+            <Repeat size={14} />
+          </button>
+        )}
         {onRemove && (
           <button type="button" onClick={(e) => (e.stopPropagation(), onRemove())} aria-label={`删除${a.label}`} title="删除" className="grid size-6 place-items-center rounded-xs opacity-0 transition-[opacity,color,background-color] duration-200 group-hover/a:opacity-100 hover:bg-danger/15 hover:text-danger focus-visible:opacity-100">
             <Trash2 size={14} />
           </button>
         )}
+        </span>
       </div>
     </div>
   )
@@ -468,95 +451,50 @@ function AudioCard({ a, player, onRemove, onRevoice, on, onPick }: { a: Audio; p
 
 /* ================= 步骤 3 · 口型对齐 ================= */
 
-function LipSync({ act, st, fs, set, player, clipOps, onFinal, onPreview }: StepProps & { player: Player; clipOps: ClipOps; onFinal: (model: string) => void; onPreview: (c: GenClip, label: string) => void }) {
-  const video = fs.visuals.find((v) => v.id === fs.video) ?? fs.visuals[fs.visuals.length - 1]
-  const audio = fs.audios.find((a) => a.id === fs.audio) ?? fs.audios[fs.audios.length - 1]
-  const bgm = { id: `bgm-${act.id}`, duration: BGM.duration }
-  const bgmOn = player.isOn(bgm.id)
+function LipSync({ act, st, fs, clipOps, onFinal }: { act: Act; st: ActState; fs: FineState; clipOps: ClipOps; onFinal: (model: string) => void }) {
   const model = MODELS.find((m) => m.id === fs.model) ?? MODELS[0]
+  // 使用上方「生成静音视频」与「口播」中选中的卡片
   const generate = () => {
-    if (!video || !audio) return toast.warning('请先选择画面视频与口播音频')
+    if (!pickedAudio(fs)) return toast.warning('请先在「口播」中克隆生成口播音频')
     onFinal(model.name)
   }
   return (
-    <>
-      <div>
-        <div className="mb-3">
-          <SectionTitle icon={Film} title="选择视频音频">
-            <span className="ml-1 truncate text-[12px] text-fg-3">从「画面」与「口播」生成的结果中各选一条用于合成</span>
-          </SectionTitle>
-        </div>
-        <div className="space-y-4">
-          <div>
-            <div className="mb-2 text-[12px] text-fg-3">画面视频</div>
-            <ScrollArea axis="x" className="-m-1">
-              <div role="radiogroup" aria-label="选择画面视频" className="flex w-max gap-3 p-1">
-                {fs.visuals.map((v) => (
-                  <VideoOption key={v.id} c={v} on={v.id === video?.id} onPick={() => set((s) => ({ ...s, video: v.id }))} onPlay={() => onPreview(v, `画面 ${v.label}`)} />
-                ))}
-              </div>
-            </ScrollArea>
-          </div>
-          <div>
-            <div className="mb-2 text-[12px] text-fg-3">口播音频</div>
-            <AudioList audios={fs.audios} generating={false} player={player} pick={{ value: audio?.id, onChange: (id) => set((s) => ({ ...s, audio: id })) }} />
-          </div>
-        </div>
+    <div>
+      <div className="mb-3">
+        <SectionTitle icon={Clapperboard} title="片段视频">
+          <span className="ml-1 truncate text-[12px] text-fg-3">{st.generating ? '生成中，可切换到其他片段继续编辑' : '使用上方选中的静音视频与口播音频完成口型对齐；悬浮卡片可选择使用'}</span>
+        </SectionTitle>
       </div>
-      <div>
-        <div className="mb-3">
-          <SectionTitle icon={SlidersHorizontal} title="合成配置" />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md bg-surface-2 px-4 py-3">
-          <Check on={fs.bgm} onChange={() => (fs.bgm && bgmOn && player.stop(), set((s) => ({ ...s, bgm: !s.bgm })))} label="添加 BGM" />
-          {fs.bgm && (
-            <div className="anim-fade-up flex min-w-0 items-center gap-2.5">
-              <button type="button" aria-label={bgmOn ? '暂停试听 BGM' : '试听 BGM'} onClick={() => player.toggle(bgm)} className="grid size-8 shrink-0 place-items-center rounded-full bg-surface-3 text-fg outline-none transition-colors hover:bg-accent hover:text-white focus-visible:ring-4 focus-visible:ring-accent/25">
-                {bgmOn ? <Pause size={14} /> : <Play size={14} className="translate-x-px" />}
-              </button>
-              <Music size={16} className="shrink-0 text-accent" />
-              <span className="min-w-0">
-                <span className="block truncate text-[13px] font-medium text-fg">{BGM.name}</span>
-                <span className="block truncate text-[11px] text-fg-3">
-                  {BGM.sub} · <span className="num">{bgmOn ? fmtSec(player.timeOf(bgm.id)) : fmtSec(BGM.duration)}</span>
-                </span>
-              </span>
-            </div>
-          )}
-          <div className="ml-auto w-[240px] shrink-0">
-            <ModelCard compact value={model.id} onChange={(m) => set((s) => ({ ...s, model: m.id }))} />
-          </div>
-        </div>
-      </div>
-      <div>
-        <div className="mb-3">
-          <SectionTitle icon={Clapperboard} title="片段视频">
-            <span className="ml-1 truncate text-[12px] text-fg-3">{st.generating ? '生成中，可切换到其他片段继续编辑' : '按所选视频、音频、BGM 与模型完成口型对齐；悬浮卡片可选择使用'}</span>
-          </SectionTitle>
-        </div>
-        <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} orig={false} />
-      </div>
-    </>
-  )
-}
-
-/** 画面视频选项（3:4 缩略图），选中时主题色描边 + 对勾；悬浮缩略图出现播放按钮，点击打开纯媒体预览 */
-function VideoOption({ c, on, onPick, onPlay }: { c: GenClip; on: boolean; onPick: () => void; onPlay: () => void }) {
-  return (
-    <div className="group/v relative w-[96px] shrink-0">
-    <button type="button" role="radio" aria-checked={on} aria-label={`选择画面 ${c.label}`} onClick={onPick} className="group w-[96px] shrink-0 text-left outline-none">
-      <span className={`relative block aspect-[3/4] overflow-hidden rounded-md bg-surface-2 transition-shadow duration-200 group-focus-visible:ring-2 group-focus-visible:ring-accent/40 ${on ? 'ring-2 ring-accent' : 'opacity-80 group-hover:opacity-100'}`}>
-        {c.cover ? <img src={c.cover} alt="" className="size-full object-cover" /> : <MediaBlank size={24} />}
-        <span aria-hidden className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-surface">
-          {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
-        </span>
-      </span>
-      <span className={`mt-1.5 block truncate text-[12px] ${on ? 'font-semibold text-fg' : 'text-fg-2'}`}>画面 {c.label.replace('生成 ', '')}</span>
-      <span className="block truncate text-[11px] text-fg-3">{fmtStamp(c.createdAt)}</span>
-    </button>
-      <button type="button" onClick={onPlay} aria-label={`播放画面 ${c.label}`} title="播放预览" className="absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-[calc(50%+20px)] place-items-center rounded-full bg-[var(--glass)] text-fg opacity-0 backdrop-blur-md outline-none transition-opacity duration-200 group-hover/v:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40">
-        <Play size={16} variant="solid" />
-      </button>
+      <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} orig={false} />
     </div>
   )
 }
+
+/** 静音视频选项（3:4 缩略图），选中时主题色描边 + 对勾；悬浮缩略图出现播放按钮，点击打开纯媒体预览 */
+function VideoOption({ c, on, onPick, onPlay, onRemove }: { c: GenClip; on: boolean; onPick: () => void; onPlay: () => void; onRemove?: () => void }) {
+  const orig = c.id === 'orig'
+  return (
+    <div className="group/v relative w-[148px] shrink-0">
+      <button type="button" role="radio" aria-checked={on} aria-label={orig ? '选择原视频（静音）' : `选择画面 ${c.label}`} onClick={onPick} className="group w-[148px] shrink-0 text-left outline-none">
+        <span className={`relative block aspect-[3/4] overflow-hidden rounded-md bg-surface-2 transition-shadow duration-200 group-focus-visible:ring-2 group-focus-visible:ring-accent/40 ${on ? 'ring-2 ring-accent' : 'opacity-80 group-hover:opacity-100'}`}>
+          {c.cover ? <img src={c.cover} alt="" className="size-full object-cover" /> : <MediaBlank size={24} />}
+          <span aria-hidden className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-surface">
+            {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
+          </span>
+        </span>
+        <span className={`mt-1.5 block truncate text-[12px] ${on ? 'font-semibold text-fg' : 'text-fg-2'} ${onRemove ? 'pr-7' : ''}`}>{orig ? '原视频（静音）' : `画面 ${c.label.replace('生成 ', '')}`}</span>
+        <span className="block truncate text-[11px] text-fg-3">{orig ? fmtRange(c.duration) : fmtStamp(c.createdAt)}</span>
+      </button>
+      <button type="button" onClick={onPlay} aria-label={`播放${orig ? '原视频' : `画面 ${c.label}`}`} title="播放预览" className="absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-[calc(50%+20px)] place-items-center rounded-full bg-[var(--glass)] text-fg opacity-0 backdrop-blur-md outline-none transition-opacity duration-200 group-hover/v:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-accent/40">
+        <Play size={16} variant="solid" />
+      </button>
+      {onRemove && (
+        <button type="button" onClick={onRemove} aria-label={`删除画面 ${c.label}`} title="删除" className="absolute right-0 bottom-3 grid size-6 place-items-center rounded-xs text-fg-3 opacity-0 transition-[opacity,color,background-color] duration-200 group-hover/v:opacity-100 hover:bg-danger/15 hover:text-danger focus-visible:opacity-100">
+          <Trash2 size={14} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+const fmtRange = (d: number) => `静音 · ${fmtSec(d)}`
