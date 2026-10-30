@@ -161,14 +161,39 @@ function Row({
           </div>
         </td>
       </tr>
-      {expanded && (
-        <tr>
-          <td colSpan={6} className="bg-surface-2/65 p-0">
-            <ReplicateChildRow t={t} sources={sources} onPreviewClip={onPreviewClip} onSaveRepClip={onSaveRepClip} />
-          </td>
-        </tr>
-      )}
+      <ChildCollapse open={expanded}>
+        <ReplicateChildRow t={t} sources={sources} onPreviewClip={onPreviewClip} onSaveRepClip={onSaveRepClip} />
+      </ChildCollapse>
     </Fragment>
+  )
+}
+
+/** 子级内容区高度动画：展开 300ms、收起 250ms，均为线性；收起动画结束后再卸载 */
+const OPEN_MS = 300
+const CLOSE_MS = 250
+function ChildCollapse({ open, children }: { open: boolean; children: ReactNode }) {
+  const [mounted, setMounted] = useState(open)
+  const [shown, setShown] = useState(open)
+  useEffect(() => {
+    if (open) {
+      setMounted(true)
+      // 先以 0 高度挂载，下一帧再展开，保证展开过程有动画
+      const id = requestAnimationFrame(() => requestAnimationFrame(() => setShown(true)))
+      return () => cancelAnimationFrame(id)
+    }
+    setShown(false)
+    const id = window.setTimeout(() => setMounted(false), CLOSE_MS)
+    return () => clearTimeout(id)
+  }, [open])
+  if (!mounted) return null
+  return (
+    <tr>
+      <td colSpan={6} className="bg-surface-2/65 p-0">
+        <div className="grid ease-linear" style={{ gridTemplateRows: shown ? '1fr' : '0fr', transition: `grid-template-rows ${shown ? OPEN_MS : CLOSE_MS}ms linear` }}>
+          <div className="min-h-0 overflow-hidden">{children}</div>
+        </div>
+      </td>
+    </tr>
   )
 }
 
