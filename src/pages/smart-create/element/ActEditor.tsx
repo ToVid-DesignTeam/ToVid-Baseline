@@ -292,7 +292,7 @@ export type ClipOps = { select: (id: string) => void; preview: (id: string) => v
 /**
  * 片段视频列表：超出宽度时按规范横向滚动（ScrollArea x：滚轮映射为横向 + 按住左键拖拽内容），生成按钮 · 原视频 · 已生成片段 · 生成中占位。
  * wrap：卡片换行排列（纵向滚动由外层容器负责）；orig=false：无原视频卡片（如自主创作，没有原片）。
- * actions：生成卡片悬浮层保留的操作（默认四项，如精细模式「画面」只保留预览）；genLabel：生成按钮文字。
+ * actions：生成卡片悬浮层保留的操作（默认四项，如专业模式「画面」只保留预览）；genLabel：生成按钮文字。
  */
 export function ClipList({ act, state, onGenerate, ops, wrap, orig = true, actions = ALL_ACTIONS, genLabel = '生成片段视频' }: { act: Act; state: Pick<ActState, 'clips' | 'selected' | 'generating'>; onGenerate: () => void; ops: ClipOps; wrap?: boolean; orig?: boolean; actions?: ClipAction[]; genLabel?: string }) {
   const gen = (

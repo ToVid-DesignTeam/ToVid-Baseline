@@ -16,7 +16,7 @@ import { fmtStamp, makeClip, oid, type Act, type ActState, type GenClip, type Ma
 export type Audio = { id: string; label: string; voice: string; duration: number; wave: number[]; createdAt: number; /** 由哪条音频更换音色得到（内容不变） */ from?: string }
 /** 克隆音色来源：画面中替换的数字人 / 素材库音色 */
 export type VoiceSrc = { kind: 'human' | 'asset'; name: string; thumb?: string }
-/** 精细模式单个片段的本地状态：子步骤 0 画面 · 1 口播 · 2 口型对齐；最终合成的片段视频仍存于 ActState.clips（供剪辑合成使用） */
+/** 专业模式单个片段的本地状态：子步骤 0 画面 · 1 口播 · 2 口型对齐；最终合成的片段视频仍存于 ActState.clips（供剪辑合成使用） */
 export type FineState = {
   sub: number
   prompt: string
@@ -44,7 +44,7 @@ const BGM = { name: '轻快律动', sub: '默认配乐 · 自动匹配片段节�
 /* ================= 工作台 ================= */
 
 /**
- * 元素工坊 · 精细模式工作台（.ew-fine）：将「一键生成」拆为 画面 → 口播 → 口型对齐 三个片段内子步骤。
+ * 元素工坊 · 专业模式工作台（.ew-fine）：将「一键生成」拆为 画面 → 口播 → 口型对齐 三个片段内子步骤。
  * 子步骤条与前进 / 后退按钮都在本卡片内部，与页面底部全局悬浮操作栏（大步骤上一步 / 下一步）相互独立。
  * 生成任务按片段 id 回写，生成中切换片段不影响结果。
  */
@@ -65,7 +65,7 @@ export function FineStudio({
   act: Act
   st: ActState
   fs: FineState
-  /** 按片段 id 更新精细模式状态（生成完成时片段可能已切换） */
+  /** 按片段 id 更新专业模式状态（生成完成时片段可能已切换） */
   setFine: (id: string, f: (s: FineState) => FineState) => void
   patchAct: (p: Partial<ActState>) => void
   /** 页面级定时器（卸载时统一清理） */
@@ -126,7 +126,7 @@ export function FineStudio({
   }
 
   return (
-    <section aria-label="精细模式工作台" className="ew-fine rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+    <section aria-label="专业模式工作台" className="ew-fine rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
       <SubSteps cur={fs.sub} />
       <div key={fs.sub} className="anim-fade-up mt-6 space-y-6">
         {body}
@@ -143,7 +143,7 @@ export function FineStudio({
         open={cancel}
         onClose={() => setCancel(false)}
         tone="warning"
-        title="放弃当前片段的精细模式进度？"
+        title="放弃当前片段的专业模式进度？"
         desc="已生成的画面视频、口播音频与合成配置将被清空，并回到「画面」步骤；已生成的片段视频会保留。"
         confirm="放弃进度"
         onConfirm={() => {
@@ -168,7 +168,7 @@ function SubSteps({ cur }: { cur: number }) {
           <span className="text-fg-3"> / {n}</span>
         </span>
       </div>
-      <div className="flex gap-1.5" role="progressbar" aria-label="精细模式步骤" aria-valuemin={1} aria-valuemax={n} aria-valuenow={cur + 1} aria-valuetext={`第 ${cur + 1} 步，共 ${n} 步：${SUBS[cur]}`}>
+      <div className="flex gap-1.5" role="progressbar" aria-label="专业模式步骤" aria-valuemin={1} aria-valuemax={n} aria-valuenow={cur + 1} aria-valuetext={`第 ${cur + 1} 步，共 ${n} 步：${SUBS[cur]}`}>
         {SUBS.map((s, i) => (
           <span key={s} className={`h-1 flex-1 rounded-full transition-colors duration-300 ease-[var(--ease-ui8)] ${i < cur ? 'bg-accent' : i === cur ? 'bg-accent/45' : 'bg-surface-3'}`} />
         ))}
@@ -560,4 +560,3 @@ function VideoOption({ c, on, onPick, onPlay }: { c: GenClip; on: boolean; onPic
     </div>
   )
 }
-

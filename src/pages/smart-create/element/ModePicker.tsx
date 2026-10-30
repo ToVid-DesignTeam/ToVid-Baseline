@@ -1,10 +1,10 @@
 import { AudioWaveform, CheckCircle2, Zap, toast, type LucideIcon } from '@/aurora-kit'
 
-/** 复刻模式：经典（整体生成片段视频）/ 精细（画面、音色、口型分步调整） */
+/** 复刻模式：快速（整体生成片段视频）/ 专业（画面、音色、口型分步调整） */
 export type Mode = 'classic' | 'fine'
 export const MODES: { id: Mode; name: string; tag: string; desc: string; icon: LucideIcon }[] = [
-  { id: 'classic', name: '经典模式', tag: '快速抽卡', desc: '整体生成片段视频，适合常规需求。', icon: Zap },
-  { id: 'fine', name: '精细模式', tag: '音画分离', desc: '画面、音色、口型分步调整，确保高质量同步。', icon: AudioWaveform },
+  { id: 'classic', name: '快速模式', tag: '快速抽卡', desc: '整体生成片段视频，适合常规需求。', icon: Zap },
+  { id: 'fine', name: '专业模式', tag: '音画分离', desc: '画面、音色、口型分步调整，确保高质量同步。', icon: AudioWaveform },
 ]
 export const modeOf = (id: Mode) => MODES.find((m) => m.id === id) ?? MODES[0]
 
