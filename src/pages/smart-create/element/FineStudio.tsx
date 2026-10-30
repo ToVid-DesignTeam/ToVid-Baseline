@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, ConfirmModal, Field, Loader2, MediaBlank, Mic, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Mic, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
@@ -79,10 +79,7 @@ export function FineStudio({
   onFinal: (model: string) => void
 }) {
   const player = usePlayer()
-  const [cancel, setCancel] = useState(false)
   const set = (f: (s: FineState) => FineState) => setFine(act.id, f)
-  const pristine = !fs.prompt && !fs.visuals.length && !fs.visualGen && !fs.audios.length
-  const hint = !fs.audios.length ? '生成静音视频并克隆口播音频后，在下方「片段视频」完成口型对齐' : '已选择画面与口播，可在下方「片段视频」生成口型对齐后的片段'
 
   return (
     <section aria-label="专业模式工作台" className="ew-fine rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
@@ -96,25 +93,6 @@ export function FineStudio({
       </div>
       <Divider />
       <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
-      <footer className="mt-6 flex items-center gap-2">
-        <span className="mr-auto min-w-0 truncate text-[12px] text-fg-3">{hint}</span>
-        <Btn v="ghost" disabled={pristine} onClick={() => setCancel(true)}>
-          取消
-        </Btn>
-      </footer>
-      <ConfirmModal
-        open={cancel}
-        onClose={() => setCancel(false)}
-        tone="warning"
-        title="放弃当前片段的专业模式进度？"
-        desc="已生成的静音视频、口播音频与选择将被清空；已生成的片段视频会保留。"
-        confirm="放弃进度"
-        onConfirm={() => {
-          player.stop()
-          setFine(act.id, () => initFine(fs.model))
-          toast.info(`片段 ${act.no} 的专业模式进度已清空`)
-        }}
-      />
     </section>
   )
 }
