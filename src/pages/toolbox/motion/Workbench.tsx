@@ -64,7 +64,7 @@ type Props = {
  * 3. 选择后且时长超出（> 30s）：回显视频播放区域 + 时间刻度 + 双滑块范围选择器（默认 [0, 30s] 居左，可拖动区间或左右滑块调整 2–30s）+ [重新选择]；
  * 4. 底部操作栏：右侧 [创建提取任务]。
  */
-export function Workbench({ onPlay, onSubmit }: Props) {
+export function Workbench({ onSubmit }: Props) {
   const [over, setOver] = useState(false)
   const [assetOpen, setAssetOpen] = useState(false)
   const [picked, setPicked] = useState<PickedVideo | null>(null)
@@ -109,13 +109,13 @@ export function Workbench({ onPlay, onSubmit }: Props) {
     upload(e.dataTransfer.files)
   }
 
-  const overLimit = !!picked && picked.clip.duration > MAX_SEC
-  const segSec = picked ? (overLimit ? Math.round(range[1] - range[0]) : picked.clip.duration) : 0
+  // 选中后统一进入截取状态：默认 [0, min(30s, 时长)]
+  const segSec = picked ? Math.round(range[1] - range[0]) : 0
   const cost = picked ? costOf(segSec) : 0
 
   const handleCreate = () => {
     if (!picked) return
-    onSubmit(picked.clip, overLimit ? range : undefined)
+    onSubmit(picked.clip, range)
     setPicked(null)
   }
 
@@ -133,7 +133,7 @@ export function Workbench({ onPlay, onSubmit }: Props) {
             <CloudUpload size={22} />
           </span>
           <div className="text-[14px] font-semibold text-fg">{over ? '松开即可添加' : '拖拽视频到这里，或选择视频来源'}</div>
-          <div className="text-[12px] text-fg-3">支持 MP4 / MOV / WebM，单段 2–30 秒；超出 30 秒可自由截取片段</div>
+          <div className="text-[12px] text-fg-3">支持 MP4 / MOV / WebM，时长 2 秒以上，可截取 2–30 秒片段</div>
           <div className="mt-3 flex items-center gap-2">
             <Btn v="secondary" s="sm" onClick={pickLocal}>
               <UploadIcon size={14} />
@@ -145,8 +145,6 @@ export function Workbench({ onPlay, onSubmit }: Props) {
             </Btn>
           </div>
         </div>
-      ) : !overLimit ? (
-        <CompliantCard picked={picked} onPlay={() => onPlay(picked.clip)} onReset={reset} />
       ) : (
         <TrimmerArea picked={picked} range={range} onChangeRange={setRange} onReset={reset} />
       )}
@@ -158,13 +156,9 @@ export function Workbench({ onPlay, onSubmit }: Props) {
             <>
               已选 <span className="num text-fg-2">0</span> 个 · 单段支持 <span className="num text-fg-2">2–30</span> 秒
             </>
-          ) : overLimit ? (
-            <>
-              已截取片段 <span className="num text-fg-2">{dur(range[0])} – {dur(range[1])}</span> · 提取时长 <span className="num text-fg-2">{dur(segSec)}</span>
-            </>
           ) : (
             <>
-              已选 <span className="num text-fg-2">1</span> 个 · 提取时长 <span className="num text-fg-2">{dur(segSec)}</span>
+              已截取片段 <span className="num text-fg-2">{dur(range[0])} – {dur(range[1])}</span> · 提取时长 <span className="num text-fg-2">{dur(segSec)}</span>
             </>
           )}
         </div>
@@ -187,56 +181,6 @@ export function Workbench({ onPlay, onSubmit }: Props) {
   )
 }
 
-/* ================= 状态 2A：视频长度合规（2–30s），回显爆款拆解同款视频卡片 ================= */
-
-function CompliantCard({ picked, onPlay, onReset }: { picked: PickedVideo; onPlay: () => void; onReset: () => void }) {
-  const { clip, from } = picked
-  return (
-    <div className="anim-fade-up flex flex-col items-center justify-center px-6 py-8">
-      <div className="flex w-full max-w-160 items-center gap-5 rounded-lg bg-surface-2 p-4">
-        <div
-          role="button"
-          tabIndex={0}
-          aria-label={`播放「${clip.name}」`}
-          onClick={onPlay}
-          onKeyDown={(e: ReactKeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPlay())}
-          className="group/t relative aspect-video w-44 shrink-0 cursor-pointer overflow-hidden rounded-sm bg-surface-3 outline-none focus-visible:shadow-[var(--shadow-focus)]"
-        >
-          {clip.poster ? (
-            <img src={clip.poster} alt="" loading="lazy" className="size-full object-cover" />
-          ) : (
-            <video src={`${clip.file}#t=0.5`} preload="metadata" muted playsInline className="size-full object-cover" />
-          )}
-          <span className="num absolute right-1 bottom-1 rounded-xs bg-black/60 px-1 text-[11px] leading-4 text-white">{dur(clip.duration)}</span>
-          <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition-all duration-200 group-hover/t:bg-black/35 group-hover/t:opacity-100">
-            <span className="grid size-9 place-items-center rounded-full bg-[var(--glass)] text-white backdrop-blur-sm">
-              <Play size={16} variant="solid" className="translate-x-px" />
-            </span>
-          </span>
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold text-fg" title={clip.name}>
-            {clip.name}
-          </div>
-          <div className="mt-2 flex min-w-0 items-center gap-2">
-            <Tag tone={from === 'asset' ? 'accent' : 'neutral'}>{from === 'asset' ? '素材库' : '本地上传'}</Tag>
-            <span className="num truncate text-[12px] text-fg-3">
-              {clip.w}×{clip.h} · {sizeText(clip.sizeMB)}
-            </span>
-          </div>
-          <div className="mt-2 text-[12px] text-fg-3">
-            视频时长 <span className="num text-fg-2">{dur(clip.duration)}</span>
-          </div>
-        </div>
-        <Btn v="ghost" s="sm" onClick={onReset} className="shrink-0 self-start">
-          <X size={16} />
-          移除
-        </Btn>
-      </div>
-      <p className="mt-4 text-[12px] text-fg-3">将提取视频中的人物肢体与关节轨迹，生成可复用的动作参考视频</p>
-    </div>
-  )
-}
 
 /* ================= 状态 2B：视频长度超出（> 30s），回显播放器 + 时间刻度 + 双滑块范围选择器 ================= */
 
