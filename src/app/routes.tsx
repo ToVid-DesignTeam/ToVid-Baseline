@@ -1,5 +1,6 @@
 import type { ComponentType, ReactNode } from 'react'
 import { WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
+import { PAGE_SKELETONS } from '@/components/skeleton/PageSkeletons'
 import InspirationPage from '@/pages/inspiration'
 import FeaturedPage from '@/pages/featured'
 import AssetsPage from '@/pages/assets'
@@ -30,6 +31,10 @@ export type AppRoute = {
   container?: 'fluid' | 'constrained'
   /** 进入时自动收起左侧导航（数据密集的看板类页面，如投放罗盘；个人中心）；离开回到一级页面时按宽屏规则自动展开 */
   collapseNav?: boolean
+  /** 一级页面专属 1:1 结构骨架屏组件 */
+  skeleton?: ComponentType
+  /** 路由级初始加载拦截器（首次进入加载模块与初始数据；已就绪路由 < 200ms 瞬时完成） */
+  load?: () => Promise<unknown>
 }
 
 /** 导航分组：对应平台流程 找灵感 → 做内容 → 投出去 */
@@ -39,8 +44,38 @@ export const navGroups = [
   { id: 'deliver', label: '投出去' },
 ]
 
+const LOADERS: Record<string, () => Promise<unknown>> = {
+  inspiration: () => import('@/pages/inspiration'),
+  featured: () => import('@/pages/featured'),
+  assets: () => import('@/pages/assets'),
+  'smart-create': () => import('@/pages/smart-create'),
+  canvas: () => import('@/pages/canvas'),
+  'dream-factory': () => import('@/pages/dream-factory'),
+  toolbox: () => import('@/pages/toolbox'),
+  works: () => import('@/pages/works'),
+  'ad-compass': () => import('@/pages/ad-compass'),
+  profile: () => import('@/pages/profile'),
+  recharge: () => import('@/pages/recharge'),
+}
+
+/** 记录已完成首次初始数据加载的一级路由：首次切换展示专属骨架屏，再次访问 < 200ms 瞬时直出不闪屏 */
+const initializedRoutes = new Set<string>()
+
+function createRouteLoader(id: string) {
+  const imp = LOADERS[id]
+  if (!imp) return undefined
+  return async () => {
+    if (initializedRoutes.has(id)) {
+      await imp()
+      return
+    }
+    await Promise.all([imp(), new Promise((resolve) => setTimeout(resolve, 420))])
+    initializedRoutes.add(id)
+  }
+}
+
 /** 全局路由表：新增模块只需在这里追加一项 */
-export const routes: AppRoute[] = [
+const RAW_ROUTES: AppRoute[] = [
   { id: 'inspiration', en: 'Inspiration', group: 'discover', label: '灵感中心', icon: (p) => <WxInspirationHub {...p} />, component: InspirationPage },
   { id: 'featured', en: 'Featured', group: 'discover', label: '精选作品', icon: (p) => <WxFeaturedWorks {...p} />, component: FeaturedPage },
   { id: 'assets', en: 'Assets', group: 'discover', label: '资产库', icon: (p) => <WxAssetLibrary {...p} />, component: AssetsPage },
@@ -58,6 +93,12 @@ export const routes: AppRoute[] = [
   { id: 'login', en: 'Login', group: 'account', label: '登录', icon: () => null, component: LoginPage },
   { id: 'landing', en: 'Landing', group: 'account', label: '产品官网', icon: () => null, component: LandingPage },
 ]
+
+export const routes: AppRoute[] = RAW_ROUTES.map((r) => ({
+  ...r,
+  skeleton: PAGE_SKELETONS[r.id],
+  load: createRouteLoader(r.id),
+}))
 
 /** 系统入口：空路径（首次载入）及无效路径都回退到落地页 */
 export const DEFAULT_ROUTE = 'landing'

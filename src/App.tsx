@@ -7,6 +7,7 @@ import UserAvatar from './app/UserAvatar'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
+import RouteSkeletonBoundary from './components/skeleton/RouteSkeletonBoundary'
 
 const groups: NavGroup[] = navGroups.map((grp) => ({
   ...grp,
@@ -49,7 +50,13 @@ export default function App() {
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
             <NavAuto depth={sub.length || route.collapseNav ? 1 : 0} />
-            <Page />
+            <RouteSkeletonBoundary
+              routeId={active}
+              hasSub={sub.length > 0}
+              Page={Page}
+              Skeleton={route.skeleton}
+              load={route.load}
+            />
             <WelfareModal />
           </GridLayout>
         </div>

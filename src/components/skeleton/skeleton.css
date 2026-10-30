@@ -1,0 +1,45 @@
+/* ================= 全局骨架屏统一基础样式（严格复用 Aurora Kit 设计令牌） ================= */
+
+.sk-atom {
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/* 路由级骨架屏与真实页面的平滑淡入 / 淡出过渡，原位叠放不发生布局跳动 */
+@keyframes sk-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sk-page-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.sk-stage-enter {
+  animation: sk-page-in 0.26s var(--ease-ui8) both;
+}
+
+.sk-stage-exit {
+  pointer-events: none;
+  animation: sk-page-out 0.24s var(--ease-ui8) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sk-atom {
+    animation: none;
+  }
+  .sk-stage-enter,
+  .sk-stage-exit {
+    animation-duration: 0.01s;
+  }
+}
