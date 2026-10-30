@@ -1,11 +1,18 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
-import { GEN_COVERS, oid, type ElementOp } from '@/pages/smart-create/element/workshopData'
+import { GEN_COVERS, oid } from '@/pages/smart-create/element/workshopData'
 import { CLIPS, uid, type Clip, type Status } from '../hd/store'
 
 /* ================= 提取动作 · 数据与任务模拟 ================= */
 
-/** 动作复刻生成的视频卡片（保存生成时的元素操作与提示词快照，选中时回填左侧） */
+/** 动作复刻参考素材（顶部参考缩略图 + 提示词 @ 引用） */
+export type RefItem = {
+  id: string
+  name: string
+  thumb: string
+}
+
+/** 动作复刻生成的视频卡片（保存生成时的参考素材与提示词快照，点击选择时回填左侧） */
 export type ReplicateClip = {
   id: string
   src: string
@@ -13,17 +20,15 @@ export type ReplicateClip = {
   duration: number
   label: string
   createdAt: number
-  opsSnap: ElementOp[]
+  refsSnap: RefItem[]
   promptSnap: string
 }
 
 /** 单条任务的动作复刻子级工作区状态 */
 export type ReplicateState = {
-  ops: ElementOp[]
+  refs: RefItem[]
   prompt: string
   clips: ReplicateClip[]
-  /** 当前选中的卡片 id；默认不自动选中，再次点击可取消选中 */
-  selected: string | null
   generating: boolean
 }
 
@@ -105,25 +110,31 @@ const ERRORS = ['未检测到清晰的人体骨骼主体，请更换全身或半
 export const costOf = (duration: number) => Math.max(2, Math.ceil(duration / 5) * 2)
 
 const SAMPLE_PROMPTS = [
-  '保持原动作节奏与镜头景别，主体替换为都市街头穿搭风格，自然光柔和',
-  '暖调室内棚拍光线，背景干净简洁，突出人物肢体动作与服装质感',
-  '电影感冷暖对比色调，镜头平稳跟随人物转身节奏',
+  '@新锐穿搭模特 在 @极简摄影棚 中保持原动作节奏与镜头景别，自然光柔和，细节清晰',
+  '@街头潮人 置身霓虹夜景街头，镜头平稳跟随人物动作律动，电影感冷暖对比',
+  '@运动达人 在阳光健身房中完成全套动作，背景干净简洁，突出肢体力量感',
+]
+
+const SAMPLE_REFS: [string, string][][] = [
+  [
+    ['新锐穿搭模特', 'photo-1534528741775-53994a69daeb'],
+    ['极简摄影棚', 'photo-1600185365483-26d7a4cc7519'],
+  ],
+  [['街头潮人', 'photo-1616639943825-e0fbad20a3d3']],
+  [['运动达人', 'photo-1659356576362-b5d6ace37de0']],
 ]
 
 function seedRep(i: number, duration: number, at: number, done: boolean): ReplicateState {
-  if (!done || i > 4) return { ops: [], prompt: '', clips: [], selected: null, generating: false }
-  const count = i === 0 ? 3 : 2
+  if (!done || i > 4) return { refs: [], prompt: '', clips: [], generating: false }
+  const count = i === 0 ? 4 : 2
   const clips: ReplicateClip[] = Array.from({ length: count }, (_, k) => {
-    const promptSnap = SAMPLE_PROMPTS[(i + k) % SAMPLE_PROMPTS.length]
-    const opsSnap: ElementOp[] = [
-      {
-        id: `seed-op-${i}-${k}`,
-        type: 'replace',
-        target: k % 2 === 0 ? '画面中的人物' : '背景场景',
-        material: { name: k % 2 === 0 ? '新锐穿搭模特' : '极简摄影棚', thumb: SRC_POSTERS[(i + k + 3) % SRC_POSTERS.length] },
-        materialDesc: k % 2 === 0 ? '新锐穿搭模特' : '极简摄影棚',
-      },
-    ]
+    const idx = (i + k) % SAMPLE_PROMPTS.length
+    const promptSnap = SAMPLE_PROMPTS[idx]
+    const refsSnap: RefItem[] = SAMPLE_REFS[idx].map(([name, photo], rIdx) => ({
+      id: `seed-ref-${i}-${k}-${rIdx}`,
+      name,
+      thumb: `https://images.unsplash.com/${photo}?auto=format&fit=crop&w=240&h=240&q=70`,
+    }))
     return {
       id: `rep-seed-${i}-${k}`,
       src: PLAY[(i + k) % PLAY.length],
@@ -131,11 +142,11 @@ function seedRep(i: number, duration: number, at: number, done: boolean): Replic
       duration,
       label: `复刻 ${k + 1}`,
       createdAt: at + (k + 1) * 45_000,
-      opsSnap,
+      refsSnap,
       promptSnap,
     }
   })
-  return { ops: [], prompt: '', clips, selected: null, generating: false }
+  return { refs: [], prompt: '', clips, generating: false }
 }
 
 function seed(): Task[] {
@@ -229,7 +240,7 @@ export function submit(clip: Clip, range?: [number, number]): string {
     cost: costOf(duration),
     status: 'queued',
     progress: 0,
-    rep: { ops: [], prompt: '', clips: [], selected: null, generating: false },
+    rep: { refs: [], prompt: '', clips: [], generating: false },
   }
   set([t, ...tasks])
   return t.id
@@ -244,24 +255,22 @@ export function retry(id: string) {
 }
 
 /** 更新指定任务的动作复刻编辑状态 */
-export function patchReplicate(id: string, patch: Partial<Pick<ReplicateState, 'ops' | 'prompt'>>) {
+export function patchReplicate(id: string, patch: Partial<Pick<ReplicateState, 'refs' | 'prompt'>>) {
   tasks = tasks.map((t) => (t.id === id ? { ...t, rep: { ...t.rep, ...patch } } : t))
   emit()
 }
 
-/** 点击卡片「选择」：未选中时选中并将生成该视频时的左侧设置重新应用到左侧；已选中时再次点击取消选择 */
-export function toggleReplicateSelect(taskId: string, clipId: string) {
+/** 点击卡片「选择」：将生成该视频时的左侧设置（参考素材 + 提示词）重新填充到左侧操作区，卡片自身恢复默认未选中状态 */
+export function applyReplicateClip(taskId: string, clipId: string) {
   tasks = tasks.map((t) => {
     if (t.id !== taskId) return t
-    if (t.rep.selected === clipId) return { ...t, rep: { ...t.rep, selected: null } }
     const c = t.rep.clips.find((x) => x.id === clipId)
     if (!c) return t
     return {
       ...t,
       rep: {
         ...t.rep,
-        selected: clipId,
-        ops: c.opsSnap.map((o) => ({ ...o })),
+        refs: c.refsSnap.map((r) => ({ ...r })),
         prompt: c.promptSnap,
       },
     }
@@ -278,7 +287,6 @@ export function removeReplicateClip(taskId: string, clipId: string) {
           rep: {
             ...t.rep,
             clips: t.rep.clips.filter((c) => c.id !== clipId),
-            selected: t.rep.selected === clipId ? null : t.rep.selected,
           },
         }
       : t,
@@ -286,12 +294,12 @@ export function removeReplicateClip(taskId: string, clipId: string) {
   emit()
 }
 
-/** 触发动作复刻生成：新生成的视频卡片追加到右侧结果区，默认不自动选中 */
+/** 触发动作复刻生成：新生成的视频卡片追加到右侧结果区 */
 let repGenSeq = 0
 export function runReplicate(taskId: string) {
   const cur = tasks.find((x) => x.id === taskId)
   if (!cur || cur.rep.generating) return
-  const opsSnap = cur.rep.ops.map((o) => ({ ...o }))
+  const refsSnap = cur.rep.refs.map((r) => ({ ...r }))
   const promptSnap = cur.rep.prompt
   tasks = tasks.map((t) => (t.id === taskId ? { ...t, rep: { ...t.rep, generating: true } } : t))
   emit()
@@ -307,7 +315,7 @@ export function runReplicate(taskId: string) {
         duration: t.motion.duration,
         label: `复刻 ${n}`,
         createdAt: Date.now(),
-        opsSnap,
+        refsSnap,
         promptSnap,
       }
       return {
