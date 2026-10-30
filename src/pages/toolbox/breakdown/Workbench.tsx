@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
-import { Btn, CheckIcon, CloudUpload, Field, FileText, Loader2, RotateCcw, Tag, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
+import { useCallback, useEffect, useRef, useState, type DragEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Btn, CheckIcon, CreditBtn, CloudUpload, Field, FileText, Loader2, Play, RotateCcw, Tag, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
+import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { type Asset } from '@/pages/assets/store'
-import { CLIPS, dur, sizeText, uid } from '../hd/store'
+import { VideoPreview } from '../hd/parts'
+import { CLIPS, dur, sizeText, uid, type Clip } from '../hd/store'
 import { LIMIT_TEXT, ORIGIN, parseLink, retry, videoFromLink, type Task, type Video } from './store'
 import { UploadVideoModal, outOfRange } from './UploadVideoModal'
 
@@ -12,6 +14,9 @@ type Props = {
   onSubmit: (v: Video) => string
   onReport: (t: Task) => void
 }
+
+/** 单次拆解消耗影豆 */
+const BREAKDOWN_COST = 10
 
 type Phase = { k: 'pick' } | { k: 'ready'; video: Video } | { k: 'task'; id: string }
 
@@ -31,6 +36,7 @@ export function Workbench({ tasks, onSubmit, onReport }: Props) {
   }, [phase, task])
 
   const create = (v: Video) => {
+    if (!spendBeans(BREAKDOWN_COST)) return void toast.warning('影豆余额不足')
     setCreating(true)
     // 模拟提交请求
     setTimeout(() => {
@@ -50,9 +56,32 @@ export function Workbench({ tasks, onSubmit, onReport }: Props) {
     <section aria-label="爆款拆解工作台" className="relative flex h-110 shrink-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
       <div key={phase.k} className="anim-fade-up flex min-h-0 flex-1 flex-col">
         {phase.k === 'pick' && <Picker onPick={(video) => setPhase({ k: 'ready', video })} />}
-        {phase.k === 'ready' && <Ready video={phase.video} creating={creating} onRemove={() => remove(phase.video)} onCreate={() => create(phase.video)} />}
+        {phase.k === 'ready' && <Ready video={phase.video} creating={creating} onRemove={() => remove(phase.video)} />}
         {phase.k === 'task' && task && <Progress task={task} onReport={() => onReport(task)} onNew={() => setPhase({ k: 'pick' })} />}
       </div>
+      {/* 结算栏：同一键高清工作台，默认状态也常驻（未选择视频时按钮不可用） */}
+      {phase.k !== 'task' && (
+        <footer className="flex shrink-0 items-center gap-6 border-t border-line bg-surface-2 px-6 py-3 [[data-theme=light]_&]:bg-surface-3">
+          <div className="text-[12px] text-fg-3">{phase.k === 'ready' ? '预计 1–3 分钟完成 · 完成后可在下方拆解记录中查看报告' : '请先添加需要拆解的视频'}</div>
+          <div className="ml-auto">
+            <CreditBtn
+              cost={BREAKDOWN_COST}
+              disabled={phase.k !== 'ready' || creating}
+              onClick={() => phase.k === 'ready' && create(phase.video)}
+              label={
+                creating ? (
+                  <>
+                    <Loader2 size={16} className="animate-spin" />
+                    正在创建
+                  </>
+                ) : (
+                  '创建拆解任务'
+                )
+              }
+            />
+          </div>
+        </footer>
+      )}
     </section>
   )
 }
@@ -172,16 +201,32 @@ function Picker({ onPick }: { onPick: (v: Video) => void }) {
 
 /* ================= 状态 2：待提交 ================= */
 
-/** 视频缩略图：有封面用封面，否则取视频首帧；右下角时长。宽度与圆角由 className 指定 */
-export function Poster({ video, className }: { video: Video; className: string }) {
+/** 视频缩略图：有封面用封面，否则取视频首帧；右下角时长；传入 onPlay 时悬浮出现播放按钮。宽度与圆角由 className 指定 */
+export function Poster({ video, className, onPlay }: { video: Video; className: string; onPlay?: () => void }) {
   return (
-    <div className={`relative aspect-video shrink-0 overflow-hidden bg-surface-3 ${className}`}>
+    <div
+      onClick={onPlay}
+      {...(onPlay && {
+        role: 'button',
+        tabIndex: 0,
+        'aria-label': `播放「${video.name}」`,
+        onKeyDown: (e: ReactKeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.stopPropagation(), onPlay()),
+      })}
+      className={`group/t relative aspect-video shrink-0 overflow-hidden bg-surface-3 ${className} ${onPlay ? 'cursor-pointer' : ''}`}
+    >
       {video.poster ? (
         <img src={video.poster} alt="" loading="lazy" className="size-full object-cover" />
       ) : video.file ? (
         <video src={`${video.file}#t=0.5`} preload="metadata" muted playsInline className="size-full object-cover" />
       ) : null}
       {video.duration !== undefined && <span className="num absolute right-1 bottom-1 rounded-xs bg-black/60 px-1 text-[11px] leading-4 text-white">{dur(video.duration)}</span>}
+      {onPlay && (
+        <span className="absolute inset-0 grid place-items-center bg-black/0 opacity-0 transition-all duration-200 group-hover/t:bg-black/35 group-hover/t:opacity-100">
+          <span className="grid size-9 place-items-center rounded-full bg-[var(--glass)] text-white backdrop-blur-sm">
+            <Play size={16} variant="solid" className="translate-x-px" />
+          </span>
+        </span>
+      )}
     </div>
   )
 }
@@ -189,12 +234,24 @@ export function Poster({ video, className }: { video: Video; className: string }
 /** 来源说明：链接显示地址，文件显示大小 */
 export const sourceText = (v: Video) => v.url ?? (v.sizeMB !== undefined ? sizeText(v.sizeMB) : '')
 
-function Ready({ video, creating, onRemove, onCreate }: { video: Video; creating: boolean; onRemove: () => void; onCreate: () => void }) {
+function Ready({ video, creating, onRemove }: { video: Video; creating: boolean; onRemove: () => void }) {
+  const [playing, setPlaying] = useState(false)
+  const clip: Clip = {
+    id: video.id,
+    name: video.name,
+    file: video.file ?? CLIPS.flower,
+    poster: video.poster,
+    w: 1280,
+    h: 720,
+    duration: video.duration ?? 15,
+    fps: 30,
+    sizeMB: video.sizeMB ?? 8,
+  }
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
         <div className="flex w-full max-w-160 items-center gap-5 rounded-lg bg-surface-2 p-4">
-          <Poster video={video} className="w-44 rounded-sm" />
+          <Poster video={video} className="w-44 rounded-sm" onPlay={() => setPlaying(true)} />
           <div className="min-w-0 flex-1">
             <div className="truncate text-[15px] font-semibold text-fg" title={video.name}>
               {video.name}
@@ -222,14 +279,7 @@ function Ready({ video, creating, onRemove, onCreate }: { video: Video; creating
         </div>
         <p className="mt-4 text-[12px] text-fg-3">将解析视频的脚本结构、镜头节奏、口播文案与爆点设计，生成拆解报告</p>
       </div>
-      {/* 结算栏：同一键高清工作台 */}
-      <footer className="flex shrink-0 items-center gap-6 border-t border-line bg-surface-2 px-6 py-3">
-        <div className="text-[12px] text-fg-3">预计 1–3 分钟完成 · 完成后可在下方拆解记录中查看报告</div>
-        <Btn onClick={onCreate} disabled={creating} className="ml-auto">
-          {creating && <Loader2 size={16} className="animate-spin" />}
-          {creating ? '正在创建' : '创建拆解任务'}
-        </Btn>
-      </footer>
+      <VideoPreview clip={playing ? clip : null} onClose={() => setPlaying(false)} />
     </>
   )
 }

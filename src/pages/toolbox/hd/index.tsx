@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionBtn, Breadcrumb, Eye, TopBar, toast } from '@/aurora-kit'
+import { ActionBtn, Breadcrumb, ConfirmModal, Eye, TopBar, toast } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
 import { download } from '@/pages/assets/Modals'
@@ -8,7 +8,7 @@ import { History } from './History'
 import { useFoldHistory } from './fold'
 import { VideoPreview } from './parts'
 import { Workbench } from './Workbench'
-import { costOf, outSize, submit, useTasks, type Clip, type Task } from './store'
+import { costOf, outSize, removeTask, submit, useTasks, type Clip, type Task } from './store'
 
 const hdName = (t: Task) => `${t.clip.name.replace(/\.[^.]+$/, '')}_${t.res}.mp4`
 
@@ -21,6 +21,7 @@ export default function HdPage() {
   const [playing, setPlaying] = useState<Clip | null>(null)
   const [preview, setPreview] = useState<Task | null>(null)
   const [saving, setSaving] = useState<SaveItem | null>(null)
+  const [del, setDel] = useState<Task | null>(null)
 
   const run = () => {
     const cost = clips.reduce((s, c) => s + costOf(c), 0)
@@ -75,6 +76,7 @@ export default function HdPage() {
           onPreview={setPreview}
           onDownload={(t) => (download(t.clip.file, hdName(t)), toast.success(`开始下载「${hdName(t)}」`))}
           onSave={save}
+          onDelete={setDel}
         />
       </div>
 
@@ -82,6 +84,18 @@ export default function HdPage() {
       <VideoPreview clip={playing} onClose={() => setPlaying(null)} />
       <VideoPreview clip={preview?.clip ?? null} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
+      <ConfirmModal
+        open={!!del}
+        onClose={() => setDel(null)}
+        title="删除高清记录"
+        desc="删除后该条高清处理记录与视频将无法恢复，已保存至素材库的内容不受影响。"
+        confirm="删除"
+        onConfirm={() => {
+          if (!del) return
+          removeTask(del.id)
+          toast.success('已删除处理记录')
+        }}
+      />
     </div>
   )
 }

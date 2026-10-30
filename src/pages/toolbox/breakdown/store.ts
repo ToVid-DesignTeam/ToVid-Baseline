@@ -86,7 +86,8 @@ let n = 0
 /** 链接解析（模拟）：根据平台生成作品信息 */
 export function videoFromLink(url: string, platform: Platform): Video {
   const i = n++
-  return { id: uid('v'), origin: platform, url, name: `${TITLES[(i * 3) % TITLES.length]}`, poster: POSTERS[(i * 5 + 2) % POSTERS.length], duration: 15 + ((i * 41) % 160) }
+  const play = Object.values(CLIPS)
+  return { id: uid('v'), origin: platform, url, name: `${TITLES[(i * 3) % TITLES.length]}`, file: play[i % play.length], poster: POSTERS[(i * 5 + 2) % POSTERS.length], duration: 15 + ((i * 3) % 16) }
 }
 
 function seed(): Task[] {
@@ -137,6 +138,10 @@ export function submit(video: Video) {
 
 export function retry(id: string) {
   set(tasks.map((t) => (t.id === id ? { ...t, status: 'queued', progress: 0, error: undefined, at: Date.now() } : t)))
+}
+
+export function removeTask(id: string) {
+  set(tasks.filter((t) => t.id !== id))
 }
 
 /** 最多 2 个任务并行，其余排队；完成时提示 */

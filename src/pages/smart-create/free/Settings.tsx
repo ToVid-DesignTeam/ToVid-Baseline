@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Modal, Ring, Sparkles, UploadIcon, Wand2, WxAiModel, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { Btn, Dropdown, Eye, Field, ImageIcon, Modal, Ring, Sparkles, UploadIcon, Wand2, WxModel, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { DURATION_RANGE, GOALS, MODEL_NAMES, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
@@ -272,7 +272,7 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <Dropdown icon={<WxAiModel size={15} className="text-fg-3" />} label="模型" options={MODEL_NAMES} value={value.model} onChange={(model) => set({ model })} />
+      <Dropdown icon={<WxModel size={15} className="text-fg-3" />} label="模型" options={MODEL_NAMES} value={value.model} onChange={(model) => set({ model })} />
       <Pop label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>

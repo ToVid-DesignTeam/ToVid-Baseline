@@ -1,14 +1,32 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, type LucideIcon } from '@/aurora-kit'
-import { BODY_PAD, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
-import { TYPES, fmtDur, specLabel, type CNode } from '../types'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxSave, type LucideIcon } from '@/aurora-kit'
+import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
+import { costOf } from '@/pages/toolbox/motion/store'
+import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
+import { TYPES, fmtDur, specLabel, type CNode, type NodeType } from '../types'
 
 export type Pick = 'upload' | 'library'
+/** 顶部悬浮操作栏的操作 */
+export type NodeAction = 'extract' | 'download' | 'save' | 'zoom'
 
 /** 节点已有内容（文本需非空）：有内容的节点不再提供 AI 对话框 */
 export const hasContent = (n: CNode) => !!n.content && (n.content.kind !== 'text' || !!n.content.text.trim())
+
+/** 已有内容时的顶部悬浮操作栏：按节点类型逐步开放（目前开放视频 / 图片 / 音频）；primary 为图标 + 文字，tools 为图标按钮组 */
+type BarItem = { id: NodeAction; label: string; icon: LucideIcon }
+const DOWNLOAD: BarItem = { id: 'download', label: '下载', icon: Download }
+const SAVE: BarItem = { id: 'save', label: '保存至素材库', icon: WxSave }
+const ZOOM: BarItem = { id: 'zoom', label: '放大预览', icon: Maximize2 }
+const TOOLBARS: Partial<Record<NodeType, { primary: BarItem[]; tools: BarItem[] }>> = {
+  image: { primary: [], tools: [DOWNLOAD, SAVE, ZOOM] },
+  audio: { primary: [], tools: [DOWNLOAD, SAVE] },
+  video: {
+    primary: [{ id: 'extract', label: '提取动作', icon: WxMotionRef }],
+    tools: [DOWNLOAD, SAVE, ZOOM],
+  },
+}
 
 type Props = {
   n: CNode
@@ -39,6 +57,10 @@ type Props = {
   onUnlink: (from: string) => void
   /** 画布缩放：对话框反向缩放，始终保持正常显示大小 */
   zoom: number
+  /** 顶部悬浮操作栏 */
+  onAction: (a: NodeAction) => void
+  /** 「提取动作」节点：开始提取 */
+  onExtract: () => void
 }
 
 /* ================= 节点卡片 ================= */
@@ -47,7 +69,11 @@ export default function NodeCard(props: Props) {
   const t = TYPES[n.type]
   const st = n.status
   const [naming, setNaming] = useState(false)
-  const showPrompt = single && t.gen && !n.collapsed && st !== 'disabled' && !hasContent(n)
+  const pending = !!n.extract && !hasContent(n)
+  const showPrompt = single && t.gen && !n.collapsed && st !== 'disabled' && !hasContent(n) && !pending
+  const showExtract = single && pending && !n.collapsed && st !== 'disabled'
+  const bar = TOOLBARS[n.type]
+  const showBar = single && !!bar && hasContent(n) && st !== 'running' && st !== 'disabled' && !dragging
 
   const ring =
     st === 'running'
@@ -122,6 +148,90 @@ export default function NodeCard(props: Props) {
 
       {/* AI 对话框：唯一选中时独立悬浮在节点下方（不占节点高度，不影响连线定位） */}
       {showPrompt && <PromptPanel {...props} />}
+      {/* 「提取动作」节点：下方为截取操作框（替代 AI 对话框） */}
+      {showExtract && <ExtractPanel {...props} />}
+      {/* 已有内容：顶部悬浮操作栏，与卡片居中对齐、距卡片 BAR_GAP */}
+      {showBar && <NodeToolbar bar={bar} locked={locked} zoom={props.zoom} onAction={props.onAction} />}
+    </div>
+  )
+}
+
+/* ---------------- 顶部悬浮操作栏 ---------------- */
+function NodeToolbar({ bar, locked, zoom, onAction }: { bar: NonNullable<(typeof TOOLBARS)[NodeType]>; locked: boolean; zoom: number; onAction: (a: NodeAction) => void }) {
+  const k = zoom || 1
+  // 创建新节点的操作在锁定画布时不可用
+  const off = (id: NodeAction) => locked && id === 'extract'
+  return (
+    <div
+      data-overlay
+      role="toolbar"
+      aria-label="节点操作"
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+      className="anim-fade-up absolute left-1/2 z-30 flex cursor-default items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-1 whitespace-nowrap shadow-[var(--shadow-lg)]"
+      // 反向缩放：屏幕上始终为正常大小、距卡片 BAR_GAP
+      style={{ bottom: `calc(100% + ${BAR_GAP / k}px)`, translate: '-50% 0', scale: `${1 / k}`, transformOrigin: 'bottom center' }}
+    >
+      {bar.primary.map((b) => (
+        <button key={b.id} onClick={() => onAction(b.id)} disabled={off(b.id)} className="flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-[12px] font-medium text-fg-2 transition-colors duration-150 hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+          <b.icon size={16} className="shrink-0" />
+          {b.label}
+        </button>
+      ))}
+      {bar.primary.length > 0 && bar.tools.length > 0 && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
+      {bar.tools.map((b) => (
+        <button key={b.id} onClick={() => onAction(b.id)} disabled={off(b.id)} aria-label={b.label} title={b.label} className="grid size-8 place-items-center rounded-sm text-fg-2 transition-colors duration-150 hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+          <b.icon size={16} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ---------------- 「提取动作」操作框（悬浮在节点下方） ---------------- */
+function ExtractPanel({ n, zoom, onPatch, onExtract }: Props) {
+  const k = zoom || 1
+  const x = n.extract!
+  const running = n.status === 'running'
+  const len = Math.round(x.range[1] - x.range[0])
+  return (
+    <div
+      data-overlay
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+      className="anim-fade-up absolute left-1/2 cursor-default"
+      style={{ top: `calc(100% + ${PANEL_GAP / k}px)`, width: EXTRACT_W, translate: '-50% 0', scale: `${1 / k}`, transformOrigin: 'top center' }}
+    >
+      <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-lg)]">
+        <div className="flex items-center gap-2">
+          <WxMotionRef size={16} className="shrink-0 text-accent" />
+          <span className="text-[14px] font-semibold text-fg">截取动作片段</span>
+          <span className="num ml-auto text-[12px] text-fg-3">原片时长 {fmtDur(x.src.duration)}</span>
+        </div>
+        <div className={running ? 'pointer-events-none opacity-[var(--disabled-opacity)]' : ''}>
+          <RangeSelector total={x.src.duration} range={x.range} poster={x.src.poster} onChange={(r) => onPatch({ extract: { ...x, range: r } })} />
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 text-[12px] text-fg-3">将提取片段中的人物肢体与关节轨迹，生成可复用的动作参考视频</span>
+          <CreditBtn
+            s="sm"
+            cost={costOf(len)}
+            disabled={running}
+            onClick={onExtract}
+            label={
+              running ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  提取中
+                </>
+              ) : (
+                '开始提取'
+              )
+            }
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -196,6 +306,7 @@ function Body({ n, locked, onPatch, onPick }: Props) {
   const isText = n.type === 'text' || n.type === 'script'
   const edit = () => !locked && onPatch({ editing: true })
   if (isText && n.editing && !locked) return <RichText n={n} onPatch={onPatch} />
+  if (!c && n.extract) return <ExtractPending n={n} />
 
   if (!c) {
     if (!t.empty) return <p className="py-2 text-center text-[12px] text-[var(--text-tertiary)]">连接上下游节点以配置流程</p>
@@ -244,6 +355,25 @@ function Body({ n, locked, onPatch, onPick }: Props) {
   if (c.kind === 'image') return <img src={c.url} alt={c.name ?? n.name} draggable={false} className="anim-fade-up block rounded-md bg-surface-2 object-cover" style={{ width: box?.w, height: box?.h }} />
   if (c.kind === 'audio') return <AudioView wave={c.wave} duration={c.duration} url={c.url} name={c.name} />
   return <VideoView url={c.url} poster={c.poster} duration={c.duration} box={box ?? { w: 294, h: 165 }} />
+}
+
+/** 「提取动作」节点待提取：按原视频比例显示原片封面与当前截取范围；提取中叠加加载态 */
+function ExtractPending({ n }: { n: CNode }) {
+  const x = n.extract!
+  const box = mediaBox(n) ?? { w: 294, h: 165 }
+  const running = n.status === 'running'
+  return (
+    <div className="anim-fade-up relative overflow-hidden rounded-md bg-[var(--canvas-bg)]" style={{ width: box.w, height: box.h }}>
+      {x.src.poster && <img src={x.src.poster} alt="原视频封面" draggable={false} className="size-full object-cover opacity-40" />}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
+        <span className="grid size-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md">{running ? <Loader2 size={18} className="animate-spin" /> : <WxMotionRef size={18} />}</span>
+        <span className="text-[12px] font-medium text-white">{running ? '正在提取动作…' : '选中节点，截取 2–30 秒片段后开始提取'}</span>
+        <span className="num rounded-xs bg-black/55 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-md">
+          {fmtDur(x.range[0])} – {fmtDur(x.range[1])} · {Math.round(x.range[1] - x.range[0])}s
+        </span>
+      </div>
+    </div>
+  )
 }
 
 /* ---------------- 富文本：节点内直接编辑 + 轻量格式工具栏（聚焦时出现在文本下方） ---------------- */

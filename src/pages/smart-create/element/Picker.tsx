@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, FilterAction, Icons, MediaBlank, Modal, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast } from '@/aurora-kit'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
@@ -63,25 +63,78 @@ export function PickerZone({ video, onPick, onClear }: { video: VideoSource | nu
   )
 }
 
-/** 状态 2 · 已选视频信息 */
-function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => void }) {
+const FROM: Record<VideoSource['from'], { name: string; icon: LucideIcon }> = {
+  local: { name: '本地上传', icon: UploadIcon },
+  asset: { name: '素材库', icon: WxMaterialLibrary },
+  work: { name: '我的作品', icon: WxMyWorks },
+}
+
+/** 状态 2 · 已选视频信息：悬浮缩略图显示播放按钮，点击打开视频详情弹窗（元素工坊 / 逆向工坊 / 批量复刻 / 切片裂变共用） */
+export function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => void }) {
+  const [view, setView] = useState(false)
   return (
     <div className="anim-fade-up flex w-full max-w-[440px] items-center gap-4 rounded-md bg-surface-2 p-3 text-left">
-      <div className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-surface-3">
+      <button
+        type="button"
+        onClick={() => setView(true)}
+        aria-label={`播放「${v.name}」`}
+        title="播放预览"
+        className="group relative aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-surface-3 outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
         {v.thumb ? <img src={v.thumb} alt="" className="size-full object-cover" /> : v.file ? <video src={`${v.file}#t=0.1`} muted preload="metadata" className="size-full object-cover" /> : <MediaBlank size={32} />}
         <span className="num absolute right-1.5 bottom-1.5 rounded-xs bg-black/55 px-1 text-[11px] text-white">{fmtSec(v.duration)}</span>
-      </div>
+        <span aria-hidden className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition-opacity duration-200 ease-[var(--ease-ui8)] group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="grid size-9 place-items-center rounded-full bg-[var(--glass)] text-fg backdrop-blur-md">
+            <Play size={16} variant="solid" />
+          </span>
+        </span>
+      </button>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] font-semibold text-fg">{v.name}</div>
         <div className="mt-1.5 flex items-center gap-1.5">
-          <Tag>{{ local: '本地上传', asset: '素材库', work: '我的作品' }[v.from]}</Tag>
+          <Tag>{FROM[v.from].name}</Tag>
           {v.analyzed && <Tag tone="accent">已拆解</Tag>}
         </div>
       </div>
       <button onClick={onClear} aria-label="移除所选视频" title="移除" className="grid size-8 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
         <X size={16} />
       </button>
+      <VideoDetail v={v} open={view} onClose={() => setView(false)} />
     </div>
+  )
+}
+
+/** 已选视频详情：规范组件多媒体详情弹窗 MediaDetail —— 左侧播放视频（无视频文件时显示封面），右侧来源卡片 + 时长 + 标签 */
+function VideoDetail({ v, open, onClose }: { v: VideoSource; open: boolean; onClose: () => void }) {
+  const player = useRef<HTMLVideoElement>(null)
+  // 关闭弹窗（含关闭动画期间）即暂停，避免后台继续出声
+  useEffect(() => {
+    const el = player.current
+    if (!el) return
+    if (open) void el.play().catch(() => {})
+    else el.pause()
+  }, [open])
+  const src = FROM[v.from]
+  const I = src.icon
+  return (
+    <MediaDetail
+      open={open}
+      onClose={onClose}
+      label={`${v.name} 视频详情`}
+      media={
+        v.file ? (
+          <video ref={player} key={v.id} src={v.file} poster={v.thumb} controls playsInline className="size-full object-contain" />
+        ) : v.thumb ? (
+          <img key={v.id} src={v.thumb} alt={v.name} className="size-full object-contain" />
+        ) : (
+          <MediaBlank size={64} />
+        )
+      }
+      title={v.name}
+      source={{ icon: <I size={20} className="text-accent" />, name: src.name, sub: '视频来源' }}
+      stats={[{ icon: Clock, label: '时长', value: fmtSec(v.duration) }]}
+      tags={['视频', src.name, v.analyzed ? { label: '已拆解', tone: 'accent' } : '未拆解']}
+    />
   )
 }
 
@@ -236,7 +289,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
         className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
       >
         <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
-          <Icons.WxAiModel size={compact ? 15 : 20} />
+          <Icons.WxModel size={compact ? 15 : 20} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-fg">{cur.name}</span>
@@ -260,7 +313,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                   className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                 >
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
-                    <Icons.WxAiModel size={18} />
+                    <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
