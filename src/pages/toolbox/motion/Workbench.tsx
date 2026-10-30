@@ -152,7 +152,7 @@ export function Workbench({ onPlay, onSubmit }: Props) {
       )}
 
       {/* 底部操作区：与百宝箱一键高清 / 消除字幕结算栏一致 */}
-      <footer className="sticky bottom-0 z-10 flex items-center gap-6 rounded-b-lg border-t border-line bg-surface-2 px-6 py-3">
+      <footer className="sticky bottom-0 z-10 flex items-center gap-6 rounded-b-lg border-t border-line bg-surface-2 px-6 py-3 [[data-theme=light]_&]:bg-surface-3">
         <div className="text-[12px] text-fg-3">
           {!picked ? (
             <>
