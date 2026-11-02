@@ -77,7 +77,7 @@ const pick = <T>(arr: T[], seed: number) => arr[Math.floor(rnd(seed) * arr.lengt
 
 /** 分镜画板演示图（Unsplash） */
 const BOARD_IMGS = ['photo-1533330265487-9d2bd48b57e4', 'photo-1518567283970-1be575199348', 'photo-1791821797540-094b263616a8', 'photo-1786106985949-ca715e5c7d1b', 'photo-1786061770150-d4d9760c8667', 'photo-1762474453560-5cf30f20bc8e', 'photo-1652800592472-9b5598b3d3c3', 'photo-1464257000276-bf158cf6c2e9']
-const BOARD_SIZE: Record<Ratio, [number, number]> = { '9:16': [360, 640], '16:9': [640, 360], '4:3': [480, 360], '3:4': [360, 480] }
+const BOARD_SIZE: Record<Ratio, [number, number]> = { '21:9': [640, 274], '16:9': [640, 360], '4:3': [480, 360], '1:1': [480, 480], '3:4': [360, 480], '9:16': [360, 640] }
 export const ratioCss = (r: Ratio) => r.replace(':', ' / ')
 /** 画板图：每次（重新）生成换一张 */
 export const boardImg = (ratio: Ratio, seed: number) => {

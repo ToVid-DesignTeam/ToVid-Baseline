@@ -9,12 +9,10 @@ import {
 } from "../element/analyze"
 import { FloatBar, STEP } from "../element/Chrome"
 import type { Analysis } from "../element/Workshop"
+import { MODELS, ModelCard, type Model } from "../element/Picker"
 import {
-  MODELS,
-  ModelCard,
   PickerZone,
   ResolutionTabs,
-  type Model,
   type Resolution,
 } from "./Picker"
 import { ReportCard, ReportModal } from "./Report"
@@ -281,6 +279,7 @@ export default function SelectHit({
             {split && (
               <div className="mb-4">
                 <ModelCard
+                  price
                   value={model.id}
                   onChange={pickModel}
                   disabled={busy}
@@ -291,7 +290,7 @@ export default function SelectHit({
             <div className={split ? "" : "flex items-center gap-6"}>
               {!split && (
                 <div className="w-[240px] shrink-0">
-                  <ModelCard compact value={model.id} onChange={pickModel} />
+                  <ModelCard compact price value={model.id} onChange={pickModel} />
                 </div>
               )}
               <div

@@ -16,6 +16,8 @@ import { renameCanvas, saveCanvas, wave } from '../store'
 import { EST_H, GRID, HEAD_H, NODE_W, bezier, bezierMid, nodeW, portPos, snap } from '../geometry'
 import { TYPES, makeNode, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodeType, type VideoContent } from '../types'
 import NodeCard, { type NodeAction, type Pick } from './NodeCard'
+import { accepts, canLink, type LinkCheck } from '../rules'
+import { createPortal } from 'react-dom'
 import { ACCEPT, generate, ASSET_KINDS_ALL, kindOf, pickFile, readFile, type MediaKind } from './media'
 
 /** 素材库（图片 / 视频 / 音频）→ 节点内容 */
@@ -166,7 +168,7 @@ function GroupBox({ g, box, locked, grab, onSelect, onRename, onDown, onContext 
 }
 
 /** 抽屉内节点列表 */
-function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<string>; onPick: (id: string) => void }) {
+function NodeList({ nodes, linked, onPick, why }: { nodes: CNode[]; linked: Set<string>; onPick: (id: string) => void; /** 不能连接的原因（返回 undefined 为可连接） */ why: (id: string) => string | undefined }) {
   if (!nodes.length) return <p className="py-10 text-center text-[13px] text-fg-3">画布中还没有其他节点</p>
   return (
     <div className="space-y-2">
@@ -175,8 +177,9 @@ function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<strin
         const c = n.content
         const thumb = c?.kind === 'image' ? c.url : c?.kind === 'video' ? c.poster : undefined
         const on = linked.has(n.id)
+        const no = on ? undefined : why(n.id)
         return (
-          <button key={n.id} disabled={on} onClick={() => onPick(n.id)} className="flex w-full items-center gap-3 rounded-md bg-surface-2 p-2.5 text-left transition-colors hover:bg-surface-3 disabled:cursor-default disabled:opacity-[var(--disabled-opacity)] disabled:hover:bg-surface-2">
+          <button key={n.id} disabled={on || !!no} title={no} onClick={() => onPick(n.id)} className="flex w-full items-center gap-3 rounded-md bg-surface-2 p-2.5 text-left transition-colors hover:bg-surface-3 disabled:cursor-default disabled:opacity-[var(--disabled-opacity)] disabled:hover:bg-surface-2">
             <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-sm" style={{ background: `color-mix(in srgb, ${T.color} 12%, var(--surface-3))` }}>
               {thumb ? <img src={thumb} alt="" className="size-full object-cover" /> : <T.icon size={18} style={{ color: T.color }} />}
             </span>
@@ -184,11 +187,54 @@ function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<strin
               <span className="block truncate text-[13px] font-semibold text-fg">{n.name}</span>
               <span className="mt-0.5 block truncate text-[12px] text-fg-3">{T.label}{c?.kind === 'text' ? ` · ${c.text.slice(0, 24)}` : c ? '' : ' · 暂无内容'}</span>
             </span>
-            {on && <span className="shrink-0 text-[12px] text-fg-3">已连接</span>}
+            {on ? <span className="shrink-0 text-[12px] text-fg-3">已连接</span> : no && <span className="shrink-0 text-[12px] text-fg-3">不可连接</span>}
           </button>
         )
       })}
     </div>
+  )
+}
+
+/* ================= 连接线光点巡游（Animated Beam） ================= */
+type BeamMode = 'once' | 'slow' | 'fast'
+/** 拖尾：总长 TAIL（pathLength 100 的百分比），按 N 个起点切分；每段从自身起点一直延伸到头部，按尾 → 头顺序叠放 */
+const TAIL = 14 // 拖尾长度：路径长度的 14%
+const N = 36
+const STEP = TAIL / N
+/**
+ * 第 i 段（0 = 尾，N-1 = 头）的颜色：All-Access 渐变位置插值（--pink → --accent → --blue），
+ * 再与底层连线色 --border-strong 混合实现由尾到头渐显（指数 3.2：尾部大段接近消失、亮度集中在头部，形成拖尾）。颜色不透明 + 头部段在上层 → 段与段之间无抗锯齿缝隙、拖尾连续。
+ */
+const segColor = (i: number) => {
+  const t = i / (N - 1) // 0 = 尾端（完全不可见）→ 1 = 头部
+  const hue = t < 0.5 ? `color-mix(in srgb, var(--accent) ${Math.round(t * 200)}%, var(--pink))` : `color-mix(in srgb, var(--blue) ${Math.round((t - 0.5) * 200)}%, var(--accent))`
+  return `color-mix(in srgb, ${hue} ${Math.round(t ** 3.2 * 100)}%, var(--border-strong))`
+}
+/** 线宽由尾端的底层连线宽（1.5）渐变到头部 2.5：尾端颜色、宽度都与底层连线一致 → 视觉不透明度为 0 */
+const segWidth = (i: number) => 1.5 + (i / (N - 1)) ** 1.5
+const BEAM_SEGS = Array.from({ length: N }, (_, i) => ({ dash: `0 ${(i * STEP).toFixed(3)} ${(TAIL - i * STEP).toFixed(3)} 400`, color: segColor(i), width: segWidth(i) }))
+/**
+ * 光束：N 段共用同一 stroke-dashoffset 关键帧整体移动（dasharray「0 起点 长度 间隔」把每段放在拖尾对应位置），
+ * 颜色随段位固定 → 渐变跟随光点一起移动；速度由 .beam-slow / .beam-fast / .beam-once 切换，无逐帧 JS。
+ */
+function Beam({ d, mode, onEnd }: { id: string; d: string; p: { x: number; y: number }; q: { x: number; y: number }; mode: BeamMode; onEnd: () => void }) {
+  return (
+    <g className={`beam-${mode} beam-glow`}>
+      {BEAM_SEGS.map((sg, i) => (
+        <path
+          key={i} // 切换快慢只改父级类名（animation-duration），不重建元素
+          d={d}
+          pathLength={100}
+          fill="none"
+          strokeWidth={sg.width}
+          strokeLinecap="butt"
+          strokeDasharray={sg.dash}
+          className="beam-seg"
+          style={{ stroke: sg.color }}
+          onAnimationEnd={i === N - 1 && mode === 'once' ? onEnd : undefined}
+        />
+      ))}
+    </g>
   )
 }
 
@@ -252,6 +298,22 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const [picker, setPicker] = useState<{ node?: string; kind?: MediaKind; at?: { x: number; y: number }; link?: string; human?: boolean } | null>(null)
   const [linkFor, setLinkFor] = useState<string | null>(null) // 抽屉：为该节点选择画布节点作为输入
   const [saving, setSaving] = useState<SaveItem | null>(null) // 保存至素材库弹窗
+  /** 正在拖出连线：from 为输出端节点（out）或接收端节点（in），用于置灰不可连接的节点 */
+  const [linking, setLinking] = useState<{ id: string; dir: 'out' | 'in' } | null>(null)
+  /** 连接失败：被连接节点闪烁红色 + 连线原路收回（红色）+ 规则限制时鼠标上方气泡 */
+  const [deny, setDeny] = useState<string | null>(null)
+  const [retract, setRetract] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } } | null>(null)
+  const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null)
+  const denyTimer = useRef<number[]>([])
+  /** 一次性光束：新建连线 / 节点输出成功时触发 */
+  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const seenEdges = useRef<Set<string> | null>(null)
+  const prevStatus = useRef<Map<string, string>>(new Map())
+  /** 触发一次性光束；1.6s 后兜底清除（动画结束事件未触发时，如被快慢循环接管） */
+  const flash = (ids: string[]) => {
+    setFresh((f) => new Set([...f, ...ids]))
+    window.setTimeout(() => setFresh((f) => (ids.forEach((i) => f.delete(i)), new Set(f))), 1600)
+  }
   const [preview, setPreview] = useState<Clip | null>(null) // 纯媒体预览弹窗
   const [imgPreview, setImgPreview] = useState<{ url: string; name: string; w: number; h: number } | null>(null)
   const [qa, setQa] = useState(false) // 快捷操作清单
@@ -266,6 +328,25 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const moved = useRef(false)
   const live = useRef({ nodes, edges, groups, view, size, sel })
   live.current = { nodes, edges, groups, view, size, sel }
+
+  /* ---------- 光束：检测新连线与输出成功 ---------- */
+  useEffect(() => {
+    const ids = new Set(edges.map((e) => e.id))
+    const prev = seenEdges.current
+    seenEdges.current = ids
+    if (!prev) return // 首次进入画布：已有连线保持静态
+    const added = edges.filter((e) => !prev.has(e.id)).map((e) => e.id)
+    if (added.length) flash(added)
+  }, [edges]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const done: string[] = []
+    nodes.forEach((n) => {
+      const was = prevStatus.current.get(n.id)
+      if (was === 'running' && n.status === 'success') done.push(n.id)
+      prevStatus.current.set(n.id, n.status)
+    })
+    if (done.length) flash(edges.filter((e) => done.includes(e.from)).map((e) => e.id))
+  }, [nodes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- 保存 ---------- */
   useEffect(() => {
@@ -510,12 +591,15 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   /* ---------- 连线：输出桩 → 输入桩；拖出已连接的输入桩可断开 / 改接 ---------- */
   /** 连接 from → to：任何内容可互连、输入数量不限；同一对节点只保留一条 */
   const link = (from: string, to: string, save = true) => {
-    if (from === to) return
+    if (from === to) return false
     const a = live.current.nodes.find((x) => x.id === from),
       b = live.current.nodes.find((x) => x.id === to)
-    if (!a || !b || !TYPES[a.type].outs[0] || !TYPES[b.type].ins[0]) return
+    if (!a || !b || !TYPES[a.type].outs[0] || !TYPES[b.type].ins[0]) return false
+    const c = canLink(a, b, live.current.nodes, live.current.edges)
+    if (!c.ok) return (toast.warning(c.reason), false)
     if (save) commit()
     setEdges((es) => [...es.filter((x) => !(x.from === from && x.to === to)), { id: uid('e'), from, fp: 'out', to, tp: 'in' }])
+    return true
   }
   const unlink = (from: string, to: string) => {
     commit()
@@ -527,25 +611,52 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
     return live.current.nodes.find((x) => x.id === nid)
   }
   /** 输入侧加号：反向拖出，松手在其他节点上即把它接为当前节点的输入 */
+  /** 连接失败动画：节点闪红；连线从光标端原路收回到起点；规则限制时在鼠标上方显示气泡 */
+  const fail = (node: CNode, fixed: { x: number; y: number }, from: { x: number; y: number }, ev: PointerEvent, c: Exclude<LinkCheck, { ok: true }>) => {
+    denyTimer.current.forEach(clearTimeout)
+    setDeny(null)
+    requestAnimationFrame(() => setDeny(node.id))
+    denyTimer.current = [window.setTimeout(() => setDeny(null), 700)]
+    const t0 = performance.now()
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 320)
+      const e = 1 - (1 - k) ** 3
+      if (k >= 1) return setRetract(null)
+      setRetract({ a: fixed, b: { x: from.x + (fixed.x - from.x) * e, y: from.y + (fixed.y - from.y) * e } })
+      requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+    if (c.kind === 'limit') {
+      setTip({ x: ev.clientX, y: ev.clientY, text: c.reason })
+      denyTimer.current.push(window.setTimeout(() => setTip(null), 1800))
+    }
+  }
   const connectTo = (to: CNode, e: RPE) => {
     const b = portPos(to, 'in', hOf(to))
     setTemp({ a: toWorld(e.clientX, e.clientY), b })
+    setLinking({ id: to.id, dir: 'in' })
     drag(
       (ev) => setTemp({ a: toWorld(ev.clientX, ev.clientY), b }),
       (ev) => {
         setTemp(null)
+        setLinking(null)
         const src = nodeAt(ev)
-        if (src && src.id !== to.id) link(src.id, to.id)
+        if (!src || src.id === to.id) return
+        const c = canLink(src, to, live.current.nodes, live.current.edges)
+        if (!c.ok) return fail(src, b, toWorld(ev.clientX, ev.clientY), ev, c)
+        link(src.id, to.id)
       },
     )
   }
   const connectFrom = (from: CNode, fp: string, e: RPE | PointerEvent, removed?: CEdge) => {
     const a = portPos(from, 'out', hOf(from))
     setTemp({ a, b: toWorld(e.clientX, e.clientY) })
+    setLinking({ id: from.id, dir: 'out' })
     drag(
       (ev) => setTemp({ a, b: toWorld(ev.clientX, ev.clientY) }),
       (ev) => {
         setTemp(null)
+        setLinking(null)
         const el = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null
         void el
         // 松手在节点上：接到输入桩（不限格式与数量）
@@ -557,8 +668,14 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
           if (removed) toast('已断开连线')
           return
         }
+        // 节点引用规则：类型不支持 / 视频素材数量或时长超限时连接失败（拖动已有连线重接时，先排除原连线再判断）
+        const es0 = removed ? live.current.edges.filter((x) => x.id !== removed.id) : live.current.edges
+        const c = canLink(from, target!, live.current.nodes, es0)
+        if (!c.ok) {
+          return fail(target!, a, toWorld(ev.clientX, ev.clientY), ev, c)
+        }
         if (!removed) commit()
-        // 任何内容可互连、输入数量不限；同一对节点只保留一条连线
+        // 同一对节点只保留一条连线
         setEdges((es) => [...es.filter((x) => !(x.from === from.id && x.to === to)), { id: uid('e'), from: from.id, fp, to: to!, tp: tp! }])
       },
     )
@@ -840,13 +957,27 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const uploadLinked = async (id: string) => {
     const cur = nodes.find((x) => x.id === id)
     if (!cur || locked) return
+    // 文本 / 脚本节点：仅可上传文本文件，读取后新建文本节点并接为输入
+    if (cur.type === 'text' || cur.type === 'script') {
+      const tf = await pickFile('.txt,.md,text/plain,text/markdown')
+      if (!tf) return
+      if (!/\.(txt|md)$/i.test(tf.name) && !tf.type.startsWith('text/')) return toast.error('请选择 TXT / MD 文本文件')
+      const text = (await tf.text()).slice(0, 5000)
+      if (!text.trim()) return toast.warning('文件内容为空')
+      const nid = addNode('text', { x: cur.x - NODE_W - 160, y: cur.y + upstreamOf(id).length * 40 }, { content: { kind: 'text', text }, name: tf.name.replace(/\.\w+$/, '').slice(0, 16) })
+      if (nid) (setEdges((es) => [...es, { id: uid('e'), from: nid, fp: 'out', to: id, tp: 'in' }]), setSel([id]))
+      return void toast.success('已上传并连接到当前节点')
+    }
     const f = await pickFile(ASSET_KINDS_ALL)
     if (!f) return
     const k = kindOf(f)
     if (!k) return toast.error('不支持该文件格式')
+    if (!accepts(cur.type, k)) return toast.warning(`「${cur.name}」不支持引用${TYPES[k].label}`)
     const t = toast.loading('正在读取文件…')
     try {
       const c = await readFile(f, k)
+      const chk = canLink(makeNode(k, 0, 0, { content: c }), cur, live.current.nodes, live.current.edges)
+      if (!chk.ok) return void t.update(chk.reason, 'error')
       const n = upstreamOf(id).length
       const nid = addNode(k, { x: cur.x - NODE_W - 160, y: cur.y + n * 40 }, { content: c, name: f.name.replace(/\.\w+$/, '').slice(0, 16) })
       if (nid) {
@@ -869,7 +1000,21 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
     if (!cur || locked || !list.length) return
     commit()
     const base = upstreamOf(id).length
-    const ns = list.map((a, i) => makeNode(a.kind as MediaKind, snap(cur.x - NODE_W - 160), snap(cur.y + (base + i) * 40), { content: assetContent(a), name: a.name.slice(0, 16) }))
+    // 按引用规则逐个校验（类型 / 视频数量与时长），不符合的素材跳过并提示
+    let es = live.current.edges
+    const all = live.current.nodes.slice()
+    const ns: CNode[] = []
+    let why = ''
+    list.forEach((a) => {
+      const x = makeNode(a.kind as MediaKind, snap(cur.x - NODE_W - 160), snap(cur.y + (base + ns.length) * 40), { content: assetContent(a), name: a.name.slice(0, 16) })
+      const c = canLink(x, cur, all, es)
+      if (!c.ok) return void (why ||= c.reason)
+      ns.push(x)
+      all.push(x)
+      es = [...es, { id: uid('e'), from: x.id, fp: 'out', to: id, tp: 'in' }]
+    })
+    if (why) toast.warning(ns.length ? `部分素材未添加：${why}` : why)
+    if (!ns.length) return
     setNodes((x) => [...x, ...ns])
     setEdges((es) => [...es, ...ns.map((x) => ({ id: uid('e'), from: x.id, fp: 'out', to: id, tp: 'in' }))])
     setSel([id])
@@ -1048,7 +1193,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
               const err = b.status === 'error'
               const on = selEdge === e.id
               const hot = on || hoverEdge === e.id
-              const color = err ? 'var(--error)' : run || hot ? 'var(--accent)' : 'var(--border-strong)'
+              const color = err ? 'var(--error)' : hot ? 'var(--accent)' : 'var(--border-strong)'
+              const beam: BeamMode | null = err ? null : run ? 'fast' : sel.includes(b.id) ? 'slow' : fresh.has(e.id) ? 'once' : null
               const m = bezierMid(p, q)
               return (
                 <g key={e.id}>
@@ -1068,9 +1214,10 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                     onPointerEnter={() => setHoverEdge(e.id)}
                     onPointerLeave={() => setHoverEdge(null)}
                   />
-                  <path d={d} fill="none" stroke={color} strokeWidth={hot || run ? 2.5 : 1.75} strokeLinecap="round" strokeDasharray={on || run ? '6 4' : undefined} style={{ animation: on || run ? `edge-flow ${run ? 0.6 : 1.2}s linear infinite` : undefined, transition: 'stroke .2s, stroke-width .2s' }} />
-                  {/* 流光：数据传输时沿连线从输出桩流向输入桩 */}
-                  {run && <path d={d} pathLength={100} fill="none" stroke="var(--accent-hover)" strokeWidth={4} strokeLinecap="round" className="edge-shine" />}
+                  {/* 底层静态线：默认中性弱化色；失败为红色虚线；悬停 / 选中连线为主色 */}
+                  <path d={d} fill="none" stroke={color} strokeWidth={hot ? 2.5 : 1.5} strokeLinecap="round" strokeDasharray={err ? '6 4' : undefined} style={{ transition: 'stroke .2s, stroke-width .2s' }} />
+                  {/* 光点巡游：处理中（快）> 输入端节点被选中（慢）> 新连线 / 输出成功（一次性） */}
+                  {beam && <Beam id={e.id} d={d} p={p} q={q} mode={beam} onEnd={() => setFresh((f) => (f.delete(e.id), new Set(f)))} />}
                   {e.label && (
                     <foreignObject x={m.x - 40} y={m.y - 11} width={80} height={22} className="pointer-events-none overflow-visible">
                       <div className="mx-auto w-fit rounded-xs bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] shadow-[var(--shadow-md)]">{e.label}</div>
@@ -1080,6 +1227,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
               )
             })}
             {temp && <path d={bezier(temp.a, temp.b)} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeDasharray="6 6" strokeLinecap="round" />}
+            {/* 连接失败：红色连线原路收回 */}
+            {retract && <path d={bezier(retract.a, retract.b)} fill="none" stroke="var(--error)" strokeWidth={1.75} strokeDasharray="6 6" strokeLinecap="round" />}
             {guides.x !== undefined && <line x1={guides.x} x2={guides.x} y1={-1e5} y2={1e5} stroke="var(--accent)" strokeWidth={1 / view.k} strokeDasharray="4 4" opacity={0.6} />}
             {guides.y !== undefined && <line y1={guides.y} y2={guides.y} x1={-1e5} x2={1e5} stroke="var(--accent)" strokeWidth={1 / view.k} strokeDasharray="4 4" opacity={0.6} />}
           </svg>
@@ -1109,6 +1258,18 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
               onUnlink={(from) => unlink(from, n.id)}
               onGenerate={() => run(n.id)}
               onAction={onAction(n)}
+              dim={!!linking && linking.id !== n.id && !(linking.dir === 'out' ? (() => { const f = nodes.find((x) => x.id === linking.id); return f && canLink(f, n, nodes, edges).ok })() : (() => { const t = nodes.find((x) => x.id === linking.id); return t && canLink(n, t, nodes, edges).ok })())}
+              deny={deny === n.id}
+              canvas={nodes.filter((x) => x.id !== n.id)}
+              check={(fid) => { const f = nodes.find((x) => x.id === fid); return f ? canLink(f, n, nodes, edges) : { ok: false, kind: 'type', reason: '节点不存在' } }}
+              onRefNode={(fid) => {
+                if (edges.some((e) => e.from === fid && e.to === n.id)) return true
+                const f = nodes.find((x) => x.id === fid)
+                const c = f && canLink(f, n, nodes, edges)
+                if (!f || !c || !c.ok) return (c && !c.ok && toast.warning(c.reason), false)
+                link(fid, n.id)
+                return true
+              }}
               onExtract={() => runExtract(n.id)}
             />
           ))}
@@ -1283,6 +1444,14 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
         title={picker?.human ? '从数字人库选择' : picker?.link ? '从素材库选择参考' : `从素材库选择${picker?.kind ? TYPES[picker.kind].label : '素材'}`}
       />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
+      {/* 规则限制提示：鼠标松开位置上方的悬浮气泡 */}
+      {tip &&
+        createPortal(
+          <div role="alert" className="anim-fade-up pointer-events-none fixed z-[950] -translate-x-1/2 rounded-sm bg-surface-3 px-3 py-1.5 text-[12px] font-medium whitespace-nowrap text-fg shadow-[var(--shadow-md)] ring-1 ring-[var(--error)]" style={{ left: tip.x, top: tip.y - 44 }}>
+            {tip.text}
+          </div>,
+          document.body,
+        )}
       <VideoPreview clip={preview} onClose={() => setPreview(null)} />
       <ImagePreview img={imgPreview} onClose={() => setImgPreview(null)} />
       {/* 选择画布节点：右侧抽屉，点击节点即接为当前节点的输入 */}
@@ -1292,9 +1461,15 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
           <NodeList
             nodes={nodes.filter((x) => x.id !== linkFor && TYPES[x.type].outs[0])}
             linked={new Set(linkFor ? upstreamOf(linkFor).map((u) => u.id) : [])}
+            why={(id) => {
+              const f = nodes.find((x) => x.id === id),
+                t = nodes.find((x) => x.id === linkFor)
+              const c = f && t ? canLink(f, t, nodes, edges) : null
+              return c && !c.ok ? c.reason : undefined
+            }}
             onPick={(id) => {
               const to = linkFor!
-              link(id, to)
+              if (!link(id, to)) return
               setSel([to])
               setLinkFor(null)
               toast.success(`已连接「${nodes.find((x) => x.id === id)?.name}」`)

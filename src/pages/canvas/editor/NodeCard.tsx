@@ -1,11 +1,13 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
 import { costOf } from '@/pages/toolbox/motion/store'
 import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
 import { TYPES, fmtDur, specLabel, type CNode, type NodeType } from '../types'
+import { accepts, type LinkCheck } from '../rules'
 
 export type Pick = 'upload' | 'library'
 /** 顶部悬浮操作栏的操作 */
@@ -23,7 +25,7 @@ const TOOLBARS: Partial<Record<NodeType, { primary: BarItem[]; tools: BarItem[] 
   image: { primary: [], tools: [DOWNLOAD, SAVE, ZOOM] },
   audio: { primary: [], tools: [DOWNLOAD, SAVE] },
   video: {
-    primary: [{ id: 'extract', label: '提取动作', icon: WxMotionRef }],
+    primary: [{ id: 'extract', label: '动作复刻', icon: WxMotionReplicate }],
     tools: [DOWNLOAD, SAVE, ZOOM],
   },
 }
@@ -61,6 +63,16 @@ type Props = {
   onAction: (a: NodeAction) => void
   /** 「提取动作」节点：开始提取 */
   onExtract: () => void
+  /** 拖出连线时：当前节点不可被连接（微微置灰） */
+  dim?: boolean
+  /** 连接失败：短暂闪烁红色 */
+  deny?: boolean
+  /** 画布中的其他节点（@ 引用选择器第二层素材列表） */
+  canvas: CNode[]
+  /** 检查某节点能否作为当前节点的参考 */
+  check: (id: string) => LinkCheck
+  /** 将画布节点接为当前节点的参考；返回是否成功 */
+  onRefNode: (id: string) => boolean
 }
 
 /* ================= 节点卡片 ================= */
@@ -100,7 +112,7 @@ export default function NodeCard(props: Props) {
       data-node={n.id}
       onPointerDown={onPointerDown}
       onContextMenu={onContext}
-      className={`group/node absolute rounded-lg border bg-surface transition-[background-color,border-color,box-shadow,opacity] duration-200 ease-[var(--ease-ui8)] ${ring} ${dragging ? 'opacity-[var(--drag-opacity)] shadow-[var(--shadow-drag)]' : ''}`}
+      className={`group/node absolute rounded-lg border bg-surface transition-[background-color,border-color,box-shadow,opacity] duration-200 ease-[var(--ease-ui8)] ${ring} ${dragging ? 'opacity-[var(--drag-opacity)] shadow-[var(--shadow-drag)]' : ''} ${props.dim ? 'opacity-[var(--disabled-opacity)] grayscale' : ''} ${props.deny ? 'node-deny' : ''}`}
       style={{ left: n.x, top: n.y, width: nodeW(n), zIndex: selected || dragging ? 10 : 1, ...selRing }}
     >
       {/* 运行中：描边流光 · 聚焦模式 */}
@@ -226,7 +238,7 @@ function ExtractPanel({ n, zoom, onPatch, onExtract }: Props) {
                   提取中
                 </>
               ) : (
-                '开始提取'
+                '深度动作捕捉'
               )
             }
           />
@@ -616,6 +628,25 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
+/** 画布模型的介绍与每秒影豆费用（选择模型下拉使用）；id 取模型名称，与节点参数 params.model 一致 */
+const MODEL_INFO: Record<string, [string, number]> = {
+  '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
+  '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
+  'DeepSeek-V3': ['推理与结构化输出出色，适合分镜拆解', 1],
+  '万象绘影 2.0': ['画面质感与构图稳定，适合商品与场景图', 2],
+  'Flux Pro': ['细节丰富、风格多样，适合创意海报', 3],
+  SDXL: ['通用开源模型，出图速度快', 1],
+  温柔女声: ['音色柔和亲切，适合种草讲解', 1],
+  活力男声: ['语速明快富有感染力，适合促销口播', 1],
+  知性播报: ['吐字清晰沉稳，适合知识类内容', 1],
+  '万象影动 1.5': ['画质与速度均衡，适合大多数视频生成', 3],
+  'Kling 2.1': ['运镜与动作还原度高，生成耗时较长', 5],
+  'Vidu Q1': ['生成速度快，适合快速试稿', 2],
+  '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
+  '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
+}
+const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1 }))
+
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 
 /** 参考内容的展示：有画面（图片 / 视频 / 数字人）用缩略图，否则用类型图标 */
@@ -778,7 +809,12 @@ function MentionInput({ value, refs, onChange, big, onMention, onKey, apiRef, pl
         }}
         onKeyUp={save}
         onMouseUp={save}
-        onBlur={() => (save(), setTimeout(() => onMention(null), 150))}
+        onBlur={(e) => {
+          save()
+          // 焦点移入 @ 选择器（如搜索框）时保持打开
+          if ((e.relatedTarget as HTMLElement | null)?.closest('[data-mention-pop]')) return
+          setTimeout(() => onMention(null), 150)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
             e.preventDefault()
@@ -799,12 +835,85 @@ function MentionInput({ value, refs, onChange, big, onMention, onKey, apiRef, pl
   )
 }
 
+/* ---------- @ 素材参考选择器：顶部搜索 + 级联（素材类型 → 具体素材）+ 来源（本地上传 / 素材库 / 画布节点） ---------- */
+const CATS: CNode['type'][] = ['text', 'image', 'video', 'audio', 'avatar', 'script']
+function MentionPicker({ n, at, canvas, upstream, check, onPick, onClose, source }: { n: CNode; at: { x: number; y: number }; canvas: CNode[]; upstream: CNode[]; check: (id: string) => LinkCheck; onPick: (u: CNode) => void; onClose: () => void; source: ReactNode }) {
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState<CNode['type'] | null>(null)
+  const linked = new Set(upstream.map((u) => u.id))
+  const kw = q.trim().toLowerCase()
+  const list = (kw ? canvas.filter((u) => u.name.toLowerCase().includes(kw)) : cat ? canvas.filter((u) => u.type === cat) : []).filter((u) => CATS.includes(u.type))
+  const keep = (e: React.MouseEvent) => e.target instanceof HTMLInputElement || e.preventDefault() // 不夺走输入焦点（搜索框除外）
+  const Item = ({ u }: { u: CNode }) => {
+    const T = TYPES[u.type]
+    const c = check(u.id)
+    const thumb = thumbOf(u)
+    return (
+      <button type="button" disabled={!c.ok} onMouseDown={keep} onClick={() => onPick(u)} title={c.ok ? undefined : c.reason} className="flex w-full items-center gap-2 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium text-fg transition-colors enabled:hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-[var(--disabled-opacity)]">
+        {thumb ? <img src={thumb} alt="" className="size-4 shrink-0 rounded-xs object-cover" /> : <T.icon size={14} className="shrink-0" style={{ color: T.color }} />}
+        <span className="min-w-0 flex-1 truncate">{u.name}</span>
+        {linked.has(u.id) && <CheckIcon size={14} className="shrink-0 text-accent" />}
+      </button>
+    )
+  }
+  return (
+    <div
+      data-mention-pop
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && !(e.relatedTarget as HTMLElement | null)?.closest('[role="textbox"]') && onClose()}
+      className="anim-fade-up absolute z-30 mt-1 flex items-start gap-1"
+      style={{ top: at.y, left: Math.max(0, Math.min(at.x - 8, PANEL_W - 32 - 448)) }}
+    >
+      <div className="w-56 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)]">
+        <div className="relative mb-1">
+          <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => (e.stopPropagation(), e.key === 'Escape' && onClose())}
+            placeholder="搜索素材"
+            aria-label="搜索素材"
+            className="h-8 w-full rounded-xs bg-surface-2 pr-2.5 pl-8 text-[12.5px] text-fg outline-none placeholder:text-fg-3 focus:ring-1 focus:ring-accent"
+          />
+        </div>
+        {kw ? (
+          <div className="max-h-56 overflow-y-auto">{list.length ? list.map((u) => <Item key={u.id} u={u} />) : <p className="px-2.5 py-3 text-center text-[12px] text-fg-3">没有匹配的素材</p>}</div>
+        ) : (
+          CATS.map((k) => {
+            const T = TYPES[k]
+            const ok = accepts(n.type, k)
+            const count = canvas.filter((u) => u.type === k).length
+            return (
+              <button key={k} type="button" disabled={!ok} onMouseDown={keep} onMouseEnter={() => ok && setCat(k)} onClick={() => ok && setCat(k)} title={ok ? undefined : `${n.name}不支持引用${T.label}`} className={`flex w-full items-center gap-2 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-[var(--disabled-opacity)] ${cat === k ? 'bg-surface-2 text-fg' : 'text-fg enabled:hover:bg-surface-2'}`}>
+                <T.icon size={14} className="shrink-0" style={{ color: T.color }} />
+                <span className="flex-1">{T.label}</span>
+                <span className="num text-[11px] text-fg-3">{count}</span>
+                <ChevronRight size={14} className="shrink-0 text-fg-3" />
+              </button>
+            )
+          })
+        )}
+        <div className="mx-1.5 my-1 h-px bg-line-2" />
+        <PopTitle>添加参考</PopTitle>
+        {source}
+      </div>
+      {!kw && cat && (
+        <div className="anim-fade-up max-h-72 w-56 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)]">
+          <PopTitle>{TYPES[cat].label}</PopTitle>
+          {list.length ? list.map((u) => <Item key={u.id} u={u} />) : <p className="px-2.5 py-3 text-center text-[12px] text-fg-3">画布中暂无{TYPES[cat].label}节点</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** 添加参考 / @ 引用共用的来源选项 */
-function SourceItems({ onLinkPick, onUpload, onLibrary, done }: { onLinkPick: () => void; onUpload: () => void; onLibrary: () => void; done: () => void }) {
+/** 文本 / 脚本节点：只能引用文本类内容（素材库没有文本文件，不提供素材库选择；本地上传仅限文本文件） */
+const TEXT_ONLY = (n: CNode) => n.type === 'text' || n.type === 'script'
+function SourceItems({ onLinkPick, onUpload, onLibrary, done, textOnly }: { onLinkPick: () => void; onUpload: () => void; onLibrary: () => void; done: () => void; textOnly?: boolean }) {
   const items: [LucideIcon, string, () => void][] = [
     [Boxes, '选择画布节点', onLinkPick],
-    [UploadIcon, '本地上传', onUpload],
-    [FolderOpen, '素材库选择', onLibrary],
+    [UploadIcon, textOnly ? '本地上传文本' : '本地上传', onUpload],
+    ...(textOnly ? [] : [[FolderOpen, '素材库选择', onLibrary] as [LucideIcon, string, () => void]]),
   ]
   return (
     <>
@@ -820,31 +929,6 @@ function SourceItems({ onLinkPick, onUpload, onLibrary, done }: { onLinkPick: ()
 
 const Pop = ({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) => <div className={`anim-fade-up absolute z-30 w-52 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${className}`} style={style}>{children}</div>
 const PopTitle = ({ children }: { children: ReactNode }) => <div className="px-2.5 pt-1 pb-1.5 text-[11px] text-fg-3">{children}</div>
-
-/** 底栏参数选择：胶囊按钮 + 向下展开的选项菜单 */
-function Chip({ label, value, options, onChange, strong }: { label: string; value: string; options: string[]; onChange: (v: string) => void; strong?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const ref = useOutside(open, () => setOpen(false))
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-label={`${label}：${value}`} aria-expanded={open} className={`flex h-7 items-center gap-1 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : `${strong ? 'text-fg' : 'text-fg-2'} hover:bg-surface-2 hover:text-fg`}`}>
-        <span className="max-w-[112px] truncate">{value}</span>
-        <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <Pop className="top-full left-0 mt-1 w-auto min-w-32">
-          <PopTitle>{label}</PopTitle>
-          {options.map((o) => (
-            <button key={o} onClick={() => (onChange(o), setOpen(false))} className={`flex w-full items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}>
-              {o}
-              {o === value && <CheckIcon size={14} />}
-            </button>
-          ))}
-        </Pop>
-      )}
-    </div>
-  )
-}
 
 /** 参数设置：胶囊按钮显示当前参数摘要，展开为分组选项 */
 function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => void }) {
@@ -961,7 +1045,7 @@ function PromptPanel(props: Props) {
   )
 }
 
-function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onLibrary, onUnlink, big, onToggle }: Props & { big?: boolean; onToggle: () => void }) {
+function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onLibrary, onUnlink, big, onToggle, canvas, check, onRefNode }: Props & { big?: boolean; onToggle: () => void }) {
   const t = TYPES[n.type]
   const running = n.status === 'running'
   const api = useRef<MentionApi | null>(null)
@@ -993,7 +1077,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </button>
             {add && (
               <Pop className="top-full left-0 mt-1">
-                <SourceItems onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={() => setAdd(false)} />
+                <SourceItems textOnly={TEXT_ONLY(n)} onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={() => setAdd(false)} />
               </Pop>
             )}
           </div>
@@ -1022,32 +1106,28 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
           }}
         />
         {mention && (
-          <Pop className="mt-1 w-56" style={{ top: at!.y, left: Math.max(0, Math.min(at!.x - 8, PANEL_W - 32 - 224)) }}>
-            {upstream.length > 0 && (
-              <>
-                <PopTitle>引用参考</PopTitle>
-                {upstream.map((u) => {
-                  const T = TYPES[u.type]
-                  return (
-                    <button key={u.id} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(u)} className="flex w-full items-center gap-2 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium text-fg transition-colors hover:bg-surface-2">
-                      <T.icon size={14} className="shrink-0" style={{ color: T.color }} />
-                      <span className="truncate">{u.name}</span>
-                    </button>
-                  )
-                })}
-                <div className="mx-1.5 my-1 h-px bg-line-2" />
-              </>
-            )}
-            <PopTitle>添加参考</PopTitle>
-            <SourceItems onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={dropAt} />
-          </Pop>
+          <MentionPicker
+            n={n}
+            at={at!}
+            canvas={canvas}
+            upstream={upstream}
+            check={check}
+            onPick={(u) => onRefNode(u.id) && insert(u)}
+            onClose={() => setMention(false)}
+            source={<SourceItems textOnly={TEXT_ONLY(n)} onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={dropAt} />}
+          />
         )}
       </div>
 
       {/* 底栏：选择模型 · 参数设置（按节点类型） · 提示词优化 | 影豆消耗 · 发送 */}
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
-          {t.models.length > 0 && <Chip strong label="选择模型" value={n.params.model ?? t.models[0]} options={t.models} onChange={(v) => set('model', v)} />}
+          {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
+          {t.models.length > 0 && (
+            <div className="shrink-0">
+              <ModelCard chip="sm" price models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
+            </div>
+          )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
           <span aria-hidden className="mx-1 h-3.5 w-px bg-line-2" />
           <OptimizeBtn n={n} onPatch={onPatch} />

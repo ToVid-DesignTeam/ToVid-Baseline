@@ -61,7 +61,7 @@ type Props = {
  * 1. 默认状态：同一键高清默认状态，[本地上传] + [素材库选择]，注明单段 2–30 秒；
  * 2. 选择后且时长合规（2–30s）：回显同爆款拆解的视频卡片，缩略图悬浮出现播放按钮，点击触发纯预览弹窗；
  * 3. 选择后且时长超出（> 30s）：回显视频播放区域 + 时间刻度 + 双滑块范围选择器（默认 [0, 30s] 居左，可拖动区间或左右滑块调整 2–30s）+ [重新选择]；
- * 4. 底部操作栏：右侧 [创建提取任务]。
+ * 4. 底部操作栏：右侧 [深度动作捕捉]。
  */
 export function Workbench({ onSubmit }: Props) {
   const [over, setOver] = useState(false)
@@ -119,7 +119,7 @@ export function Workbench({ onSubmit }: Props) {
 
   return (
     <section
-      aria-label="提取动作工作区"
+      aria-label="动作复刻工作区"
       className={`relative flex shrink-0 flex-col rounded-lg bg-surface shadow-[var(--shadow-card)] transition-shadow duration-200 ${over ? 'ring-2 ring-accent/50' : ''}`}
       onDragOver={(e) => (e.preventDefault(), setOver(true))}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)}
@@ -162,7 +162,7 @@ export function Workbench({ onSubmit }: Props) {
         </div>
         <div className="ml-auto">
           <Btn disabled={!picked} onClick={handleCreate}>
-            创建提取任务
+            深度动作捕捉
           </Btn>
         </div>
       </footer>

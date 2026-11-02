@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
@@ -234,29 +234,31 @@ export type Resolution = (typeof RESOLUTIONS)[number]
 
 /** 复刻模型：不同模型支持的输出分辨率不同（def 为切换到该模型且当前分辨率不受支持时的默认值） */
 export const MODELS = [
-  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', res: ['480P', '720P', '1080P'], def: '720P' },
-  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', res: ['480P', '720P'], def: '720P' },
-  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', res: ['720P', '1080P'], def: '1080P' },
-] as const satisfies readonly { id: string; name: string; desc: string; res: readonly Resolution[]; def: Resolution }[]
+  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', price: 3, res: ['480P', '720P', '1080P'], def: '720P' },
+  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', price: 2, res: ['480P', '720P'], def: '720P' },
+  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', price: 5, res: ['720P', '1080P'], def: '1080P' },
+] as const satisfies readonly { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; res: readonly Resolution[]; def: Resolution }[]
 export type Model = (typeof MODELS)[number]
 
 /**
  * 模型选择（右侧配置面板「输出设置」卡片内，位于输出分辨率上方，标题由外层提供）：仅显示当前模型（图标 + 名称 + 介绍），点击以下拉浮层展开模型列表。
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
-export function ModelCard({ value, onChange, disabled, compact }: { value: Model['id']; onChange: (m: Model) => void; disabled?: boolean; compact?: boolean }) {
+/** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
+export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
-  const cur = MODELS.find((m) => m.id === value) ?? MODELS[0]
+  const cur = models.find((m) => m.id === value) ?? models[0]
   // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
   useLayoutEffect(() => {
     if (!open) return setPos(null)
     const r = trigger.current!.getBoundingClientRect()
     const top = r.bottom + 4
-    setPos({ left: r.left, top, width: compact ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
-  }, [open, compact])
+    setPos({ left: r.left, top, width: compact || chip ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
+  }, [open, compact, chip])
   // 展开时点击外部、按 Esc、滚动或缩放窗口收起；禁用时强制收起
   useEffect(() => {
     if (!open) return
@@ -278,6 +280,25 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
   useEffect(() => void (disabled && setOpen(false)), [disabled])
   return (
     <div>
+      {chip ? (
+        <button
+          ref={trigger}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={() => setOpen((o) => !o)}
+          aria-label={`选择模型：${cur.name}`}
+          className={
+            chip === 'sm'
+              ? `flex h-7 shrink-0 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-surface-3 text-fg' : 'text-fg enabled:hover:bg-surface-2'}`
+              : `flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 text-[13px] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] enabled:hover:bg-surface-2 enabled:hover:text-fg'}`
+          }
+        >
+          <Icons.WxModel size={chip === 'sm' ? 14 : 15} className={chip === 'sm' ? 'shrink-0 text-fg-2' : 'text-fg-3'} />
+          <span className={chip === 'sm' ? 'max-w-[140px] truncate' : 'font-medium text-fg'}>{cur.name}</span>
+        </button>
+      ) : (
       <button
         ref={trigger}
         type="button"
@@ -297,12 +318,13 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
         </span>
         <Icons.ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
       </button>
+      )}
       {open &&
         createPortal(
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
           <div ref={menu} role="listbox" aria-label="选择模型" className={`fixed z-[1010] space-y-0.5 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
-            {MODELS.map((m) => {
-              const on = m.id === value
+            {models.map((m) => {
+              const on = m.id === cur.id
               return (
                 <button
                   key={m.id}
@@ -316,7 +338,15 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                     <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={`truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                      {price && (
+                        <span className="num inline-flex h-5 shrink-0 items-center gap-0.5 rounded-xs bg-surface-2 px-1.5 text-[11px] font-medium text-fg-2">
+                          <WxBean size={12} />
+                          {m.price}影豆/每秒
+                        </span>
+                      )}
+                    </span>
                     <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-fg-3" title={m.desc}>
                       {m.desc}
                     </span>

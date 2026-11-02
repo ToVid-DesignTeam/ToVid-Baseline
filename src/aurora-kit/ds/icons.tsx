@@ -117,6 +117,7 @@ export const WxExport = make('wx-file-output', '万象拓影', [["path",{"d":"M4
 export const WxShare = make('wx-share-2', '万象拓影', [["circle",{"cx":"18","cy":"5","r":"3"}],["circle",{"cx":"6","cy":"12","r":"3"}],["circle",{"cx":"18","cy":"19","r":"3"}],["line",{"x1":"8.59","x2":"15.42","y1":"13.51","y2":"17.49"}],["line",{"x1":"15.41","x2":"8.59","y1":"6.51","y2":"10.49"}]])
 export const WxProductLibrary = make('wx-store', '万象拓影', [["path",{"d":"M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"}],["path",{"d":"M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"}]], 1)
 export const WxMotionRef = make('wx-motion-ref', '万象拓影', [["circle",{"cx":"12","cy":"4.5","r":"2.5"}],["path",{"d":"M12 8v6"}],["path",{"d":"m6 10 6 1 6-3"}],["path",{"d":"m8 21 4-7 4 7"}]], 0)
+export const WxMotionReplicate = make('wx-motion-replicate', '万象拓影', [["path",{"d":"M3 7.5V5a2 2 0 0 1 2-2h2.5"}],["path",{"d":"M16.5 3H19a2 2 0 0 1 2 2v2.5"}],["path",{"d":"M21 16.5V19a2 2 0 0 1-2 2h-2.5"}],["path",{"d":"M7.5 21H5a2 2 0 0 1-2-2v-2.5"}],["circle",{"cx":"13.5","cy":"6.75","r":"1.75"}],["path",{"d":"m8.5 10 4.5-.75 3.5 2"}],["path",{"d":"M13 9.25 11.5 14"}],["path",{"d":"m11.5 14-2.5 3.5"}],["path",{"d":"m11.5 14 3.5 1.25.75 2.75"}],["path",{"d":"M5.5 11.5h1.5"}],["path",{"d":"M5.5 14.5h2"}]])
 export const WxDigitalHuman = make('wx-digital-human', '万象拓影', [["circle",{"cx":"10.5","cy":"8","r":"4"}],["path",{"d":"M3 21a7.5 7.5 0 0 1 15 0"}],["path",{"d":"M19 2.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7Z"}]], -1, [["circle",{"cx":"10.5","cy":"8","r":"4","fill":"currentColor"}],["path",{"d":"M3 21a7.5 7.5 0 0 1 15 0Z","fill":"currentColor"}],["path",{"d":"M19 2.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7Z","fill":"currentColor"}]])
 export const WxMaterialLibrary = make('wx-media-stack', '万象拓影', [["rect",{"x":"3","y":"7","width":"14","height":"14","rx":"2.5"}],["path",{"d":"M7 3.5h11A2.5 2.5 0 0 1 20.5 6v11"}],["path",{"d":"m3.5 18.5 4-4 3 3 2-2 4 4"}],["circle",{"cx":"8.5","cy":"11.5","r":"1.5"}]], 0)
 export const WxOpen = make('wx-folder-open', '万象拓影', [["path",{"d":"m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"}]])
@@ -176,6 +177,7 @@ export const WxRatio9x16 = make('wx-9x16', '万象拓影', [["rect",{"x":"6.93",
 export const WxRatio16x9 = make('wx-16x9', '万象拓影', [["rect",{"x":"3","y":"6.93","width":"18","height":"10.13","rx":"2"}]], 0)
 export const WxRatio4x3 = make('wx-4x3', '万象拓影', [["rect",{"x":"3","y":"5.25","width":"18","height":"13.5","rx":"2"}]], 0)
 export const WxRatio3x4 = make('wx-3x4', '万象拓影', [["rect",{"x":"5.25","y":"3","width":"13.5","height":"18","rx":"2"}]], 0)
+export const WxRatio21x9 = make('wx-21x9', '万象拓影', [["rect",{"x":"2","y":"7.71","width":"20","height":"8.57","rx":"2"}]], 0)
 export const WxRatio1x1 = make('wx-1x1', '万象拓影', [["rect",{"x":"3","y":"3","width":"18","height":"18","rx":"2"}]], 0)
 export const WxRes480 = make('wx-480p', '万象拓影', [["rect",{"x":"2","y":"5","width":"20","height":"14","rx":"3"}],["text",{"x":"12","y":"12.4","textAnchor":"middle","dominantBaseline":"middle","fontSize":"6.8","fontWeight":"700","fontFamily":"Barlow, D-DIN PRO, sans-serif","fill":"currentColor","stroke":"none","$t":"480P"}]], 0)
 export const WxRes720 = make('wx-720p', '万象拓影', [["rect",{"x":"2","y":"5","width":"20","height":"14","rx":"3"}],["text",{"x":"12","y":"12.4","textAnchor":"middle","dominantBaseline":"middle","fontSize":"6.8","fontWeight":"700","fontFamily":"Barlow, D-DIN PRO, sans-serif","fill":"currentColor","stroke":"none","$t":"720P"}]], 0)
@@ -480,6 +482,7 @@ export const ICONS: { name: string; zh: string; id: string; category: string; su
   { name: 'WxShare', zh: '分享', id: 'wx-share-2', category: '万象拓影', sub: '其他', solid: false, C: WxShare },
   { name: 'WxProductLibrary', zh: '商品库', id: 'wx-store', category: '万象拓影', sub: '其他', solid: true, C: WxProductLibrary },
   { name: 'WxMotionRef', zh: '动作参考', id: 'wx-motion-ref', category: '万象拓影', sub: '其他', solid: true, C: WxMotionRef },
+  { name: 'WxMotionReplicate', zh: '动作复刻', id: 'wx-motion-replicate', category: '万象拓影', sub: '其他', solid: false, C: WxMotionReplicate },
   { name: 'WxDigitalHuman', zh: '数字人', id: 'wx-digital-human', category: '万象拓影', sub: '其他', solid: true, C: WxDigitalHuman },
   { name: 'WxMaterialLibrary', zh: '素材库', id: 'wx-media-stack', category: '万象拓影', sub: '其他', solid: true, C: WxMaterialLibrary },
   { name: 'WxOpen', zh: '打开', id: 'wx-folder-open', category: '万象拓影', sub: '其他', solid: false, C: WxOpen },
@@ -539,6 +542,7 @@ export const ICONS: { name: string; zh: string; id: string; category: string; su
   { name: 'WxRatio16x9', zh: '16:9', id: 'wx-16x9', category: '万象拓影', sub: '其他', solid: true, C: WxRatio16x9 },
   { name: 'WxRatio4x3', zh: '4:3', id: 'wx-4x3', category: '万象拓影', sub: '其他', solid: true, C: WxRatio4x3 },
   { name: 'WxRatio3x4', zh: '3:4', id: 'wx-3x4', category: '万象拓影', sub: '其他', solid: true, C: WxRatio3x4 },
+  { name: 'WxRatio21x9', zh: '21:9', id: 'wx-21x9', category: '万象拓影', sub: '其他', solid: true, C: WxRatio21x9 },
   { name: 'WxRatio1x1', zh: '1:1', id: 'wx-1x1', category: '万象拓影', sub: '其他', solid: true, C: WxRatio1x1 },
   { name: 'WxRes480', zh: '480P', id: 'wx-480p', category: '万象拓影', sub: '其他', solid: true, C: WxRes480 },
   { name: 'WxRes720', zh: '720P', id: 'wx-720p', category: '万象拓影', sub: '其他', solid: true, C: WxRes720 },

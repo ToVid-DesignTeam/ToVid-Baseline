@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Mic, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Pause, Play, ScrollArea, Sparkles, Trash2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
@@ -42,7 +42,7 @@ const CLONE_COST = 10
 /* ================= 工作台 ================= */
 
 /**
- * 元素工坊 · 专业模式工作台（.ew-fine）：画面（生成静音视频）→ 口播 → 口型对齐（片段视频）自上而下一次完成，三部分以虚线分隔。
+ * 元素工坊 · 专业模式工作台（.ew-fine）：画面（生成静音视频）→ 口播 → 口型对齐（片段视频）自上而下一次完成，分为三张卡片。
  * 口型对齐使用上方两部分中选中的静音视频与口播音频；与页面底部全局悬浮操作栏（大步骤上一步 / 下一步）相互独立。
  * 生成任务按片段 id 回写，生成中切换片段不影响结果。
  */
@@ -81,24 +81,107 @@ export function FineStudio({
   const player = usePlayer()
   const set = (f: (s: FineState) => FineState) => setFine(act.id, f)
 
+  const wrap = useRef<HTMLDivElement>(null)
   return (
-    <section aria-label="专业模式工作台" className="ew-fine rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-      {/* 画面 → 口播 → 口型对齐：自上而下一次完成，三部分之间以虚线分隔 */}
-      <div className="space-y-6">
+    // 画面 → 口播 → 口型对齐：自上而下一次完成，分为三张卡片
+    <div ref={wrap} aria-label="专业模式工作台" className="ew-fine relative space-y-4 pr-6">
+      <section aria-label="画面" className={CARD}>
         <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
-      </div>
-      <Divider />
-      <div className="space-y-6">
+      </section>
+      <section aria-label="口播" className={CARD}>
         <Voice act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} humans={humans} player={player} />
-      </div>
-      <Divider />
-      <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
-    </section>
+      </section>
+      <section aria-label="口型对齐" className={CARD}>
+        <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
+      </section>
+      {/* 置于末尾：绝对定位于右侧 24px 槽位（pr-6），不影响 space-y 间距 */}
+      <StepRail wrap={wrap} />
+    </div>
   )
 }
 
-/** 三部分之间的横向虚线分割线 */
-const Divider = () => <div aria-hidden className="my-6 border-t border-dashed border-line-2" />
+/* ================= 右侧极简进度指示器 ================= */
+
+const RAIL = ['01 画面生成', '02 选择音色', '03 口型对齐']
+/** 最近的纵向滚动容器（页面内容区）；找不到时以窗口为视口 */
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY
+    if (o === 'auto' || o === 'scroll') return p
+  }
+  return null
+}
+
+/**
+ * 三张卡片右侧留出 24px 槽位，指示器悬浮在页面背景上（不压在卡片上）的 3 个圆角矩形：
+ * - 垂直位置始终居中于三张卡片「当前可见部分」，卡片完全滚出视口时隐藏；
+ * - IntersectionObserver 监听三张卡片，可见面积最大者高亮（主色 + 拉伸 + 微弱发光）；
+ * - 悬停矩形时在左侧显示步骤名称气泡。
+ */
+function StepRail({ wrap }: { wrap: React.RefObject<HTMLDivElement | null> }) {
+  const [y, setY] = useState<number | null>(null)
+  const [active, setActive] = useState(0)
+  const [bottom, setBottom] = useState(false) // 三张卡片已滚动到底：高亮最后一个节点
+  useEffect(() => {
+    const root = wrap.current
+    if (!root) return
+    const sp = scrollParent(root)
+    const cards = [...root.querySelectorAll<HTMLElement>(':scope > section')]
+    let raf = 0
+    // 可见区域中心：卡片区与视口（滚动容器）的交集
+    const place = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const r = root.getBoundingClientRect()
+        const v = sp ? sp.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
+        const top = Math.max(r.top, v.top),
+          bot = Math.min(r.bottom, v.bottom)
+        setY(bot - top > 0 ? (top + bot) / 2 - r.top : null)
+        // 卡片底部已进入视口（且顶部已滚出）或滚动容器已到底：等同点击第三个节点
+        const atEnd = sp ? sp.scrollTop + sp.clientHeight >= sp.scrollHeight - 2 : window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2
+        setBottom((r.bottom <= v.bottom + 1 && r.top < v.top) || (atEnd && r.top < v.top))
+      })
+    }
+    const seen = new Map<Element, number>()
+    const io = new IntersectionObserver(
+      (es) => {
+        es.forEach((e) => seen.set(e.target, e.intersectionRect.height))
+        let best = 0
+        cards.forEach((c, i) => (seen.get(c) ?? 0) > (seen.get(cards[best]) ?? 0) && (best = i))
+        setActive(best)
+      },
+      { root: sp, threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    )
+    cards.forEach((c) => io.observe(c))
+    const ro = new ResizeObserver(place)
+    ro.observe(root)
+    const target: HTMLElement | Window = sp ?? window
+    target.addEventListener('scroll', place, { passive: true })
+    window.addEventListener('resize', place)
+    place()
+    return () => (cancelAnimationFrame(raf), io.disconnect(), ro.disconnect(), target.removeEventListener('scroll', place), window.removeEventListener('resize', place))
+  }, [wrap])
+  const go = (i: number) => wrap.current?.querySelectorAll<HTMLElement>(':scope > section')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (y === null) return null
+  return (
+    <nav aria-label="专业模式步骤" className="pointer-events-none absolute right-0 z-10 flex -translate-y-1/2 flex-col items-center gap-1.5" style={{ top: y }}>
+      {RAIL.map((label, i) => {
+        const on = i === (bottom ? RAIL.length - 1 : active)
+        return (
+          <button key={label} type="button" onClick={() => go(i)} aria-label={label} aria-current={on ? 'step' : undefined} className="group/rail pointer-events-auto relative grid w-3 place-items-center py-0.5 outline-none">
+            <span className={`block w-1 rounded-full transition-[height,background-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-ui8)] ${on ? 'h-6 bg-accent shadow-[var(--glow-accent)]' : 'h-2.5 bg-fg-3/25 group-hover/rail:bg-fg-3/50'}`} />
+            <span role="tooltip" className="pointer-events-none absolute top-1/2 right-full mr-2 -translate-y-1/2 translate-x-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] ring-1 ring-line transition-[opacity,translate] duration-[var(--dur-fast)] group-hover/rail:translate-x-0 group-hover/rail:opacity-100 group-focus-visible/rail:translate-x-0 group-focus-visible/rail:opacity-100">
+              {label}
+            </span>
+          </button>
+        )
+      })}
+    </nav>
+  )
+}
+
+/** 三张卡片的统一外观 */
+const CARD = 'space-y-6 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]'
 
 /** 原视频的静音版本：作为「生成静音视频」列表的第一项，可直接用于口型对齐 */
 const origClip = (act: Act): GenClip => ({ id: 'orig', src: act.clip ?? '', cover: act.cover ?? '', duration: act.end - act.start, label: '原视频', createdAt: 0, model: '', res: '', voiceSnap: '', opsSnap: [] })
@@ -138,13 +221,7 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
       <OpsEditor ops={st.ops} onChange={(o) => patchAct({ ops: o })} sources={sources} />
       <div>
         <div className="mb-3">
-          <SectionTitle icon={Wand2} title="整体提示词" />
-        </div>
-        <Field kind="textarea" rows={3} className="[&>label]:hidden" value={fs.prompt} onChange={(v) => set((s) => ({ ...s, prompt: v }))} placeholder="作为生成视频时的整体提示，如保持构图，替换背景" max={300} />
-      </div>
-      <div>
-        <div className="mb-3">
-          <SectionTitle icon={Clapperboard} title="生成静音视频">
+          <SectionTitle icon={Clapperboard} title="生成视频画面">
             <span className="ml-1 truncate text-[12px] text-fg-3">此处生成的视频为静音视频，用来确认视频画面是否符合预期</span>
           </SectionTitle>
         </div>
@@ -153,7 +230,7 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
           <div className="m-1 mr-2 shrink-0">
             <button onClick={generate} disabled={fs.visualGen} className="flex aspect-[3/4] w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
               {fs.visualGen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
-              <span className="text-[13px] font-semibold">{fs.visualGen ? '生成中...' : '生成静音视频'}</span>
+              <span className="text-[13px] font-semibold">{fs.visualGen ? '生成中...' : '生成视频画面'}</span>
               <span className="num inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-fg-2">
                 <WxBean size={16} />
                 {genCost(act)}
@@ -225,18 +302,12 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
     <>
       <div>
         <div className="mb-3">
-          <SectionTitle icon={Mic} title="口播文案">
-            <span className="ml-1 truncate text-[12px] text-fg-3">已带入原口播，可修改后用于音色克隆</span>
-          </SectionTitle>
-        </div>
-        <Field kind="textarea" rows={3} className="[&>label]:hidden" value={st.voice} onChange={(v) => patchAct({ voice: v })} placeholder="请输入口播文案..." max={300} />
-      </div>
-      <div>
-        <div className="mb-3">
-          <SectionTitle icon={AudioWaveform} title="音色克隆">
+          <SectionTitle icon={AudioWaveform} title="选择音色">
             <span className="ml-1 truncate text-[12px] text-fg-3">选择数字人或素材库音色，克隆后按口播文案生成音频</span>
           </SectionTitle>
         </div>
+        {/* 口播文案：已带入原口播，可修改后用于音色克隆 */}
+        <Field kind="textarea" rows={3} className="mb-3 [&>label]:hidden" value={st.voice} onChange={(v) => patchAct({ voice: v })} placeholder="请输入口播文案（已带入原口播，可修改后用于音色克隆）..." max={300} />
         {/* 待选音色：「从素材库选择」固定在最左侧，音色选项超出后横向滚动 */}
         <div className="flex items-stretch gap-2.5">
           <button
@@ -245,7 +316,7 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
             className="flex h-14 shrink-0 items-center gap-2 rounded-md border border-dashed border-line-2 px-4 text-[13px] font-medium text-fg-2 outline-none transition-colors duration-200 hover:border-accent/70 hover:text-accent focus-visible:border-accent focus-visible:ring-4 focus-visible:ring-accent/20"
           >
             <WxMaterialLibrary size={16} />
-            从素材库选择音色
+            选择音色
           </button>
           {options.length > 0 && (
             <ScrollArea axis="x" className="-my-1 min-w-0 flex-1">
@@ -257,13 +328,12 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
             </ScrollArea>
           )}
         </div>
-        {!humans.length && <p className="mt-2 text-[12px] text-fg-3">本片段在左侧「全局元素替换」中未替换数字人，可从素材库选择音色</p>}
         <div className="mt-4">
           <AudioList
             lead={
               <button type="button" onClick={clone} disabled={fs.audioGen} className="flex h-32 w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
                 {fs.audioGen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
-                <span className="text-[13px] font-semibold">{fs.audioGen ? '克隆中...' : '音色克隆'}</span>
+                <span className="text-[13px] font-semibold">{fs.audioGen ? '生成中...' : '生成音色'}</span>
                 <span className="num inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-fg-2">
                   <WxBean size={16} />
                   {CLONE_COST}
@@ -292,7 +362,7 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
               ))}
             </div>
           ) : (
-            <p className="rounded-md bg-surface-2 px-4 py-6 text-center text-[13px] text-fg-3">暂无可选音色，请先在「音色克隆」中从素材库选择音色</p>
+            <p className="rounded-md bg-surface-2 px-4 py-6 text-center text-[13px] text-fg-3">暂无可选音色，请先点击「选择音色」从素材库选择音色</p>
           )}
         </ModalBody>
         <ModalFoot>
@@ -348,7 +418,7 @@ function VoiceOption({ v, on, onPick }: { v: VoiceSrc; on: boolean; onPick: () =
 function AudioList({ audios, generating, player, onRemove, onRevoice, pick, lead }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; onRevoice?: (a: Audio) => void; pick?: { value: string | undefined; onChange: (id: string) => void }; lead?: ReactNode }) {
   const list =
     !audios.length && !generating ? (
-      <div className="grid h-32 min-w-0 flex-1 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击左侧「音色克隆」生成</div>
+      <div className="grid h-32 min-w-0 flex-1 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击左侧「生成音色」生成</div>
     ) : (
       <AudioScroll audios={audios} generating={generating} player={player} onRemove={onRemove} onRevoice={onRevoice} pick={pick} />
     )
@@ -439,11 +509,9 @@ function LipSync({ act, st, fs, clipOps, onFinal }: { act: Act; st: ActState; fs
   return (
     <div>
       <div className="mb-3">
-        <SectionTitle icon={Clapperboard} title="片段视频">
-          <span className="ml-1 truncate text-[12px] text-fg-3">{st.generating ? '生成中，可切换到其他片段继续编辑' : '使用上方选中的静音视频与口播音频完成口型对齐；悬浮卡片可选择使用'}</span>
-        </SectionTitle>
+        <SectionTitle icon={Clapperboard} title="片段视频" />
       </div>
-      <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} orig={false} />
+      <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} />
     </div>
   )
 }
