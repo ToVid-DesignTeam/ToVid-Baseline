@@ -168,7 +168,7 @@ function GroupBox({ g, box, locked, grab, onSelect, onRename, onDown, onContext 
 }
 
 /** 抽屉内节点列表 */
-function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<string>; onPick: (id: string) => void }) {
+function NodeList({ nodes, linked, onPick, why }: { nodes: CNode[]; linked: Set<string>; onPick: (id: string) => void; /** 不能连接的原因（返回 undefined 为可连接） */ why: (id: string) => string | undefined }) {
   if (!nodes.length) return <p className="py-10 text-center text-[13px] text-fg-3">画布中还没有其他节点</p>
   return (
     <div className="space-y-2">
@@ -177,8 +177,9 @@ function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<strin
         const c = n.content
         const thumb = c?.kind === 'image' ? c.url : c?.kind === 'video' ? c.poster : undefined
         const on = linked.has(n.id)
+        const no = on ? undefined : why(n.id)
         return (
-          <button key={n.id} disabled={on} onClick={() => onPick(n.id)} className="flex w-full items-center gap-3 rounded-md bg-surface-2 p-2.5 text-left transition-colors hover:bg-surface-3 disabled:cursor-default disabled:opacity-[var(--disabled-opacity)] disabled:hover:bg-surface-2">
+          <button key={n.id} disabled={on || !!no} title={no} onClick={() => onPick(n.id)} className="flex w-full items-center gap-3 rounded-md bg-surface-2 p-2.5 text-left transition-colors hover:bg-surface-3 disabled:cursor-default disabled:opacity-[var(--disabled-opacity)] disabled:hover:bg-surface-2">
             <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-sm" style={{ background: `color-mix(in srgb, ${T.color} 12%, var(--surface-3))` }}>
               {thumb ? <img src={thumb} alt="" className="size-full object-cover" /> : <T.icon size={18} style={{ color: T.color }} />}
             </span>
@@ -186,7 +187,7 @@ function NodeList({ nodes, linked, onPick }: { nodes: CNode[]; linked: Set<strin
               <span className="block truncate text-[13px] font-semibold text-fg">{n.name}</span>
               <span className="mt-0.5 block truncate text-[12px] text-fg-3">{T.label}{c?.kind === 'text' ? ` · ${c.text.slice(0, 24)}` : c ? '' : ' · 暂无内容'}</span>
             </span>
-            {on && <span className="shrink-0 text-[12px] text-fg-3">已连接</span>}
+            {on ? <span className="shrink-0 text-[12px] text-fg-3">已连接</span> : no && <span className="shrink-0 text-[12px] text-fg-3">不可连接</span>}
           </button>
         )
       })}
@@ -885,6 +886,17 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const uploadLinked = async (id: string) => {
     const cur = nodes.find((x) => x.id === id)
     if (!cur || locked) return
+    // 文本 / 脚本节点：仅可上传文本文件，读取后新建文本节点并接为输入
+    if (cur.type === 'text' || cur.type === 'script') {
+      const tf = await pickFile('.txt,.md,text/plain,text/markdown')
+      if (!tf) return
+      if (!/\.(txt|md)$/i.test(tf.name) && !tf.type.startsWith('text/')) return toast.error('请选择 TXT / MD 文本文件')
+      const text = (await tf.text()).slice(0, 5000)
+      if (!text.trim()) return toast.warning('文件内容为空')
+      const nid = addNode('text', { x: cur.x - NODE_W - 160, y: cur.y + upstreamOf(id).length * 40 }, { content: { kind: 'text', text }, name: tf.name.replace(/\.\w+$/, '').slice(0, 16) })
+      if (nid) (setEdges((es) => [...es, { id: uid('e'), from: nid, fp: 'out', to: id, tp: 'in' }]), setSel([id]))
+      return void toast.success('已上传并连接到当前节点')
+    }
     const f = await pickFile(ASSET_KINDS_ALL)
     if (!f) return
     const k = kindOf(f)
@@ -1376,6 +1388,12 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
           <NodeList
             nodes={nodes.filter((x) => x.id !== linkFor && TYPES[x.type].outs[0])}
             linked={new Set(linkFor ? upstreamOf(linkFor).map((u) => u.id) : [])}
+            why={(id) => {
+              const f = nodes.find((x) => x.id === id),
+                t = nodes.find((x) => x.id === linkFor)
+              const c = f && t ? canLink(f, t, nodes, edges) : null
+              return c && !c.ok ? c.reason : undefined
+            }}
             onPick={(id) => {
               const to = linkFor!
               if (!link(id, to)) return

@@ -907,11 +907,13 @@ function MentionPicker({ n, at, canvas, upstream, check, onPick, onClose, source
 }
 
 /** 添加参考 / @ 引用共用的来源选项 */
-function SourceItems({ onLinkPick, onUpload, onLibrary, done }: { onLinkPick: () => void; onUpload: () => void; onLibrary: () => void; done: () => void }) {
+/** 文本 / 脚本节点：只能引用文本类内容（素材库没有文本文件，不提供素材库选择；本地上传仅限文本文件） */
+const TEXT_ONLY = (n: CNode) => n.type === 'text' || n.type === 'script'
+function SourceItems({ onLinkPick, onUpload, onLibrary, done, textOnly }: { onLinkPick: () => void; onUpload: () => void; onLibrary: () => void; done: () => void; textOnly?: boolean }) {
   const items: [LucideIcon, string, () => void][] = [
     [Boxes, '选择画布节点', onLinkPick],
-    [UploadIcon, '本地上传', onUpload],
-    [FolderOpen, '素材库选择', onLibrary],
+    [UploadIcon, textOnly ? '本地上传文本' : '本地上传', onUpload],
+    ...(textOnly ? [] : [[FolderOpen, '素材库选择', onLibrary] as [LucideIcon, string, () => void]]),
   ]
   return (
     <>
@@ -1075,7 +1077,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </button>
             {add && (
               <Pop className="top-full left-0 mt-1">
-                <SourceItems onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={() => setAdd(false)} />
+                <SourceItems textOnly={TEXT_ONLY(n)} onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={() => setAdd(false)} />
               </Pop>
             )}
           </div>
@@ -1112,7 +1114,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             check={check}
             onPick={(u) => onRefNode(u.id) && insert(u)}
             onClose={() => setMention(false)}
-            source={<SourceItems onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={dropAt} />}
+            source={<SourceItems textOnly={TEXT_ONLY(n)} onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={dropAt} />}
           />
         )}
       </div>
