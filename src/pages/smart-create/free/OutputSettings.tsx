@@ -86,7 +86,7 @@ export function OutputSettings({
               </Group>
             )}
             {/* 预计消耗提示：按模型基础价 × 分辨率系数实时计算（同第一步生成脚本） */}
-            <div className="rounded-md bg-surface-2 [&>div]:px-4 [&>div]:py-3 [&>div]:text-[13px]">
+            <div className="rounded-md bg-accent/8 [&>div]:px-4 [&>div]:py-3 [&>div]:text-[13px]">
               <CostRow price={costOf(value)} />
             </div>
           </div>
