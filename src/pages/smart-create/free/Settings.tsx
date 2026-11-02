@@ -289,6 +289,10 @@ const SCRIPT_MODELS: ModelOpt[] = [
   { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6 },
 ]
 const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? SCRIPT_MODELS[0]
+/** 分辨率价格系数：分辨率越高越贵 */
+const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '1080P': 2 }
+/** 预计生成消耗（影豆 / 秒）= 模型基础价 × 分辨率系数，随模型与分辨率选择实时计算 */
+const costOf = (p: Params) => Math.round(modelOf(p.model).price * (RES_RATE[p.resolution] ?? 1) * 10) / 10
 
 /** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
 function CostRow({ price }: { price: number }) {
@@ -311,9 +315,9 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
     <div className="flex min-w-0 items-center gap-1.5">
       {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签），7 个模型、一次最多显示 5.5 个 */}
       <div className="shrink-0">
-        <ModelCard chip price maxRows={5.5} models={SCRIPT_MODELS} value={modelOf(value.model).id} onChange={(m) => set({ model: m.name })} footer={<CostRow price={modelOf(value.model).price} />} />
+        <ModelCard chip maxRows={5.5} models={SCRIPT_MODELS} value={modelOf(value.model).id} onChange={(m) => set({ model: m.name })} footer={<CostRow price={costOf(value)} />} />
       </div>
-      <Pop footer={<CostRow price={modelOf(value.model).price} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
+      <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
       <StyleControl look={value.look} onLook={(look) => set({ look })} />
