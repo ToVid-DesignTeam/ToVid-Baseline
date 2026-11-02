@@ -1,4 +1,4 @@
-import { Image as ImageIcon, Mic, Scissors, Subtitles, WxMotionRef, WxRes4K, toast } from '@/aurora-kit'
+import { Image as ImageIcon, Mic, Scissors, Subtitles, WxMotionReplicate, WxRes4K, toast } from '@/aurora-kit'
 import HubHome, { type HubEntry } from '@/components/HubHome'
 import { navigate, useSubPath } from '@/app/router'
 import AiImagePage from './aigc'
@@ -16,7 +16,7 @@ const TOOLS: HubEntry[] = [
   { id: 'erase', title: '消除字幕', icon: Subtitles, color: 'text-warning', tint: 'var(--warning)' },
   { id: 'aigc', title: 'AI生图', icon: ImageIcon, color: 'text-pink', tint: 'var(--pink)' },
   { id: 'record', title: '在线录音', icon: Mic, color: 'text-violet', tint: 'var(--violet)' },
-  { id: 'motion', title: '动作复刻', icon: WxMotionRef, color: 'text-success', tint: 'var(--success)' },
+  { id: 'motion', title: '动作复刻', icon: WxMotionReplicate, color: 'text-success', tint: 'var(--success)' },
 ]
 /** 第三行动作复刻右侧的幽灵占位数 */
 const PLACEHOLDERS = 3
