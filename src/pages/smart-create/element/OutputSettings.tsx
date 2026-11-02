@@ -28,11 +28,17 @@ export function OutputSettings({ value, onChange }: { value: Output; onChange: (
         <TitleHead title="输出设置" />
         <ModalBody>
           {/* 选择方式同第一步拆解后右侧「输出设置」：下拉选择模型 + 分辨率选项卡；修改即时生效 */}
-          <div className="mb-4">
-            <ModelCard value={cur.id} onChange={pickModel} />
-          </div>
-          <div>
-            <ResolutionTabs value={value.res} onChange={(res) => onChange({ ...value, res })} allowed={cur.res} />
+          {/* 小标题同自主创作输出设置：选择模型 / 参数设置（本功能仅有视频分辨率） */}
+          <div className="space-y-6">
+            <section aria-label="选择模型">
+              <h3 className="mb-3 text-[13px] font-semibold text-fg">选择模型</h3>
+              <ModelCard value={cur.id} onChange={pickModel} />
+            </section>
+            <section aria-label="参数设置">
+              <h3 className="mb-3 text-[13px] font-semibold text-fg">参数设置</h3>
+              <div className="mb-2 text-[13px] text-fg-2">视频分辨率</div>
+              <ResolutionTabs value={value.res} onChange={(res) => onChange({ ...value, res })} allowed={cur.res} />
+            </section>
           </div>
         </ModalBody>
       </Drawer>
