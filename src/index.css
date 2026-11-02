@@ -254,5 +254,5 @@
 .beam-slow .beam-seg { animation-duration: 3.5s; }
 .beam-fast .beam-seg { animation-duration: 1s; }
 .beam-once .beam-seg { animation-duration: 1.5s; animation-iteration-count: 1; animation-fill-mode: forwards; }
-.beam-glow { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); }
+.beam-glow { opacity: 0.7; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); } /* 整体 70% 不透明（组级合成，不影响段间无缝） */
 @media (prefers-reduced-motion: reduce) { .beam-seg { animation-duration: 0s; animation-iteration-count: 1; } }
