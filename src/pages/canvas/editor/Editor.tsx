@@ -231,8 +231,7 @@ function Beam({ id, d, p, q, mode, onEnd }: { id: string; d: string; p: { x: num
               strokeWidth={6}
               strokeLinecap="round"
               strokeDasharray={`${l} 300`}
-              className="beam-seg"
-              style={{ '--l': l } as React.CSSProperties}
+              className={`beam-seg beam-seg-${i}`}
               onAnimationEnd={i === BEAM_SEGS.length - 1 && mode === 'once' ? onEnd : undefined}
             />
           ))}
