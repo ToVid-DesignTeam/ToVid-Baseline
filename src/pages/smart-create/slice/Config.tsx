@@ -8,7 +8,7 @@ import { SectionCard } from './SectionCard'
 
 /**
  * 切片裂变 · 参数配置：三张卡片（生成规模 / 视频参数 / 脚本风格）。
- * 生成规模：场景数 × 单场景条数 = 脚本总数；视频参数：选择模型 / 视频比例 / 视频分辨率同占一行、平分宽度（均与表单等高 40px，无表单标签），下方为时长公式栏
+ * 生成规模：场景数 × 单场景条数 = 脚本总数；视频参数：两行两列——左侧选择模型（含介绍）占两行，右侧视频比例 / 视频分辨率上下排列（无表单标签），下方为时长公式栏
  * （生成视频时长 + 原视频时长 = 最终视频时长）；脚本风格：可多选胶囊标签（至少保留 1 个）。
  */
 type Range = readonly [number, number]
@@ -69,11 +69,12 @@ export default function Config({ step, onGo, onResult, source }: { step: number;
 
         {/* 视频参数 */}
         <SectionCard icon={SlidersHorizontal} title="视频参数">
-          <div className="grid grid-cols-3 gap-6">
-            <div className="min-w-0">
-              {/* 紧凑下拉与选项卡等高；三项不显示表单标签，无障碍名称由控件自身提供 */}
-              <div className="[&_button[aria-haspopup]]:h-10">
-                <ModelCard compact price value={model.id} onChange={pickModel} />
+          {/* 两行两列：左侧选择模型（含模型介绍）独占两行；右侧视频比例、视频分辨率上下排列 */}
+          <div className="grid grid-cols-2 grid-rows-2 gap-x-6 gap-y-4">
+            <div className="row-span-2 min-w-0">
+              {/* 下拉卡片拉伸填满左侧两行高度 */}
+              <div className="h-full [&>div]:h-full [&_button[aria-haspopup]]:h-full">
+                <ModelCard price value={model.id} onChange={pickModel} />
               </div>
             </div>
             <div className="min-w-0">
