@@ -281,7 +281,7 @@ export function StyleControl({ look, onLook, inline, onBusy }: { look: StyleRef 
 }
 
 /** 生成脚本可选模型：共用视频模型 + 4 个扩展模型（扩展模型在后续步骤的输出设置中按默认模型 V2.1 处理） */
-const SCRIPT_MODELS: ModelOpt[] = [
+export const SCRIPT_MODELS: ModelOpt[] = [
   ...MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price })),
   { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4 },
   { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2 },

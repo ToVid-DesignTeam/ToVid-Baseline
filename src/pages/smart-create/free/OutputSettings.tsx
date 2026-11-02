@@ -7,12 +7,9 @@ import {
   TitleHead,
   toast,
 } from "@/aurora-kit";
-import { MODELS, ModelCard } from "../element/Picker";
+import { ModelCard } from "../element/Picker";
 import type { Params } from "./data";
-import { CostRow, ParamsPanel, StyleControl, costOf } from "./Settings";
-
-const modelByName = (name: string) =>
-  MODELS.find((m) => m.name === name) ?? MODELS[0];
+import { CostRow, ParamsPanel, SCRIPT_MODELS, StyleControl, costOf } from "./Settings";
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -67,8 +64,11 @@ export function OutputSettings({
         <ModalBody>
           <div className="space-y-6">
             <Group title="选择模型">
+              {/* 选项同第一步生成脚本：7 个模型、一次最多显示 5.5 个 */}
               <ModelCard
-                value={modelByName(value.model).id}
+                models={SCRIPT_MODELS}
+                maxRows={5.5}
+                value={(SCRIPT_MODELS.find((m) => m.name === value.model) ?? SCRIPT_MODELS[0]).id}
                 onChange={(m) => set({ model: m.name })}
               />
             </Group>
