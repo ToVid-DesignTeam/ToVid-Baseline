@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
-import { ArrowUp, CheckIcon, ChevronDown, ChevronUp, Clapperboard, WxBean, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, CheckIcon, ChevronUp, Monitor, Clapperboard, WxBean, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
 import { ClipCard, SectionTitle, type ClipOps } from '@/pages/smart-create/element/ActEditor'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { type Sources } from '@/pages/smart-create/element/ElementPanel'
@@ -678,10 +678,10 @@ function CanvasPromptBox({
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签） */}
-          <div className="mr-1 w-[200px] shrink-0">
-            <ModelCard compact price models={REP_MODEL_OPTS} value={model} onChange={(m) => onModel(m.name)} />
+          <div className="shrink-0">
+            <ModelCard chip price models={REP_MODEL_OPTS} value={model} onChange={(m) => onModel(m.name)} />
           </div>
-          <Chip label="视频分辨率" value={res} options={REP_RES} onChange={onRes} />
+          <Chip icon={<Monitor size={15} className="text-fg-3" />} label="视频分辨率" value={res} options={REP_RES} onChange={onRes} />
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${REPLICATE_COST} 影豆`}>
           <WxBean size={16} />
@@ -703,15 +703,15 @@ const REP_MODEL_OPTS: ModelOpt[] = [
 ]
 const REP_RES = ['720p', '1080p']
 
-/** 底栏参数选择：胶囊按钮 + 向下展开的选项菜单（同万象画布 AI 对话框） */
-function Chip({ label, value, options, onChange, strong }: { label: string; value: string; options: string[]; onChange: (v: string) => void; strong?: boolean }) {
+/** 底栏参数选择：按钮样式同自主创作生成脚本底部设置（图标 + 值），选项菜单向上展开 */
+function Chip({ icon, label, value, options, onChange }: { icon: ReactNode; label: string; value: string; options: string[]; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
   return (
     <div ref={ref} className="relative">
-      <button type="button" onClick={() => setOpen(!open)} aria-label={`${label}：${value}`} aria-expanded={open} className={`flex h-7 items-center gap-1 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : `${strong ? 'text-fg' : 'text-fg-2'} hover:bg-surface-2 hover:text-fg`}`}>
-        <span className="num max-w-[112px] truncate">{value}</span>
-        <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      <button type="button" onClick={() => setOpen(!open)} aria-label={`${label}：${value}`} aria-expanded={open} className={`flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 text-[13px] whitespace-nowrap transition-colors ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-fg'}`}>
+        {icon}
+        <span className="num font-medium text-fg">{value}</span>
       </button>
       {open && (
         // 对话框底栏位于子级区底部：选项菜单向上展开，避免被下方数据行 / 折叠容器遮挡
