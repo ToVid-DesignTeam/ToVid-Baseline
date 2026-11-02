@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
@@ -81,9 +81,10 @@ export function FineStudio({
   const player = usePlayer()
   const set = (f: (s: FineState) => FineState) => setFine(act.id, f)
 
+  const wrap = useRef<HTMLDivElement>(null)
   return (
     // 画面 → 口播 → 口型对齐：自上而下一次完成，分为三张卡片
-    <div aria-label="专业模式工作台" className="ew-fine space-y-4">
+    <div ref={wrap} aria-label="专业模式工作台" className="ew-fine relative space-y-4">
       <section aria-label="画面" className={CARD}>
         <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
       </section>
@@ -93,7 +94,85 @@ export function FineStudio({
       <section aria-label="口型对齐" className={CARD}>
         <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
       </section>
+      {/* 置于末尾：绝对定位，不影响 space-y 间距 */}
+      <StepRail wrap={wrap} />
     </div>
+  )
+}
+
+/* ================= 右侧极简进度指示器 ================= */
+
+const RAIL = ['01 画面生成', '02 口播配置', '03 口型对齐']
+/** 最近的纵向滚动容器（页面内容区）；找不到时以窗口为视口 */
+function scrollParent(el: HTMLElement | null): HTMLElement | null {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY
+    if (o === 'auto' || o === 'scroll') return p
+  }
+  return null
+}
+
+/**
+ * 叠放在卡片右侧内边距中（不占横向空间）的 3 个圆角矩形：
+ * - 垂直位置始终居中于三张卡片「当前可见部分」，卡片完全滚出视口时隐藏；
+ * - IntersectionObserver 监听三张卡片，可见面积最大者高亮（主色 + 拉伸 + 微弱发光）；
+ * - 悬停矩形时在左侧显示步骤名称气泡。
+ */
+function StepRail({ wrap }: { wrap: React.RefObject<HTMLDivElement | null> }) {
+  const [y, setY] = useState<number | null>(null)
+  const [active, setActive] = useState(0)
+  useEffect(() => {
+    const root = wrap.current
+    if (!root) return
+    const sp = scrollParent(root)
+    const cards = [...root.querySelectorAll<HTMLElement>(':scope > section')]
+    let raf = 0
+    // 可见区域中心：卡片区与视口（滚动容器）的交集
+    const place = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const r = root.getBoundingClientRect()
+        const v = sp ? sp.getBoundingClientRect() : { top: 0, bottom: window.innerHeight }
+        const top = Math.max(r.top, v.top),
+          bot = Math.min(r.bottom, v.bottom)
+        setY(bot - top > 0 ? (top + bot) / 2 - r.top : null)
+      })
+    }
+    const seen = new Map<Element, number>()
+    const io = new IntersectionObserver(
+      (es) => {
+        es.forEach((e) => seen.set(e.target, e.intersectionRect.height))
+        let best = 0
+        cards.forEach((c, i) => (seen.get(c) ?? 0) > (seen.get(cards[best]) ?? 0) && (best = i))
+        setActive(best)
+      },
+      { root: sp, threshold: Array.from({ length: 21 }, (_, i) => i / 20) },
+    )
+    cards.forEach((c) => io.observe(c))
+    const ro = new ResizeObserver(place)
+    ro.observe(root)
+    const target: HTMLElement | Window = sp ?? window
+    target.addEventListener('scroll', place, { passive: true })
+    window.addEventListener('resize', place)
+    place()
+    return () => (cancelAnimationFrame(raf), io.disconnect(), ro.disconnect(), target.removeEventListener('scroll', place), window.removeEventListener('resize', place))
+  }, [wrap])
+  const go = (i: number) => wrap.current?.querySelectorAll<HTMLElement>(':scope > section')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  if (y === null) return null
+  return (
+    <nav aria-label="专业模式步骤" className="pointer-events-none absolute right-2 z-10 flex -translate-y-1/2 flex-col items-center gap-1.5" style={{ top: y }}>
+      {RAIL.map((label, i) => {
+        const on = i === active
+        return (
+          <button key={label} type="button" onClick={() => go(i)} aria-label={label} aria-current={on ? 'step' : undefined} className="group/rail pointer-events-auto relative grid w-3 place-items-center py-0.5 outline-none">
+            <span className={`block w-1 rounded-full transition-[height,background-color,box-shadow] duration-[var(--dur-base)] ease-[var(--ease-ui8)] ${on ? 'h-6 bg-accent shadow-[var(--glow-accent)]' : 'h-2.5 bg-fg-3/25 group-hover/rail:bg-fg-3/50'}`} />
+            <span role="tooltip" className="pointer-events-none absolute top-1/2 right-full mr-2 -translate-y-1/2 translate-x-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] ring-1 ring-line transition-[opacity,translate] duration-[var(--dur-fast)] group-hover/rail:translate-x-0 group-hover/rail:opacity-100 group-focus-visible/rail:translate-x-0 group-focus-visible/rail:opacity-100">
+              {label}
+            </span>
+          </button>
+        )
+      })}
+    </nav>
   )
 }
 
