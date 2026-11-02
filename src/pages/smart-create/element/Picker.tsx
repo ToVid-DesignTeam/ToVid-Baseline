@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
@@ -246,7 +246,7 @@ export type Model = (typeof MODELS)[number]
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
 export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -259,6 +259,14 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
     const top = r.bottom + 4
     setPos({ left: r.left, top, width: compact || chip ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
   }, [open, compact, chip])
+  // 实测单个选项高度（含间距），用于 maxRows
+  const list = useRef<HTMLDivElement>(null)
+  const [rowH, setRowH] = useState(0)
+  useLayoutEffect(() => {
+    if (!open || !maxRows || rowH) return
+    const first = list.current?.firstElementChild as HTMLElement | null
+    if (first) setRowH(first.offsetHeight + 2)
+  })
   // 向上展开：浮层渲染后测量实际高度，下方放不下且上方更宽裕时改为贴在触发按钮上方
   const flipped = useRef(false)
   useLayoutEffect(() => {
@@ -336,7 +344,9 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
       {open &&
         createPortal(
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
-          <div ref={menu} role="listbox" aria-label="选择模型" className={`fixed z-[1010] space-y-0.5 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+          <div ref={menu} className={`fixed z-[1010] flex flex-col overflow-hidden rounded-md bg-surface-3 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+          {/* 选项列表单独滚动；maxRows 按实测选项高度（含 2px 间距）限制一次显示的数量 */}
+          <div ref={list} role="listbox" aria-label="选择模型" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
             {models.map((m) => {
               const on = m.id === cur.id
               return (
@@ -368,6 +378,8 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
                 </button>
               )
             })}
+          </div>
+          {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
           </div>,
           document.body,
         )}

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { Btn, Dropdown, Eye, Field, ImageIcon, Info, WxBean, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
-import { MODELS, ModelCard } from '../element/Picker'
+import { MODELS, ModelCard, type ModelOpt } from '../element/Picker'
 import { DURATION_RANGE, GOALS, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
 
 /** AI 生成一张风格参考图消耗的影豆（演示值） */
@@ -29,7 +29,7 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, bare, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; bare?: boolean; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -54,8 +54,9 @@ function Pop({ icon, label, summary, width = 360, bare, children }: { icon: Reac
         <span className="font-medium text-fg">{summary}</span>
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className={`anim-fade-up absolute top-[calc(100%+6px)] left-0 z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${bare ? '' : 'p-4'}`} style={{ width }}>
-          {children}
+        <div role="dialog" aria-label={label} className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line" style={{ width }}>
+          <div className={bare ? '' : 'p-4'}>{children}</div>
+          {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
     </div>
@@ -279,17 +280,40 @@ export function StyleControl({ look, onLook, inline, onBusy }: { look: StyleRef 
   )
 }
 
+/** 生成脚本可选模型：共用视频模型 + 4 个扩展模型（扩展模型在后续步骤的输出设置中按默认模型 V2.1 处理） */
+const SCRIPT_MODELS: ModelOpt[] = [
+  ...MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price })),
+  { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4 },
+  { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2 },
+  { id: 'hailuo02', name: '海螺视频 02', desc: '光影质感细腻，适合产品展示', price: 3 },
+  { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6 },
+]
+const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? SCRIPT_MODELS[0]
+
+/** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
+function CostRow({ price }: { price: number }) {
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 text-[12px] text-fg-3">
+      <span>预计生成消耗：</span>
+      <span className="num inline-flex items-center gap-1 font-medium text-fg-2">
+        <WxBean size={14} />
+        {price}/秒
+      </span>
+    </div>
+  )
+}
+
 /** 对话框底部设置：选择模型 / 参数设置 / 视频风格 / 视频目标（goal 为 false 时不显示视频目标，用于已有脚本模式） */
 export function Settings({ value, onChange, goal }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; goal: boolean }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签） */}
+      {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签），7 个模型、一次最多显示 5.5 个 */}
       <div className="shrink-0">
-        <ModelCard chip price value={(MODELS.find((m) => m.name === value.model) ?? MODELS[0]).id} onChange={(m) => set({ model: m.name })} />
+        <ModelCard chip price maxRows={5.5} models={SCRIPT_MODELS} value={modelOf(value.model).id} onChange={(m) => set({ model: m.name })} footer={<CostRow price={modelOf(value.model).price} />} />
       </div>
-      <Pop label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
+      <Pop footer={<CostRow price={modelOf(value.model).price} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
       <StyleControl look={value.look} onLook={(look) => set({ look })} />
