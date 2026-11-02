@@ -1044,8 +1044,8 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
           {t.models.length > 0 && (
-            <div className="mr-1 w-[200px] shrink-0">
-              <ModelCard compact price models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
+            <div className="shrink-0">
+              <ModelCard chip="sm" price models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
             </div>
           )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}

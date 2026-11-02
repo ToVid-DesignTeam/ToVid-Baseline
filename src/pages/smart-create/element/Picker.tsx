@@ -246,7 +246,7 @@ export type Model = (typeof MODELS)[number]
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
 export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 设置栏按钮样式（同自主创作底部设置：无底色外框，仅图标 + 模型名称）；下拉内容不变 */ chip?: boolean; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -289,10 +289,14 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
           disabled={disabled}
           onClick={() => setOpen((o) => !o)}
           aria-label={`选择模型：${cur.name}`}
-          className={`flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 text-[13px] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] enabled:hover:bg-surface-2 enabled:hover:text-fg'}`}
+          className={
+            chip === 'sm'
+              ? `flex h-7 shrink-0 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-surface-3 text-fg' : 'text-fg enabled:hover:bg-surface-2'}`
+              : `flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 text-[13px] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] enabled:hover:bg-surface-2 enabled:hover:text-fg'}`
+          }
         >
-          <Icons.WxModel size={15} className="text-fg-3" />
-          <span className="font-medium text-fg">{cur.name}</span>
+          <Icons.WxModel size={chip === 'sm' ? 14 : 15} className={chip === 'sm' ? 'shrink-0 text-fg-2' : 'text-fg-3'} />
+          <span className={chip === 'sm' ? 'max-w-[140px] truncate' : 'font-medium text-fg'}>{cur.name}</span>
         </button>
       ) : (
       <button
