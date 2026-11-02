@@ -11,7 +11,7 @@ import { REPLICATE_COST, applyReplicateClip, patchReplicate, removeReplicateClip
 const COLS: Col[] = [
   ['任务时间', 136],
   ['原片', undefined],
-  ['动作参考', undefined],
+  ['深度视频', undefined],
   ['状态', 136],
   ['操作', 316],
 ]
@@ -138,7 +138,7 @@ function Row({
               <>
                 <Op
                   icon={expanded ? <ChevronUp size={14} /> : <Clapperboard size={14} />}
-                  label={expanded ? '收起' : '动作复刻'}
+                  label={expanded ? '收起' : '视频重绘'}
                   disabled={false}
                   onClick={onToggleReplicate}
                 />
@@ -683,7 +683,7 @@ function CanvasPromptBox({
           <WxBean size={16} />
           {REPLICATE_COST}
         </span>
-        <button type="button" onClick={onGenerate} disabled={running} aria-label={running ? '生成中' : '动作复刻'} title="动作复刻（⌘ / Ctrl + Enter）" className="ml-2 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition-all duration-200 ease-[var(--ease-ui8)] hover:bg-accent-hover hover:shadow-[var(--shadow-glow)] active:scale-95 disabled:bg-surface-3 disabled:text-fg-3 disabled:shadow-none">
+        <button type="button" onClick={onGenerate} disabled={running} aria-label={running ? '生成中' : '视频重绘'} title="视频重绘（⌘ / Ctrl + Enter）" className="ml-2 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition-all duration-200 ease-[var(--ease-ui8)] hover:bg-accent-hover hover:shadow-[var(--shadow-glow)] active:scale-95 disabled:bg-surface-3 disabled:text-fg-3 disabled:shadow-none">
           {running ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={16} />}
         </button>
       </div>
