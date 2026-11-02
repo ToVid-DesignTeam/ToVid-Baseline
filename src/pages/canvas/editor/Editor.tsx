@@ -203,12 +203,12 @@ const N = 36
 const STEP = TAIL / N
 /**
  * 第 i 段（0 = 尾，N-1 = 头）的颜色：All-Access 渐变位置插值（--pink → --accent → --blue），
- * 再与底层连线色 --border-strong 混合实现由尾到头渐显。颜色不透明 + 头部段在上层 → 段与段之间无抗锯齿缝隙、拖尾连续。
+ * 再与底层连线色 --border-strong 混合实现由尾到头渐显（指数 3.2：尾部大段接近消失、亮度集中在头部，形成拖尾）。颜色不透明 + 头部段在上层 → 段与段之间无抗锯齿缝隙、拖尾连续。
  */
 const segColor = (i: number) => {
   const t = (i + 0.5) / N
   const hue = t < 0.5 ? `color-mix(in srgb, var(--accent) ${Math.round(t * 200)}%, var(--pink))` : `color-mix(in srgb, var(--blue) ${Math.round((t - 0.5) * 200)}%, var(--accent))`
-  return `color-mix(in srgb, ${hue} ${Math.round(t ** 1.4 * 100)}%, var(--border-strong))`
+  return `color-mix(in srgb, ${hue} ${Math.round(t ** 3.2 * 100)}%, var(--border-strong))`
 }
 const BEAM_SEGS = Array.from({ length: N }, (_, i) => ({ dash: `0 ${(i * STEP).toFixed(3)} ${(TAIL - i * STEP).toFixed(3)} 400`, color: segColor(i) }))
 /**
