@@ -119,7 +119,7 @@ export function Workbench({ onSubmit }: Props) {
 
   return (
     <section
-      aria-label="提取动作工作区"
+      aria-label="动作复刻工作区"
       className={`relative flex shrink-0 flex-col rounded-lg bg-surface shadow-[var(--shadow-card)] transition-shadow duration-200 ${over ? 'ring-2 ring-accent/50' : ''}`}
       onDragOver={(e) => (e.preventDefault(), setOver(true))}
       onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setOver(false)}
