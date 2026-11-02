@@ -177,6 +177,7 @@ export const WxRatio9x16 = make('wx-9x16', '万象拓影', [["rect",{"x":"6.93",
 export const WxRatio16x9 = make('wx-16x9', '万象拓影', [["rect",{"x":"3","y":"6.93","width":"18","height":"10.13","rx":"2"}]], 0)
 export const WxRatio4x3 = make('wx-4x3', '万象拓影', [["rect",{"x":"3","y":"5.25","width":"18","height":"13.5","rx":"2"}]], 0)
 export const WxRatio3x4 = make('wx-3x4', '万象拓影', [["rect",{"x":"5.25","y":"3","width":"13.5","height":"18","rx":"2"}]], 0)
+export const WxRatio21x9 = make('wx-21x9', '万象拓影', [["rect",{"x":"2","y":"7.71","width":"20","height":"8.57","rx":"2"}]], 0)
 export const WxRatio1x1 = make('wx-1x1', '万象拓影', [["rect",{"x":"3","y":"3","width":"18","height":"18","rx":"2"}]], 0)
 export const WxRes480 = make('wx-480p', '万象拓影', [["rect",{"x":"2","y":"5","width":"20","height":"14","rx":"3"}],["text",{"x":"12","y":"12.4","textAnchor":"middle","dominantBaseline":"middle","fontSize":"6.8","fontWeight":"700","fontFamily":"Barlow, D-DIN PRO, sans-serif","fill":"currentColor","stroke":"none","$t":"480P"}]], 0)
 export const WxRes720 = make('wx-720p', '万象拓影', [["rect",{"x":"2","y":"5","width":"20","height":"14","rx":"3"}],["text",{"x":"12","y":"12.4","textAnchor":"middle","dominantBaseline":"middle","fontSize":"6.8","fontWeight":"700","fontFamily":"Barlow, D-DIN PRO, sans-serif","fill":"currentColor","stroke":"none","$t":"720P"}]], 0)
@@ -541,6 +542,7 @@ export const ICONS: { name: string; zh: string; id: string; category: string; su
   { name: 'WxRatio16x9', zh: '16:9', id: 'wx-16x9', category: '万象拓影', sub: '其他', solid: true, C: WxRatio16x9 },
   { name: 'WxRatio4x3', zh: '4:3', id: 'wx-4x3', category: '万象拓影', sub: '其他', solid: true, C: WxRatio4x3 },
   { name: 'WxRatio3x4', zh: '3:4', id: 'wx-3x4', category: '万象拓影', sub: '其他', solid: true, C: WxRatio3x4 },
+  { name: 'WxRatio21x9', zh: '21:9', id: 'wx-21x9', category: '万象拓影', sub: '其他', solid: true, C: WxRatio21x9 },
   { name: 'WxRatio1x1', zh: '1:1', id: 'wx-1x1', category: '万象拓影', sub: '其他', solid: true, C: WxRatio1x1 },
   { name: 'WxRes480', zh: '480P', id: 'wx-480p', category: '万象拓影', sub: '其他', solid: true, C: WxRes480 },
   { name: 'WxRes720', zh: '720P', id: 'wx-720p', category: '万象拓影', sub: '其他', solid: true, C: WxRes720 },

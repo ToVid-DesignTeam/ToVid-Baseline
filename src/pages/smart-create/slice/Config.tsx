@@ -1,6 +1,6 @@
 import type { KeyboardEvent, ReactNode } from 'react'
 import { useState } from 'react'
-import { ChevronDown, ChevronUp, Clock, Field, Info, LayoutGrid, Palette, Play, Plus, SlidersHorizontal, Sparkles, WxRatio16x9, WxRatio3x4, WxRatio4x3, WxRatio9x16, X, toast, type LucideIcon } from '@/aurora-kit'
+import { ChevronDown, ChevronUp, Clock, Field, Info, LayoutGrid, Palette, Play, Plus, SlidersHorizontal, Sparkles, WxRatio16x9, WxRatio21x9, WxRatio1x1, WxRatio3x4, WxRatio4x3, WxRatio9x16, X, toast, type LucideIcon } from '@/aurora-kit'
 import { FloatBar } from '../element/Chrome'
 import { MODELS, ModelCard, type Model } from '../element/Picker'
 import { DEFAULT_CONFIG, RANGE, RATIOS, RESOLUTIONS, SCRIPT_STYLES, SSTEP, type Ratio, type SliceConfig } from './data'
@@ -12,8 +12,8 @@ import { SectionCard } from './SectionCard'
  * （生成视频时长 + 原视频时长 = 最终视频时长）；脚本风格：可多选胶囊标签（至少保留 1 个）。
  */
 type Range = readonly [number, number]
-const RATIO_ICON: Record<Ratio, LucideIcon> = { '9:16': WxRatio9x16, '16:9': WxRatio16x9, '4:3': WxRatio4x3, '3:4': WxRatio3x4 }
-const RATIO_SUB: Record<Ratio, string> = { '9:16': '竖屏', '16:9': '横屏', '4:3': '横版', '3:4': '竖版' }
+const RATIO_ICON: Record<Ratio, LucideIcon> = { '21:9': WxRatio21x9, '16:9': WxRatio16x9, '4:3': WxRatio4x3, '1:1': WxRatio1x1, '3:4': WxRatio3x4, '9:16': WxRatio9x16 }
+const RATIO_SUB: Record<Ratio, string> = { '21:9': '宽银幕', '16:9': '横屏', '4:3': '横版', '1:1': '方形', '3:4': '竖版', '9:16': '竖屏' }
 const num = (s: string) => (s === '' ? 0 : Number(s))
 
 export default function Config({ step, onGo, onResult, source }: { step: number; onGo: (i: number) => void; onResult: (c: SliceConfig) => void; /** 原视频时长（秒） */ source: number }) {
