@@ -302,7 +302,7 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
     <>
       <div>
         <div className="mb-3">
-          <SectionTitle icon={AudioWaveform} title="选择音色">
+          <SectionTitle icon={AudioWaveform} title="生成口播音频">
             <span className="ml-1 truncate text-[12px] text-fg-3">选择数字人或素材库音色，克隆后按口播文案生成音频</span>
           </SectionTitle>
         </div>
@@ -333,7 +333,7 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
             lead={
               <button type="button" onClick={clone} disabled={fs.audioGen} className="flex h-32 w-[148px] shrink-0 flex-col items-center justify-center gap-2.5 rounded-md border border-dashed border-accent/50 bg-accent-soft text-accent transition-colors hover:border-accent hover:bg-accent/20 disabled:cursor-not-allowed disabled:border-line-2 disabled:bg-surface-2 disabled:text-fg-3">
                 {fs.audioGen ? <Loader2 size={24} className="animate-spin" /> : <Sparkles size={24} />}
-                <span className="text-[13px] font-semibold">{fs.audioGen ? '生成中...' : '生成音色'}</span>
+                <span className="text-[13px] font-semibold">{fs.audioGen ? '生成中...' : '生成口播'}</span>
                 <span className="num inline-flex items-center gap-1 rounded-full bg-surface px-2 py-0.5 text-[12px] font-bold text-fg-2">
                   <WxBean size={16} />
                   {CLONE_COST}
@@ -418,7 +418,7 @@ function VoiceOption({ v, on, onPick }: { v: VoiceSrc; on: boolean; onPick: () =
 function AudioList({ audios, generating, player, onRemove, onRevoice, pick, lead }: { audios: Audio[]; generating: boolean; player: Player; onRemove?: (id: string) => void; onRevoice?: (a: Audio) => void; pick?: { value: string | undefined; onChange: (id: string) => void }; lead?: ReactNode }) {
   const list =
     !audios.length && !generating ? (
-      <div className="grid h-32 min-w-0 flex-1 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击左侧「生成音色」生成</div>
+      <div className="grid h-32 min-w-0 flex-1 place-items-center rounded-md bg-surface-2 text-[12px] text-fg-3">暂无口播音频，选择音色后点击左侧「生成口播」生成</div>
     ) : (
       <AudioScroll audios={audios} generating={generating} player={player} onRemove={onRemove} onRevoice={onRevoice} pick={pick} />
     )
