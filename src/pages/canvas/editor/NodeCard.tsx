@@ -2,6 +2,7 @@ import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
 import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
 import { costOf } from '@/pages/toolbox/motion/store'
 import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
@@ -616,6 +617,25 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
+/** 画布模型的介绍与每秒影豆费用（选择模型下拉使用）；id 取模型名称，与节点参数 params.model 一致 */
+const MODEL_INFO: Record<string, [string, number]> = {
+  '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
+  '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
+  'DeepSeek-V3': ['推理与结构化输出出色，适合分镜拆解', 1],
+  '万象绘影 2.0': ['画面质感与构图稳定，适合商品与场景图', 2],
+  'Flux Pro': ['细节丰富、风格多样，适合创意海报', 3],
+  SDXL: ['通用开源模型，出图速度快', 1],
+  温柔女声: ['音色柔和亲切，适合种草讲解', 1],
+  活力男声: ['语速明快富有感染力，适合促销口播', 1],
+  知性播报: ['吐字清晰沉稳，适合知识类内容', 1],
+  '万象影动 1.5': ['画质与速度均衡，适合大多数视频生成', 3],
+  'Kling 2.1': ['运镜与动作还原度高，生成耗时较长', 5],
+  'Vidu Q1': ['生成速度快，适合快速试稿', 2],
+  '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
+  '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
+}
+const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1 }))
+
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 
 /** 参考内容的展示：有画面（图片 / 视频 / 数字人）用缩略图，否则用类型图标 */
@@ -821,31 +841,6 @@ function SourceItems({ onLinkPick, onUpload, onLibrary, done }: { onLinkPick: ()
 const Pop = ({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) => <div className={`anim-fade-up absolute z-30 w-52 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${className}`} style={style}>{children}</div>
 const PopTitle = ({ children }: { children: ReactNode }) => <div className="px-2.5 pt-1 pb-1.5 text-[11px] text-fg-3">{children}</div>
 
-/** 底栏参数选择：胶囊按钮 + 向下展开的选项菜单 */
-function Chip({ label, value, options, onChange, strong }: { label: string; value: string; options: string[]; onChange: (v: string) => void; strong?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const ref = useOutside(open, () => setOpen(false))
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-label={`${label}：${value}`} aria-expanded={open} className={`flex h-7 items-center gap-1 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : `${strong ? 'text-fg' : 'text-fg-2'} hover:bg-surface-2 hover:text-fg`}`}>
-        <span className="max-w-[112px] truncate">{value}</span>
-        <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <Pop className="top-full left-0 mt-1 w-auto min-w-32">
-          <PopTitle>{label}</PopTitle>
-          {options.map((o) => (
-            <button key={o} onClick={() => (onChange(o), setOpen(false))} className={`flex w-full items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}>
-              {o}
-              {o === value && <CheckIcon size={14} />}
-            </button>
-          ))}
-        </Pop>
-      )}
-    </div>
-  )
-}
-
 /** 参数设置：胶囊按钮显示当前参数摘要，展开为分组选项 */
 function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => void }) {
   const t = TYPES[n.type]
@@ -1047,7 +1042,12 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
       {/* 底栏：选择模型 · 参数设置（按节点类型） · 提示词优化 | 影豆消耗 · 发送 */}
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
-          {t.models.length > 0 && <Chip strong label="选择模型" value={n.params.model ?? t.models[0]} options={t.models} onChange={(v) => set('model', v)} />}
+          {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
+          {t.models.length > 0 && (
+            <div className="mr-1 w-[200px] shrink-0">
+              <ModelCard compact price models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
+            </div>
+          )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
           <span aria-hidden className="mx-1 h-3.5 w-px bg-line-2" />
           <OptimizeBtn n={n} onPatch={onPatch} />

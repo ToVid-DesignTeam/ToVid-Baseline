@@ -73,7 +73,7 @@ export default function Config({ step, onGo, onResult, source }: { step: number;
             <div className="min-w-0">
               {/* 紧凑下拉与选项卡等高；三项不显示表单标签，无障碍名称由控件自身提供 */}
               <div className="[&_button[aria-haspopup]]:h-10">
-                <ModelCard compact value={model.id} onChange={pickModel} />
+                <ModelCard compact price value={model.id} onChange={pickModel} />
               </div>
             </div>
             <div className="min-w-0">

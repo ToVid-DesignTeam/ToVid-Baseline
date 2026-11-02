@@ -244,12 +244,14 @@ export type Model = (typeof MODELS)[number]
  * 模型选择（右侧配置面板「输出设置」卡片内，位于输出分辨率上方，标题由外层提供）：仅显示当前模型（图标 + 名称 + 介绍），点击以下拉浮层展开模型列表。
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
-export function ModelCard({ value, onChange, disabled, compact, price }: { value: Model['id']; onChange: (m: Model) => void; disabled?: boolean; compact?: boolean; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean }) {
+/** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
+export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, price, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
-  const cur = MODELS.find((m) => m.id === value) ?? MODELS[0]
+  const cur = models.find((m) => m.id === value) ?? models[0]
   // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
   useLayoutEffect(() => {
     if (!open) return setPos(null)
@@ -301,8 +303,8 @@ export function ModelCard({ value, onChange, disabled, compact, price }: { value
         createPortal(
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
           <div ref={menu} role="listbox" aria-label="选择模型" className={`fixed z-[1010] space-y-0.5 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
-            {MODELS.map((m) => {
-              const on = m.id === value
+            {models.map((m) => {
+              const on = m.id === cur.id
               return (
                 <button
                   key={m.id}

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { ArrowUp, CheckIcon, ChevronDown, ChevronUp, Clapperboard, WxBean, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
 import { ClipCard, SectionTitle, type ClipOps } from '@/pages/smart-create/element/ActEditor'
+import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { type Sources } from '@/pages/smart-create/element/ElementPanel'
 import { fmtStamp, oid } from '@/pages/smart-create/element/workshopData'
 import { HistoryPanel, Op, td, type Col } from '../hd/History'
@@ -676,7 +677,10 @@ function CanvasPromptBox({
       {/* 底栏：选择模型 · 视频分辨率 | 影豆消耗 · 生成（同万象画布 AI 对话框） */}
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
-          <Chip strong label="选择模型" value={model} options={REP_MODELS} onChange={onModel} />
+          {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签） */}
+          <div className="mr-1 w-[200px] shrink-0">
+            <ModelCard compact price models={REP_MODEL_OPTS} value={model} onChange={(m) => onModel(m.name)} />
+          </div>
           <Chip label="视频分辨率" value={res} options={REP_RES} onChange={onRes} />
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${REPLICATE_COST} 影豆`}>
@@ -692,6 +696,11 @@ function CanvasPromptBox({
 }
 
 const REP_MODELS = ['万象影动 1.5', 'Kling 2.1', 'Vidu Q1']
+const REP_MODEL_OPTS: ModelOpt[] = [
+  { id: REP_MODELS[0], name: REP_MODELS[0], desc: '画质与速度均衡，动作还原稳定', price: 3 },
+  { id: REP_MODELS[1], name: REP_MODELS[1], desc: '运镜与动作细节还原度最高，生成耗时较长', price: 5 },
+  { id: REP_MODELS[2], name: REP_MODELS[2], desc: '生成速度快，适合快速试稿', price: 2 },
+]
 const REP_RES = ['720p', '1080p']
 
 /** 底栏参数选择：胶囊按钮 + 向下展开的选项菜单（同万象画布 AI 对话框） */

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Modal, Ring, Sparkles, UploadIcon, Wand2, WxModel, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { Btn, Dropdown, Eye, Field, ImageIcon, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
-import { DURATION_RANGE, GOALS, MODEL_NAMES, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
+import { MODELS, ModelCard } from '../element/Picker'
+import { DURATION_RANGE, GOALS, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
 
 /** AI 生成一张风格参考图消耗的影豆（演示值） */
 export const STYLE_IMAGE_COST = 50
@@ -272,7 +273,10 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <Dropdown icon={<WxModel size={15} className="text-fg-3" />} label="模型" options={MODEL_NAMES} value={value.model} onChange={(model) => set({ model })} />
+      {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签） */}
+      <div className="w-[220px] shrink-0">
+        <ModelCard compact price value={(MODELS.find((m) => m.name === value.model) ?? MODELS[0]).id} onChange={(m) => set({ model: m.name })} />
+      </div>
       <Pop label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
