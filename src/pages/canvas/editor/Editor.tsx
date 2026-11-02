@@ -198,7 +198,7 @@ function NodeList({ nodes, linked, onPick, why }: { nodes: CNode[]; linked: Set<
 /* ================= 连接线光点巡游（Animated Beam） ================= */
 type BeamMode = 'once' | 'slow' | 'fast'
 /** 拖尾：总长 TAIL（pathLength 100 的百分比），按 N 个起点切分；每段从自身起点一直延伸到头部，按尾 → 头顺序叠放 */
-const TAIL = 28
+const TAIL = 28 / 3 // 拖尾长度：路径长度的约 9.3%
 const N = 36
 const STEP = TAIL / N
 /**
