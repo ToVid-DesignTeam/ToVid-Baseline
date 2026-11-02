@@ -197,47 +197,41 @@ function NodeList({ nodes, linked, onPick, why }: { nodes: CNode[]; linked: Set<
 
 /* ================= 连接线光点巡游（Animated Beam） ================= */
 type BeamMode = 'once' | 'slow' | 'fast'
-/** 拖尾分段：长度（pathLength 100 的百分比）与遮罩不透明度，头部最短最亮、尾部最长最淡 */
-const BEAM_SEGS: [number, number][] = [
-  [28, 0.12],
-  [18, 0.3],
-  [9, 0.6],
-  [3, 1],
-]
+/** 拖尾：总长 TAIL（pathLength 100 的百分比），按 N 个起点切分；每段从自身起点一直延伸到头部，按尾 → 头顺序叠放 */
+const TAIL = 28
+const N = 36
+const STEP = TAIL / N
 /**
- * 光束：All-Access 渐变（--pink → --accent → --blue，沿起点 → 终点方向）描边，
- * 用 4 段头部对齐的虚线遮罩形成彗星拖尾；速度由 .beam-slow / .beam-fast / .beam-once 切换，无逐帧 JS。
+ * 第 i 段（0 = 尾，N-1 = 头）的颜色：All-Access 渐变位置插值（--pink → --accent → --blue），
+ * 再与底层连线色 --border-strong 混合实现由尾到头渐显。颜色不透明 + 头部段在上层 → 段与段之间无抗锯齿缝隙、拖尾连续。
  */
-function Beam({ id, d, p, q, mode, onEnd }: { id: string; d: string; p: { x: number; y: number }; q: { x: number; y: number }; mode: BeamMode; onEnd: () => void }) {
-  const gid = `beam-g-${id}`,
-    mid = `beam-m-${id}`
+const segColor = (i: number) => {
+  const t = (i + 0.5) / N
+  const hue = t < 0.5 ? `color-mix(in srgb, var(--accent) ${Math.round(t * 200)}%, var(--pink))` : `color-mix(in srgb, var(--blue) ${Math.round((t - 0.5) * 200)}%, var(--accent))`
+  return `color-mix(in srgb, ${hue} ${Math.round(t ** 1.4 * 100)}%, var(--border-strong))`
+}
+const BEAM_SEGS = Array.from({ length: N }, (_, i) => ({ dash: `0 ${(i * STEP).toFixed(3)} ${(TAIL - i * STEP).toFixed(3)} 400`, color: segColor(i) }))
+/**
+ * 光束：N 段共用同一 stroke-dashoffset 关键帧整体移动（dasharray「0 起点 长度 间隔」把每段放在拖尾对应位置），
+ * 颜色随段位固定 → 渐变跟随光点一起移动；速度由 .beam-slow / .beam-fast / .beam-once 切换，无逐帧 JS。
+ */
+function Beam({ d, mode, onEnd }: { id: string; d: string; p: { x: number; y: number }; q: { x: number; y: number }; mode: BeamMode; onEnd: () => void }) {
   return (
-    <g className={`beam-${mode}`}>
-      <defs>
-        <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={p.x} y1={p.y} x2={q.x === p.x ? q.x + 1 : q.x} y2={q.y}>
-          <stop offset="0%" style={{ stopColor: 'var(--pink)' }} />
-          <stop offset="50%" style={{ stopColor: 'var(--accent)' }} />
-          <stop offset="100%" style={{ stopColor: 'var(--blue)' }} />
-        </linearGradient>
-        <mask id={mid} maskUnits="userSpaceOnUse" x={-1e5} y={-1e5} width={2e5} height={2e5}>
-          {BEAM_SEGS.map(([l, o], i) => (
-            <path
-              key={i} // 切换快慢只改父级类名（animation-duration），不重建元素
-              d={d}
-              pathLength={100}
-              fill="none"
-              stroke="white"
-              strokeOpacity={o}
-              strokeWidth={6}
-              strokeLinecap="round"
-              strokeDasharray={`${l} 300`}
-              className={`beam-seg beam-seg-${i}`}
-              onAnimationEnd={i === BEAM_SEGS.length - 1 && mode === 'once' ? onEnd : undefined}
-            />
-          ))}
-        </mask>
-      </defs>
-      <path d={d} fill="none" stroke={`url(#${gid})`} strokeWidth={2.5} strokeLinecap="round" mask={`url(#${mid})`} className="beam-head" />
+    <g className={`beam-${mode} beam-glow`}>
+      {BEAM_SEGS.map((sg, i) => (
+        <path
+          key={i} // 切换快慢只改父级类名（animation-duration），不重建元素
+          d={d}
+          pathLength={100}
+          fill="none"
+          strokeWidth={2.5}
+          strokeLinecap="butt"
+          strokeDasharray={sg.dash}
+          className="beam-seg"
+          style={{ stroke: sg.color }}
+          onAnimationEnd={i === N - 1 && mode === 'once' ? onEnd : undefined}
+        />
+      ))}
     </g>
   )
 }
