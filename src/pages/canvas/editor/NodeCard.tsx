@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
 import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { Segmented } from '@/pages/smart-create/free/Settings'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
 import { costOf } from '@/pages/toolbox/motion/store'
 import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
@@ -930,6 +931,13 @@ function SourceItems({ onLinkPick, onUpload, onLibrary, done, textOnly }: { onLi
 const Pop = ({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) => <div className={`anim-fade-up absolute z-30 w-52 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${className}`} style={style}>{children}</div>
 const PopTitle = ({ children }: { children: ReactNode }) => <div className="px-2.5 pt-1 pb-1.5 text-[11px] text-fg-3">{children}</div>
 
+/** 比例卡片中的示意框（最长边 24） */
+const ratioFrame = (r: string, m = 24) => {
+  const [w, h] = r.split(':').map(Number)
+  const k = w && h ? w / h : 1
+  return k >= 1 ? { width: m, height: m / k } : { width: m * k, height: m }
+}
+
 /** 参数设置：胶囊按钮显示当前参数摘要，展开为分组选项 */
 function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => void }) {
   const t = TYPES[n.type]
@@ -945,23 +953,39 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
         <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="anim-fade-up absolute top-full left-0 z-30 mt-1 w-72 space-y-3 rounded-md bg-surface-3 p-3 shadow-[var(--shadow-4)]">
-          <div className="text-[12px] font-semibold text-fg">参数设置</div>
-          {t.params.map((p) => (
-            <div key={p.key}>
-              <div className="mb-1.5 text-[11px] text-fg-3">{p.label}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {(p.options ?? []).map((o) => {
-                  const on = val(p.key, p.options!) === o
-                  return (
-                    <button key={o} onClick={() => onSet(p.key, o)} aria-pressed={on} className={`num h-7 rounded-xs px-2.5 text-[12px] font-medium transition-colors ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2 hover:text-fg'}`}>
-                      {o}
-                    </button>
-                  )
-                })}
+        // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
+        <div className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line">
+          {t.params.map((p) => {
+            const opts = p.options ?? []
+            const cur = val(p.key, opts)
+            return (
+              <div key={p.key}>
+                <div className="mb-2 text-[13px] text-fg-2">{p.label}</div>
+                {p.key === 'ratio' ? (
+                  <div role="radiogroup" aria-label={p.label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(4, opts.length)}, minmax(0, 1fr))` }}>
+                    {opts.map((r) => {
+                      const on = r === cur
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => onSet(p.key, r)}
+                          className={`flex h-[76px] flex-col items-center justify-center gap-2 rounded-md border text-[12px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line text-fg-2 hover:border-line-2 hover:text-fg'}`}
+                        >
+                          <span aria-hidden className="rounded-xs border-[1.5px] border-dashed border-current" style={ratioFrame(r)} />
+                          <span className="num">{r}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <Segmented nav label={p.label} options={opts.map((label) => ({ label }))} value={Math.max(0, opts.indexOf(cur))} onChange={(i) => onSet(p.key, opts[i])} />
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
