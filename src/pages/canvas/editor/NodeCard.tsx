@@ -1,8 +1,9 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
 import { costOf } from '@/pages/toolbox/motion/store'
@@ -938,6 +939,32 @@ const ratioFrame = (r: string, m = 24) => {
   return k >= 1 ? { width: m, height: m / k } : { width: m * k, height: m }
 }
 
+/** 时长：同自主创作手动输入整数秒（范围同自主创作），参数仍以「N 秒」存储；单位与输入框右边缘留出间距 */
+function DurationField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [lo, hi] = DURATION_RANGE
+  const [d, setD] = useState(String(parseInt(value) || lo))
+  const k = Number(d)
+  const bad = !d || k < lo || k > hi
+  return (
+    <Field
+      layout="inline"
+      label="时长"
+      placeholder="如 10"
+      inputMode="numeric"
+      suffix={<span className="shrink-0 pr-1 text-fg-3">秒</span>}
+      value={d}
+      format={(x) => x.replace(/\D/g, '').slice(0, 3)}
+      state={bad ? 'error' : 'default'}
+      error={`请输入 ${lo}–${hi} 之间的整数`}
+      onChange={(x) => {
+        setD(x)
+        const n = Number(x)
+        if (x && n >= lo && n <= hi) onChange(`${n} 秒`)
+      }}
+    />
+  )
+}
+
 /** 参数设置：胶囊按钮显示当前参数摘要，展开为分组选项 */
 function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => void }) {
   const t = TYPES[n.type]
@@ -955,9 +982,11 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
       {open && (
         // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
         <div className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line">
-          {t.params.map((p) => {
+          {/* 宽高比例排在清晰度之前；时长同自主创作为手动输入 */}
+          {[...t.params].sort((a, b) => (a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0)).map((p) => {
             const opts = p.options ?? []
             const cur = val(p.key, opts)
+            if (p.key === 'duration') return <DurationField key={p.key} value={cur} onChange={(v) => onSet(p.key, v)} />
             return (
               <div key={p.key}>
                 <div className="mb-2 text-[13px] text-fg-2">{p.label}</div>
