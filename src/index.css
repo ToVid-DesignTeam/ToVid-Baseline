@@ -245,3 +245,14 @@
 /* 万象画布：连接失败 —— 被连接节点短暂闪烁红色描边 */
 @keyframes node-deny { 0%, 100% { box-shadow: var(--shadow-md); border-color: var(--border); } 20%, 60% { border-color: var(--error); box-shadow: var(--shadow-error); } 40%, 80% { border-color: var(--border); box-shadow: var(--shadow-md); } }
 .node-deny { animation: node-deny 640ms ease-out both; }
+
+/* 万象画布：连接线光点巡游（Animated Beam）
+ * 光束 = All-Access 渐变描边 + 遮罩（4 段等头部对齐的虚线段，越靠尾越长越透明 → 彗星拖尾）。
+ * 仅用 stroke-dashoffset 动画；路径 pathLength=100，--l 为该段长度，头部从 0 游到 100 + 拖尾长度后完全离开终点。 */
+@keyframes beam-run { from { stroke-dashoffset: var(--l); } to { stroke-dashoffset: calc(var(--l) - 128); } }
+.beam-seg { animation: beam-run 3.5s linear infinite; }
+.beam-slow .beam-seg { animation-duration: 3.5s; }
+.beam-fast .beam-seg { animation-duration: 1s; }
+.beam-once .beam-seg { animation-duration: 1.5s; animation-iteration-count: 1; animation-fill-mode: forwards; }
+.beam-head { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); }
+@media (prefers-reduced-motion: reduce) { .beam-seg { animation-duration: 0s; animation-iteration-count: 1; } }

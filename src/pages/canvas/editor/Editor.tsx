@@ -195,6 +195,54 @@ function NodeList({ nodes, linked, onPick, why }: { nodes: CNode[]; linked: Set<
   )
 }
 
+/* ================= 连接线光点巡游（Animated Beam） ================= */
+type BeamMode = 'once' | 'slow' | 'fast'
+/** 拖尾分段：长度（pathLength 100 的百分比）与遮罩不透明度，头部最短最亮、尾部最长最淡 */
+const BEAM_SEGS: [number, number][] = [
+  [28, 0.12],
+  [18, 0.3],
+  [9, 0.6],
+  [3, 1],
+]
+/**
+ * 光束：All-Access 渐变（--pink → --accent → --blue，沿起点 → 终点方向）描边，
+ * 用 4 段头部对齐的虚线遮罩形成彗星拖尾；速度由 .beam-slow / .beam-fast / .beam-once 切换，无逐帧 JS。
+ */
+function Beam({ id, d, p, q, mode, onEnd }: { id: string; d: string; p: { x: number; y: number }; q: { x: number; y: number }; mode: BeamMode; onEnd: () => void }) {
+  const gid = `beam-g-${id}`,
+    mid = `beam-m-${id}`
+  return (
+    <g className={`beam-${mode}`}>
+      <defs>
+        <linearGradient id={gid} gradientUnits="userSpaceOnUse" x1={p.x} y1={p.y} x2={q.x === p.x ? q.x + 1 : q.x} y2={q.y}>
+          <stop offset="0%" style={{ stopColor: 'var(--pink)' }} />
+          <stop offset="50%" style={{ stopColor: 'var(--accent)' }} />
+          <stop offset="100%" style={{ stopColor: 'var(--blue)' }} />
+        </linearGradient>
+        <mask id={mid} maskUnits="userSpaceOnUse" x={-1e5} y={-1e5} width={2e5} height={2e5}>
+          {BEAM_SEGS.map(([l, o], i) => (
+            <path
+              key={i} // 切换快慢只改父级类名（animation-duration），不重建元素
+              d={d}
+              pathLength={100}
+              fill="none"
+              stroke="white"
+              strokeOpacity={o}
+              strokeWidth={6}
+              strokeLinecap="round"
+              strokeDasharray={`${l} 300`}
+              className="beam-seg"
+              style={{ '--l': l } as React.CSSProperties}
+              onAnimationEnd={i === BEAM_SEGS.length - 1 && mode === 'once' ? onEnd : undefined}
+            />
+          ))}
+        </mask>
+      </defs>
+      <path d={d} fill="none" stroke={`url(#${gid})`} strokeWidth={2.5} strokeLinecap="round" mask={`url(#${mid})`} className="beam-head" />
+    </g>
+  )
+}
+
 /** 快捷操作：右上角下拉清单 */
 const QA: [string, [string, string][]][] = [
   ['工具', [['选择', 'V'], ['框选', 'M'], ['抓手', 'H'], ['连线', 'C'], ['临时拖动画布', 'Space + 拖拽']]],
@@ -262,6 +310,15 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const [retract, setRetract] = useState<{ a: { x: number; y: number }; b: { x: number; y: number } } | null>(null)
   const [tip, setTip] = useState<{ x: number; y: number; text: string } | null>(null)
   const denyTimer = useRef<number[]>([])
+  /** 一次性光束：新建连线 / 节点输出成功时触发 */
+  const [fresh, setFresh] = useState<Set<string>>(new Set())
+  const seenEdges = useRef<Set<string> | null>(null)
+  const prevStatus = useRef<Map<string, string>>(new Map())
+  /** 触发一次性光束；1.6s 后兜底清除（动画结束事件未触发时，如被快慢循环接管） */
+  const flash = (ids: string[]) => {
+    setFresh((f) => new Set([...f, ...ids]))
+    window.setTimeout(() => setFresh((f) => (ids.forEach((i) => f.delete(i)), new Set(f))), 1600)
+  }
   const [preview, setPreview] = useState<Clip | null>(null) // 纯媒体预览弹窗
   const [imgPreview, setImgPreview] = useState<{ url: string; name: string; w: number; h: number } | null>(null)
   const [qa, setQa] = useState(false) // 快捷操作清单
@@ -276,6 +333,25 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const moved = useRef(false)
   const live = useRef({ nodes, edges, groups, view, size, sel })
   live.current = { nodes, edges, groups, view, size, sel }
+
+  /* ---------- 光束：检测新连线与输出成功 ---------- */
+  useEffect(() => {
+    const ids = new Set(edges.map((e) => e.id))
+    const prev = seenEdges.current
+    seenEdges.current = ids
+    if (!prev) return // 首次进入画布：已有连线保持静态
+    const added = edges.filter((e) => !prev.has(e.id)).map((e) => e.id)
+    if (added.length) flash(added)
+  }, [edges]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const done: string[] = []
+    nodes.forEach((n) => {
+      const was = prevStatus.current.get(n.id)
+      if (was === 'running' && n.status === 'success') done.push(n.id)
+      prevStatus.current.set(n.id, n.status)
+    })
+    if (done.length) flash(edges.filter((e) => done.includes(e.from)).map((e) => e.id))
+  }, [nodes]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /* ---------- 保存 ---------- */
   useEffect(() => {
@@ -1122,7 +1198,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
               const err = b.status === 'error'
               const on = selEdge === e.id
               const hot = on || hoverEdge === e.id
-              const color = err ? 'var(--error)' : run || hot ? 'var(--accent)' : 'var(--border-strong)'
+              const color = err ? 'var(--error)' : hot ? 'var(--accent)' : 'var(--border-strong)'
+              const beam: BeamMode | null = err ? null : run ? 'fast' : sel.includes(b.id) ? 'slow' : fresh.has(e.id) ? 'once' : null
               const m = bezierMid(p, q)
               return (
                 <g key={e.id}>
@@ -1142,9 +1219,10 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                     onPointerEnter={() => setHoverEdge(e.id)}
                     onPointerLeave={() => setHoverEdge(null)}
                   />
-                  <path d={d} fill="none" stroke={color} strokeWidth={hot || run ? 2.5 : 1.75} strokeLinecap="round" strokeDasharray={on || run ? '6 4' : undefined} style={{ animation: on || run ? `edge-flow ${run ? 0.6 : 1.2}s linear infinite` : undefined, transition: 'stroke .2s, stroke-width .2s' }} />
-                  {/* 流光：数据传输时沿连线从输出桩流向输入桩 */}
-                  {run && <path d={d} pathLength={100} fill="none" stroke="var(--accent-hover)" strokeWidth={4} strokeLinecap="round" className="edge-shine" />}
+                  {/* 底层静态线：默认中性弱化色；失败为红色虚线；悬停 / 选中连线为主色 */}
+                  <path d={d} fill="none" stroke={color} strokeWidth={hot ? 2.5 : 1.5} strokeLinecap="round" strokeDasharray={err ? '6 4' : undefined} style={{ transition: 'stroke .2s, stroke-width .2s' }} />
+                  {/* 光点巡游：处理中（快）> 输入端节点被选中（慢）> 新连线 / 输出成功（一次性） */}
+                  {beam && <Beam id={e.id} d={d} p={p} q={q} mode={beam} onEnd={() => setFresh((f) => (f.delete(e.id), new Set(f)))} />}
                   {e.label && (
                     <foreignObject x={m.x - 40} y={m.y - 11} width={80} height={22} className="pointer-events-none overflow-visible">
                       <div className="mx-auto w-fit rounded-xs bg-[var(--surface-elevated)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)] shadow-[var(--shadow-md)]">{e.label}</div>
