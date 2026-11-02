@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { Btn, Dropdown, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { MODELS, ModelCard } from '../element/Picker'
@@ -81,9 +81,11 @@ export function ParamsPanel({ value, onChange, drawer }: { value: Params; onChan
   const bad = !dur || n < lo || n > hi
   return (
     <div className="space-y-4">
+      {/* 抽屉内：标签右侧预留空位放提示按钮（悬浮显示「不可修改」说明） */}
+      <div className="relative">
       <Field
         layout="inline"
-        label="视频时长"
+        label={drawer ? '视频时长\u2003' : '视频时长'}
         placeholder="如 10"
         inputMode="numeric"
         suffix="秒"
@@ -98,7 +100,17 @@ export function ParamsPanel({ value, onChange, drawer }: { value: Params; onChan
           if (x && k >= lo && k <= hi) onChange({ duration: k })
         }}
       />
-      {drawer && <p className="-mt-2 text-[12px] text-fg-3">视频时长已在第一步确定，后续步骤不可修改</p>}
+      {drawer && (
+        <span className="group/tip absolute top-1/2 -translate-y-1/2 text-[14px]" style={{ left: 'calc(12px + 4em + 1px)' }}>
+          <button type="button" aria-label="视频时长说明" className="grid size-4 place-items-center rounded-full text-fg-3 outline-none transition-colors hover:text-fg focus-visible:text-fg">
+            <Info size={14} />
+          </button>
+          <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 translate-y-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] transition-[opacity,translate] duration-150 group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100">
+            视频时长已在第一步确定，后续步骤不可修改
+          </span>
+        </span>
+      )}
+      </div>
       <div>
         <div className={SUB}>视频比例</div>
         <div role="radiogroup" aria-label="视频比例" className="grid grid-cols-4 gap-2">
