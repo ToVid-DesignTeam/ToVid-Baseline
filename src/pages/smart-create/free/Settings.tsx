@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Info, WxBean, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { Btn, Dropdown, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
-import { MODELS, ModelCard, type ModelOpt } from '../element/Picker'
+import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
 import { DURATION_RANGE, GOALS, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
 
 /** AI 生成一张风格参考图消耗的影豆（演示值） */
@@ -280,32 +280,12 @@ export function StyleControl({ look, onLook, inline, onBusy }: { look: StyleRef 
   )
 }
 
-/** 生成脚本可选模型：共用视频模型 + 4 个扩展模型（扩展模型在后续步骤的输出设置中按默认模型 V2.1 处理） */
-export const SCRIPT_MODELS: ModelOpt[] = [
-  ...MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price })),
-  { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4 },
-  { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2 },
-  { id: 'hailuo02', name: '海螺视频 02', desc: '光影质感细腻，适合产品展示', price: 3 },
-  { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6 },
-]
+/** 生成脚本可选模型：与万象智作共用的视频模型（7 个） */
+export const SCRIPT_MODELS: ModelOpt[] = MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price }))
 const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? SCRIPT_MODELS[0]
-/** 分辨率价格系数：分辨率越高越贵 */
-const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '1080P': 2 }
 /** 预计生成消耗（影豆 / 秒）= 模型基础价 × 分辨率系数，随模型与分辨率选择实时计算 */
-export const costOf = (p: Params) => Math.round(modelOf(p.model).price * (RES_RATE[p.resolution] ?? 1) * 10) / 10
-
-/** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
-export function CostRow({ price }: { price: number }) {
-  return (
-    <div className="flex items-center justify-between px-3 py-2.5 text-[12px] text-fg-3">
-      <span>预计生成消耗：</span>
-      <span className="num inline-flex items-center gap-1 font-medium text-fg-2">
-        <WxBean size={14} />
-        {price}/秒
-      </span>
-    </div>
-  )
-}
+export const costOf = (p: Params) => costPerSec(modelOf(p.model).id, p.resolution)
+export { CostRow }
 
 /** 对话框底部设置：选择模型 / 参数设置 / 视频风格 / 视频目标（goal 为 false 时不显示视频目标，用于已有脚本模式） */
 export function Settings({ value, onChange, goal }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; goal: boolean }) {
