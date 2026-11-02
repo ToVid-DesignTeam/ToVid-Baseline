@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Mic, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Pause, Play, ScrollArea, Sparkles, Trash2, Wand2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
@@ -42,7 +42,7 @@ const CLONE_COST = 10
 /* ================= 工作台 ================= */
 
 /**
- * 元素工坊 · 专业模式工作台（.ew-fine）：画面（生成静音视频）→ 口播 → 口型对齐（片段视频）自上而下一次完成，三部分以虚线分隔。
+ * 元素工坊 · 专业模式工作台（.ew-fine）：画面（生成静音视频）→ 口播 → 口型对齐（片段视频）自上而下一次完成，分为三张卡片。
  * 口型对齐使用上方两部分中选中的静音视频与口播音频；与页面底部全局悬浮操作栏（大步骤上一步 / 下一步）相互独立。
  * 生成任务按片段 id 回写，生成中切换片段不影响结果。
  */
@@ -82,23 +82,23 @@ export function FineStudio({
   const set = (f: (s: FineState) => FineState) => setFine(act.id, f)
 
   return (
-    <section aria-label="专业模式工作台" className="ew-fine rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-      {/* 画面 → 口播 → 口型对齐：自上而下一次完成，三部分之间以虚线分隔 */}
-      <div className="space-y-6">
+    // 画面 → 口播 → 口型对齐：自上而下一次完成，分为三张卡片
+    <div aria-label="专业模式工作台" className="ew-fine space-y-4">
+      <section aria-label="画面" className={CARD}>
         <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
-      </div>
-      <Divider />
-      <div className="space-y-6">
+      </section>
+      <section aria-label="口播" className={CARD}>
         <Voice act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} humans={humans} player={player} />
-      </div>
-      <Divider />
-      <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
-    </section>
+      </section>
+      <section aria-label="口型对齐" className={CARD}>
+        <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
+      </section>
+    </div>
   )
 }
 
-/** 三部分之间的横向虚线分割线 */
-const Divider = () => <div aria-hidden className="my-6 border-t border-dashed border-line-2" />
+/** 三张卡片的统一外观 */
+const CARD = 'space-y-6 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]'
 
 /** 原视频的静音版本：作为「生成静音视频」列表的第一项，可直接用于口型对齐 */
 const origClip = (act: Act): GenClip => ({ id: 'orig', src: act.clip ?? '', cover: act.cover ?? '', duration: act.end - act.start, label: '原视频', createdAt: 0, model: '', res: '', voiceSnap: '', opsSnap: [] })
@@ -225,18 +225,12 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
     <>
       <div>
         <div className="mb-3">
-          <SectionTitle icon={Mic} title="口播文案">
-            <span className="ml-1 truncate text-[12px] text-fg-3">已带入原口播，可修改后用于音色克隆</span>
-          </SectionTitle>
-        </div>
-        <Field kind="textarea" rows={3} className="[&>label]:hidden" value={st.voice} onChange={(v) => patchAct({ voice: v })} placeholder="请输入口播文案..." max={300} />
-      </div>
-      <div>
-        <div className="mb-3">
-          <SectionTitle icon={AudioWaveform} title="音色克隆">
+          <SectionTitle icon={AudioWaveform} title="选择音色">
             <span className="ml-1 truncate text-[12px] text-fg-3">选择数字人或素材库音色，克隆后按口播文案生成音频</span>
           </SectionTitle>
         </div>
+        {/* 口播文案：已带入原口播，可修改后用于音色克隆 */}
+        <Field kind="textarea" rows={3} className="mb-3 [&>label]:hidden" value={st.voice} onChange={(v) => patchAct({ voice: v })} placeholder="请输入口播文案（已带入原口播，可修改后用于音色克隆）..." max={300} />
         {/* 待选音色：「从素材库选择」固定在最左侧，音色选项超出后横向滚动 */}
         <div className="flex items-stretch gap-2.5">
           <button
