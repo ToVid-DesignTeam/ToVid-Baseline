@@ -84,7 +84,7 @@ export function FineStudio({
   const wrap = useRef<HTMLDivElement>(null)
   return (
     // 画面 → 口播 → 口型对齐：自上而下一次完成，分为三张卡片
-    <div ref={wrap} aria-label="专业模式工作台" className="ew-fine relative space-y-4">
+    <div ref={wrap} aria-label="专业模式工作台" className="ew-fine relative space-y-4 pr-6">
       <section aria-label="画面" className={CARD}>
         <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
       </section>
@@ -94,7 +94,7 @@ export function FineStudio({
       <section aria-label="口型对齐" className={CARD}>
         <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
       </section>
-      {/* 置于末尾：绝对定位，不影响 space-y 间距 */}
+      {/* 置于末尾：绝对定位于右侧 24px 槽位（pr-6），不影响 space-y 间距 */}
       <StepRail wrap={wrap} />
     </div>
   )
@@ -113,7 +113,7 @@ function scrollParent(el: HTMLElement | null): HTMLElement | null {
 }
 
 /**
- * 叠放在卡片右侧内边距中（不占横向空间）的 3 个圆角矩形：
+ * 三张卡片右侧留出 24px 槽位，指示器悬浮在页面背景上（不压在卡片上）的 3 个圆角矩形：
  * - 垂直位置始终居中于三张卡片「当前可见部分」，卡片完全滚出视口时隐藏；
  * - IntersectionObserver 监听三张卡片，可见面积最大者高亮（主色 + 拉伸 + 微弱发光）；
  * - 悬停矩形时在左侧显示步骤名称气泡。
@@ -160,7 +160,7 @@ function StepRail({ wrap }: { wrap: React.RefObject<HTMLDivElement | null> }) {
   const go = (i: number) => wrap.current?.querySelectorAll<HTMLElement>(':scope > section')[i]?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   if (y === null) return null
   return (
-    <nav aria-label="专业模式步骤" className="pointer-events-none absolute right-2 z-10 flex -translate-y-1/2 flex-col items-center gap-1.5" style={{ top: y }}>
+    <nav aria-label="专业模式步骤" className="pointer-events-none absolute right-1.5 z-10 flex -translate-y-1/2 flex-col items-center gap-1.5" style={{ top: y }}>
       {RAIL.map((label, i) => {
         const on = i === active
         return (
