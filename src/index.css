@@ -247,9 +247,9 @@
 .node-deny { animation: node-deny 640ms ease-out both; }
 
 /* 万象画布：连接线光点巡游（Animated Beam）
- * 光束 = 36 段头部对齐、尾 → 头叠放的虚线（pathLength=100，拖尾总长 9.333，与 Editor 中 TAIL 一致）：每段颜色取 All-Access 渐变（尾 --pink → --accent → 头 --blue）
+ * 光束 = 36 段头部对齐、尾 → 头叠放的虚线（pathLength=100，拖尾总长 14，与 Editor 中 TAIL 一致；尾端颜色与线宽均回落到底层连线，视觉上完全消失）：每段颜色取 All-Access 渐变（尾 --pink → --accent → 头 --blue）
  * 并与底层连线色混合由尾到头渐显；所有段共用同一关键帧整体移动 → 连续彗星拖尾，颜色随光点一起移动。仅用 stroke-dashoffset 动画。 */
-@keyframes beam-run { from { stroke-dashoffset: 9.333; } to { stroke-dashoffset: -100; } }
+@keyframes beam-run { from { stroke-dashoffset: 14; } to { stroke-dashoffset: -100; } }
 .beam-seg { animation: beam-run 3.5s linear infinite; }
 .beam-slow .beam-seg { animation-duration: 3.5s; }
 .beam-fast .beam-seg { animation-duration: 1s; }

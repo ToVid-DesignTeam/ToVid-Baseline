@@ -198,7 +198,7 @@ function NodeList({ nodes, linked, onPick, why }: { nodes: CNode[]; linked: Set<
 /* ================= 连接线光点巡游（Animated Beam） ================= */
 type BeamMode = 'once' | 'slow' | 'fast'
 /** 拖尾：总长 TAIL（pathLength 100 的百分比），按 N 个起点切分；每段从自身起点一直延伸到头部，按尾 → 头顺序叠放 */
-const TAIL = 28 / 3 // 拖尾长度：路径长度的约 9.3%
+const TAIL = 14 // 拖尾长度：路径长度的 14%
 const N = 36
 const STEP = TAIL / N
 /**
@@ -206,11 +206,13 @@ const STEP = TAIL / N
  * 再与底层连线色 --border-strong 混合实现由尾到头渐显（指数 3.2：尾部大段接近消失、亮度集中在头部，形成拖尾）。颜色不透明 + 头部段在上层 → 段与段之间无抗锯齿缝隙、拖尾连续。
  */
 const segColor = (i: number) => {
-  const t = (i + 0.5) / N
+  const t = i / (N - 1) // 0 = 尾端（完全不可见）→ 1 = 头部
   const hue = t < 0.5 ? `color-mix(in srgb, var(--accent) ${Math.round(t * 200)}%, var(--pink))` : `color-mix(in srgb, var(--blue) ${Math.round((t - 0.5) * 200)}%, var(--accent))`
   return `color-mix(in srgb, ${hue} ${Math.round(t ** 3.2 * 100)}%, var(--border-strong))`
 }
-const BEAM_SEGS = Array.from({ length: N }, (_, i) => ({ dash: `0 ${(i * STEP).toFixed(3)} ${(TAIL - i * STEP).toFixed(3)} 400`, color: segColor(i) }))
+/** 线宽由尾端的底层连线宽（1.5）渐变到头部 2.5：尾端颜色、宽度都与底层连线一致 → 视觉不透明度为 0 */
+const segWidth = (i: number) => 1.5 + (i / (N - 1)) ** 1.5
+const BEAM_SEGS = Array.from({ length: N }, (_, i) => ({ dash: `0 ${(i * STEP).toFixed(3)} ${(TAIL - i * STEP).toFixed(3)} 400`, color: segColor(i), width: segWidth(i) }))
 /**
  * 光束：N 段共用同一 stroke-dashoffset 关键帧整体移动（dasharray「0 起点 长度 间隔」把每段放在拖尾对应位置），
  * 颜色随段位固定 → 渐变跟随光点一起移动；速度由 .beam-slow / .beam-fast / .beam-once 切换，无逐帧 JS。
@@ -224,7 +226,7 @@ function Beam({ d, mode, onEnd }: { id: string; d: string; p: { x: number; y: nu
           d={d}
           pathLength={100}
           fill="none"
-          strokeWidth={2.5}
+          strokeWidth={sg.width}
           strokeLinecap="butt"
           strokeDasharray={sg.dash}
           className="beam-seg"
