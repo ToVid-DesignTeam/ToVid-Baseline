@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
@@ -234,17 +234,17 @@ export type Resolution = (typeof RESOLUTIONS)[number]
 
 /** 复刻模型：不同模型支持的输出分辨率不同（def 为切换到该模型且当前分辨率不受支持时的默认值） */
 export const MODELS = [
-  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', res: ['480P', '720P', '1080P'], def: '720P' },
-  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', res: ['480P', '720P'], def: '720P' },
-  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', res: ['720P', '1080P'], def: '1080P' },
-] as const satisfies readonly { id: string; name: string; desc: string; res: readonly Resolution[]; def: Resolution }[]
+  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', price: 3, res: ['480P', '720P', '1080P'], def: '720P' },
+  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', price: 2, res: ['480P', '720P'], def: '720P' },
+  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', price: 5, res: ['720P', '1080P'], def: '1080P' },
+] as const satisfies readonly { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; res: readonly Resolution[]; def: Resolution }[]
 export type Model = (typeof MODELS)[number]
 
 /**
  * 模型选择（右侧配置面板「输出设置」卡片内，位于输出分辨率上方，标题由外层提供）：仅显示当前模型（图标 + 名称 + 介绍），点击以下拉浮层展开模型列表。
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
-export function ModelCard({ value, onChange, disabled, compact }: { value: Model['id']; onChange: (m: Model) => void; disabled?: boolean; compact?: boolean }) {
+export function ModelCard({ value, onChange, disabled, compact, price }: { value: Model['id']; onChange: (m: Model) => void; disabled?: boolean; compact?: boolean; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -316,7 +316,15 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                     <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={`truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                      {price && (
+                        <span className="num inline-flex h-5 shrink-0 items-center gap-0.5 rounded-xs bg-surface-2 px-1.5 text-[11px] font-medium text-fg-2">
+                          <WxBean size={12} />
+                          {m.price}影豆/每秒
+                        </span>
+                      )}
+                    </span>
                     <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-fg-3" title={m.desc}>
                       {m.desc}
                     </span>

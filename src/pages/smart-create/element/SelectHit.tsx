@@ -256,6 +256,7 @@ export default function SelectHit({
             {split && (
               <div className="mb-4">
                 <ModelCard
+                  price
                   value={model.id}
                   onChange={pickModel}
                   disabled={busy}
@@ -266,7 +267,7 @@ export default function SelectHit({
             <div className={split ? "" : "flex items-center gap-6"}>
               {!split && (
                 <div className="w-[240px] shrink-0">
-                  <ModelCard compact value={model.id} onChange={pickModel} />
+                  <ModelCard compact price value={model.id} onChange={pickModel} />
                 </div>
               )}
               <div
