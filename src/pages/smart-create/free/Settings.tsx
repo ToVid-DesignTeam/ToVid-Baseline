@@ -274,8 +274,8 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
   return (
     <div className="flex min-w-0 items-center gap-1.5">
       {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签） */}
-      <div className="w-[220px] shrink-0">
-        <ModelCard compact price value={(MODELS.find((m) => m.name === value.model) ?? MODELS[0]).id} onChange={(m) => set({ model: m.name })} />
+      <div className="shrink-0">
+        <ModelCard chip price value={(MODELS.find((m) => m.name === value.model) ?? MODELS[0]).id} onChange={(m) => set({ model: m.name })} />
       </div>
       <Pop label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
