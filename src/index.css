@@ -241,3 +241,7 @@
   .wf-flow, .wf-sweep, .wf-pulse, .wf-breathe, .wf-twinkle, .wf-float, .wf-lid, .wf-beam, .wf-ring { animation: none; }
   .wf-confetti { display: none; }
 }
+
+/* 万象画布：连接失败 —— 被连接节点短暂闪烁红色描边 */
+@keyframes node-deny { 0%, 100% { box-shadow: var(--shadow-md); border-color: var(--border); } 20%, 60% { border-color: var(--error); box-shadow: var(--shadow-error); } 40%, 80% { border-color: var(--border); box-shadow: var(--shadow-md); } }
+.node-deny { animation: node-deny 640ms ease-out both; }
