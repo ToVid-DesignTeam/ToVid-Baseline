@@ -246,7 +246,7 @@ export type Model = (typeof MODELS)[number]
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
 export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -259,6 +259,20 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
     const top = r.bottom + 4
     setPos({ left: r.left, top, width: compact || chip ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
   }, [open, compact, chip])
+  // 向上展开：浮层渲染后测量实际高度，下方放不下且上方更宽裕时改为贴在触发按钮上方
+  const flipped = useRef(false)
+  useLayoutEffect(() => {
+    if (!open) return void (flipped.current = false)
+    if (!flip || !pos || flipped.current || !menu.current) return
+    const r = trigger.current!.getBoundingClientRect()
+    const h = menu.current.scrollHeight
+    const below = window.innerHeight - r.bottom - 12,
+      above = r.top - 12
+    if (h <= below || above <= below) return
+    flipped.current = true
+    const mh = Math.min(h, above)
+    setPos({ ...pos, top: r.top - 4 - mh, maxHeight: mh })
+  }, [open, flip, pos])
   // 展开时点击外部、按 Esc、滚动或缩放窗口收起；禁用时强制收起
   useEffect(() => {
     if (!open) return

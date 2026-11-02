@@ -972,6 +972,18 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   const ref = useOutside(open, () => setOpen(false))
   const val = (k: string, o: string[]) => n.params[k] ?? o[0]
   const summary = t.params.map((p) => val(p.key, p.options ?? [''])).join(' · ')
+  // 浮层渲染后测量：下方放不下且上方更宽裕时向上展开
+  const pop = useRef<HTMLDivElement>(null)
+  const [up, setUp] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) return setUp(false)
+    const b = ref.current?.getBoundingClientRect(),
+      h = pop.current?.offsetHeight ?? 0
+    if (!b) return
+    const below = window.innerHeight - b.bottom - 12,
+      above = b.top - 12
+    setUp(h > below && above > below)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-label={`参数设置：${summary}`} aria-expanded={open} className={`flex h-7 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'}`}>
@@ -981,7 +993,7 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
       </button>
       {open && (
         // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
-        <div className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line">
+        <div ref={pop} className={`anim-fade-up absolute left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line ${up ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'}`}>
           {/* 宽高比例排在清晰度之前；时长同自主创作为手动输入 */}
           {[...t.params].sort((a, b) => (a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0)).map((p) => {
             const opts = p.options ?? []
@@ -1178,7 +1190,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
           {t.models.length > 0 && (
             <div className="shrink-0">
-              <ModelCard chip="sm" price models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
+              <ModelCard chip="sm" price flip models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
             </div>
           )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
