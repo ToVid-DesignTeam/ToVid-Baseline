@@ -245,7 +245,7 @@ export const MODELS = [
 export type Model = (typeof MODELS)[number]
 
 /* ---------- 预计生成消耗：模型基础价 × 分辨率系数（分辨率越高越贵），随选择实时计算 ---------- */
-export const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '1080P': 2 }
+export const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '768P': 1.5, '1080P': 2, '2K': 2.5 }
 export const costPerSec = (modelId: string, res: string) => Math.round((MODELS.find((m) => m.id === modelId) ?? MODELS[0]).price * (RES_RATE[res] ?? 1) * 10) / 10
 /** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
 export function CostRow({ price }: { price: number }) {
