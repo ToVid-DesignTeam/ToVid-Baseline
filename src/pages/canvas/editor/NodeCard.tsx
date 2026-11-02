@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
 import { costOf } from '@/pages/toolbox/motion/store'
 import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
@@ -23,7 +23,7 @@ const TOOLBARS: Partial<Record<NodeType, { primary: BarItem[]; tools: BarItem[] 
   image: { primary: [], tools: [DOWNLOAD, SAVE, ZOOM] },
   audio: { primary: [], tools: [DOWNLOAD, SAVE] },
   video: {
-    primary: [{ id: 'extract', label: '提取动作', icon: WxMotionRef }],
+    primary: [{ id: 'extract', label: '动作复刻', icon: WxMotionReplicate }],
     tools: [DOWNLOAD, SAVE, ZOOM],
   },
 }
