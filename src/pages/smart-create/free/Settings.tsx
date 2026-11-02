@@ -292,10 +292,10 @@ const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? 
 /** 分辨率价格系数：分辨率越高越贵 */
 const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '1080P': 2 }
 /** 预计生成消耗（影豆 / 秒）= 模型基础价 × 分辨率系数，随模型与分辨率选择实时计算 */
-const costOf = (p: Params) => Math.round(modelOf(p.model).price * (RES_RATE[p.resolution] ?? 1) * 10) / 10
+export const costOf = (p: Params) => Math.round(modelOf(p.model).price * (RES_RATE[p.resolution] ?? 1) * 10) / 10
 
 /** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
-function CostRow({ price }: { price: number }) {
+export function CostRow({ price }: { price: number }) {
   return (
     <div className="flex items-center justify-between px-3 py-2.5 text-[12px] text-fg-3">
       <span>预计生成消耗：</span>
