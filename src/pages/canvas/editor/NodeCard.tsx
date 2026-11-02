@@ -226,7 +226,7 @@ function ExtractPanel({ n, zoom, onPatch, onExtract }: Props) {
                   提取中
                 </>
               ) : (
-                '开始提取'
+                '深度动作捕捉'
               )
             }
           />
