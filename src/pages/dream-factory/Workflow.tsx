@@ -277,7 +277,7 @@ function AgentRail({ t, onPick }: { t: Task; onPick: (id: CrewId) => void }) {
       ref={ref}
       role="list"
       aria-label="数字员工"
-      className="flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto px-5 pt-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      className="flex shrink-0 flex-nowrap items-center justify-between overflow-x-auto px-5 pt-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       style={fade ? { maskImage: 'linear-gradient(to right, black 85%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to right, black 85%, transparent 100%)' } : undefined}
     >
       {CREW.map((c, i) => (
@@ -293,7 +293,7 @@ function AgentRail({ t, onPick }: { t: Task; onPick: (id: CrewId) => void }) {
 /** 无尾巴的实心小三角（极弱化中性色） */
 function Arrow() {
   return (
-    <svg aria-hidden width="8" height="10" viewBox="0 0 8 10" className="mx-1 mb-5 shrink-0 text-line-2">
+    <svg aria-hidden width="8" height="10" viewBox="0 0 8 10" className="mx-2 mb-5 shrink-0 text-line-2">
       <path d="M0 0 L8 5 L0 10 Z" fill="currentColor" />
     </svg>
   )
@@ -334,7 +334,8 @@ function Member({ c, st, onPick }: { c: Crew; st: AState; onPick: () => void }) 
     setTip({ x: r.left + r.width / 2, y: r.bottom + 6 })
   }
   return (
-    <div role="listitem" className="shrink-0">
+    // 大屏均分：每位 Agent 等分剩余宽度；小屏不小于 60px，空间不足时撑破容器横向滚动
+    <div role="listitem" className="flex min-w-[60px] flex-1 justify-center">
       <button
         type="button"
         onClick={onPick}
@@ -385,11 +386,16 @@ function Text({ text }: { text: string }) {
   )
 }
 
-/** 角色名 + 时间戳（位于气泡右上方） */
+/** 编导 / 生成 / 校准（序号为奇数）的气泡位于右侧，与左侧的选题 / 分镜 / 剪辑交错 */
+const isRight = (id: CrewId) => CREW.findIndex((c) => c.id === id) % 2 === 1
+/** 右侧气泡底色：带极淡主色倾向，区分对话双方 */
+const RIGHT_BG = 'bg-[color-mix(in_srgb,var(--accent)_7%,var(--surface-2))]'
+
+/** 气泡头部：名称紧贴头像一侧，时间戳位于另一端（两端对齐） */
 function Who({ id, at }: { id: CrewId; at?: number }) {
   const c = crewOf(id)
   return (
-    <div className="mb-1.5 flex items-center justify-end gap-2 text-[12px]">
+    <div className={`mb-1.5 flex items-center justify-between gap-3 text-[12px] ${isRight(id) ? 'flex-row-reverse' : ''}`}>
       <span className={`font-semibold ${TONE[c.tone].text}`}>{c.name} Agent</span>
       {at !== undefined && <span className="num text-[11px] text-fg-3">{hhmm(at)}</span>}
     </div>
@@ -398,12 +404,14 @@ function Who({ id, at }: { id: CrewId; at?: number }) {
 
 function Bubble({ m, id, children }: { m: Msg; id?: string; children?: ReactNode }) {
   const c = crewOf(m.agent)
+  const right = isRight(m.agent)
   return (
-    <div id={id} data-agent={m.agent} className="anim-fade-up flex scroll-my-6 items-start gap-3">
+    <div id={id} data-agent={m.agent} className={`anim-fade-up flex scroll-my-6 items-start gap-3 ${right ? 'flex-row-reverse' : ''}`}>
       <img src={avatarUrl(c.avatar)} alt={`${c.name} Agent`} loading="lazy" draggable={false} className="size-8 shrink-0 rounded-full bg-surface-3 object-cover" />
       <div className={`min-w-0 flex-1 ${children ? 'max-w-[600px]' : 'max-w-[560px]'}`}>
         <Who id={m.agent} at={m.at} />
-        <div data-bubble className={`rounded-md rounded-tl-xs px-3.5 py-2.5 text-[13px] leading-relaxed ${m.danger ? 'bg-danger/10 text-fg ring-1 ring-danger/30' : 'bg-surface-2 text-fg'}`}>
+        {/* 右侧气泡文字仍左对齐 */}
+        <div data-bubble className={`rounded-md px-3.5 py-2.5 text-left text-[13px] leading-relaxed ${right ? 'rounded-tr-xs' : 'rounded-tl-xs'} ${m.danger ? 'bg-danger/10 text-fg ring-1 ring-danger/30' : `${right ? RIGHT_BG : 'bg-surface-2'} text-fg`}`}>
           <Text text={m.text} />
           {children && <div className="mt-3">{children}</div>}
         </div>
@@ -424,13 +432,13 @@ function Working({ t, scripts, id }: { t: Task; scripts: Script[]; id?: string }
   const partial = c.id === 'storyboard' && scripts.length > 0
   const paused = t.status === 'paused'
   return (
-    <div id={id} data-agent={c.id} className="flex scroll-my-6 items-start gap-3" aria-live="polite">
+    <div id={id} data-agent={c.id} className={`flex scroll-my-6 items-start gap-3 ${isRight(c.id) ? 'flex-row-reverse' : ''}`} aria-live="polite">
       <span className="shrink-0 rounded-full" style={paused ? undefined : { animation: 'node-breathe 2.4s ease-in-out infinite' }}>
         <img src={avatarUrl(c.avatar)} alt={`${c.name} Agent`} loading="lazy" draggable={false} className="size-8 rounded-full bg-surface-3 object-cover" />
       </span>
       <div className={`w-full min-w-0 ${partial ? 'max-w-[600px]' : 'max-w-[360px]'}`}>
         <Who id={c.id} />
-        <div data-bubble className="rounded-md rounded-tl-xs bg-surface-2 px-3.5 py-2.5">
+        <div data-bubble className={`rounded-md px-3.5 py-2.5 text-left ${isRight(c.id) ? `rounded-tr-xs ${RIGHT_BG}` : 'rounded-tl-xs bg-surface-2'}`}>
           <div className="flex items-center gap-2 text-[12px]">
             {paused ? <span className="size-1.5 rounded-full bg-warning" /> : <Loader2 size={16} className="animate-spin text-accent" />}
             <span className={paused ? 'text-warning' : 'text-fg-2'}>
