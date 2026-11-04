@@ -1,8 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { Btn, CreditBtn, Field, FileText, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
-import { ClipPreviewModal, type PreviewTarget } from '../element/WorkshopModals'
 import { ProductCard } from '../reverse/Product'
 import { Segmented, Settings } from './Settings'
 import { DEFAULT_PARAMS, STYLES, STYLE_TABS, draftShots, parseShots, styleCover, type Params, type Shot, type Style } from './data'
@@ -204,7 +203,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const [params, setParams] = useState<Params>(DEFAULT_PARAMS)
   const [tab, setTab] = useState(0)
   const [style, setStyle] = useState<Style | null>(null)
-  const [preview, setPreview] = useState<PreviewTarget | null>(null)
+  const [preview, setPreview] = useState<Style | null>(null)
   const editor = useRef<HTMLDivElement>(null)
   const up = useScriptFile()
   const gen = mode === 0
@@ -305,12 +304,37 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         </div>
         <div key={tab} className="ew-fade-in mt-4 grid grid-cols-4 gap-3">
           {list.map((s) => (
-            <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => setPreview({ title: `${s.name} · 示例视频`, src: s.video, cover: styleCover(s, 16 / 9, 960), meta: [] })} />
+            <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => setPreview(s)} />
           ))}
         </div>
       </section>
 
-      <ClipPreviewModal target={preview} onClose={() => setPreview(null)} />
+      <StyleDetailModal style={preview} onClose={() => setPreview(null)} onUse={(s) => (setPreview(null), use(s))} />
     </div>
+  )
+}
+
+/** 视频类型详情弹窗：复用规范组件 MediaDetail，左侧自动播放示例视频，右侧展示类型名称与类型介绍（长文本），右下角主操作「使用Skill」 */
+function StyleDetailModal({ style, onClose, onUse }: { style: Style | null; onClose: () => void; onUse: (s: Style) => void }) {
+  const [last, setLast] = useState(style)
+  useEffect(() => void (style && setLast(style)), [style])
+  const s = style ?? last
+  if (!s) return null
+  return (
+    <MediaDetail
+      open={!!style}
+      onClose={onClose}
+      label={s.name}
+      media={<video key={s.id} src={s.video} poster={styleCover(s, 16 / 9, 960)} autoPlay muted loop playsInline controls className="anim-fade-up size-full object-contain" />}
+      title={s.name}
+      descLabel="类型介绍"
+      desc={s.intro}
+      primary={
+        <Btn onClick={() => onUse(s)}>
+          <Sparkles size={16} />
+          使用Skill
+        </Btn>
+      }
+    />
   )
 }
