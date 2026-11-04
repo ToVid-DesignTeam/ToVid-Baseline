@@ -96,6 +96,8 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
         const n = hitCount(r.id)
         const empty = kidsOf(r.id, null).length === 0
         const last = i === ROOTS.length - 1
+        // 根目录被选中且下方有子目录：高亮块只保留上方圆角，与子目录区底色无缝连成一个选中区块
+        const joined = atRoot && !empty
         // 「夹击」展开区的两层：展开项自身（压住上方）与紧随其后的一项（压住展开区底边）
         const pressing = active || ROOTS[i - 1]?.id === loc.root
         // 标题行 40；非末项多出 OVERLAP 被下一层压住
@@ -120,14 +122,14 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
               {/* 标题行：收起态弱化文字 + 展开箭头；展开态加粗高亮，并向下投出细影压住自身展开区 */}
               {zone(
                 { root: r.id, folder: null },
-                <div className={`relative z-10 flex h-10 items-center px-1.5 transition-shadow duration-300 ease-[var(--ease-out)] motion-reduce:transition-none ${LAYER[i]} ${active ? 'shadow-[var(--shadow-1)]' : ''}`}>
+                <div className={`relative z-10 flex h-10 px-1.5 transition-shadow duration-300 ease-[var(--ease-out)] motion-reduce:transition-none ${LAYER[i]} ${joined ? 'items-end' : 'items-center'} ${active && !joined ? 'shadow-[var(--shadow-1)]' : ''}`}>
                   <button
                     type="button"
                     role="treeitem"
                     aria-expanded={active}
                     aria-selected={atRoot}
                     onClick={() => onGo({ root: r.id, folder: null })}
-                    className={`flex h-9 w-full items-center gap-2 rounded-sm px-2 text-left text-[14px] transition-colors duration-150 ${atRoot ? 'bg-accent-soft text-fg' : active ? 'text-fg hover:bg-surface-3/50' : 'text-fg-2 hover:bg-surface-3/50 hover:text-fg'}`}
+                    className={`flex h-9 w-full items-center gap-2 px-2 text-left text-[14px] transition-colors duration-150 ${joined ? 'rounded-t-sm rounded-b-none' : 'rounded-sm'} ${atRoot ? 'bg-accent-soft text-fg' : active ? 'text-fg hover:bg-surface-3/50' : 'text-fg-2 hover:bg-surface-3/50 hover:text-fg'}`}
                   >
                     <r.icon size={16} variant="solid" className={`shrink-0 transition-colors duration-300 ${active ? tone.text : 'text-fg-3'}`} />
                     <span className={`min-w-0 flex-1 truncate ${active ? 'font-bold' : 'font-medium'}`}>{r.name}</span>
@@ -141,10 +143,10 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
               <div
                 inert={!active}
                 aria-hidden={!active}
-                className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-1.5 pt-2 transition-colors duration-300 motion-reduce:transition-none ${last ? 'pb-2' : 'pb-4'} ${active ? WELL : ''}`}
+                className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-1.5 transition-colors duration-300 motion-reduce:transition-none ${joined ? 'pt-0' : 'pt-2'} ${last ? 'pb-2' : 'pb-4'} ${active ? WELL : ''}`}
               >
                 {!empty ? (
-                  <div role="group" className="space-y-0.5 pl-2">
+                  <div role="group" className={`space-y-0.5 pl-2 transition-colors duration-150 ${joined ? 'rounded-b-sm bg-accent-soft pt-1 pr-0 pb-1' : ''}`}>
                     {branch(r.id, null, 0)}
                   </div>
                 ) : (
