@@ -1142,7 +1142,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const menuGroup = menu?.group ? groups.find((g) => g.id === menu.group) : undefined
 
   return (
-    <div className="relative h-screen" style={{ marginInline: -PAD }}>
+    <div className="relative h-[var(--app-vh)]" style={{ marginInline: -PAD }}>
       <div
         ref={wrap}
         onPointerDownCapture={onDownCapture}

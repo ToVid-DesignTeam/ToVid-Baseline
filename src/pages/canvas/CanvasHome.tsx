@@ -29,7 +29,7 @@ export default function CanvasHome() {
   // 整页一屏高、不滚动：最后一行（最近项目卡片区）占满剩余高度，底部留 24
   return (
     <div
-      className="g-sec relative h-screen pb-6 [overflow-y:clip]"
+      className="g-sec relative h-[var(--app-vh)] pb-6 [overflow-y:clip]"
       style={{ gridTemplateRows: 'auto auto auto minmax(0, 1fr)' }}
       onPointerMove={(e) => setNear(e.currentTarget.getBoundingClientRect().bottom - e.clientY <= 120)}
       onPointerLeave={() => setNear(false)}

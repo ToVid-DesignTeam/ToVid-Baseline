@@ -191,7 +191,7 @@ export default function AssetsPage() {
 
       <div className="flex min-w-0 items-start gap-6">
         {/* 左侧：资产目录树（无底色，右侧纵向分割线与列表区分；吸顶，高度占满视口剩余空间） */}
-        <aside className="sticky top-[72px] flex h-[calc(100vh-110px)] w-60 shrink-0 flex-col gap-3 border-r border-line pr-4">
+        <aside className="sticky top-[72px] flex h-[calc(var(--app-vh)-110px)] w-60 shrink-0 flex-col gap-3 border-r border-line pr-4">
           <Field
             layout="icon"
             icon="search"

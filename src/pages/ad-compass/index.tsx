@@ -40,7 +40,7 @@ export default function AdCompassPage() {
 
   if (!s.bound)
     return (
-      <div className="g-sec relative h-screen content-start overflow-hidden">
+      <div className="g-sec relative h-[var(--app-vh)] content-start overflow-hidden">
         <StatsSkeleton />
         <div className="absolute inset-0 grid place-items-center">
           <ConnectGate authorizing={s.authorizing} onBind={() => startAuth(() => toast.success('千川账号绑定成功，已为你同步投放数据'))} />

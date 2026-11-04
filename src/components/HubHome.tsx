@@ -41,7 +41,7 @@ export default function HubHome({ brand, slogan, main, tools, placeholders = 0, 
 
   return (
     <div
-      className={`g-sec relative pb-6 ${fixedRows ? 'min-h-screen content-start' : 'h-screen [overflow-y:clip]'}`}
+      className={`g-sec relative pb-6 ${fixedRows ? 'min-h-[var(--app-vh)] content-start' : 'h-[var(--app-vh)] [overflow-y:clip]'}`}
       style={fixedRows ? undefined : { gridTemplateRows: 'auto auto auto minmax(0, 1fr)' }}
       onPointerMove={fixedRows ? undefined : (e) => setNear(e.currentTarget.getBoundingClientRect().bottom - e.clientY <= 120)}
       onPointerLeave={fixedRows ? undefined : () => setNear(false)}

@@ -1,7 +1,9 @@
 @import 'tailwindcss';
 @import './aurora-kit/guidelines/styles.css';
 /* 应用可用视口高度：扣除顶部新人福利横幅（--banner-h 由横幅实时测量写入，随展开 / 收起动画同步）。
-   步骤流等以视口高度定高的页面需使用 --app-vh 而非 100vh，否则横幅下推时底部悬浮操作栏会被挤出可视区 */
+   规则：全局外壳（App 根容器）以 100vh 承载「横幅 + 导航 / 内容区」；内容区内任何以视口定高的容器
+   （h-screen / min-h-screen / calc(100vh - N)）一律改用 var(--app-vh)，否则横幅出现时会超出视口、底部被挤出。
+   例外：覆盖整个屏幕的浮层（弹窗、媒体预览的 max-height）与浮层定位（window.innerHeight）仍按真实视口计算。 */
 :root { --banner-h: 0px; --app-vh: calc(100vh - var(--banner-h)); }
 /* 用户悬浮卡片 · 主题开关场景动效 */
 @keyframes cloud-drift { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }

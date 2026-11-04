@@ -86,7 +86,7 @@ export default function MotionPage() {
     })
 
   return (
-    <div ref={fold.root} className="hd-page flex min-h-screen flex-col" style={{ gridColumn: '1 / -1' }}>
+    <div ref={fold.root} className="hd-page flex min-h-[var(--app-vh)] flex-col" style={{ gridColumn: '1 / -1' }}>
       <TopBar left={<Breadcrumb path={['百宝箱', '动作复刻']} onGo={() => navigate('toolbox')} />} />
       <div className="flex flex-1 flex-col gap-4">
         <Workbench onPlay={setPreview} onSubmit={handleSubmit} />
