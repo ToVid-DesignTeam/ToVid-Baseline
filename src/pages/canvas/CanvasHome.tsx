@@ -72,8 +72,9 @@ export default function CanvasHome() {
                 <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${T.color} 16%, transparent), color-mix(in srgb, ${T.color} 4%, transparent) 55%, transparent)` }} />
                 <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
                 <GlowLayers />
-                <T.icon size={24} className="relative shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
-                <span className="relative truncate text-[15px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
+                {/* 节点图标右上角带星标、主体画框偏下，上移 1px 并收紧文字行高以与汉字视觉中线对齐 */}
+                <T.icon size={22} className="relative -translate-y-px shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
+                <span className="relative truncate text-[15px] leading-none font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
               </button>
             )
           })}
