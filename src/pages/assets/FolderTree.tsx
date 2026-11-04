@@ -96,7 +96,7 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
         const n = hitCount(r.id)
         const empty = kidsOf(r.id, null).length === 0
         const last = i === ROOTS.length - 1
-        // 根目录被选中且下方有子目录：高亮块只保留上方圆角，与子目录区底色无缝连成一个选中区块
+        // 根目录被选中且下方有子目录：高亮仅作用于标题行，只保留上方圆角、底边直角贴合下方展开区（子目录不加底色）
         const joined = atRoot && !empty
         // 「夹击」展开区的两层：展开项自身（压住上方）与紧随其后的一项（压住展开区底边）
         const pressing = active || ROOTS[i - 1]?.id === loc.root
@@ -143,10 +143,10 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
               <div
                 inert={!active}
                 aria-hidden={!active}
-                className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-1.5 transition-colors duration-300 motion-reduce:transition-none ${joined ? 'pt-0' : 'pt-2'} ${last ? 'pb-2' : 'pb-4'} ${active ? WELL : ''}`}
+                className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-1.5 transition-colors duration-300 motion-reduce:transition-none pt-2 ${last ? 'pb-2' : 'pb-4'} ${active ? WELL : ''}`}
               >
                 {!empty ? (
-                  <div role="group" className={`space-y-0.5 pl-2 transition-colors duration-150 ${joined ? 'rounded-b-sm bg-accent-soft pt-1 pr-0 pb-1' : ''}`}>
+                  <div role="group" className="space-y-0.5 pl-2">
                     {branch(r.id, null, 0)}
                   </div>
                 ) : (
