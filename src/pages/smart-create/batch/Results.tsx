@@ -50,7 +50,14 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
   const [sel, setSel] = useState<Set<string>>(new Set())
   const live = new Set(tasks.map((t) => t.id))
   const picked = list.filter((t) => sel.has(t.id) && live.has(t.id))
-  const toggle = (id: string) => setSel((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s).add(id)))
+  // 不可原地修改上一份 Set：开发模式下 updater 会执行两次，原地 delete 会导致第二次又加回去（取消勾选无效）
+  const toggle = (id: string) =>
+    setSel((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
   const allOn = list.length > 0 && picked.length === list.length
   const pickAll = () => setSel(allOn ? new Set() : new Set(list.map((t) => t.id)))
   const invert = () => setSel(new Set(list.filter((t) => !sel.has(t.id)).map((t) => t.id)))
@@ -78,7 +85,14 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
     const items = list.filter((t) => t.batch === b)
     return { batch: b, at: Math.min(...items.map((t) => t.createdAt)), items }
   })
-  const pickBatch = (ids: string[]) => setSel((s) => new Set([...s, ...ids]))
+  /** 本批次全选（已全选时取消本批次） */
+  const pickBatch = (ids: string[]) => setSel((s) => (ids.every((x) => s.has(x)) ? new Set([...s].filter((x) => !ids.includes(x))) : new Set([...s, ...ids])))
+  /** 本批次反选 */
+  const invertBatch = (ids: string[]) => setSel((s) => {
+    const n = new Set(s)
+    ids.forEach((x) => (n.has(x) ? n.delete(x) : n.add(x)))
+    return n
+  })
 
   return (
     <div hidden={step !== steps.result} className="br-result flex flex-col" style={{ minHeight: 'calc(var(--app-vh) - 136px)' }}>
@@ -135,15 +149,26 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
           <div className="space-y-5">
             {groups.map((g) => (
               <section key={g.batch} aria-label={`${fmtStamp(g.at)} 生成的批次`} className="space-y-4">
-                {/* 批次分割线：居中时间戳，右侧「全选本批次」 */}
-                <div className="flex items-center gap-3 text-[12px] text-fg-3">
-                  <span className="h-px flex-1 bg-line" />
-                  <span className="num shrink-0">{fmtStamp(g.at)} 生成</span>
-                  <span className="h-px flex-1 bg-line" />
-                  <button type="button" onClick={() => pickBatch(g.items.map((t) => t.id))} className="shrink-0 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
-                    全选本批次
-                  </button>
-                </div>
+                {/* 批次分割线：时间戳居左，右侧本批次「全选 / 反选」 */}
+                {(() => {
+                  const ids = g.items.map((t) => t.id)
+                  const n = ids.filter((x) => sel.has(x)).length
+                  return (
+                    <div className="flex items-center gap-3 text-[12px] text-fg-3">
+                      <span className="num shrink-0">{fmtStamp(g.at)} 生成</span>
+                      <span className="h-px flex-1 bg-line" />
+                      <span className="flex shrink-0 items-center gap-0.5">
+                        <button type="button" onClick={() => pickBatch(ids)} className="flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
+                          <Box on={n === ids.length} part={n > 0 && n < ids.length} />
+                          全选
+                        </button>
+                        <button type="button" onClick={() => invertBatch(ids)} className="rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
+                          反选
+                        </button>
+                      </span>
+                    </div>
+                  )
+                })()}
                 <AutoGrid>
                   {g.items.map((t) => {
                     const on = sel.has(t.id)
@@ -159,8 +184,9 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
                               role="checkbox"
                               aria-checked={on}
                               aria-label={`选择 ${nameOf(t)}`}
+                              onPointerDown={(e) => e.stopPropagation()}
                               onClick={(e) => (e.stopPropagation(), toggle(t.id))}
-                              className={`grid shrink-0 place-items-center overflow-hidden transition-[width,opacity,margin] duration-200 ease-[var(--ease-ui8)] focus-visible:w-5 focus-visible:opacity-100 ${on || picked.length ? 'ml-1 w-5 opacity-100' : 'w-0 opacity-0 group-hover/c:ml-1 group-hover/c:w-5 group-hover/c:opacity-100'}`}
+                              className={`relative z-10 -my-1 grid h-6 shrink-0 cursor-pointer place-items-center overflow-hidden transition-[width,opacity,margin] duration-200 ease-[var(--ease-ui8)] focus-visible:w-6 focus-visible:opacity-100 ${on || picked.length ? 'ml-0.5 w-6 opacity-100' : 'pointer-events-none w-0 opacity-0 group-hover/c:pointer-events-auto group-hover/c:ml-0.5 group-hover/c:w-6 group-hover/c:opacity-100'}`}
                             >
                               <Box on={on} />
                             </button>
