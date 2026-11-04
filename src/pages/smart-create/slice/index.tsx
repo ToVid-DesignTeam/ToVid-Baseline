@@ -65,7 +65,7 @@ export default function SliceFission() {
             <Bind step={step} onGo={setStep} onResult={setBind} />
             <Config step={step} onGo={setStep} onResult={setConfig} source={result.video.duration} />
             {bind && config && <Script key={sig} step={step} onGo={setStep} result={result} bind={bind} config={config} tasks={tasks.length} onSubmit={submit} />}
-            <Results tasks={tasks} step={step} onGo={setStep} onRetry={retry} steps={{ config: SSTEP.script, result: SSTEP.generate }} prefix="裂变" configName="脚本预览" />
+            <Results tasks={tasks} step={step} onGo={setStep} onRetry={retry} onCancel={(ids) => setTasks((list) => tick(list.filter((t) => !(ids.includes(t.id) && t.status === 'queued'))))} steps={{ config: SSTEP.script, result: SSTEP.generate }} prefix="裂变" configName="脚本预览" />
           </>
         )}
       </div>

@@ -101,7 +101,7 @@ export default function AiImagePage() {
   const citedTask = tasks.find((t) => t.id === cited) ?? null
 
   return (
-    <div className="ai-page flex h-screen min-h-0 flex-col" style={{ gridColumn: '1 / -1' }}>
+    <div className="ai-page flex h-[var(--app-vh)] min-h-0 flex-col" style={{ gridColumn: '1 / -1' }}>
       <TopBar left={<Breadcrumb path={['百宝箱', 'AI生图']} onGo={() => navigate('toolbox')} />} />
       <div className="flex min-h-0 flex-1 gap-4 pb-4">
         <HistoryRail chats={chats} active={chatId} onPick={open} onNew={startNew} />

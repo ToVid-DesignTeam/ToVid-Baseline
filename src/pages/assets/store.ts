@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
-import { WxDigitalHuman, WxMaterialLibrary, WxMotionRef, WxProductLibrary, toast, type AssetRoot, type LucideIcon } from '@/aurora-kit'
+import { WxDigitalHuman, WxMaterialLibrary, WxProductLibrary, toast, type AssetRoot, type LucideIcon } from '@/aurora-kit'
 
 /* ================= 类型 ================= */
 export type RootId = AssetRoot
@@ -61,7 +61,6 @@ export const ROOTS: { id: RootId; name: string; icon: LucideIcon; unit: string; 
   { id: 'product', name: '商品库', icon: WxProductLibrary, unit: '个商品', item: '商品' },
   { id: 'human', name: '数字人', icon: WxDigitalHuman, unit: '个数字人', item: '数字人' },
   { id: 'material', name: '素材库', icon: WxMaterialLibrary, unit: '个素材', item: '素材' },
-  { id: 'motion', name: '动作参考', icon: WxMotionRef, unit: '个视频', item: '动作视频' },
 ]
 export const rootOf = (id: RootId) => ROOTS.find((r) => r.id === id)!
 export const KIND_NAME: Record<Kind, string> = { folder: '文件夹', video: '视频', image: '图片', audio: '音频', voice: '音色', human: '数字人', product: '商品' }
@@ -178,24 +177,24 @@ function seed(): Asset[] {
     a({ root: 'material', parent: 'm-brand', kind: 'image', name: '洗护产品平铺', src: u('photo-1714761693838-e58d9b8677cc'), w: 7615, h: 4283, format: 'JPG' }),
     a({ root: 'material', parent: 'm-bgm', kind: 'audio', name: '晨雾钢琴', format: 'MP3', duration: 255, wave: wave(3) }),
     a({ root: 'material', parent: 'm-bgm', kind: 'audio', name: 'Deep Focus', format: 'FLAC', duration: 301, wave: wave(7) }),
-    // 动作参考：黑白灰的火柴人 / 白模 / 骨骼线框动作视频（封面去饱和）
-    folder('motion', 'mo-dance', '舞蹈动作'),
-    folder('motion', 'mo-sport', '运动健身'),
-    folder('motion', 'mo-daily', '日常姿态'),
-    folder('motion', 'mo-skeleton', '骨骼线框'),
-    folder('motion', 'mo-skeleton-3d', '3D 骨骼', 'mo-skeleton'),
-    a({ root: 'motion', parent: null, kind: 'video', name: '火柴人 · 互动嬉戏', desc: '双人火柴人动作，适合作为双人互动镜头的动作参考。', src: gray('photo-1752606300994-3393177bc0aa'), w: 1920, h: 1080, duration: 8 }),
-    a({ root: 'motion', parent: null, kind: 'video', name: '白模 · 转身展示', desc: '木质白模 360° 转身，用于商品展示类口播的站位与转身节奏参考。', src: gray('photo-1526896254544-bf0a1cb47c1f'), w: 1080, h: 1920, duration: 6 }),
-    a({ root: 'motion', parent: null, kind: 'video', name: '剪影 · 腾空跳跃', src: gray('photo-1564217797005-9f83d4949356'), w: 1920, h: 1080, duration: 4 }),
-    a({ root: 'motion', parent: 'mo-dance', kind: 'video', name: '芭蕾 · 单足旋转', src: gray('photo-1647687516149-78e68706f67d'), w: 1080, h: 1080, duration: 7 }),
-    a({ root: 'motion', parent: 'mo-dance', kind: 'video', name: '现代舞 · 连续动作', desc: '一镜到底的现代舞连续动作，可拆分为多段手臂与重心变化参考。', src: gray('photo-1530234332485-f2c7355bd1ef'), w: 1080, h: 1920, duration: 18 }),
-    a({ root: 'motion', parent: 'mo-dance', kind: 'video', name: '剪影 · 律动摆臂', src: gray('photo-1744895584588-20b29e9ecdf1'), w: 1440, h: 1080, duration: 10 }),
-    a({ root: 'motion', parent: 'mo-sport', kind: 'video', name: '骨骼线框 · 出拳', desc: '人体模型出拳动作，肩、肘、腕关节轨迹清晰。', src: gray('photo-1790746517190-68a00de25e0d'), w: 1920, h: 1080, duration: 3 }),
-    a({ root: 'motion', parent: 'mo-sport', kind: 'video', name: '剪影 · 原地起跳', src: gray('photo-1604605577999-ae46d9261bdc'), w: 1080, h: 1920, duration: 5 }),
-    a({ root: 'motion', parent: 'mo-daily', kind: 'video', name: '白模 · 站姿展示', src: gray('photo-1772390831250-0b77fe612611'), w: 1920, h: 1080, duration: 6 }),
-    a({ root: 'motion', parent: 'mo-daily', kind: 'video', name: '剪影 · 帘后走位', src: gray('photo-1625619543035-964d8584cd87'), w: 1080, h: 1920, duration: 9 }),
-    a({ root: 'motion', parent: 'mo-skeleton', kind: 'video', name: '骨骼 · 多姿态对比', desc: '多组人体模型姿态并列，便于对比关节角度。', src: gray('photo-1781755294527-cd761e8d6b8b'), w: 3840, h: 2160, duration: 12 }),
-    a({ root: 'motion', parent: 'mo-skeleton-3d', kind: 'video', name: '3D 白模 · 半身转体', src: gray('photo-1650081221669-fccab00c76a0'), w: 1080, h: 1350, duration: 6 }),
+    // 动作参考素材（原「动作参考」根目录，已归入素材库）：黑白灰的火柴人 / 白模 / 骨骼线框动作视频（封面去饱和）
+    folder('material', 'mo-dance', '舞蹈动作'),
+    folder('material', 'mo-sport', '运动健身'),
+    folder('material', 'mo-daily', '日常姿态'),
+    folder('material', 'mo-skeleton', '骨骼线框'),
+    folder('material', 'mo-skeleton-3d', '3D 骨骼', 'mo-skeleton'),
+    a({ root: 'material', parent: null, kind: 'video', name: '火柴人 · 互动嬉戏', desc: '双人火柴人动作，适合作为双人互动镜头的动作参考。', src: gray('photo-1752606300994-3393177bc0aa'), w: 1920, h: 1080, duration: 8 }),
+    a({ root: 'material', parent: null, kind: 'video', name: '白模 · 转身展示', desc: '木质白模 360° 转身，用于商品展示类口播的站位与转身节奏参考。', src: gray('photo-1526896254544-bf0a1cb47c1f'), w: 1080, h: 1920, duration: 6 }),
+    a({ root: 'material', parent: null, kind: 'video', name: '剪影 · 腾空跳跃', src: gray('photo-1564217797005-9f83d4949356'), w: 1920, h: 1080, duration: 4 }),
+    a({ root: 'material', parent: 'mo-dance', kind: 'video', name: '芭蕾 · 单足旋转', src: gray('photo-1647687516149-78e68706f67d'), w: 1080, h: 1080, duration: 7 }),
+    a({ root: 'material', parent: 'mo-dance', kind: 'video', name: '现代舞 · 连续动作', desc: '一镜到底的现代舞连续动作，可拆分为多段手臂与重心变化参考。', src: gray('photo-1530234332485-f2c7355bd1ef'), w: 1080, h: 1920, duration: 18 }),
+    a({ root: 'material', parent: 'mo-dance', kind: 'video', name: '剪影 · 律动摆臂', src: gray('photo-1744895584588-20b29e9ecdf1'), w: 1440, h: 1080, duration: 10 }),
+    a({ root: 'material', parent: 'mo-sport', kind: 'video', name: '骨骼线框 · 出拳', desc: '人体模型出拳动作，肩、肘、腕关节轨迹清晰。', src: gray('photo-1790746517190-68a00de25e0d'), w: 1920, h: 1080, duration: 3 }),
+    a({ root: 'material', parent: 'mo-sport', kind: 'video', name: '剪影 · 原地起跳', src: gray('photo-1604605577999-ae46d9261bdc'), w: 1080, h: 1920, duration: 5 }),
+    a({ root: 'material', parent: 'mo-daily', kind: 'video', name: '白模 · 站姿展示', src: gray('photo-1772390831250-0b77fe612611'), w: 1920, h: 1080, duration: 6 }),
+    a({ root: 'material', parent: 'mo-daily', kind: 'video', name: '剪影 · 帘后走位', src: gray('photo-1625619543035-964d8584cd87'), w: 1080, h: 1920, duration: 9 }),
+    a({ root: 'material', parent: 'mo-skeleton', kind: 'video', name: '骨骼 · 多姿态对比', desc: '多组人体模型姿态并列，便于对比关节角度。', src: gray('photo-1781755294527-cd761e8d6b8b'), w: 3840, h: 2160, duration: 12 }),
+    a({ root: 'material', parent: 'mo-skeleton-3d', kind: 'video', name: '3D 白模 · 半身转体', src: gray('photo-1650081221669-fccab00c76a0'), w: 1080, h: 1350, duration: 6 }),
   ]
 }
 

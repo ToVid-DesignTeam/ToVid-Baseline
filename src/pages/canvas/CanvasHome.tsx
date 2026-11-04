@@ -1,15 +1,17 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Image as ImageIcon, Plus, ScrollText, Video, WandSparkles, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
+import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Plus, nn, useCompact, useGrid } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { CanvasCard } from './Cards'
 import { createCanvas, useCanvasStore, type TemplateId } from './store'
+import { TYPES, type NodeType } from './types'
 
-// 图标色取功能色令牌：与画布节点类型色保持一致（图片 pink · 视频 violet · 脚本 info）
-const QUICK: { id: TemplateId; title: string; icon: LucideIcon; color: string; tint: string }[] = [
-  { id: 't2i', title: '文生图', icon: ImageIcon, color: 'text-pink', tint: 'var(--pink)' },
-  { id: 'i2i', title: '图生图', icon: WandSparkles, color: 'text-warning', tint: 'var(--warning)' },
-  { id: 'video', title: '视频生成', icon: Video, color: 'text-violet', tint: 'var(--violet)' },
-  { id: 'script', title: '脚本生成', icon: ScrollText, color: 'text-info', tint: 'var(--info)' },
+// 快速入口：对应画布中的节点类型，图标与颜色直接取节点类型定义（TYPES），与画布节点保持一致
+const QUICK: { id: TemplateId; title: string; type: NodeType }[] = [
+  { id: 'script', title: '生成脚本', type: 'script' },
+  { id: 't2i', title: '生成图片', type: 'image' },
+  { id: 'video', title: '生成视频', type: 'video' },
+  { id: 'audio', title: '生成音频', type: 'audio' },
+  { id: 'avatar', title: '生成数字人', type: 'avatar' },
 ]
 
 const open = (template?: TemplateId) => navigate(`canvas/edit/${createCanvas({ template })}`)
@@ -29,7 +31,7 @@ export default function CanvasHome() {
   // 整页一屏高、不滚动：最后一行（最近项目卡片区）占满剩余高度，底部留 24
   return (
     <div
-      className="g-sec relative h-screen pb-6 [overflow-y:clip]"
+      className="g-sec relative h-[var(--app-vh)] pb-6 [overflow-y:clip]"
       style={{ gridTemplateRows: 'auto auto auto minmax(0, 1fr)' }}
       onPointerMove={(e) => setNear(e.currentTarget.getBoundingClientRect().bottom - e.clientY <= 120)}
       onPointerLeave={() => setNear(false)}
@@ -48,9 +50,9 @@ export default function CanvasHome() {
         </h1>
       </header>
 
-      {/* 按钮矩阵：新建画布 50% + 快速入口 2×2，共享流光交互 */}
+      {/* 按钮矩阵：新建画布独占一行 + 5 个快速入口一行排列，共享流光交互 */}
       <GlowGrid className="g-row relative" radius={320}>
-        <button data-glow onClick={() => open()} className="group/t relative row-span-2 flex min-h-[288px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-7 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 12, compact)}>
+        <button data-glow onClick={() => open()} className="group/t relative flex min-h-[184px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-6 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(24, 24, compact)}>
           <AuroraBg speed={6} />
           <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
           <GlowLayers />
@@ -60,16 +62,23 @@ export default function CanvasHome() {
           <span className="relative text-[24px] font-bold tracking-[-0.02em]">新建画布</span>
           <span className="relative mt-1.5 text-[13px] text-fg-2">从空白画布开始，自由搭建节点工作流</span>
         </button>
-        {QUICK.map((q) => (
-          <button key={q.id} data-glow onClick={() => open(q.id)} className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(6, 6, compact)}>
-            {/* 淡渐变：取图标主色自左上角向右下渐隐，提升入口视觉权重 */}
-            <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${q.tint} 16%, transparent), color-mix(in srgb, ${q.tint} 4%, transparent) 55%, transparent)` }} />
-            <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
-            <GlowLayers />
-            <q.icon size={32} className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${q.color}`} />
-            <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
-          </button>
-        ))}
+        {/* 5 个快速入口：24 栏无法五等分，以整行子网格（列距同栅格 16px）均分 */}
+        <div className="grid grid-cols-5 gap-4" style={{ gridColumn: '1 / -1' }}>
+          {QUICK.map((q) => {
+            const T = TYPES[q.type]
+            return (
+              <button key={q.id} data-glow onClick={() => open(q.id)} className="group/t relative flex h-16 items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface px-4 shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]">
+                {/* 淡渐变：取节点类型色自左上角向右下渐隐，提升入口视觉权重 */}
+                <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${T.color} 16%, transparent), color-mix(in srgb, ${T.color} 4%, transparent) 55%, transparent)` }} />
+                <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
+                <GlowLayers />
+                {/* 节点图标右上角带星标、主体画框偏下，上移 1px 并收紧文字行高以与汉字视觉中线对齐 */}
+                <T.icon size={22} className="relative -translate-y-px shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
+                <span className="relative truncate text-[15px] leading-none font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
+              </button>
+            )
+          })}
+        </div>
       </GlowGrid>
 
       {/* 最近项目 */}

@@ -99,7 +99,7 @@ export default function Detail({ sel, onSelect, onCreate, ...act }: Props) {
   const cur = (sel ? list.find((t) => t.id === sel) : undefined) ?? list[0] ?? null
 
   return (
-    <div className="g-row" style={{ height: 'calc(100vh - 110px)', minHeight: 560, gridTemplateRows: 'minmax(0, 1fr)' }}>
+    <div className="g-row" style={{ height: 'calc(var(--app-vh) - 110px)', minHeight: 560, gridTemplateRows: 'minmax(0, 1fr)' }}>
       {/* 左：任务列表 */}
       <section className={`flex min-h-0 flex-col overflow-hidden ${CARD}`} style={nn(5, 6, compact)} aria-label="任务列表">
         <header className="flex h-[52px] shrink-0 items-center gap-2 pr-2.5 pl-4">

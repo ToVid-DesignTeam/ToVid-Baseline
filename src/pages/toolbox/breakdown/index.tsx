@@ -27,7 +27,7 @@ export default function BreakdownPage() {
   const replicate = (t: Task) => (setReport(null), navigate('smart-create/element'), toast.info(`已为「${t.video.name}」打开元素工坊复刻`))
 
   return (
-    <div ref={fold.root} className="hd-page flex min-h-screen flex-col" style={{ gridColumn: '1 / -1' }}>
+    <div ref={fold.root} className="hd-page flex min-h-[var(--app-vh)] flex-col" style={{ gridColumn: '1 / -1' }}>
       <TopBar left={<Breadcrumb path={['百宝箱', '爆款拆解']} onGo={() => navigate('toolbox')} />} />
       <div className="flex flex-1 flex-col gap-4">
         <Workbench tasks={tasks} onSubmit={create} onReport={setReport} />
