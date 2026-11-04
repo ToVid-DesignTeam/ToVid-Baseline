@@ -53,6 +53,7 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
   const toggle = (id: string) => setSel((s) => (s.has(id) ? (s.delete(id), new Set(s)) : new Set(s).add(id)))
   const allOn = list.length > 0 && picked.length === list.length
   const pickAll = () => setSel(allOn ? new Set() : new Set(list.map((t) => t.id)))
+  const invert = () => setSel(new Set(list.filter((t) => !sel.has(t.id)).map((t) => t.id)))
   // 自动筛选：只有排队中可取消、只有已完成可导出
   const cancelable = picked.filter((t) => t.status === 'queued')
   const exportable = picked.filter((t) => t.status === 'done' && t.src)
@@ -83,28 +84,28 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
     <div hidden={step !== steps.result} className="br-result flex flex-col" style={{ minHeight: 'calc(var(--app-vh) - 136px)' }}>
       <div className="flex-1 space-y-6">
         <section aria-label="生成概况" className="sticky top-[72px] z-20 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+          {/* 标题行：左侧标题与进度说明，右侧全选 / 反选 · 已选 N 项 · 批量操作；进度条在下方独占整行 */}
           <div className="flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2">
-                <h2 className="shrink-0 text-[14px] font-semibold text-fg">生成进度</h2>
-                <span className="num shrink-0 text-[13px] text-fg-2">
-                  {settled} / {tasks.length}
-                </span>
-                <span className="truncate text-[12px] text-fg-3">{!tasks.length ? '' : settled < tasks.length ? '任务按顺序排队生成，切换步骤不影响进度' : '全部任务已结束'}</span>
-              </div>
-              {/* 总进度：已完成（success）+ 失败（danger）分段 */}
-              <div role="progressbar" aria-label="总进度" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={settled} className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-surface-3">
-                <span className="h-full bg-success transition-[width] duration-300" style={{ width: pct(done) }} />
-                <span className="h-full bg-danger transition-[width] duration-300" style={{ width: pct(failed.length) }} />
-              </div>
+            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+              <h2 className="shrink-0 text-[14px] font-semibold text-fg">生成进度</h2>
+              <span className="num shrink-0 text-[13px] text-fg-2">
+                {settled} / {tasks.length}
+              </span>
+              <span className="truncate text-[12px] text-fg-3">{!tasks.length ? '' : settled < tasks.length ? '任务按顺序排队生成，切换步骤不影响进度' : '全部任务已结束'}</span>
             </div>
             {/* 全局批量操作：勾选任务后激活；执行时按状态自动筛选（取消仅排队中、导出仅已完成） */}
             <div className="flex shrink-0 items-center gap-2">
-              {picked.length > 0 && (
-                <span className="anim-fade-up text-[12px] text-fg-2">
-                  已选 <span className="num font-semibold text-fg">{picked.length}</span> 项
-                </span>
-              )}
+              <button type="button" disabled={!list.length} onClick={pickAll} className="flex h-8 items-center gap-2 rounded-sm px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+                <Box on={allOn} part={!allOn && picked.length > 0} />
+                全选
+              </button>
+              <button type="button" disabled={!list.length} onClick={invert} className="h-8 rounded-sm px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+                反选
+              </button>
+              <span className="mx-1 h-4 w-px bg-line-2" />
+              <span className="text-[12px] whitespace-nowrap text-fg-2">
+                已选 <span className="num font-semibold text-fg">{picked.length}</span> 项
+              </span>
               <Btn v="secondary" s="sm" disabled={!cancelable.length} onClick={cancelPicked} title={picked.length && !cancelable.length ? '所选任务中没有排队中的任务' : undefined}>
                 <X size={16} />
                 取消任务
@@ -115,21 +116,18 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
               </Btn>
             </div>
           </div>
-          <div className="mt-4 flex items-center gap-1">
-          <div role="tablist" aria-label="按状态筛选" className="flex gap-1">
+          {/* 总进度：已完成（success）+ 失败（danger）分段 */}
+          <div role="progressbar" aria-label="总进度" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={settled} className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-surface-3">
+            <span className="h-full bg-success transition-[width] duration-300" style={{ width: pct(done) }} />
+            <span className="h-full bg-danger transition-[width] duration-300" style={{ width: pct(failed.length) }} />
+          </div>
+          <div role="tablist" aria-label="按状态筛选" className="mt-4 flex gap-1">
             {FILTERS.map((f) => (
               <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] transition-colors ${filter === f ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'}`}>
                 {f === 'all' ? '全部' : STATUS_NAME[f]}
                 <span className="num text-[12px] opacity-75">{count(f)}</span>
               </button>
             ))}
-          </div>
-            {list.length > 0 && (
-              <button type="button" onClick={pickAll} className="ml-auto flex h-8 items-center gap-2 rounded-full px-3 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg">
-                <Box on={allOn} part={!allOn && picked.length > 0} />
-                全选
-              </button>
-            )}
           </div>
         </section>
 
