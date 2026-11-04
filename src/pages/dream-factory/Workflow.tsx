@@ -1,18 +1,13 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Btn, CalendarDays, CheckCircle2, ChevronDown, ChevronRight, Clock, Copy, Download, Eye, FileText, Film, Loader2, MediaDetail, Monitor, Play, RectangleVertical, Tag, copyText, toast } from '@/aurora-kit'
-import { ACTIONS, AGENTS, VIDEO_TYPES, avatarUrl, stageOf, taskName, type AgentId, type Log, type Task, type Tone, type VideoType } from './store'
+import { createPortal } from 'react-dom'
+import { Btn, CalendarDays, ChevronDown, Clock, Copy, Download, Eye, FileText, Film, Loader2, MediaDetail, Monitor, Play, RectangleVertical, Tag, copyText, toast } from '@/aurora-kit'
+import { ACTIONS, VIDEO_TYPES, avatarUrl, taskName, type AgentId, type Log, type Task, type Tone, type VideoType } from './store'
 import { Bar, fmtStamp, hhmm, pad } from './parts'
 
 const TONE: Record<Tone, { text: string; bg: string }> = {
   accent: { text: 'text-accent', bg: 'bg-accent' },
   blue: { text: 'text-blue', bg: 'bg-blue' },
   pink: { text: 'text-pink', bg: 'bg-pink' },
-}
-const agentOf = (id: AgentId) => AGENTS.find((a) => a.id === id) ?? AGENTS[0]
-/** 阶段内进度 0–1：脚本 0–30 · 视频 30–80 · 剪辑 80–100 */
-const localPct = (p: number) => {
-  const st = stageOf(p)
-  return st === 0 ? p / 30 : st === 1 ? (p - 30) / 50 : (p - 80) / 20
 }
 
 /* ================= 成果物（按任务确定性生成） ================= */
@@ -80,49 +75,81 @@ const clipsOf = (t: Task, list: Script[]): Clip[] => Array.from({ length: t.vide
 const ASPECT = { '9:16': '9 / 16', '16:9': '16 / 9', '4:3': '4 / 3', '3:4': '3 / 4' } as const
 const FOCUS = ['50% 50%', '30% 40%', '70% 45%', '50% 25%', '45% 70%']
 
+/* ================= 6 位数字员工（任务详情页展示层） =================
+ * 数据层仍为 脚本 0–30 · 视频 30–80 · 剪辑 80–100 三段；展示层按进度细分为 6 位 Agent：
+ * 选题 0–8 · 编导 8–18 · 分镜 18–30（原 Script Agent）· 生成 30–80（原 Video Agent）· 剪辑 80–90 · 校准 90–100（原 Edit Agent）
+ */
+type CrewId = 'select' | 'director' | 'storyboard' | 'generate' | 'clip' | 'calibrate'
+type Crew = { id: CrewId; name: string; stage: string; intro: string; verb: string; avatar: string; tone: Tone; from: number; to: number }
+const CREW: Crew[] = [
+  { id: 'select', name: '选题', stage: '选题策划', intro: '全网热点、新近爆款、政策动向，产出选题池', verb: '扫描热点趋势', avatar: 'photo-1740252117070-7aa2955b25f8', tone: 'pink', from: 0, to: 8 },
+  { id: 'director', name: '编导', stage: '脚本编导', intro: '选题变脚本：结构、钩子、卖点、口播', verb: '撰写口播脚本', avatar: 'photo-1740252117013-4fb21771e7ca', tone: 'blue', from: 8, to: 18 },
+  { id: 'storyboard', name: '分镜', stage: '分镜拆解', intro: '脚本拆镜头：景别、时长、节奏', verb: '拆分镜头', avatar: 'photo-1740252117012-bb53ad05e370', tone: 'accent', from: 18, to: 30 },
+  { id: 'generate', name: '生成', stage: '画面生成', intro: '调模型出画面，数字人出境', verb: '生成视频画面', avatar: 'photo-1740252117044-2af197eea287', tone: 'blue', from: 30, to: 80 },
+  { id: 'clip', name: '剪辑', stage: '剪辑粗剪', intro: '素材混插，完成粗剪', verb: '混插素材、粗剪', avatar: 'photo-1772371272141-0fbd644b65c4', tone: 'pink', from: 80, to: 90 },
+  { id: 'calibrate', name: '校准', stage: '成片校准', intro: '画面、字幕、合规校验', verb: '校验画面与字幕', avatar: 'photo-1740252117027-4275d3f84385', tone: 'accent', from: 90, to: 100 },
+]
+const crewOf = (id: CrewId) => CREW.find((c) => c.id === id) ?? CREW[0]
+const crewIdx = (p: number) => Math.max(0, CREW.findIndex((c) => p < c.to)) // p=100 时回落到最后一位
+const crewNow = (t: Task) => (t.progress >= 100 ? CREW.length - 1 : crewIdx(t.progress))
+/** 当前 Agent 的阶段内进度 0–1 */
+const crewPct = (t: Task) => {
+  const c = CREW[crewNow(t)]
+  return Math.min(1, Math.max(0, (t.progress - c.from) / (c.to - c.from)))
+}
+/** 进度到达 p 的时刻：30 / 80 用真实交接时间，其余按进度线性插值 */
+function timeAt(t: Task, p: number) {
+  const S = t.startedAt ?? Date.now()
+  if (p === 30 && t.marks[0]) return t.marks[0]
+  if (p === 80 && t.marks[1]) return t.marks[1]
+  const end = t.finishedAt ?? Date.now()
+  return S + ((end - S) * p) / Math.max(1, t.progress)
+}
+/** 数据层 Agent → 展示层（过程播报归属） */
+const CREW_OF_AGENT: Record<AgentId, CrewId> = { script: 'storyboard', video: 'generate', edit: 'calibrate' }
+
 /* ================= 群聊时间线 ================= */
 
 type Kind = 'scripts' | 'videos'
-type Msg = { key: string; agent: AgentId; at: number; text: string; danger?: boolean; kind?: Kind }
+type Msg = { key: string; agent: CrewId; at: number; text: string; danger?: boolean; kind?: Kind }
 
 function buildChat(t: Task, logs: Log[]): Msg[] {
   const S = t.startedAt
   if (!S) return []
-  const [m0, m1] = t.marks
-  const out: Msg[] = [
-    { key: 's0', agent: 'script', at: S, text: `老板好，收到「${taskName(t)}」。已解析商品卖点，将按「${t.types.join('、')}」方向撰写 ${t.scripts} 份脚本，单条 ${t.duration} 秒、${t.ratio} 画幅。` },
-  ]
-  if (m0) {
-    out.push({ key: 's1', agent: 'script', at: m0, text: `老板好，已生成 ${t.scripts} 份脚本。@Video Agent 交给你了。`, kind: 'scripts' })
-    out.push({ key: 'v0', agent: 'video', at: m0 + 3000, text: `收到 @Script Agent。${t.human ? `已匹配数字人「${t.human.name}」出镜` : '未指定主角，采用商品实拍风格'}，开始生成 ${t.videos} 条视频素材。` })
+  const fin = t.status === 'done'
+  const cur = crewNow(t)
+  const passed = (i: number) => fin || i < cur // 该 Agent 已完成
+  const begun = (i: number) => fin || i <= cur // 该 Agent 已开始
+  const out: Msg[] = []
+  // 形态 1：纯状态汇报（正在做什么 → 完成后 @ 下一位交接）
+  if (passed(0)) out.push({ key: 'sel', agent: 'select', at: timeAt(t, 8), text: '正在全网扫描近期爆款趋势及政策动向... 已为您产出 5 个优质选题，@编导 Agent 请开始创作。' })
+  if (passed(1)) out.push({ key: 'dir', agent: 'director', at: timeAt(t, 18), text: '正在基于选题撰写口播脚本，打磨前 3 秒钩子... 脚本已定稿，@分镜 Agent 请开始拆分镜头。' })
+  // 形态 2：分镜（原 Script Agent 气泡与交互不变）
+  if (begun(2)) out.push({ key: 's0', agent: 'storyboard', at: timeAt(t, 18) + 1500, text: `老板好，收到「${taskName(t)}」。已解析商品卖点，将按「${t.types.join('、')}」方向撰写 ${t.scripts} 份脚本，单条 ${t.duration} 秒、${t.ratio} 画幅。` })
+  if (passed(2)) out.push({ key: 's1', agent: 'storyboard', at: timeAt(t, 30), text: `老板好，已生成 ${t.scripts} 份脚本。@生成 Agent 交给你了。`, kind: 'scripts' })
+  if (passed(3)) out.push({ key: 'gen', agent: 'generate', at: timeAt(t, 80), text: `正在调用万象视频模型生成画面，${t.human ? `数字人「${t.human.name}」已就位` : '数字人已就位'}... 所有分镜视频已生成完毕。@剪辑 Agent 请开始对视频素材混插、粗剪。` })
+  if (passed(4)) out.push({ key: 'clip', agent: 'clip', at: timeAt(t, 90), text: '正在混插提供的画面素材并进行粗剪... 粗剪完成，@校准 Agent 请进行最终合规与画面校验。' })
+  // 形态 2：校准（原 Edit Agent 气泡与交互不变）
+  if (begun(5)) out.push({ key: 'e0', agent: 'calibrate', at: timeAt(t, 90) + 1500, text: '收到 @剪辑 Agent，开始校验画面、字幕与合规项。' })
+  if (fin && t.finishedAt) out.push({ key: 'e1', agent: 'calibrate', at: t.finishedAt, text: `老板好，${t.videos} 条成片已全部剪辑完成，请验收。`, kind: 'videos' })
+  if (t.status === 'failed') out.push({ key: 'f', agent: CREW[cur].id, at: t.finishedAt ?? Date.now(), danger: true, text: `抱歉老板，${t.error ?? '任务执行异常'}。建议检查商品素材后重新启动，我们会从头接力。` })
+  // 运行中的过程播报（模拟进度里随机产生）：归属到对应展示层 Agent，且该 Agent 已开始
+  for (const l of logs) {
+    if (l.tid !== t.id || l.at < S || !ACTIONS[l.agent].includes(l.text)) continue
+    const id = CREW_OF_AGENT[l.agent]
+    if (begun(CREW.findIndex((c) => c.id === id))) out.push({ key: `l${l.id}`, agent: id, at: l.at, text: `进度汇报：${l.text}。` })
   }
-  if (m1) {
-    out.push({ key: 'v1', agent: 'video', at: m1, text: `${t.videos} 条视频素材已全部生成，镜头与口播已对齐。@Edit Agent 请接手剪辑。` })
-    out.push({ key: 'e0', agent: 'edit', at: m1 + 3000, text: '收到 @Video Agent，开始添加字幕、匹配配乐节拍并处理转场。' })
-  }
-  if (t.status === 'done' && t.finishedAt) out.push({ key: 'e1', agent: 'edit', at: t.finishedAt, text: `老板好，${t.videos} 条成片已全部剪辑完成，请验收。`, kind: 'videos' })
-  if (t.status === 'failed') out.push({ key: 'f', agent: AGENTS[stageOf(t.progress)].id, at: t.finishedAt ?? Date.now(), danger: true, text: `抱歉老板，${t.error ?? '任务执行异常'}。建议检查商品素材后重新启动，我们会从头接力。` })
-  // 运行中的过程播报（模拟进度里随机产生）
-  for (const l of logs) if (l.tid === t.id && l.at >= S && ACTIONS[l.agent].includes(l.text)) out.push({ key: `l${l.id}`, agent: l.agent, at: l.at, text: `进度汇报：${l.text}。` })
   return out.sort((x, y) => x.at - y.at)
 }
 
 /* ================= 成员状态 ================= */
 
-type AState = 'idle' | 'work' | 'paused' | 'wait' | 'done' | 'fail' | 'stop'
-const WORKING = ['正在撰写脚本', '正在生成视频', '正在剪辑合成']
-const ASTATE: Record<Exclude<AState, 'work'>, { label: string; dot: string }> = {
-  idle: { label: '待命中', dot: 'bg-fg-3' },
-  paused: { label: '已暂停', dot: 'bg-warning' },
-  wait: { label: '等待交接', dot: 'bg-fg-3' },
-  done: { label: '已完成', dot: 'bg-success' },
-  fail: { label: '执行失败', dot: 'bg-danger' },
-  stop: { label: '已中止', dot: 'bg-fg-3' },
-}
+type AState = 'work' | 'paused' | 'wait' | 'done' | 'fail' | 'stop'
+const ASTATE: Record<AState, string> = { work: '进行中', paused: '已暂停', wait: '待交接', done: '已完成', fail: '失败', stop: '已终止' }
 function stateOf(t: Task, idx: number): AState {
-  if (t.status === 'config') return 'idle'
+  if (t.status === 'config') return 'wait'
   if (t.status === 'done') return 'done'
-  const st = stageOf(t.progress)
+  const st = crewNow(t)
   if (idx < st) return 'done'
   if (idx > st) return t.status === 'failed' ? 'stop' : 'wait'
   return t.status === 'running' ? 'work' : t.status === 'paused' ? 'paused' : 'fail'
@@ -130,13 +157,16 @@ function stateOf(t: Task, idx: number): AState {
 
 /* ================= 工作流实况区 ================= */
 
+const firstId = (id: CrewId) => `msg-agent-${id}-first`
+
 /** 任务详情页右侧主工作区左半部分（70%）：成员状态栏固定，群聊流独立滚动撑满剩余高度 */
 export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; compact: boolean }) {
   const msgs = useMemo(() => buildChat(t, logs), [t, logs])
   const scripts = useMemo(() => scriptsOf(t), [t.scripts, t.types, t.duration, t.product, t.human, t.issue]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = t.status === 'running' || t.status === 'paused'
-  // 脚本阶段已写完的份数：写完第 1 份即可在进度气泡中查看
-  const ready = live && stageOf(t.progress) === 0 ? doneScripts(t) : 0
+  const cur = CREW[crewNow(t)]
+  // 分镜阶段已写完的份数：写完第 1 份即可在进度气泡中查看
+  const ready = live && cur.id === 'storyboard' ? doneScripts(t) : 0
 
   // 贴底跟随：用户上翻查看历史时不打断
   const box = useRef<HTMLDivElement>(null)
@@ -144,19 +174,37 @@ export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; c
   useLayoutEffect(() => {
     const el = box.current
     if (el && stick.current) el.scrollTop = el.scrollHeight
-  }, [msgs.length, live && stageOf(t.progress), ready])
+  }, [msgs.length, live && cur.id, ready])
+
+  // 每位 Agent 的第一条气泡（含正在工作的进度气泡）绑定 id，供顶部点击定位
+  const firsts = new Set<string>()
+  const markFirst = (id: CrewId) => (firsts.has(id) ? undefined : (firsts.add(id), firstId(id)))
+
+  /** 点击顶部 Agent：平滑滚动到其第一条气泡并闪烁 1 秒主题色微光 */
+  const locate = (id: CrewId) => {
+    const el = document.getElementById(firstId(id))
+    if (!el) return toast.info(`${crewOf(id).name} Agent 尚未发言`)
+    stick.current = false
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const target = el.querySelector<HTMLElement>('[data-bubble]') ?? el
+    const flash = () => {
+      target.classList.remove('flash-highlight')
+      void target.offsetWidth // 重新触发动画
+      target.classList.add('flash-highlight')
+      window.setTimeout(() => target.classList.remove('flash-highlight'), 1000)
+    }
+    // 等待平滑滚动结束（scrollend 不可用时 450ms 兜底）后再闪烁
+    const sc = box.current
+    let done = false
+    const go = () => !done && ((done = true), flash())
+    sc?.addEventListener('scrollend', go, { once: true })
+    window.setTimeout(go, 450)
+  }
 
   return (
     <section className="flex min-h-0 min-w-0 flex-[7] flex-col" aria-label="工作流实况">
-      {/* 群成员状态栏（固定不滚动） */}
-      <div className="flex shrink-0 items-center gap-1 px-5 pt-4 pb-4">
-        {AGENTS.map((a, i) => (
-          <div key={a.id} className="contents">
-            {i > 0 && <Arrow lit={stateOf(t, i - 1) === 'done'} />}
-            <Member t={t} idx={i} compact={compact} />
-          </div>
-        ))}
-      </div>
+      {/* 群成员状态栏（固定不滚动）：强制单行，溢出时横向滑动 + 右侧渐隐 */}
+      <AgentRail t={t} onPick={locate} />
 
       <div className="h-px shrink-0 bg-line" />
 
@@ -174,14 +222,14 @@ export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; c
           <Fragment key={m.key}>
             {/* 切换发言的数字员工时插入阶段分割线，显示该阶段开始时间 */}
             {i > 0 && msgs[i - 1].agent !== m.agent && <Handoff t={t} id={m.agent} />}
-            <Bubble m={m}>
+            <Bubble m={m} id={markFirst(m.agent)}>
               {m.kind === 'scripts' && <ScriptsFold t={t} list={scripts} />}
               {m.kind === 'videos' && <Deliverables t={t} list={scripts} compact={compact} />}
             </Bubble>
           </Fragment>
         ))}
-        {live && msgs.length > 0 && msgs[msgs.length - 1].agent !== AGENTS[stageOf(t.progress)].id && <Handoff t={t} id={AGENTS[stageOf(t.progress)].id} />}
-        {live && <Working t={t} scripts={scripts.slice(0, ready)} />}
+        {live && msgs.length > 0 && msgs[msgs.length - 1].agent !== cur.id && <Handoff t={t} id={cur.id} />}
+        {live && <Working t={t} scripts={scripts.slice(0, ready)} id={markFirst(cur.id)} />}
       </div>
     </section>
   )
@@ -198,56 +246,122 @@ function Divider({ at, children }: { at?: number; children: ReactNode }) {
   )
 }
 
-/** 阶段交接分割线：时间取该阶段开始时刻（脚本 = 启动时间，其余 = 上一阶段完成时间） */
-function Handoff({ t, id }: { t: Task; id: AgentId }) {
-  const idx = AGENTS.findIndex((a) => a.id === id)
-  const a = AGENTS[idx]
+/** 阶段交接分割线：时间取该阶段开始时刻 */
+function Handoff({ t, id }: { t: Task; id: CrewId }) {
+  const c = crewOf(id)
   return (
-    <Divider at={idx === 0 ? t.startedAt : t.marks[idx - 1]}>
-      进入「{a.stage}」阶段，{a.name} 接手
+    <Divider at={c.from === 0 ? t.startedAt : timeAt(t, c.from)}>
+      进入「{c.stage}」阶段，{c.name} Agent 接手
     </Divider>
   )
 }
 
-/** Video Agent 位于聊天右侧，与另外两位错开 */
-const isRight = (id: AgentId) => id === 'video'
+/* ---------- 顶部 Agent 列表 ---------- */
 
-function Arrow({ lit }: { lit: boolean }) {
+/** 单行横向排列：溢出时可横向滑动（隐藏滚动条），未滚到最右侧时右边缘渐隐 */
+function AgentRail({ t, onPick }: { t: Task; onPick: (id: CrewId) => void }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const check = () => setFade(el.scrollWidth - el.clientWidth - el.scrollLeft > 1)
+    check()
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    el.addEventListener('scroll', check, { passive: true })
+    return () => (ro.disconnect(), el.removeEventListener('scroll', check))
+  }, [])
   return (
-    <span aria-hidden className={`flex shrink-0 items-center transition-colors duration-300 ${lit ? 'text-accent' : 'text-fg-3'}`}>
-      <span className={`h-px w-3 ${lit ? 'bg-accent' : 'bg-line-2'}`} />
-      <ChevronRight size={16} className="-ml-1.5" />
-    </span>
+    <div
+      ref={ref}
+      role="list"
+      aria-label="数字员工"
+      className="flex shrink-0 flex-nowrap items-center gap-1 overflow-x-auto px-5 pt-4 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      style={fade ? { maskImage: 'linear-gradient(to right, black 85%, transparent 100%)', WebkitMaskImage: 'linear-gradient(to right, black 85%, transparent 100%)' } : undefined}
+    >
+      {CREW.map((c, i) => (
+        <Fragment key={c.id}>
+          {i > 0 && <Arrow />}
+          <Member c={c} st={stateOf(t, i)} onPick={() => onPick(c.id)} />
+        </Fragment>
+      ))}
+    </div>
   )
 }
 
-function Member({ t, idx, compact }: { t: Task; idx: number; compact: boolean }) {
-  const a = AGENTS[idx]
-  const st = stateOf(t, idx)
-  const work = st === 'work'
-  const label = work ? WORKING[idx] : ASTATE[st].label
-  const dim = st === 'idle' || st === 'wait' || st === 'stop'
-  const extra = st === 'done' ? `${idx === 0 ? t.scripts : t.videos} ${a.done}` : work || st === 'paused' ? `${Math.floor(localPct(t.progress) * 100)}%` : ''
+/** 无尾巴的实心小三角（极弱化中性色） */
+function Arrow() {
   return (
-    <div className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-3 py-2.5 transition-colors duration-300 ${work ? 'bg-accent-soft' : 'bg-surface-2'}`}>
-      <span className="relative shrink-0">
-        <span className="block rounded-full" style={work ? { animation: 'node-breathe 2.4s ease-in-out infinite' } : undefined}>
-          <img src={avatarUrl(a.avatar)} alt="" loading="lazy" draggable={false} className={`size-9 rounded-full bg-surface-3 object-cover transition-[filter,opacity] duration-300 ${dim ? 'opacity-60 grayscale' : ''}`} />
+    <svg aria-hidden width="8" height="10" viewBox="0 0 8 10" className="mx-1 mb-5 shrink-0 text-line-2">
+      <path d="M0 0 L8 5 L0 10 Z" fill="currentColor" />
+    </svg>
+  )
+}
+
+/** 状态圆点：已完成（绿 ✓）· 进行中（主色 + 旋转 Loading 环）· 失败（红 ✕）· 终止（灰 ✕）· 待交接（灰色空心） */
+function StatusDot({ st }: { st: AState }) {
+  const box = 'relative grid size-3.5 shrink-0 place-items-center rounded-full'
+  const X = <path d="M3.5 3.5 6.5 6.5M6.5 3.5 3.5 6.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  if (st === 'done')
+    return (
+      <span className={`${box} bg-success text-white`}>
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M2.8 5.2 4.3 6.6 7.2 3.6" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+      </span>
+    )
+  if (st === 'work' || st === 'paused')
+    return (
+      <span className={box}>
+        <span className="size-2 rounded-full bg-accent" />
+        <span className={`absolute inset-0 rounded-full border-[1.5px] border-accent/25 border-t-accent ${st === 'work' ? 'animate-spin' : ''}`} />
+      </span>
+    )
+  if (st === 'fail' || st === 'stop')
+    return (
+      <span className={`${box} ${st === 'fail' ? 'bg-danger' : 'bg-fg-3'} text-white`}>
+        <svg width="10" height="10" viewBox="0 0 10 10">{X}</svg>
+      </span>
+    )
+  return <span className={`${box} border-[1.5px] border-fg-3/60`} />
+}
+
+/** 单体：上方圆形头像，下方名称 + 状态圆点；悬浮显示介绍（渲染到 body，避免被横向滚动容器裁切），点击定位到其第一条气泡 */
+function Member({ c, st, onPick }: { c: Crew; st: AState; onPick: () => void }) {
+  const dim = st === 'wait' || st === 'stop'
+  const [tip, setTip] = useState<{ x: number; y: number } | null>(null)
+  const show = (e: { currentTarget: HTMLElement }) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    setTip({ x: r.left + r.width / 2, y: r.bottom + 6 })
+  }
+  return (
+    <div role="listitem" className="shrink-0">
+      <button
+        type="button"
+        onClick={onPick}
+        onMouseEnter={show}
+        onMouseLeave={() => setTip(null)}
+        onFocus={show}
+        onBlur={() => setTip(null)}
+        aria-label={`${c.name} Agent · ${ASTATE[st]}：${c.intro}`}
+        className="flex flex-col items-center gap-1.5 rounded-md px-2.5 py-1.5 outline-none transition-colors duration-200 hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        <span className="block rounded-full" style={st === 'work' ? { animation: 'node-breathe 2.4s ease-in-out infinite' } : undefined}>
+          <img src={avatarUrl(c.avatar)} alt="" loading="lazy" draggable={false} className={`size-10 rounded-full bg-surface-3 object-cover transition-[filter,opacity] duration-300 ${dim ? 'opacity-60 grayscale' : ''}`} />
         </span>
-        {st === 'done' && (
-          <span className="absolute -right-1 -bottom-1 grid place-items-center rounded-full bg-surface text-success">
-            <CheckCircle2 size={16} variant="solid" />
-          </span>
+        <span className="flex items-center gap-1 whitespace-nowrap">
+          <span className={`text-[12px] font-semibold ${dim ? 'text-fg-2' : 'text-fg'}`}>{c.name}</span>
+          <StatusDot st={st} />
+        </span>
+      </button>
+      {tip &&
+        createPortal(
+          <span role="tooltip" className="anim-fade-up pointer-events-none fixed z-[950] w-max max-w-56 -translate-x-1/2 rounded-sm bg-surface-3 px-2.5 py-1.5 text-[12px] leading-relaxed text-fg shadow-[var(--shadow-md)]" style={{ left: tip.x, top: tip.y }}>
+            <span className="font-semibold">{c.name} Agent</span>
+            <span className="text-fg-3"> · {ASTATE[st]}</span>
+            <span className="mt-0.5 block text-fg-2">{c.intro}</span>
+          </span>,
+          document.body,
         )}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[13px] font-semibold ${dim ? 'text-fg-2' : 'text-fg'}`}>{compact ? a.name.replace(' Agent', '') : a.name}</span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[11px]">
-          {work ? <Loader2 size={16} className="-my-1 animate-spin text-accent" /> : <span className={`size-1.5 shrink-0 rounded-full ${ASTATE[st].dot}`} />}
-          <span className={`truncate ${work ? 'text-accent' : st === 'fail' ? 'text-danger' : st === 'paused' ? 'text-warning' : 'text-fg-3'}`}>{label}</span>
-        </span>
-      </span>
-      {extra && !compact && <span className="num shrink-0 text-[11px] text-fg-3">{extra}</span>}
     </div>
   )
 }
@@ -258,7 +372,7 @@ function Member({ t, idx, compact }: { t: Task; idx: number; compact: boolean })
 function Text({ text }: { text: string }) {
   return (
     <>
-      {text.split(/(@(?:Script|Video|Edit) Agent)/).map((s, i) =>
+      {text.split(/(@(?:选题|编导|分镜|生成|剪辑|校准) Agent)/).map((s, i) =>
         i % 2 ? (
           <span key={i} className="rounded-xs bg-accent-soft px-1 font-medium text-accent">
             {s}
@@ -271,25 +385,25 @@ function Text({ text }: { text: string }) {
   )
 }
 
-function Who({ id, at }: { id: AgentId; at?: number }) {
-  const a = agentOf(id)
+/** 角色名 + 时间戳（位于气泡右上方） */
+function Who({ id, at }: { id: CrewId; at?: number }) {
+  const c = crewOf(id)
   return (
-    <div className={`mb-1.5 flex items-center gap-2 text-[12px] ${isRight(id) ? 'flex-row-reverse' : ''}`}>
-      <span className={`font-semibold ${TONE[a.tone].text}`}>{a.name}</span>
-      <span className="text-fg-3">{a.role}</span>
+    <div className="mb-1.5 flex items-center justify-end gap-2 text-[12px]">
+      <span className={`font-semibold ${TONE[c.tone].text}`}>{c.name} Agent</span>
       {at !== undefined && <span className="num text-[11px] text-fg-3">{hhmm(at)}</span>}
     </div>
   )
 }
 
-function Bubble({ m, children }: { m: Msg; children?: ReactNode }) {
-  const a = agentOf(m.agent)
+function Bubble({ m, id, children }: { m: Msg; id?: string; children?: ReactNode }) {
+  const c = crewOf(m.agent)
   return (
-    <div className={`anim-fade-up flex items-start gap-3 ${isRight(m.agent) ? 'flex-row-reverse' : ''}`}>
-      <img src={avatarUrl(a.avatar)} alt={a.name} loading="lazy" draggable={false} className="size-8 shrink-0 rounded-full bg-surface-3 object-cover" />
+    <div id={id} data-agent={m.agent} className="anim-fade-up flex scroll-my-6 items-start gap-3">
+      <img src={avatarUrl(c.avatar)} alt={`${c.name} Agent`} loading="lazy" draggable={false} className="size-8 shrink-0 rounded-full bg-surface-3 object-cover" />
       <div className={`min-w-0 flex-1 ${children ? 'max-w-[600px]' : 'max-w-[560px]'}`}>
         <Who id={m.agent} at={m.at} />
-        <div className={`rounded-md ${isRight(m.agent) ? 'rounded-tr-xs' : 'rounded-tl-xs'} px-3.5 py-2.5 text-[13px] leading-relaxed ${m.danger ? 'bg-danger/10 text-fg ring-1 ring-danger/30' : 'bg-surface-2 text-fg'}`}>
+        <div data-bubble className={`rounded-md rounded-tl-xs px-3.5 py-2.5 text-[13px] leading-relaxed ${m.danger ? 'bg-danger/10 text-fg ring-1 ring-danger/30' : 'bg-surface-2 text-fg'}`}>
           <Text text={m.text} />
           {children && <div className="mt-3">{children}</div>}
         </div>
@@ -298,36 +412,40 @@ function Bubble({ m, children }: { m: Msg; children?: ReactNode }) {
   )
 }
 
-/** 脚本阶段已写完的份数（按阶段内进度折算） */
-const doneScripts = (t: Task) => Math.min(t.scripts, Math.floor(Math.min(1, Math.max(0, localPct(t.progress))) * t.scripts))
+/** 分镜阶段已写完的份数（按阶段内进度折算） */
+const doneScripts = (t: Task) => Math.min(t.scripts, Math.floor(crewPct(t) * t.scripts))
 
-/** 处理中的 Agent：实时进度气泡；Script Agent 写完的脚本即时追加到气泡内，可随时展开查看 */
-function Working({ t, scripts }: { t: Task; scripts: Script[] }) {
-  const st = stageOf(t.progress)
-  const a = AGENTS[st]
-  const pct = Math.min(1, Math.max(0, localPct(t.progress)))
-  const total = st === 0 ? t.scripts : t.videos
-  const k = Math.min(total, Math.floor(pct * total) + 1)
-  const partial = st === 0 && scripts.length > 0
-  const unit = ['份脚本', '条视频', '条成片'][st]
+/** 处理中的 Agent：实时进度气泡；分镜 Agent 写完的脚本即时追加到气泡内，可随时展开查看 */
+function Working({ t, scripts, id }: { t: Task; scripts: Script[]; id?: string }) {
+  const c = CREW[crewNow(t)]
+  const pct = crewPct(t)
+  const count = c.id === 'storyboard' ? { total: t.scripts, unit: '份脚本', verb: '撰写' } : c.id === 'generate' ? { total: t.videos, unit: '条视频', verb: '生成' } : c.id === 'calibrate' ? { total: t.videos, unit: '条成片', verb: '校验' } : null
+  const k = count ? Math.min(count.total, Math.floor(pct * count.total) + 1) : 0
+  const partial = c.id === 'storyboard' && scripts.length > 0
   const paused = t.status === 'paused'
   return (
-    <div className={`flex items-start gap-3 ${isRight(a.id) ? 'flex-row-reverse' : ''}`} aria-live="polite">
+    <div id={id} data-agent={c.id} className="flex scroll-my-6 items-start gap-3" aria-live="polite">
       <span className="shrink-0 rounded-full" style={paused ? undefined : { animation: 'node-breathe 2.4s ease-in-out infinite' }}>
-        <img src={avatarUrl(a.avatar)} alt={a.name} loading="lazy" draggable={false} className="size-8 rounded-full bg-surface-3 object-cover" />
+        <img src={avatarUrl(c.avatar)} alt={`${c.name} Agent`} loading="lazy" draggable={false} className="size-8 rounded-full bg-surface-3 object-cover" />
       </span>
       <div className={`w-full min-w-0 ${partial ? 'max-w-[600px]' : 'max-w-[360px]'}`}>
-        <Who id={a.id} />
-        <div className={`rounded-md ${isRight(a.id) ? 'rounded-tr-xs' : 'rounded-tl-xs'} bg-surface-2 px-3.5 py-2.5`}>
+        <Who id={c.id} />
+        <div data-bubble className="rounded-md rounded-tl-xs bg-surface-2 px-3.5 py-2.5">
           <div className="flex items-center gap-2 text-[12px]">
             {paused ? <span className="size-1.5 rounded-full bg-warning" /> : <Loader2 size={16} className="animate-spin text-accent" />}
             <span className={paused ? 'text-warning' : 'text-fg-2'}>
               {paused ? '已暂停，' : '正在'}
-              {['撰写', '生成', '剪辑'][st]}第 <span className="num text-fg">{k}</span> / <span className="num">{total}</span> {unit}
+              {count ? (
+                <>
+                  {count.verb}第 <span className="num text-fg">{k}</span> / <span className="num">{count.total}</span> {count.unit}
+                </>
+              ) : (
+                `${c.verb}...`
+              )}
             </span>
             <span className="num ml-auto text-[11px] text-fg-3">{Math.floor(pct * 100)}%</span>
           </div>
-          <Bar value={pct * 100} tone={paused ? 'bg-warning' : TONE[a.tone].bg} className="mt-2" />
+          <Bar value={pct * 100} tone={paused ? 'bg-warning' : TONE[c.tone].bg} className="mt-2" />
           {partial && (
             <div className="mt-3">
               <ScriptsFold t={t} list={scripts} label="查看已生成脚本" />
@@ -493,7 +611,7 @@ function Preview({ t, clips, no, onPick, onDownload }: { t: Task; clips: Clip[];
   }, [no, clips])
   const c = clips.find((x) => x.no === no) ?? last
   if (!c) return null
-  const edit = AGENTS[2]
+  const edit = crewOf('calibrate')
   const wide = t.ratio === '16:9' || t.ratio === '4:3'
   const voice = `${c.script.hook}。${c.script.angle}。${c.script.cta}。`
   return (
@@ -520,7 +638,7 @@ function Preview({ t, clips, no, onPick, onDownload }: { t: Task; clips: Clip[];
       }
       title={`${taskName(t)} · 成片 ${pad(c.no)}`}
       meta={[{ icon: CalendarDays, text: `生成于 ${t.finishedAt ? fmtStamp(t.finishedAt) : '--'}` }]}
-      source={{ name: edit.name, sub: `${edit.role} · 数字员工`, avatar: avatarUrl(edit.avatar) }}
+      source={{ name: `${edit.name} Agent`, sub: `${edit.stage} · 数字员工`, avatar: avatarUrl(edit.avatar) }}
       stats={[
         { icon: Clock, label: '时长', value: `${t.duration}s` },
         { icon: RectangleVertical, label: '宽高比例', value: t.ratio },

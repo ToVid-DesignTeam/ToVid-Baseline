@@ -256,3 +256,8 @@
 .beam-once .beam-seg { animation-duration: 1.5s; animation-iteration-count: 1; animation-fill-mode: forwards; }
 .beam-glow { opacity: 0.7; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 70%, transparent)); } /* 整体 70% 不透明（组级合成，不影响段间无缝） */
 @media (prefers-reduced-motion: reduce) { .beam-seg { animation-duration: 0s; animation-iteration-count: 1; } }
+
+/* 一键梦工厂：点击顶部 Agent 定位气泡后，目标气泡 1 秒主题色微光闪烁 */
+@keyframes flash-highlight { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25%, 75% { box-shadow: var(--glow-accent); } 50% { box-shadow: 0 0 0 1px var(--accent); } }
+.flash-highlight { animation: flash-highlight 1s var(--ease-ui8) both; }
+@media (prefers-reduced-motion: reduce) { .flash-highlight { animation-duration: 0.01s; } }
