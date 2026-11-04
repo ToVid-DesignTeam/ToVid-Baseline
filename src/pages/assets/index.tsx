@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
@@ -147,7 +147,8 @@ export default function AssetsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
       <TopBar
-        left={<Breadcrumb path={path} onGo={(d) => go({ root: loc.root, folder: d === 0 ? null : trail[d - 1].id })} />}
+        // 根目录（无路径层级）只显示页面标题（16px）；进入文件夹后为面包屑
+        left={path.length > 1 ? <Breadcrumb path={path} onGo={(d) => go({ root: loc.root, folder: d === 0 ? null : trail[d - 1].id })} /> : <PageTitle name={path[0]} />}
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
