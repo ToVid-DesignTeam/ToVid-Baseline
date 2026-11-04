@@ -1,8 +1,10 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { DURATION_RANGE } from '@/pages/smart-create/free/data'
+import { Segmented } from '@/pages/smart-create/free/Settings'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
 import { costOf } from '@/pages/toolbox/motion/store'
 import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
@@ -930,6 +932,39 @@ function SourceItems({ onLinkPick, onUpload, onLibrary, done, textOnly }: { onLi
 const Pop = ({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) => <div className={`anim-fade-up absolute z-30 w-52 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${className}`} style={style}>{children}</div>
 const PopTitle = ({ children }: { children: ReactNode }) => <div className="px-2.5 pt-1 pb-1.5 text-[11px] text-fg-3">{children}</div>
 
+/** 比例卡片中的示意框（最长边 24） */
+const ratioFrame = (r: string, m = 24) => {
+  const [w, h] = r.split(':').map(Number)
+  const k = w && h ? w / h : 1
+  return k >= 1 ? { width: m, height: m / k } : { width: m * k, height: m }
+}
+
+/** 时长：同自主创作手动输入整数秒（范围同自主创作），参数仍以「N 秒」存储；单位与输入框右边缘留出间距 */
+function DurationField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [lo, hi] = DURATION_RANGE
+  const [d, setD] = useState(String(parseInt(value) || lo))
+  const k = Number(d)
+  const bad = !d || k < lo || k > hi
+  return (
+    <Field
+      layout="inline"
+      label="时长"
+      placeholder="如 10"
+      inputMode="numeric"
+      suffix={<span className="shrink-0 pr-1 text-fg-3">秒</span>}
+      value={d}
+      format={(x) => x.replace(/\D/g, '').slice(0, 3)}
+      state={bad ? 'error' : 'default'}
+      error={`请输入 ${lo}–${hi} 之间的整数`}
+      onChange={(x) => {
+        setD(x)
+        const n = Number(x)
+        if (x && n >= lo && n <= hi) onChange(`${n} 秒`)
+      }}
+    />
+  )
+}
+
 /** 参数设置：胶囊按钮显示当前参数摘要，展开为分组选项 */
 function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => void }) {
   const t = TYPES[n.type]
@@ -937,6 +972,18 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   const ref = useOutside(open, () => setOpen(false))
   const val = (k: string, o: string[]) => n.params[k] ?? o[0]
   const summary = t.params.map((p) => val(p.key, p.options ?? [''])).join(' · ')
+  // 浮层渲染后测量：下方放不下且上方更宽裕时向上展开
+  const pop = useRef<HTMLDivElement>(null)
+  const [up, setUp] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) return setUp(false)
+    const b = ref.current?.getBoundingClientRect(),
+      h = pop.current?.offsetHeight ?? 0
+    if (!b) return
+    const below = window.innerHeight - b.bottom - 12,
+      above = b.top - 12
+    setUp(h > below && above > below)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-label={`参数设置：${summary}`} aria-expanded={open} className={`flex h-7 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'}`}>
@@ -945,23 +992,41 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
         <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="anim-fade-up absolute top-full left-0 z-30 mt-1 w-72 space-y-3 rounded-md bg-surface-3 p-3 shadow-[var(--shadow-4)]">
-          <div className="text-[12px] font-semibold text-fg">参数设置</div>
-          {t.params.map((p) => (
-            <div key={p.key}>
-              <div className="mb-1.5 text-[11px] text-fg-3">{p.label}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {(p.options ?? []).map((o) => {
-                  const on = val(p.key, p.options!) === o
-                  return (
-                    <button key={o} onClick={() => onSet(p.key, o)} aria-pressed={on} className={`num h-7 rounded-xs px-2.5 text-[12px] font-medium transition-colors ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2 hover:text-fg'}`}>
-                      {o}
-                    </button>
-                  )
-                })}
+        // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
+        <div ref={pop} className={`anim-fade-up absolute left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line ${up ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'}`}>
+          {/* 宽高比例排在清晰度之前；时长同自主创作为手动输入 */}
+          {[...t.params].sort((a, b) => (a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0)).map((p) => {
+            const opts = p.options ?? []
+            const cur = val(p.key, opts)
+            if (p.key === 'duration') return <DurationField key={p.key} value={cur} onChange={(v) => onSet(p.key, v)} />
+            return (
+              <div key={p.key}>
+                <div className="mb-2 text-[13px] text-fg-2">{p.label}</div>
+                {p.key === 'ratio' ? (
+                  <div role="radiogroup" aria-label={p.label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(4, opts.length)}, minmax(0, 1fr))` }}>
+                    {opts.map((r) => {
+                      const on = r === cur
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => onSet(p.key, r)}
+                          className={`flex h-[76px] flex-col items-center justify-center gap-2 rounded-md border text-[12px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line text-fg-2 hover:border-line-2 hover:text-fg'}`}
+                        >
+                          <span aria-hidden className="rounded-xs border-[1.5px] border-dashed border-current" style={ratioFrame(r)} />
+                          <span className="num">{r}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <Segmented nav label={p.label} options={opts.map((label) => ({ label }))} value={Math.max(0, opts.indexOf(cur))} onChange={(i) => onSet(p.key, opts[i])} />
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
@@ -1125,7 +1190,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
           {t.models.length > 0 && (
             <div className="shrink-0">
-              <ModelCard chip="sm" price models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
+              <ModelCard chip="sm" price flip models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
             </div>
           )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Btn, Drawer, ModalBody, SlidersHorizontal, TitleHead, toast } from '@/aurora-kit'
-import { MODELS, ModelCard, ResolutionTabs, type Model, type Resolution } from './Picker'
+import { CostRow, MODELS, ModelCard, ResolutionTabs, costPerSec, type Model, type Resolution } from './Picker'
 
 /** 输出设置：第一步（选择爆款）选定后带入第二步，可在第二步的输出设置抽屉中修改 */
 export type Output = { model: Model['id']; res: Resolution }
@@ -28,11 +28,21 @@ export function OutputSettings({ value, onChange }: { value: Output; onChange: (
         <TitleHead title="输出设置" />
         <ModalBody>
           {/* 选择方式同第一步拆解后右侧「输出设置」：下拉选择模型 + 分辨率选项卡；修改即时生效 */}
-          <div className="mb-4">
-            <ModelCard value={cur.id} onChange={pickModel} />
-          </div>
-          <div>
-            <ResolutionTabs value={value.res} onChange={(res) => onChange({ ...value, res })} allowed={cur.res} />
+          {/* 小标题同自主创作输出设置：选择模型 / 参数设置（本功能仅有视频分辨率） */}
+          <div className="space-y-6">
+            <section aria-label="选择模型">
+              <h3 className="mb-3 text-[13px] font-semibold text-fg">选择模型</h3>
+              <ModelCard value={cur.id} onChange={pickModel} />
+            </section>
+            <section aria-label="参数设置">
+              <h3 className="mb-3 text-[13px] font-semibold text-fg">参数设置</h3>
+              <div className="mb-2 text-[13px] text-fg-2">视频分辨率</div>
+              <ResolutionTabs value={value.res} onChange={(res) => onChange({ ...value, res })} allowed={cur.res} />
+            </section>
+            {/* 预计消耗提示：模型基础价 × 分辨率系数，随选择实时计算（同自主创作输出设置） */}
+            <div className="rounded-md bg-accent/8 [&>div]:px-4 [&>div]:py-3 [&>div]:text-[13px]">
+              <CostRow price={costPerSec(value.model, value.res)} />
+            </div>
           </div>
         </ModalBody>
       </Drawer>

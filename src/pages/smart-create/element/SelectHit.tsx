@@ -10,10 +10,12 @@ import {
 import { FloatBar, STEP } from "./Chrome"
 import type { Analysis } from "./Workshop"
 import {
+  CostRow,
   MODELS,
   ModelCard,
   PickerZone,
-  ResolutionTabs,
+  ResolutionSelect,
+  costPerSec,
   type Model,
   type Resolution,
 } from "./Picker"
@@ -146,6 +148,8 @@ export default function SelectHit({
     }
   }
   const busy = phase === "analyzing" || phase === "failed"
+  /** 预计生成消耗：模型基础价 × 分辨率系数，随选择实时计算 */
+  const cost = <CostRow price={costPerSec(model.id, res)} />
   const ready = phase === "done" && sel.size > 0
   const total = shotsOf(segments).length
   const next = () =>
@@ -256,7 +260,8 @@ export default function SelectHit({
             {split && (
               <div className="mb-4">
                 <ModelCard
-                  price
+                  maxRows={5.5}
+                  footer={cost}
                   value={model.id}
                   onChange={pickModel}
                   disabled={busy}
@@ -267,19 +272,22 @@ export default function SelectHit({
             <div className={split ? "" : "flex items-center gap-6"}>
               {!split && (
                 <div className="w-[240px] shrink-0">
-                  <ModelCard compact price value={model.id} onChange={pickModel} />
+                  <ModelCard compact maxRows={5.5} footer={cost} value={model.id} onChange={pickModel} />
                 </div>
               )}
               <div
                 className={`${busy ? "opacity-50" : ""} ${
-                  split ? "" : "w-[300px] shrink-0"
+                  split ? "" : "w-[240px] shrink-0"
                 }`}
               >
-                <ResolutionTabs
+                {/* 分辨率：带背景的下拉选择（同选择模型），浮层同自主创作参数设置 */}
+                <ResolutionSelect
+                  compact={!split}
                   value={res}
                   onChange={setRes}
                   disabled={busy}
                   allowed={model.res}
+                  footer={cost}
                 />
               </div>
             </div>

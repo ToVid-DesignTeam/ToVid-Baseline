@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
@@ -237,8 +237,28 @@ export const MODELS = [
   { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', price: 3, res: ['480P', '720P', '1080P'], def: '720P' },
   { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', price: 2, res: ['480P', '720P'], def: '720P' },
   { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', price: 5, res: ['720P', '1080P'], def: '1080P' },
+  { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4, res: ['720P', '1080P'], def: '1080P' },
+  { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2, res: ['480P', '720P'], def: '720P' },
+  { id: 'hailuo02', name: '海螺视频 02', desc: '光影质感细腻，适合产品展示', price: 3, res: ['720P', '1080P'], def: '720P' },
+  { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6, res: ['480P', '720P', '1080P'], def: '1080P' },
 ] as const satisfies readonly { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; res: readonly Resolution[]; def: Resolution }[]
 export type Model = (typeof MODELS)[number]
+
+/* ---------- 预计生成消耗：模型基础价 × 分辨率系数（分辨率越高越贵），随选择实时计算 ---------- */
+export const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '768P': 1.5, '1080P': 2, '2K': 2.5 }
+export const costPerSec = (modelId: string, res: string) => Math.round((MODELS.find((m) => m.id === modelId) ?? MODELS[0]).price * (RES_RATE[res] ?? 1) * 10) / 10
+/** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
+export function CostRow({ price }: { price: number }) {
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 text-[12px] text-fg-3">
+      <span>预计生成消耗：</span>
+      <span className="num inline-flex items-center gap-1 font-medium text-fg-2">
+        <WxBean size={14} />
+        {price}/秒
+      </span>
+    </div>
+  )
+}
 
 /**
  * 模型选择（右侧配置面板「输出设置」卡片内，位于输出分辨率上方，标题由外层提供）：仅显示当前模型（图标 + 名称 + 介绍），点击以下拉浮层展开模型列表。
@@ -246,7 +266,7 @@ export type Model = (typeof MODELS)[number]
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
 export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, models = MODELS as unknown as readonly T[] }: { value: string; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -259,6 +279,28 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
     const top = r.bottom + 4
     setPos({ left: r.left, top, width: compact || chip ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
   }, [open, compact, chip])
+  // 实测单个选项高度（含间距），用于 maxRows
+  const list = useRef<HTMLDivElement>(null)
+  const [rowH, setRowH] = useState(0)
+  useLayoutEffect(() => {
+    if (!open || !maxRows || rowH) return
+    const first = list.current?.firstElementChild as HTMLElement | null
+    if (first) setRowH(first.offsetHeight + 2)
+  })
+  // 向上展开：浮层渲染后测量实际高度，下方放不下且上方更宽裕时改为贴在触发按钮上方
+  const flipped = useRef(false)
+  useLayoutEffect(() => {
+    if (!open) return void (flipped.current = false)
+    if (!flip || !pos || flipped.current || !menu.current) return
+    const r = trigger.current!.getBoundingClientRect()
+    const h = menu.current.scrollHeight
+    const below = window.innerHeight - r.bottom - 12,
+      above = r.top - 12
+    if (h <= below || above <= below) return
+    flipped.current = true
+    const mh = Math.min(h, above)
+    setPos({ ...pos, top: r.top - 4 - mh, maxHeight: mh })
+  }, [open, flip, pos])
   // 展开时点击外部、按 Esc、滚动或缩放窗口收起；禁用时强制收起
   useEffect(() => {
     if (!open) return
@@ -322,7 +364,9 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
       {open &&
         createPortal(
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
-          <div ref={menu} role="listbox" aria-label="选择模型" className={`fixed z-[1010] space-y-0.5 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+          <div ref={menu} className={`fixed z-[1010] flex flex-col overflow-hidden rounded-md bg-surface-3 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+          {/* 选项列表单独滚动；maxRows 按实测选项高度（含 2px 间距）限制一次显示的数量 */}
+          <div ref={list} role="listbox" aria-label="选择模型" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
             {models.map((m) => {
               const on = m.id === cur.id
               return (
@@ -354,6 +398,8 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
                 </button>
               )
             })}
+          </div>
+          {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
           </div>,
           document.body,
         )}
@@ -365,6 +411,71 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
  * 参数区（.ew-params，状态 1 位于大框下部，状态 3 起移动到右侧配置面板）：输出分辨率分段选项卡（同规范「分段」样式）。
  * 固定宽度，两种布局中尺寸一致，位移动画只做平移，不产生形变。
  */
+/**
+ * 分辨率下拉选择（样式同 ModelCard：带背景的下拉表单）：浮层内容同自主创作「参数设置」——小标题「视频分辨率」+ 分段选项卡（当前模型不支持的分辨率置灰），底部可固定内容。
+ * compact：居中布局参数行内的紧凑样式（与 ModelCard compact 等高）。
+ */
+export function ResolutionSelect({ value, onChange, allowed = RESOLUTIONS, disabled, compact, footer }: { value: Resolution; onChange: (v: Resolution) => void; allowed?: readonly Resolution[]; disabled?: boolean; compact?: boolean; footer?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!open) return setPos(null)
+    const r = trigger.current!.getBoundingClientRect()
+    setPos({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 300) })
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const down = (e: PointerEvent) => trigger.current?.contains(e.target as Node) || menu.current?.contains(e.target as Node) || close()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const scroll = (e: Event) => menu.current?.contains(e.target as Node) || close()
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', scroll, true)
+    return () => (document.removeEventListener('pointerdown', down), document.removeEventListener('keydown', key), window.removeEventListener('resize', close), window.removeEventListener('scroll', scroll, true))
+  }, [open])
+  useEffect(() => void (disabled && setOpen(false)), [disabled])
+  return (
+    <div>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={`视频分辨率：${value}`}
+        className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
+      >
+        <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
+          <Icons.WxParams size={compact ? 15 : 20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="num block truncate text-[13px] font-semibold text-fg">{value}</span>
+          {!compact && <span className="mt-0.5 block truncate text-[12px] text-fg-3">视频分辨率</span>}
+        </span>
+        <Icons.ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open &&
+        createPortal(
+          <div ref={menu} role="dialog" aria-label="视频分辨率" className={`fixed z-[1010] overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+            <div className="p-4">
+              <div className="mb-2 text-[13px] text-fg-2">视频分辨率</div>
+              <div className="[&>div]:bg-surface">
+                <ResolutionTabs value={value} onChange={onChange} allowed={allowed} />
+              </div>
+            </div>
+            {footer && <div className="border-t border-line">{footer}</div>}
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
+
 export function ResolutionTabs({ value, onChange, disabled, allowed = RESOLUTIONS }: { value: Resolution; onChange: (v: Resolution) => void; disabled?: boolean; allowed?: readonly Resolution[] }) {
   const i = RESOLUTIONS.indexOf(value)
   return (
