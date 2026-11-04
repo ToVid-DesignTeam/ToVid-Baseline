@@ -67,13 +67,13 @@ export default function CanvasHome() {
           {QUICK.map((q) => {
             const T = TYPES[q.type]
             return (
-              <button key={q.id} data-glow onClick={() => open(q.id)} className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]">
+              <button key={q.id} data-glow onClick={() => open(q.id)} className="group/t relative flex h-16 items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface px-4 shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]">
                 {/* 淡渐变：取节点类型色自左上角向右下渐隐，提升入口视觉权重 */}
                 <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${T.color} 16%, transparent), color-mix(in srgb, ${T.color} 4%, transparent) 55%, transparent)` }} />
                 <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
                 <GlowLayers />
-                <T.icon size={32} className="relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
-                <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
+                <T.icon size={24} className="relative shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
+                <span className="relative truncate text-[15px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
               </button>
             )
           })}
