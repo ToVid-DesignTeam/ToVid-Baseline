@@ -25,7 +25,7 @@ export const ASSET_VIDEOS = [
 ]
 
 /* ================= 模板：快速入口 & 示例画布 ================= */
-export type TemplateId = 't2i' | 'i2i' | 'video' | 'script' | 'img2video' | 'script2film' | 'voiceover' | 'poster'
+export type TemplateId = 't2i' | 'i2i' | 'video' | 'script' | 'audio' | 'avatar' | 'img2video' | 'script2film' | 'voiceover' | 'poster'
 const img = (i: number): Content => ({ kind: 'image', ...ASSET_IMAGES[i] })
 
 function build(id: TemplateId | 'blank'): { nodes: CNode[]; edges: CEdge[] } {
@@ -39,6 +39,8 @@ function build(id: TemplateId | 'blank'): { nodes: CNode[]; edges: CEdge[] } {
   }
   if (id === 'video') return { nodes: [makeNode('video', 0, 0, { name: '视频生成' })], edges: [] }
   if (id === 'script') return { nodes: [makeNode('script', 0, 0, { name: '脚本生成' })], edges: [] }
+  if (id === 'audio') return { nodes: [makeNode('audio', 0, 0, { name: '音频生成' })], edges: [] }
+  if (id === 'avatar') return { nodes: [makeNode('avatar', 0, 0, { name: '数字人生成' })], edges: [] }
   if (id === 'img2video') {
     const a = makeNode('image', 0, 40, { name: '商品主图' })
     const s = makeNode('text', 0, 360, { name: '卖点文案' })
@@ -64,7 +66,7 @@ function build(id: TemplateId | 'blank'): { nodes: CNode[]; edges: CEdge[] } {
   }
   return { nodes: [], edges: [] }
 }
-export const TEMPLATE_NAMES: Record<TemplateId, string> = { t2i: '文生图', i2i: '图生图', video: '视频生成', script: '脚本生成', img2video: '商品图生视频', script2film: '脚本一键成片', voiceover: '口播配音', poster: '爆款主图' }
+export const TEMPLATE_NAMES: Record<TemplateId, string> = { t2i: '文生图', i2i: '图生图', video: '视频生成', script: '脚本生成', audio: '音频生成', avatar: '数字人生成', img2video: '商品图生视频', script2film: '脚本一键成片', voiceover: '口播配音', poster: '爆款主图' }
 
 /* ================= 状态 ================= */
 type State = { canvases: CanvasDoc[]; folders: Folder[] }
