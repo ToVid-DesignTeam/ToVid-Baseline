@@ -109,21 +109,38 @@ const GHOST_CARDS = [
 ]
 
 /**
- * 左栏幽灵卡片：3 个真实 div，绝对定位在左栏底层（z-0），填充热门作品榜缩略图（只有图片、没有文字），
- * 各自旋转 + 6px 高斯模糊 + 75% 不透明度 + 50% 亮度（压暗，保证卡片内容可读），错落压在三张前景毛玻璃数据卡片（z-10）正下方，
- * 透过玻璃（再叠 20px 背景模糊）显现为磨砂照片卡，边角从卡片缝隙间露出。
- * x / y 为幽灵卡片中心在左栏中的位置（相对宽 / 高）；作品实时大盘高度随内容固定（约 170–185px），第一张按像素定位，避免矮屏时溢出到顶栏。
+ * 幽灵卡片：真实 div，填充热门作品榜缩略图（只有图片、没有文字），旋转 + 6px 高斯模糊 + 75% 不透明度 + 50% 亮度（压暗，保证卡片内容可读）。
+ * x / y 为卡片中心在所在栏中的位置（相对宽 / 高，或像素）；img 为取图序号（见 GHOST_FROM），挪动卡片时缩略图跟着走。
  */
-const LEFT_GHOSTS = [
-  { x: '70%', y: '140px', w: 200, h: 250, rot: -15 }, // 作品实时大盘下方，偏右
-  { x: '26%', y: '47%', w: 200, h: 250, rot: 10 }, // 产出趋势下方，偏左
-  { x: '70%', y: '76%', w: 200, h: 250, rot: -12 }, // 资产管理下方，偏右
+type Ghost = { x: string; y: string; w: number; h: number; rot: number; img: number }
+/**
+ * 左栏：绝对定位在左栏底层（z-0），错落压在前景毛玻璃数据卡片（z-10）正下方，透过玻璃（再叠 20px 背景模糊）显现为磨砂照片卡。
+ * 作品实时大盘高度随内容固定（约 170–185px），第一张按像素定位，避免矮屏时溢出到顶栏。
+ */
+const LEFT_GHOSTS: Ghost[] = [
+  { x: '70%', y: '140px', w: 200, h: 250, rot: -15, img: 0 }, // 作品实时大盘下方，偏右
+  { x: '70%', y: '76%', w: 200, h: 250, rot: -12, img: 2 }, // 资产管理下方，偏右
+]
+/**
+ * 右栏：员工效能榜中下部、偏左，左缘探出右栏。员工工牌与相邻的作品投入产出卡片都是不透明底，
+ * 因此压在内容层最底部（-z-10，不会盖到任何卡片上），只从工牌缝隙、空位工牌与右栏左侧露出。
+ */
+const RIGHT_GHOSTS: Ghost[] = [
+  { x: '21%', y: '70%', w: 200, h: 250, rot: 10, img: 1 }, // 原产出趋势下方那张，挪到员工效能榜
 ]
 /** 幽灵卡片从榜单第 7 名起取图，避开卡片墙已展示的 TOP 6；榜单不足时从头循环 */
 const GHOST_FROM = 6
 /** 缩略图加载失败时隐藏破图标记 */
 const hideBroken = (e: SyntheticEvent<HTMLImageElement>) => {
   e.currentTarget.style.visibility = 'hidden'
+}
+
+function GhostCard({ g, src, className }: { g: Ghost; src: string; className: string }) {
+  return (
+    <div aria-hidden className={`pointer-events-none absolute overflow-hidden rounded-xl bg-surface-2 opacity-75 blur-[6px] brightness-50 ${className}`} style={{ left: g.x, top: g.y, width: g.w, height: g.h, transform: `translate(-50%, -50%) rotate(${g.rot}deg)` }}>
+      <img key={src} src={src} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
+    </div>
+  )
 }
 
 /** 深空背景：顶部主题色光晕（减半，让灯管光束的扇形边缘清晰可辨）+ 向下渐隐的网格点 + 幽灵卡片 */
@@ -155,6 +172,7 @@ export default function CockpitPage() {
   const alerts = useMemo(() => alertsOf(sum, range, today), [sum, range, today])
   // 热门作品榜：与卡片墙默认排序一致（千川作品按收益降序，内部作品排在其后）
   const board = useMemo(() => [...hot.qc].sort((a, b) => b.biz!.revenue - a.biz!.revenue).concat(hot.inner), [hot])
+  const ghostSrc = (g: Ghost) => board[(GHOST_FROM + g.img) % board.length].thumb
   const now = useNow()
   const live = range.to >= today
 
@@ -197,18 +215,10 @@ export default function CockpitPage() {
       />
 
       <main className="relative z-10 grid min-h-0 flex-1 grid-cols-24 gap-x-4 pt-2 pb-5">
-        {/* 左栏 25%（relative + isolate 自成层叠上下文）：底层 3 张幽灵卡片（z-0），前景 3 张毛玻璃数据卡片（z-10）——
+        {/* 左栏 25%（relative + isolate 自成层叠上下文）：底层 2 张幽灵卡片（z-0），前景 3 张毛玻璃数据卡片（z-10）——
             作品实时大盘（高度自适应）· 产出趋势 · 资产管理（4 : 5 分配剩余高度） */}
         <div className="relative isolate col-span-6 flex min-h-0 flex-col gap-4">
-          {board.length > 0 &&
-            LEFT_GHOSTS.map((g, i) => {
-              const src = board[(GHOST_FROM + i) % board.length].thumb
-              return (
-                <div key={i} aria-hidden className="pointer-events-none absolute z-0 overflow-hidden rounded-xl bg-surface-2 opacity-75 blur-[6px] brightness-50" style={{ left: g.x, top: g.y, width: g.w, height: g.h, transform: `translate(-50%, -50%) rotate(${g.rot}deg)` }}>
-                  <img key={src} src={src} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
-                </div>
-              )
-            })}
+          {board.length > 0 && LEFT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="z-0" />)}
           <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="relative z-10 shrink-0" />
           <TrendCard sum={sum} className="relative z-10 flex-[4]" />
           <AssetPanel assets={assets} className="relative z-10 flex-[5]" />
@@ -218,8 +228,9 @@ export default function CockpitPage() {
           <HotWall qc={hot.qc} inner={hot.inner} range={range} className="flex-[75]" />
           <FnBars sum={sum} className="flex-[25]" />
         </div>
-        {/* 右栏 25%：告警（固定 5.5 行高，内部滚动）· 员工效能榜（剩余高度） */}
-        <div className="col-span-6 flex min-h-0 flex-col gap-4">
+        {/* 右栏 25%（relative）：内容层最底部 1 张幽灵卡片（-z-10）· 告警（固定 4.5 行高，内部滚动）· 员工效能榜（剩余高度） */}
+        <div className="relative col-span-6 flex min-h-0 flex-col gap-4">
+          {board.length > 0 && RIGHT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="-z-10" />)}
           <AlertsCard alerts={alerts} />
           <StaffBoard rows={sum.staff} className="flex-1" />
         </div>
