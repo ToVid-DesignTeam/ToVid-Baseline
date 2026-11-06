@@ -9,7 +9,7 @@ import { UPDATED_AT, alertsOf, assetsAt, hotWorks, summarize } from './data'
 /** 返回上一页；直接打开链接（无历史）时回到我的作品 */
 const goBack = () => (window.history.length > 1 ? window.history.back() : navigate('works'))
 
-/** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题微光扫过（减少动态效果时关闭） */
+/** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题聚光灯（减少动态效果时关闭） */
 const CSS = `
 @keyframes ck-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes ck-spin { to { transform: rotate(360deg) } }
@@ -17,21 +17,23 @@ const CSS = `
 .ck-card { transition: transform .5s var(--ease-ui8), filter .3s var(--ease-ui8), box-shadow .3s var(--ease-ui8); animation: ck-in .45s ease-out both }
 .ck-spin { animation: ck-spin 30s linear infinite }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
-/* 标题：亮银 → 淡主题色渐变字 + 每 4 秒一次柔和高光扫过；背后极弱主题色聚光；两侧点阵渐隐细线 */
-.ck-shiny {
-  color: transparent;
-  background-image:
-    linear-gradient(110deg, transparent 38%, color-mix(in srgb, var(--fg) 55%, transparent) 50%, transparent 62%),
-    linear-gradient(180deg, var(--fg) 0%, color-mix(in srgb, var(--fg) 82%, var(--accent)) 55%, color-mix(in srgb, var(--fg) 58%, var(--accent)) 100%);
-  background-size: 250% 100%, 100% 100%;
-  background-repeat: no-repeat;
-  background-position: 150% 0, 0 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: ck-shine 4s ease-in-out infinite;
+/* 标题：舞台聚光灯 —— 顶部一道发光灯条 + 自上而下展开的主题色光锥（两侧淡蓝），标题字保持高对比度 */
+.ck-lamp {
+  top: -38px; width: 520px; height: 96px;
+  background:
+    conic-gradient(from 180deg at 50% 0%, transparent 152deg, color-mix(in srgb, var(--accent) 70%, transparent) 180deg, transparent 208deg),
+    radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--blue) 30%, transparent), transparent 70%);
+  -webkit-mask-image: linear-gradient(180deg, black 30%, transparent);
+  mask-image: linear-gradient(180deg, black 30%, transparent);
+  filter: blur(10px);
+  opacity: .55;
 }
-@keyframes ck-shine { 0%, 25% { background-position: 150% 0, 0 0 } 75%, 100% { background-position: -50% 0, 0 0 } }
-.ck-spot { background: radial-gradient(closest-side, var(--accent), transparent); opacity: .15; filter: blur(8px) }
+.ck-lamp-bar {
+  top: -14px; width: 180px; height: 2px; border-radius: 9999px;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 50%, var(--fg)), transparent);
+  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.ck-title { text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 35%, transparent), 0 2px 0 color-mix(in srgb, var(--bg) 60%, transparent) }
 .ck-rule {
   height: 1px;
   background-image: radial-gradient(circle, color-mix(in srgb, var(--fg) 70%, var(--accent)) 0.6px, transparent 0.8px);
@@ -41,7 +43,6 @@ const CSS = `
   opacity: .55;
 }
 @media (prefers-reduced-motion: reduce) {
-  .ck-shiny { animation: none }
   .ck-card { transition-duration: 0s; animation: none }
 }
 `
@@ -90,15 +91,16 @@ export default function CockpitPage() {
       <TopBar
         left={
           <>
-            <Btn v="ghost" s="sm" aria-label="返回" title="返回" onClick={goBack} className="relative z-10 !size-8 !px-0 !text-fg-2 hover:!text-fg">
+            <Btn v="ghost" s="sm" onClick={goBack} className="relative z-10 !gap-1.5 !px-2 !text-fg-2 hover:!text-fg">
               <ArrowLeft size={16} />
+              退出驾驶舱
             </Btn>
-            {/* 标题相对整条顶栏居中，不随两侧内容宽度偏移 */}
+            {/* 舞台聚光灯：标题正上方打下一束主题色光锥，照亮高对比度的标题字 */}
             <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-5">
-              {/* 极弱聚光托底 */}
-              <span aria-hidden className="ck-spot absolute top-1/2 left-1/2 h-20 w-[420px] -translate-x-1/2 -translate-y-1/2" />
+              <span aria-hidden className="ck-lamp absolute left-1/2 -translate-x-1/2" />
+              <span aria-hidden className="ck-lamp-bar absolute left-1/2 -translate-x-1/2" />
               <span aria-hidden className="ck-rule relative w-[120px]" />
-              <span className="ck-shiny relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em]">企业驾驶舱</span>
+              <span className="ck-title relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em] text-fg">企业驾驶舱</span>
               <span aria-hidden className="ck-rule relative w-[120px] rotate-180" />
             </h1>
           </>
@@ -114,11 +116,11 @@ export default function CockpitPage() {
       />
 
       <main className="grid min-h-0 flex-1 grid-cols-24 gap-x-4 pt-2 pb-5">
-        {/* 左栏 25%：作品实时大盘 30% · 产出趋势 30% · 资产管理 40% */}
+        {/* 左栏 25%：作品实时大盘（高度自适应）· 产出趋势 · 资产管理（4 : 5 分配剩余高度） */}
         <div className="col-span-6 flex min-h-0 flex-col gap-4">
-          <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="flex-[3]" />
-          <TrendCard sum={sum} className="flex-[3]" />
-          <AssetPanel assets={assets} className="flex-[4]" />
+          <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="shrink-0" />
+          <TrendCard sum={sum} className="flex-[4]" />
+          <AssetPanel assets={assets} className="flex-[5]" />
         </div>
         {/* 中栏 50%：热门作品星云卡片墙 75%（无包裹层）· 作品投入产出 25% */}
         <div className="col-span-12 flex min-h-0 flex-col gap-4">

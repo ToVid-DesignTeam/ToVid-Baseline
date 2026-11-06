@@ -15,10 +15,17 @@ type Item = { w: HotWork; rank: number }
  */
 const SCATTER = [
   { x: 0, y: 0, s: 1, op: 1, rot: 0, px: 10, py: 6 },
-  { x: -1.16, y: -0.31, s: 0.6, op: 0.9, rot: -4, px: 6, py: 4 },
-  { x: 1.2, y: 0.3, s: 0.6, op: 0.9, rot: 3, px: 6, py: 4 },
-  { x: 1.12, y: -0.34, s: 0.54, op: 0.78, rot: 5, px: 3, py: 2 },
-  { x: -1.1, y: 0.35, s: 0.54, op: 0.78, rot: -3, px: 3, py: 2 },
+  { x: -1.16, y: -0.31, s: 0.6, op: 0.92, rot: -5, px: 6, py: 4 },
+  { x: 1.2, y: 0.3, s: 0.6, op: 0.86, rot: 4, px: 6, py: 4 },
+  { x: 1.12, y: -0.34, s: 0.54, op: 0.78, rot: 6, px: 3, py: 2 },
+  { x: -1.1, y: 0.35, s: 0.54, op: 0.72, rot: -3.5, px: 3, py: 2 },
+]
+/** 背景层：远处星云 —— 大尺寸、重度模糊、低透明度的卡片（坐标同上，以主卡尺寸为单位） */
+const DEEP = [
+  { x: -0.62, y: -0.18, s: 1.25, rot: -14, op: 0.16 },
+  { x: 0.7, y: 0.16, s: 1.35, rot: 12, op: 0.14 },
+  { x: -1.55, y: 0.05, s: 0.95, rot: 20, op: 0.1 },
+  { x: 1.6, y: -0.08, s: 1, rot: -18, op: 0.1 },
 ]
 const ENTER_DELAY = 300
 const LEAVE_DELAY = 150
@@ -46,8 +53,8 @@ export default function HotWall({ qc, inner, range, className = '' }: { qc: HotW
         <EmptyBox />
       ) : (
         <>
-          <div className="flex shrink-0 justify-end">
-            <Seg options={DIMS} value={dim} onChange={setDim} label="热门作品排序维度" />
+          <div className="flex shrink-0 justify-center">
+            <DimTabs value={dim} onChange={setDim} />
           </div>
           <Orbit items={items.slice(0, SCATTER.length)} dim={dim} />
           <div className="flex shrink-0 justify-center">
@@ -60,6 +67,23 @@ export default function HotWall({ qc, inner, range, className = '' }: { qc: HotW
       )}
       <FullBoard open={board} onClose={() => setBoard(false)} items={items} dim={dim} onDim={setDim} range={range} />
     </section>
+  )
+}
+
+/** 极简维度切换：未选中为灰字，选中项高亮并在下方带一条发光短下划线 */
+function DimTabs({ value, onChange }: { value: Dim; onChange: (d: Dim) => void }) {
+  return (
+    <div role="radiogroup" aria-label="热门作品排序维度" className="flex items-center gap-1">
+      {DIMS.map((d) => {
+        const on = d.k === value
+        return (
+          <button key={d.k} role="radio" aria-checked={on} onClick={() => onChange(d.k)} className={`relative h-8 px-3 text-[13px] transition-colors duration-200 ${on ? 'font-semibold text-fg' : 'text-fg-3 hover:text-fg-2'}`}>
+            {d.name}
+            <span aria-hidden className={`absolute bottom-0.5 left-1/2 h-0.5 w-4 -translate-x-1/2 rounded-full bg-accent shadow-[var(--shadow-glow)] transition-opacity duration-200 ${on ? 'opacity-100' : 'opacity-0'}`} />
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -115,8 +139,17 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
 
   return (
     <div ref={ref} onMouseMove={tilt} onMouseLeave={untilt} className="relative min-h-0 flex-1 [--px:0] [--py:0]">
-      <div className="absolute inset-0">
+      <div className="absolute inset-0 overflow-hidden">
         {w > 0 && <OrbitRing w={w} h={h} cw={cw} ch={ch} />}
+        {w > 0 &&
+          DEEP.map((d, i) => {
+            const it = items[(i + 1) % items.length]
+            return (
+              <span key={i} aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 overflow-hidden rounded-xl bg-surface-2" style={{ width: cw, height: ch, opacity: d.op, filter: 'blur(18px)', transform: `translate(-50%, -50%) translate(${(d.x * cw).toFixed(1)}px, ${(d.y * ch).toFixed(1)}px) rotateZ(${d.rot}deg) scale(${d.s})` }}>
+                <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
+              </span>
+            )
+          })}
         {w > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} pos={i} dim={dim} cw={cw} ch={ch} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
       </div>
       {hi >= 0 && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} side={SCATTER[hi].x > 0 ? 'left' : 'right'} width={pw} maxH={h} onEnter={stay} onLeave={leave} />}
@@ -152,7 +185,7 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
     width: cw,
     height: ch,
     zIndex: on ? 40 : Math.round(g.s * 20),
-    transform: `translate(-50%, -50%) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotate(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.08 : g.s})`,
+    transform: `translate(-50%, -50%) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotateZ(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.08 : g.s})`,
     opacity: on ? 1 : g.op,
   }
   return (
@@ -164,11 +197,12 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
       onMouseLeave={onLeave}
       onFocus={onFocus}
       onBlur={onLeave}
-      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${far || on ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)]'}`}
+      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${far ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)] ring-1 ring-accent/50'}`}
       style={style}
     >
       <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="absolute inset-0 size-full object-cover" />
       <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
+      {!far && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-br from-fg/20 via-transparent to-accent/25 opacity-60 mix-blend-overlay" />}
       {it.rank > 0 && (
         <span className="absolute top-3 left-3 whitespace-nowrap">
           <RankTag rank={it.rank} />
