@@ -154,7 +154,7 @@ function seed(): Asset[] {
       return [base, ...kids]
     }),
     /* ---------- 素材库 ---------- */
-    a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '爆点切片', locked: true }),
+    a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true }),
     folder('material', 'm-brand', '品牌素材'),
     folder('material', 'm-brand-logo', 'LOGO 与字体', 'm-brand'),
     folder('material', 'm-ref', '爆款参考'),
