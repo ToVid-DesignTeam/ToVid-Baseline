@@ -11,7 +11,7 @@ export const voiceOf = (a: Asset): Voice => ({ id: a.id, name: a.name, sub: [a.s
 
 /** 选择音色时素材库只显示两个分组：系统预设（「系统预设」目录内的音色）/ 自定义（其余位置的用户音色，含在线录音） */
 export const VOICE_SCOPES: BrowserScope[] = [
-  { id: 'scope-preset-voice', name: '系统预设音色', test: (a, items) => isWithin(items, a.parent, SLICE_FOLDER) },
+  { id: 'scope-preset-voice', name: '系统音色', test: (a, items) => isWithin(items, a.parent, SLICE_FOLDER) },
   { id: 'scope-custom-voice', name: '自定义音色', test: (a, items) => !isWithin(items, a.parent, SLICE_FOLDER) },
 ]
 
@@ -50,7 +50,7 @@ function useVoicePreview(active: boolean) {
 
 /**
  * 素材库选择音色的统一内容（新建数字人 · 选择音色抽屉 / 元素工坊 · 生成口播音频 · 选择音色弹窗共用）：
- * 目录只显示「系统预设音色 / 自定义音色」两个分组，分组内有性别 / 语种 / 年龄段筛选栏，音色卡片悬浮可试听。
+ * 目录只显示「系统音色 / 自定义音色」两个分组，分组内有性别 / 语种 / 年龄段筛选栏，音色卡片悬浮可试听。
  * active：所在抽屉 / 弹窗是否打开（关闭时停止试听）。返回值直接展开传给 useLibraryBrowser。
  */
 export function useVoiceBrowse(active: boolean): Pick<BrowserOpts, 'scopes' | 'refine' | 'media'> {

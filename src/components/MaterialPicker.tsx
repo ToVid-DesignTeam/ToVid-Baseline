@@ -178,7 +178,7 @@ export type BrowserOpts = {
   media?: (a: Asset) => ReactNode
   /** 不参与选择的文件（如选择基底形象时排除衍生形象） */
   hide?: (a: Asset) => boolean
-  /** 只按固定分组浏览（如选择音色：系统预设音色 / 自定义音色）：目录树只显示这些分组，默认进入第一个分组 */
+  /** 只按固定分组浏览（如选择音色：系统音色 / 自定义音色）：目录树只显示这些分组，默认进入第一个分组 */
   scopes?: BrowserScope[]
   /** 列表上方的附加筛选（如音色性别 / 语种 / 年龄段）：bar 渲染筛选栏（传入当前文件数），test 过滤文件，active 为有筛选条件；分组模式下只在分组内显示 */
   refine?: { bar: (total: number) => ReactNode; test: (a: Asset) => boolean; active: boolean }
