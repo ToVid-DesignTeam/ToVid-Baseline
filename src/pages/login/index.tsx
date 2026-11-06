@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { Btn, Check, Eye, EyeOff, Field, Key, Loader2, Lock, Smartphone, User, WxLogoFullLight, WxLogoMarkLight, toast, type LucideIcon } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { setTheme, type Theme } from '@/app/theme'
+import brandPoster from '@/assets/login/brand-poster.jpg'
+import brandVideo from '@/assets/login/brand-video.mp4'
 import { NebulaBackdrop } from './NebulaBackdrop'
 
 /**
@@ -12,9 +14,9 @@ import { NebulaBackdrop } from './NebulaBackdrop'
  * 品牌视频自动播放 / 静音 / 循环 / 无控件；减少动态效果、省流量或弱网时降级为封面静态图。
  */
 
-/** 品牌背景视频与封面（替换为正式的 AI 生成竖屏短片时只需修改这里） */
-const BRAND_VIDEO = 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4'
-const BRAND_POSTER = 'https://images.unsplash.com/photo-1634481298300-00a65c50a3da?auto=format&fit=crop&w=1080&h=1920&q=80'
+/** 品牌背景视频与首帧封面：持久化保存在 src/assets/login/ 目录，随仓库版本控制保存 */
+const BRAND_VIDEO = brandVideo
+const BRAND_POSTER = brandPoster
 const BRAND = '万象拓影'
 
 type Mode = 'phone' | 'account'
