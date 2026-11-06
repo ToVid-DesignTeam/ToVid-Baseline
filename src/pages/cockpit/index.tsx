@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Btn, DateRangePicker, TopBar, lastDays, todayNo, type DateRange } from '@/aurora-kit'
+import { useEffect, useMemo, useState, type SyntheticEvent } from 'react'
+import { ArrowLeft, Btn, DateRangePicker, RefreshCw, TopBar, dayNo, lastDays, todayNo, type DateRange } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { useDarkOnly } from '@/app/theme'
 import HotWall from './HotWall'
@@ -20,13 +20,13 @@ const CSS = `
 .ck-zoom { animation: ck-zoom 8s ease-out both }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
 /* ---------- Lamp Header ----------
-   .ck-lamp 为灯管中心锚点：位于标题正上方（距页面顶部 12px），层级在背景之上、内容层之下；标题在顶栏内，压在光束上方。
+   .ck-lamp 为灯管中心锚点：位于标题正上方、灯管上沿贴页面上边缘（锚点距顶 2px = 灯管半高），层级在背景之上、内容层之下；标题在顶栏内，压在光束上方。
    灯管 .ck-filament：200 × 4 的纯白实体灯芯（驾驶舱锁定深色主题，--fg 即纯白）+ 20 / 40px 双层紫色外发光。
    光束 .ck-beam：左右两道 conic-gradient 扇形，分别以灯管左 / 右端为顶点向左下、右下展开 ——
    贴着灯管的角度为近白高亮紫，越向外下方越暗；再叠纵向遮罩，自灯管向下逐渐变暗直至完全消散。
    两道光束在中线汇合；色标的硬切换角度都落在灯管所在的水平线上，光束内部无切割线，外层 2px 模糊柔化接缝与色阶。 */
 .ck-lamp {
-  position: absolute; left: 50%; top: 12px; width: 0; height: 0; pointer-events: none;
+  position: absolute; left: 50%; top: 2px; width: 0; height: 0; pointer-events: none;
   --ck-c0: color-mix(in srgb, var(--violet) 65%, var(--fg));
   --ck-c1: color-mix(in srgb, var(--violet) 80%, transparent);
   --ck-c2: color-mix(in srgb, var(--violet) 46%, transparent);
@@ -67,14 +67,33 @@ const CSS = `
 }
 `
 
-/** 「数据更新于 N 分钟前」：每 30 秒刷新一次 */
-function useMinutesAgo(t: number) {
+/** 当前时间：每 30 秒刷新一次，驱动「N 分钟前」等相对时间 */
+function useNow() {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(id)
   }, [])
-  return Math.max(1, Math.round((now - t) / 60_000))
+  return now
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const hhmm = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+/** 完整更新时间（悬浮提示）：YYYY-MM-DD HH:mm */
+const fmtFull = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hhmm(d)}`
+}
+/** 相对更新时间：1 分钟内「刚刚」· 1 小时内「N 分钟前」· 今天「N 小时前」· 昨天「昨天 HH:mm」· 今年「M月D日 HH:mm」· 更早「YYYY年M月D日」 */
+function fmtAgo(t: number, now: number) {
+  const m = Math.floor((now - t) / 60_000)
+  const d = new Date(t)
+  const days = dayNo(new Date(now)) - dayNo(d)
+  if (m < 1) return '刚刚'
+  if (m < 60) return `${m} 分钟前`
+  if (days === 0) return `${Math.floor(m / 60)} 小时前`
+  if (days === 1) return `昨天 ${hhmm(d)}`
+  return d.getFullYear() === new Date(now).getFullYear() ? `${d.getMonth() + 1}月${d.getDate()}日 ${hhmm(d)}` : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`
 }
 
 /** 主视觉深层幽灵卡片：不承载数据的视觉点缀 —— 大角度旋转、重度模糊、极低透明度的紫 / 蓝渐变卡，叠放在热门作品卡片墙后方 */
@@ -84,15 +103,22 @@ const GHOST_CARDS = [
 ]
 
 /**
- * 左栏幽灵卡片：3 个真实 div，绝对定位在左栏底层（z-0），各自旋转 + 30px 重度高斯模糊 + 30% 主题色实底，
- * 错落压在三张前景毛玻璃数据卡片（z-10）正下方，透过玻璃显现。x / y 为幽灵卡片中心在左栏中的位置（相对宽 / 高）。
- * 作品实时大盘高度随内容固定（约 170–185px），第一张按像素定位，避免矮屏时溢出到顶栏；另两张随卡片高度按比例定位。
+ * 左栏幽灵卡片：3 个真实 div，绝对定位在左栏底层（z-0），填充热门作品榜缩略图（只有图片、没有文字），
+ * 各自旋转 + 6px 高斯模糊 + 75% 不透明度，错落压在三张前景毛玻璃数据卡片（z-10）正下方，
+ * 透过玻璃（再叠 20px 背景模糊）显现为磨砂照片卡，边角从卡片缝隙间露出。
+ * x / y 为幽灵卡片中心在左栏中的位置（相对宽 / 高）；作品实时大盘高度随内容固定（约 170–185px），第一张按像素定位，避免矮屏时溢出到顶栏。
  */
 const LEFT_GHOSTS = [
-  { x: '70%', y: '140px', w: 200, h: 250, rot: -15, tone: 'bg-violet/30' }, // 作品实时大盘下方，偏右
-  { x: '26%', y: '47%', w: 200, h: 250, rot: 10, tone: 'bg-accent/30' }, // 产出趋势下方，偏左
-  { x: '70%', y: '76%', w: 200, h: 250, rot: -12, tone: 'bg-violet/30' }, // 资产管理下方，偏右
+  { x: '70%', y: '140px', w: 200, h: 250, rot: -15 }, // 作品实时大盘下方，偏右
+  { x: '26%', y: '47%', w: 200, h: 250, rot: 10 }, // 产出趋势下方，偏左
+  { x: '70%', y: '76%', w: 200, h: 250, rot: -12 }, // 资产管理下方，偏右
 ]
+/** 幽灵卡片从榜单第 7 名起取图，避开卡片墙已展示的 TOP 6；榜单不足时从头循环 */
+const GHOST_FROM = 6
+/** 缩略图加载失败时隐藏破图标记 */
+const hideBroken = (e: SyntheticEvent<HTMLImageElement>) => {
+  e.currentTarget.style.visibility = 'hidden'
+}
 
 /** 深空背景：顶部主题色光晕（减半，让灯管光束的扇形边缘清晰可辨）+ 向下渐隐的网格点 + 幽灵卡片 */
 function Backdrop() {
@@ -121,7 +147,9 @@ export default function CockpitPage() {
   const hot = useMemo(() => hotWorks(range, today), [range, today])
   const assets = useMemo(() => assetsAt(Math.min(range.to, today), today), [range.to, today])
   const alerts = useMemo(() => alertsOf(sum, range, today), [sum, range, today])
-  const ago = useMinutesAgo(UPDATED_AT)
+  // 热门作品榜：与卡片墙默认排序一致（千川作品按收益降序，内部作品排在其后）
+  const board = useMemo(() => [...hot.qc].sort((a, b) => b.biz!.revenue - a.biz!.revenue).concat(hot.inner), [hot])
+  const now = useNow()
   const live = range.to >= today
 
   return (
@@ -143,8 +171,8 @@ export default function CockpitPage() {
               <ArrowLeft size={16} />
               退出驾驶舱
             </Btn>
-            {/* 标题：下移 6px，与上方灯管留出间距 */}
-            <h1 className="pointer-events-none absolute inset-x-0 top-1/2 mt-1.5 flex -translate-y-1/2 justify-center">
+            {/* 标题：与顶栏两侧控件垂直居中对齐，位于灯管光束中 */}
+            <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
               <span aria-hidden className="ck-pool" />
               <span className="ck-title relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em]">企业驾驶舱</span>
             </h1>
@@ -153,8 +181,11 @@ export default function CockpitPage() {
         right={
           <div className="relative z-10 flex shrink-0 items-center gap-3">
             <DateRangePicker value={range} onChange={setRange} label="统计时间范围" />
-            <span className="text-[12px] whitespace-nowrap text-fg-3 opacity-70">
-              数据更新于 <span className="num">{ago}</span> 分钟前
+            {/* 数据更新时间：刷新图标 + 相对时间（悬浮显示完整时间） */}
+            <span title={`数据更新于 ${fmtFull(UPDATED_AT)}`} className="flex items-center gap-1.5 text-[12px] whitespace-nowrap text-fg-3 opacity-70">
+              <RefreshCw size={16} />
+              <span className="sr-only">数据更新于</span>
+              <span className="num">{fmtAgo(UPDATED_AT, now)}</span>
             </span>
           </div>
         }
@@ -164,9 +195,15 @@ export default function CockpitPage() {
         {/* 左栏 25%（relative + isolate 自成层叠上下文）：底层 3 张幽灵卡片（z-0），前景 3 张毛玻璃数据卡片（z-10）——
             作品实时大盘（高度自适应）· 产出趋势 · 资产管理（4 : 5 分配剩余高度） */}
         <div className="relative isolate col-span-6 flex min-h-0 flex-col gap-4">
-          {LEFT_GHOSTS.map((g, i) => (
-            <div key={i} aria-hidden className={`pointer-events-none absolute z-0 rounded-xl blur-[30px] ${g.tone}`} style={{ left: g.x, top: g.y, width: g.w, height: g.h, transform: `translate(-50%, -50%) rotate(${g.rot}deg)` }} />
-          ))}
+          {board.length > 0 &&
+            LEFT_GHOSTS.map((g, i) => {
+              const src = board[(GHOST_FROM + i) % board.length].thumb
+              return (
+                <div key={i} aria-hidden className="pointer-events-none absolute z-0 overflow-hidden rounded-xl bg-surface-2 opacity-75 blur-[6px]" style={{ left: g.x, top: g.y, width: g.w, height: g.h, transform: `translate(-50%, -50%) rotate(${g.rot}deg)` }}>
+                  <img key={src} src={src} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
+                </div>
+              )
+            })}
           <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="relative z-10 shrink-0" />
           <TrendCard sum={sum} className="relative z-10 flex-[4]" />
           <AssetPanel assets={assets} className="relative z-10 flex-[5]" />
