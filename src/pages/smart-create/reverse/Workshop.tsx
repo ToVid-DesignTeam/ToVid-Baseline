@@ -52,7 +52,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
   /* ---------- 脚本编辑 ---------- */
   const setShots = (id: string, f: (s: Scripts[string]) => Scripts[string]) => setScripts((all) => ({ ...all, [id]: f(all[id]) }))
   const patchShot = (id: string) => (i: number, p: ShotPatch) =>
-    setShots(id, (list) => list.map((s, k) => (k !== i ? s : { ...s, ...(p.camera !== undefined && { camera: p.camera }), ...(p.desc !== undefined && { desc: p.desc }), lines: p.line ? s.lines.map((l) => (l.id === p.line!.id ? { ...l, text: p.line!.text } : l)) : s.lines })))
+    setShots(id, (list) => list.map((s, k) => (k !== i ? s : { ...s, ...(p.camera !== undefined && { camera: p.camera }), ...(p.desc !== undefined && { desc: p.desc }), lines: p.line ? s.lines.map((l) => (l.id === p.line!.id ? { ...l, text: p.line!.text } : l)) : s.lines, ...(p.hide && { hidden: [...(s.hidden ?? []), p.hide] }) })))
   /** 修改相邻分镜的分界时间：前一镜结束 = 后一镜开始，保证时间连续且每镜至少 1 秒 */
   const boundary = (id: string) => (i: number, t: number) => {
     const shots = scripts[id]
@@ -93,14 +93,16 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
     setScripts((s) => replaceText(s, el.name, name))
     toast.success(`已将「${el.name}」重命名为「${name}」，脚本已同步修改`)
   }
-  const bind = (el: BindEl, mat: string) => {
-    setEls((list) => list.map((e) => (e.id === el.id ? { ...e, mat } : e)))
-    toast.success(`已为「${el.name}」绑定「${mats.find((m) => m.id === mat)?.name}」，应用到 ${el.acts.length} 个片段`)
+  const bind = (el: BindEl, ids: string[]) => {
+    if (!ids.length) return unbind(el.id)
+    setEls((list) => list.map((e) => (e.id === el.id ? { ...e, bound: ids } : e)))
+    toast.success(`已为「${el.name}」绑定 ${ids.length} 个素材，应用到 ${el.acts.length} 个片段`)
   }
-  const unbind = (id: string) => {
+  /** 不传 matId 时解除该元素的全部素材绑定 */
+  const unbind = (id: string, matId?: string) => {
     const el = els.find((e) => e.id === id)
-    setEls((list) => list.map((e) => (e.id === id ? { ...e, mat: undefined } : e)))
-    if (el) toast.info(`已解除「${el.name}」的素材绑定`)
+    setEls((list) => list.map((e) => (e.id !== id ? e : matId ? { ...e, bound: e.bound?.filter((x) => x !== matId) } : { ...e, bound: undefined })))
+    if (el) toast.info(matId ? `已移除「${el.name}」绑定的「${mats.find((m) => m.id === matId)?.name}」` : `已解除「${el.name}」的素材绑定`)
   }
 
   /* ---------- 片段视频 ---------- */
@@ -175,12 +177,12 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
           collapsed={collapsed}
           onCollapse={setCollapsed}
           onRename={(m, name) => setScripts((s) => replaceText(s, `@${m.name}`, `@${name}`))}
-          onRemove={(m) => (setMats((l) => l.filter((x) => x.id !== m.id)), setEls((l) => l.map((e) => (e.mat === m.id ? { ...e, mat: undefined } : e))))}
+          onRemove={(m) => (setMats((l) => l.filter((x) => x.id !== m.id)), setEls((l) => l.map((e) => (e.bound?.includes(m.id) ? { ...e, bound: e.bound.filter((x) => x !== m.id) } : e))))}
         />
 
         {/* 中栏：脚本编辑，独立滚动；幕标签栏滚动时吸顶 */}
         <main ref={main} aria-label="脚本编辑" className="min-w-0 flex-1 space-y-4 overflow-y-auto" style={{ paddingBottom: FLOAT_SPACE }}>
-          <ElementBar els={els} acts={acts} mats={mats} scripts={scripts} onRename={renamable ? renameEl : undefined} onBind={bind} onUnbind={(el) => unbind(el.id)} />
+          <ElementBar els={els} acts={acts} mats={mats} scripts={scripts} onRename={renamable ? renameEl : undefined} onBind={bind} onUnbind={(el, matId) => unbind(el.id, matId)} />
           {allActs ? (
             // 「编辑脚本」总卡片：全部片段依次展示（整段连续文案），片段间横线分隔；编辑某片段时 AI 助手作用范围随之切换
             <section aria-label="编辑脚本" className="anim-fade-up rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
@@ -192,7 +194,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
               <div className="divide-y divide-line">
                 {acts.map((a) => (
                   <div key={a.id} data-act-script={a.id} className="scroll-mt-4 py-5 last:pb-0" onFocusCapture={() => setActive(a.id)}>
-                    <ActProse act={a} shots={scripts[a.id]} els={els} mats={mats} onPatch={patchShot(a.id)} onDuration={(d) => resize(a.id, d)} onUnbind={unbind} />
+                    <ActProse act={a} shots={scripts[a.id]} els={els} mats={mats} onPatch={patchShot(a.id)} onDuration={(d) => resize(a.id, d)} />
                   </div>
                 ))}
               </div>
@@ -203,7 +205,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
                 <ActTabs acts={acts} states={states} active={act.id} onPick={setActive} />
               </div>
               <div data-act-script className="scroll-mt-28">
-                <ActScript key={act.id} act={act} shots={shots} els={els} mats={mats} onPatch={patchShot(act.id)} onBoundary={boundary(act.id)} onUnbind={unbind} />
+                <ActScript key={act.id} act={act} shots={shots} els={els} mats={mats} onPatch={patchShot(act.id)} onBoundary={boundary(act.id)} />
               </div>
               <section className="rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
                 <header className="mb-3">

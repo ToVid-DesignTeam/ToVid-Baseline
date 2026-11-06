@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionBtn, Breadcrumb, Eye, TopBar, toast } from '@/aurora-kit'
+import { ActionBtn, Breadcrumb, ConfirmModal, Eye, TopBar, toast } from '@/aurora-kit'
 import { beansLeft, spendBeans, useBeans } from '@/app/beans'
 import { navigate } from '@/app/router'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
@@ -11,7 +11,7 @@ import { BoxModal } from './BoxModal'
 import { ExampleModal } from './Example'
 import { History } from './History'
 import { Workbench } from './Workbench'
-import { costOf, modeText, submit, useTasks, type Item, type Task } from './store'
+import { costOf, modeText, removeTask, submit, useTasks, type Item, type Task } from './store'
 
 const outName = (t: Task) => `${t.clip.name.replace(/\.[^.]+$/, '')}_无字幕.mp4`
 
@@ -29,6 +29,7 @@ export default function ErasePage() {
   const [playing, setPlaying] = useState<Clip | null>(null)
   const [preview, setPreview] = useState<Task | null>(null)
   const [saving, setSaving] = useState<SaveItem | null>(null)
+  const [del, setDel] = useState<Task | null>(null)
 
   const run = () => {
     const cost = items.reduce((s, it) => s + costOf(it.clip.duration, it.mode), 0)
@@ -58,7 +59,7 @@ export default function ErasePage() {
     })
 
   return (
-    <div ref={fold.root} className="hd-page flex min-h-screen flex-col" style={{ gridColumn: '1 / -1' }}>
+    <div ref={fold.root} className="hd-page flex min-h-[var(--app-vh)] flex-col" style={{ gridColumn: '1 / -1' }}>
       <TopBar
         left={<Breadcrumb path={['百宝箱', '消除字幕']} onGo={() => navigate('toolbox')} />}
         right={
@@ -82,6 +83,7 @@ export default function ErasePage() {
           onPreview={setPreview}
           onDownload={(t) => (download(t.clip.file, outName(t)), toast.success(`开始下载「${outName(t)}」`))}
           onSave={save}
+          onDelete={setDel}
         />
       </div>
 
@@ -94,6 +96,18 @@ export default function ErasePage() {
       <VideoPreview clip={playing} onClose={() => setPlaying(null)} />
       <VideoPreview clip={preview?.clip ?? null} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
+      <ConfirmModal
+        open={!!del}
+        onClose={() => setDel(null)}
+        title="删除字幕清除记录"
+        desc="删除后该条处理记录与去字幕视频将无法恢复，已保存至素材库的内容不受影响。"
+        confirm="删除"
+        onConfirm={() => {
+          if (!del) return
+          removeTask(del.id)
+          toast.success('已删除处理记录')
+        }}
+      />
     </div>
   )
 }

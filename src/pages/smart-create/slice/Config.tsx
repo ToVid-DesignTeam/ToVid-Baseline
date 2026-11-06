@@ -1,19 +1,19 @@
 import type { KeyboardEvent, ReactNode } from 'react'
-import { useState } from 'react'
-import { ChevronDown, ChevronUp, Clock, Field, Info, LayoutGrid, Palette, Play, Plus, SlidersHorizontal, Sparkles, WxRatio16x9, WxRatio3x4, WxRatio4x3, WxRatio9x16, X, toast, type LucideIcon } from '@/aurora-kit'
+import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronUp, Clock, Field, Info, LayoutGrid, Palette, Play, Plus, SlidersHorizontal, Sparkles, X, toast, type LucideIcon } from '@/aurora-kit'
 import { FloatBar } from '../element/Chrome'
-import { MODELS, ModelCard, type Model } from '../element/Picker'
-import { DEFAULT_CONFIG, RANGE, RATIOS, RESOLUTIONS, SCRIPT_STYLES, SSTEP, type Ratio, type SliceConfig } from './data'
+import { CostRow, MODELS, ModelCard, costPerSec, type Model } from '../element/Picker'
+import { Segmented } from '../free/Settings'
+import { DEFAULT_CONFIG, RANGE, RATIOS, RESOLUTIONS, SCRIPT_STYLES, SSTEP, type Ratio, type Resolution, type SliceConfig } from './data'
 import { SectionCard } from './SectionCard'
 
 /**
  * 切片裂变 · 参数配置：三张卡片（生成规模 / 视频参数 / 脚本风格）。
- * 生成规模：场景数 × 单场景条数 = 脚本总数；视频参数：选择模型 / 视频比例 / 视频分辨率同占一行、平分宽度（均与表单等高 40px，无表单标签），下方为时长公式栏
+ * 生成规模：场景数 × 单场景条数 = 脚本总数；视频参数：两行两列——左侧选择模型（含介绍）占两行，右侧视频比例 / 视频分辨率上下排列（无表单标签），下方为时长公式栏
  * （生成视频时长 + 原视频时长 = 最终视频时长）；脚本风格：可多选胶囊标签（至少保留 1 个）。
  */
 type Range = readonly [number, number]
-const RATIO_ICON: Record<Ratio, LucideIcon> = { '9:16': WxRatio9x16, '16:9': WxRatio16x9, '4:3': WxRatio4x3, '3:4': WxRatio3x4 }
-const RATIO_SUB: Record<Ratio, string> = { '9:16': '竖屏', '16:9': '横屏', '4:3': '横版', '3:4': '竖版' }
+const RATIO_SUB: Record<Ratio, string> = { '21:9': '宽银幕', '16:9': '横屏', '4:3': '横版', '1:1': '方形', '3:4': '竖版', '9:16': '竖屏' }
 const num = (s: string) => (s === '' ? 0 : Number(s))
 
 export default function Config({ step, onGo, onResult, source }: { step: number; onGo: (i: number) => void; onResult: (c: SliceConfig) => void; /** 原视频时长（秒） */ source: number }) {
@@ -27,6 +27,8 @@ export default function Config({ step, onGo, onResult, source }: { step: number;
   const model = MODELS.find((m) => m.id === v.model) ?? MODELS[0]
   // 切片裂变清晰度（768P / 2K）各模型均支持，切换模型不影响清晰度
   const pickModel = (m: Model) => set('model', m.id)
+  /** 预计生成消耗：模型基础价 × 分辨率系数，随选择实时计算 */
+  const cost = <CostRow price={costPerSec(model.id, v.res)} />
 
   const toggle = (s: string) => {
     const on = v.styles.includes(s)
@@ -69,41 +71,10 @@ export default function Config({ step, onGo, onResult, source }: { step: number;
 
         {/* 视频参数 */}
         <SectionCard icon={SlidersHorizontal} title="视频参数">
-          <div className="grid grid-cols-3 gap-6">
-            <div className="min-w-0">
-              {/* 紧凑下拉与选项卡等高；三项不显示表单标签，无障碍名称由控件自身提供 */}
-              <div className="[&_button[aria-haspopup]]:h-10">
-                <ModelCard compact value={model.id} onChange={pickModel} />
-              </div>
-            </div>
-            <div className="min-w-0">
-              <SegTabs
-                label="视频比例"
-                value={v.ratio}
-                onChange={(r) => set('ratio', r)}
-                options={RATIOS.map((r) => {
-                  const I = RATIO_ICON[r]
-                  return {
-                    id: r,
-                    title: `${r} ${RATIO_SUB[r]}`,
-                    body: (
-                      <>
-                        <I size={16} className="shrink-0" />
-                        <span className="num">{r}</span>
-                      </>
-                    ),
-                  }
-                })}
-              />
-            </div>
-            <div className="min-w-0">
-              <SegTabs
-                label="视频分辨率"
-                value={v.res}
-                onChange={(r) => set('res', r)}
-                options={RESOLUTIONS.map((r) => ({ id: r.id, title: `${r.id} ${r.sub}`, body: <span className="num">{r.id}</span> }))}
-              />
-            </div>
+          {/* 一行两列：选择模型 | 参数设置（视频比例 + 视频分辨率）；两个下拉的浮层样式与底部预计消耗同自主创作第一步 */}
+          <div className="grid grid-cols-2 gap-6">
+            <ModelCard maxRows={5.5} footer={cost} value={model.id} onChange={pickModel} />
+            <ParamsSelect ratio={v.ratio} res={v.res} onRatio={(r) => set('ratio', r)} onRes={(r) => set('res', r)} footer={cost} />
           </div>
 
           {/* 时长公式栏 */}
@@ -241,6 +212,83 @@ const Eq = () => (
   </span>
 )
 
+/** 比例卡片中的示意框（最长边 24） */
+const ratioFrame = (r: string, m = 24) => {
+  const [w, h] = r.split(':').map(Number)
+  const k = w / h
+  return k >= 1 ? { width: m, height: m / k } : { width: m * k, height: m }
+}
+
+/**
+ * 参数设置下拉（触发器同 ModelCard 带背景卡片）：浮层同自主创作第一步「参数设置」——
+ * 视频比例卡片 + 视频分辨率分段选项卡，底部固定预计生成消耗；点击外部 / Esc 收起。
+ */
+function ParamsSelect({ ratio, res, onRatio, onRes, footer }: { ratio: Ratio; res: Resolution; onRatio: (r: Ratio) => void; onRes: (r: Resolution) => void; footer: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: globalThis.KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    return () => (document.removeEventListener('pointerdown', down), document.removeEventListener('keydown', key))
+  }, [open])
+  return (
+    <div ref={root} className="relative">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex w-full items-center gap-3 rounded-md bg-surface-2 px-3 py-2.5 text-left outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${open ? 'ring-accent' : 'ring-line hover:bg-surface-3 hover:ring-line-2'}`}
+      >
+        <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
+          <SlidersHorizontal size={20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="num block truncate text-[13px] font-semibold text-fg">{`${ratio} · ${res}`}</span>
+          <span className="mt-0.5 block truncate text-[12px] text-fg-3">视频比例 · 视频分辨率</span>
+        </span>
+        <ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div role="dialog" aria-label="参数设置" className="anim-fade-up absolute top-[calc(100%+4px)] left-0 z-40 w-full min-w-[360px] overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line">
+          <div className="space-y-4 p-4">
+            <div>
+              <div className="mb-2 text-[13px] text-fg-2">视频比例</div>
+              <div role="radiogroup" aria-label="视频比例" className="grid grid-cols-6 gap-2">
+                {RATIOS.map((r) => {
+                  const on = r === ratio
+                  return (
+                    <button
+                      key={r}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      title={`${r} ${RATIO_SUB[r]}`}
+                      onClick={() => onRatio(r)}
+                      className={`flex h-[76px] flex-col items-center justify-center gap-2 rounded-md border text-[12px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line text-fg-2 hover:border-line-2 hover:text-fg'}`}
+                    >
+                      <span aria-hidden className="rounded-xs border-[1.5px] border-dashed border-current" style={ratioFrame(r)} />
+                      <span className="num">{r}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="mb-2 text-[13px] text-fg-2">视频分辨率</div>
+              <Segmented nav label="视频分辨率" options={RESOLUTIONS.map((r) => ({ label: r.id }))} value={Math.max(0, RESOLUTIONS.findIndex((r) => r.id === res))} onChange={(i) => onRes(RESOLUTIONS[i].id)} />
+            </div>
+          </div>
+          <div className="border-t border-line">{footer}</div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** 高亮结果块：主题色文字 */
 function Result({ icon: I, children }: { icon: LucideIcon; children: ReactNode }) {
   return (
@@ -251,34 +299,6 @@ function Result({ icon: I, children }: { icon: LucideIcon; children: ReactNode }
   )
 }
 
-/** 分段选项卡（与表单等高 40px）：选中项滑块高亮；disabled 项置灰删除线（如当前模型不支持的分辨率） */
-function SegTabs<T extends string>({ label, value, onChange, options }: { label: string; value: T; onChange: (v: T) => void; options: { id: T; title: string; body: ReactNode; disabled?: boolean }[] }) {
-  const i = Math.max(0, options.findIndex((o) => o.id === value))
-  const n = options.length
-  return (
-    <div role="radiogroup" aria-label={label} className="relative grid h-10 rounded-sm bg-surface-2 p-1" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
-      <span aria-hidden className="absolute top-1 bottom-1 left-1 rounded-xs bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)]" style={{ width: `calc((100% - 8px) / ${n})`, transform: `translateX(${i * 100}%)` }} />
-      {options.map((o) => {
-        const on = o.id === value
-        return (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={on}
-            aria-label={o.title}
-            title={o.title}
-            disabled={o.disabled}
-            onClick={() => onChange(o.id)}
-            className={`relative z-10 flex min-w-0 items-center justify-center gap-1.5 rounded-xs text-[13px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed ${on ? 'text-fg' : o.disabled ? 'text-fg-3/40 line-through' : 'text-fg-3 hover:text-fg-2'}`}
-          >
-            {o.body}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
 
 /** 「i」提示：悬浮 / 聚焦时展开说明 */
 function Tip({ label, children }: { label: string; children: ReactNode }) {

@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, FilterAction, Icons, MediaBlank, Modal, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast } from '@/aurora-kit'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, FilterAction, Icons, Modal, SearchAction, SortAction, UploadIcon, WxMaterialLibrary, WxMyWorks, toast } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
 import { SourceTag, subOf as workSub } from '@/pages/works/Parts'
 import { SOURCES, childrenOf as worksIn, useWorks, type Work } from '@/pages/works/store'
-import { fmtSec, readLocalVideo, type VideoSource } from '../element/analyze'
+import { readLocalVideo, type VideoSource } from '../element/analyze'
+import { SelectedVideo } from '../element/Picker'
 
 const ACCEPT = 'video/mp4,video/quicktime,video/webm'
 
@@ -59,28 +60,6 @@ export function PickerZone({ video, onPick, onClear, title = '拖拽爆款视频
       </div>
       <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => (local(e.target.files), (e.target.value = ''))} />
       <VideoPickerModal from={from} onClose={() => setFrom(null)} onPick={(v) => (onPick(v), setFrom(null))} />
-    </div>
-  )
-}
-
-/** 状态 2 · 已选视频信息 */
-function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => void }) {
-  return (
-    <div className="anim-fade-up flex w-full max-w-[440px] items-center gap-4 rounded-md bg-surface-2 p-3 text-left">
-      <div className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-surface-3">
-        {v.thumb ? <img src={v.thumb} alt="" className="size-full object-cover" /> : v.file ? <video src={`${v.file}#t=0.1`} muted preload="metadata" className="size-full object-cover" /> : <MediaBlank size={32} />}
-        <span className="num absolute right-1.5 bottom-1.5 rounded-xs bg-black/55 px-1 text-[11px] text-white">{fmtSec(v.duration)}</span>
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[14px] font-semibold text-fg">{v.name}</div>
-        <div className="mt-1.5 flex items-center gap-1.5">
-          <Tag>{{ local: '本地上传', asset: '素材库', work: '我的作品' }[v.from]}</Tag>
-          {v.analyzed && <Tag tone="accent">已拆解</Tag>}
-        </div>
-      </div>
-      <button onClick={onClear} aria-label="移除所选视频" title="移除" className="grid size-8 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
-        <X size={16} />
-      </button>
     </div>
   )
 }
@@ -236,7 +215,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
         className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
       >
         <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
-          <Icons.WxAiModel size={compact ? 15 : 20} />
+          <Icons.WxModel size={compact ? 15 : 20} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-fg">{cur.name}</span>
@@ -260,7 +239,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                   className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                 >
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
-                    <Icons.WxAiModel size={18} />
+                    <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>

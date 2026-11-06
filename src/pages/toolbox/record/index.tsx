@@ -52,7 +52,7 @@ export default function RecordPage() {
   }
 
   return (
-    <div ref={fold.root} className="hd-page flex min-h-screen flex-col" style={{ gridColumn: '1 / -1' }}>
+    <div ref={fold.root} className="hd-page flex min-h-[var(--app-vh)] flex-col" style={{ gridColumn: '1 / -1' }}>
       <TopBar left={<Breadcrumb path={['百宝箱', '在线录音']} onGo={() => navigate('toolbox')} />} />
       <div className="flex flex-1 flex-col gap-4">
         <Studio player={player} onSave={save} />
@@ -77,7 +77,7 @@ export default function RecordPage() {
       <ConfirmModal
         open={!!del}
         onClose={() => setDel(null)}
-        title={`删除录音「${del?.name ?? ''}」？`}
+        title="删除录音记录"
         desc="删除后录音文件将无法恢复，已保存至素材库的内容不受影响。"
         onConfirm={() => {
           if (!del) return

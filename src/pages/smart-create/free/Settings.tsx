@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Modal, Ring, Sparkles, UploadIcon, Wand2, WxAiModel, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { Btn, Dropdown, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
-import { DURATION_RANGE, GOALS, MODEL_NAMES, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
+import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
+import { DURATION_RANGE, GOALS, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
 
 /** AI 生成一张风格参考图消耗的影豆（演示值） */
 export const STYLE_IMAGE_COST = 50
@@ -28,7 +29,7 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, bare, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; bare?: boolean; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -53,8 +54,9 @@ function Pop({ icon, label, summary, width = 360, bare, children }: { icon: Reac
         <span className="font-medium text-fg">{summary}</span>
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className={`anim-fade-up absolute top-[calc(100%+6px)] left-0 z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${bare ? '' : 'p-4'}`} style={{ width }}>
-          {children}
+        <div role="dialog" aria-label={label} className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line" style={{ width }}>
+          <div className={bare ? '' : 'p-4'}>{children}</div>
+          {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
     </div>
@@ -80,9 +82,11 @@ export function ParamsPanel({ value, onChange, drawer }: { value: Params; onChan
   const bad = !dur || n < lo || n > hi
   return (
     <div className="space-y-4">
+      {/* 抽屉内：标签右侧预留空位放提示按钮（悬浮显示「不可修改」说明） */}
+      <div className="relative">
       <Field
         layout="inline"
-        label="视频时长"
+        label={drawer ? '视频时长\u2003' : '视频时长'}
         placeholder="如 10"
         inputMode="numeric"
         suffix="秒"
@@ -97,7 +101,17 @@ export function ParamsPanel({ value, onChange, drawer }: { value: Params; onChan
           if (x && k >= lo && k <= hi) onChange({ duration: k })
         }}
       />
-      {drawer && <p className="-mt-2 text-[12px] text-fg-3">视频时长已在第一步确定，后续步骤不可修改</p>}
+      {drawer && (
+        <span className="group/tip absolute top-1/2 -translate-y-1/2 text-[14px]" style={{ left: 'calc(12px + 4em + 1px)' }}>
+          <button type="button" aria-label="视频时长说明" className="grid size-4 place-items-center rounded-full text-fg-3 outline-none transition-colors hover:text-fg focus-visible:text-fg">
+            <Info size={14} />
+          </button>
+          <span role="tooltip" className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 translate-y-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] transition-[opacity,translate] duration-150 group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-focus-within/tip:translate-y-0 group-focus-within/tip:opacity-100">
+            视频时长已在第一步确定，后续步骤不可修改
+          </span>
+        </span>
+      )}
+      </div>
       <div>
         <div className={SUB}>视频比例</div>
         <div role="radiogroup" aria-label="视频比例" className="grid grid-cols-4 gap-2">
@@ -266,14 +280,24 @@ export function StyleControl({ look, onLook, inline, onBusy }: { look: StyleRef 
   )
 }
 
+/** 生成脚本可选模型：与万象智作共用的视频模型（7 个） */
+export const SCRIPT_MODELS: ModelOpt[] = MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price }))
+const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? SCRIPT_MODELS[0]
+/** 预计生成消耗（影豆 / 秒）= 模型基础价 × 分辨率系数，随模型与分辨率选择实时计算 */
+export const costOf = (p: Params) => costPerSec(modelOf(p.model).id, p.resolution)
+export { CostRow }
+
 /** 对话框底部设置：选择模型 / 参数设置 / 视频风格 / 视频目标（goal 为 false 时不显示视频目标，用于已有脚本模式） */
 export function Settings({ value, onChange, goal }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; goal: boolean }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
     <div className="flex min-w-0 items-center gap-1.5">
-      <Dropdown icon={<WxAiModel size={15} className="text-fg-3" />} label="模型" options={MODEL_NAMES} value={value.model} onChange={(model) => set({ model })} />
-      <Pop label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
+      {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签），7 个模型、一次最多显示 5.5 个 */}
+      <div className="shrink-0">
+        <ModelCard chip maxRows={5.5} models={SCRIPT_MODELS} value={modelOf(value.model).id} onChange={(m) => set({ model: m.name })} footer={<CostRow price={costOf(value)} />} />
+      </div>
+      <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
       <StyleControl look={value.look} onLook={(look) => set({ look })} />

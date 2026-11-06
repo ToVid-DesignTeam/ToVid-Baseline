@@ -1,12 +1,23 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { Crown, PageTitle, Sparkles, TopBar, WxBean } from '@/aurora-kit'
-import { beansLeft, useBeans } from '@/app/beans'
-import { onRechargeFocus, takeRechargeFocus, type RechargeFocus } from '@/app/recharge'
-import { daysToExpire, useUser } from '@/app/user'
-import BeanPacks from './BeanPacks'
-import OrderModal from './OrderModal'
-import VipPlans from './VipPlans'
-import type { OrderDraft } from './data'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react"
+import { PageTitle, TopBar, WxBean } from "@/aurora-kit"
+import TierEmblem from "@/app/TierEmblem"
+import { beansLeft, useBeans } from "@/app/beans"
+import {
+  onRechargeFocus,
+  takeRechargeFocus,
+  type RechargeFocus,
+} from "@/app/recharge"
+import { daysToExpire, useUser } from "@/app/user"
+import BeanPacks from "./BeanPacks"
+import OrderModal from "./OrderModal"
+import VipPlans from "./VipPlans"
+import type { OrderDraft } from "./data"
 
 /** 充值中心：会员套餐购买 / 升级 + 影豆充值，购买时弹出确认订单 */
 export default function RechargePage() {
@@ -16,25 +27,44 @@ export default function RechargePage() {
 
   // 入口定位：用户卡片「充值」直达影豆区块，「开通 / 升级会员」直达会员区块
   useEffect(() => {
-    const go = (f: RechargeFocus, smooth: boolean) => (f === 'beans' ? beans : vip).current?.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' })
+    const go = (f: RechargeFocus, smooth: boolean) =>
+      (f === "beans" ? beans : vip).current?.scrollIntoView({
+        block: "start",
+        behavior: smooth ? "smooth" : "auto",
+      })
     const first = takeRechargeFocus()
-    if (first === 'beans') go(first, false)
+    if (first === "beans") go(first, false)
     return onRechargeFocus((f) => (takeRechargeFocus(), go(f, true)))
   }, [])
 
   return (
     <div className="g-sec relative isolate content-start pb-16">
       {/* 顶部极光晕：让毛玻璃卡片有可透出的色彩层 */}
-      <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-160 opacity-70" />
+      <div
+        aria-hidden
+        className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-160 opacity-70"
+      />
       <TopBar left={<PageTitle name="充值中心" />} right={<Status />} />
 
-      <Block refEl={vip} id="vip-title" icon={<Sparkles size={16} />} title="会员套餐购买/升级" desc="季付享 9 折、年付享 7.5 折，会员影豆按月发放">
+      <Block
+        refEl={vip}
+        id="vip-title"
+        title="会员套餐购买/升级"
+        desc="季付享 9 折、年付享 7.5 折，会员影豆按月发放"
+      >
         <VipPlans onBuy={setDraft} />
       </Block>
 
-      <Block refEl={beans} id="beans-title" icon={<WxBean size={16} />} title="影豆充值" desc="影豆永久有效，可用于视频生成、拆解复刻、数字人等全部 AI 能力">
+      <Block
+        refEl={beans}
+        id="beans-title"
+        title="影豆充值"
+        desc="影豆永久有效，可用于视频生成、拆解复刻、数字人等全部 AI 能力"
+      >
         <BeanPacks onBuy={setDraft} />
-        <p className="mt-6 text-center text-[12px] text-fg-3">充值影豆不可退款或转让 · 如需发票，可在个人中心「我的订单」中申请</p>
+        <p className="mt-6 text-center text-[12px] text-fg-3">
+          充值影豆不可退款或转让
+        </p>
       </Block>
 
       <OrderModal draft={draft} onClose={() => setDraft(null)} />
@@ -42,15 +72,29 @@ export default function RechargePage() {
   )
 }
 
-/** 区块：居中标题（微光小图标 + 标题 + 说明）+ 内容 */
-function Block({ refEl, id, icon, title, desc, children }: { refEl: RefObject<HTMLElement | null>; id: string; icon: ReactNode; title: string; desc: string; children: ReactNode }) {
+/** 区块：居中标题（标题 + 说明）+ 内容 */
+function Block({
+  refEl,
+  id,
+  title,
+  desc,
+  children,
+}: {
+  refEl: RefObject<HTMLElement | null>
+  id: string
+  title: string
+  desc: string
+  children: ReactNode
+}) {
   return (
     <section ref={refEl} aria-labelledby={id} className="scroll-mt-24 pt-10">
       <div className="mb-8 flex flex-col items-center text-center">
-        <span aria-hidden className="mb-3 grid size-8 place-items-center rounded-full bg-accent-soft text-accent shadow-[var(--shadow-glow)]">
-          {icon}
-        </span>
-        <div id={id} role="heading" aria-level={2} className="text-[24px] font-bold tracking-[-0.015em] text-fg">
+        <div
+          id={id}
+          role="heading"
+          aria-level={2}
+          className="text-[24px] font-bold tracking-[-0.015em] text-fg"
+        >
           {title}
         </div>
         <p className="mt-2 text-[13px] text-fg-3">{desc}</p>
@@ -67,8 +111,9 @@ function Status() {
   return (
     <div className="flex items-center gap-4 text-[12px] text-fg-2">
       <span className="flex items-center gap-1.5">
-        <Crown size={16} variant="solid" className="text-warning" />
-        {user.tier}会员 · 剩余 <span className="num text-fg">{daysToExpire()}</span> 天
+        <TierEmblem tier={user.tier} size={16} />
+        {user.tier}会员 · 剩余{" "}
+        <span className="num text-fg">{daysToExpire()}</span> 天
       </span>
       <span aria-hidden className="h-3 w-px bg-line-2" />
       <span className="flex items-center gap-1.5">

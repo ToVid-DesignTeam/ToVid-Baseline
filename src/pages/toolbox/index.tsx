@@ -1,10 +1,11 @@
-import { Image as ImageIcon, Mic, Scissors, Subtitles, WxMotionRef, WxRes4K, toast } from '@/aurora-kit'
+import { Image as ImageIcon, Mic, Scissors, Subtitles, WxMotionReplicate, WxRes4K, toast } from '@/aurora-kit'
 import HubHome, { type HubEntry } from '@/components/HubHome'
 import { navigate, useSubPath } from '@/app/router'
 import AiImagePage from './aigc'
 import BreakdownPage from './breakdown'
 import ErasePage from './erase'
 import HdPage from './hd'
+import MotionPage from './motion'
 import RecordPage from './record'
 
 const MAIN: HubEntry = { id: 'breakdown', title: '爆款拆解', icon: Scissors, desc: '解析爆款视频的脚本、节奏与镜头，一键复刻创作' }
@@ -15,9 +16,9 @@ const TOOLS: HubEntry[] = [
   { id: 'erase', title: '消除字幕', icon: Subtitles, color: 'text-warning', tint: 'var(--warning)' },
   { id: 'aigc', title: 'AI生图', icon: ImageIcon, color: 'text-pink', tint: 'var(--pink)' },
   { id: 'record', title: '在线录音', icon: Mic, color: 'text-violet', tint: 'var(--violet)' },
-  { id: 'motion', title: '提取动作', icon: WxMotionRef, color: 'text-success', tint: 'var(--success)' },
+  { id: 'motion', title: '动作复刻', icon: WxMotionReplicate, color: 'text-success', tint: 'var(--success)' },
 ]
-/** 第三行提取动作右侧的幽灵占位数 */
+/** 第三行动作复刻右侧的幽灵占位数 */
 const PLACEHOLDERS = 3
 
 /**
@@ -27,6 +28,7 @@ const PLACEHOLDERS = 3
  * #/toolbox/hd     一键高清
  * #/toolbox/erase  消除字幕
  * #/toolbox/record 在线录音
+ * #/toolbox/motion 提取动作
  */
 export default function ToolboxPage() {
   const [sub] = useSubPath()
@@ -35,6 +37,7 @@ export default function ToolboxPage() {
   if (sub === 'hd') return <HdPage />
   if (sub === 'erase') return <ErasePage />
   if (sub === 'record') return <RecordPage />
+  if (sub === 'motion') return <MotionPage />
   return (
     <HubHome
       brand="百宝箱"
@@ -42,7 +45,7 @@ export default function ToolboxPage() {
       main={MAIN}
       tools={TOOLS}
       placeholders={PLACEHOLDERS}
-      onOpen={(e) => (['breakdown', 'aigc', 'hd', 'erase', 'record'].includes(e.id) ? navigate(`toolbox/${e.id}`) : toast.info(`${e.title} 即将上线`))}
+      onOpen={(e) => (['breakdown', 'aigc', 'hd', 'erase', 'record', 'motion'].includes(e.id) ? navigate(`toolbox/${e.id}`) : toast.info(`${e.title} 即将上线`))}
       // 百宝箱不展示最近使用，也不加底部提示（「敬请期待」由幽灵占位承担）；传空节点以替代整个最近使用区
       footer={<></>}
     />

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { ArrowRight, Btn, ChevronDown, ChevronUp, Download, Eye, FileVideo, Pager, RotateCcw, Tag, WxBean, WxSave, toast } from '@/aurora-kit'
+import { ArrowRight, Btn, ChevronDown, ChevronUp, Download, FileVideo, Pager, RotateCcw, Tag, WxBean, WxDelete, WxSave, X, toast } from '@/aurora-kit'
 import { Thumb, scrollParent } from './parts'
-import { dur, retry, sizeText, tierOf, timeText, type Task } from './store'
+import { dur, removeTask, retry, sizeText, tierOf, timeText, type Task } from './store'
 
 /** 每页固定 10 条，展开后整页展示、列表内部不滚动 */
 const PAGE = 10
@@ -16,7 +16,7 @@ const COLS: Col[] = [
   ['处理详情', 200],
   ['状态', 168],
   ['消耗影豆', 112],
-  ['操作', 304],
+  ['操作', 256],
 ]
 
 type PanelProps<T extends { id: string }> = {
@@ -47,17 +47,18 @@ type Props = Omit<PanelProps<Task>, 'label' | 'cols' | 'row' | 'empty' | 'emptyI
   onPreview: (t: Task) => void
   onDownload: (t: Task) => void
   onSave: (t: Task) => void
+  onDelete: (t: Task) => void
 }
 
 /** 一键高清处理记录 */
-export function History({ onPreview, onDownload, onSave, ...rest }: Props) {
+export function History({ onPreview, onDownload, onSave, onDelete, ...rest }: Props) {
   return (
     <HistoryPanel
       {...rest}
       label="处理记录"
       cols={COLS}
       empty="暂无处理记录，添加视频开始第一次高清处理"
-      row={(t, flash) => <Row key={t.id} t={t} flash={flash} onPreview={() => onPreview(t)} onDownload={() => onDownload(t)} onSave={() => onSave(t)} />}
+      row={(t, flash) => <Row key={t.id} t={t} flash={flash} onPreview={() => onPreview(t)} onDownload={() => onDownload(t)} onSave={() => onSave(t)} onDelete={() => onDelete(t)} />}
     />
   )
 }
@@ -221,9 +222,10 @@ export function HistoryPanel<T extends { id: string }>({ ref, label, cols, tasks
   )
 }
 
-function Row({ t, flash, onPreview, onDownload, onSave }: { t: Task; flash: boolean; onPreview: () => void; onDownload: () => void; onSave: () => void }) {
+function Row({ t, flash, onPreview, onDownload, onSave, onDelete }: { t: Task; flash: boolean; onPreview: () => void; onDownload: () => void; onSave: () => void; onDelete: () => void }) {
   const at = timeText(t.at)
   const done = t.status === 'done'
+  const cancel = () => (removeTask(t.id), toast.info(`已取消「${t.clip.name}」的高清任务`))
   return (
     <tr className={`group/r ${flash ? 'hd-flash' : ''}`}>
       <td className={td}>
@@ -232,7 +234,7 @@ function Row({ t, flash, onPreview, onDownload, onSave }: { t: Task; flash: bool
       </td>
       <td className={td}>
         <div className="flex min-w-0 items-center gap-3">
-          <Thumb clip={t.clip} onPlay={done ? onPreview : undefined} />
+          <Thumb clip={t.clip} onPlay={onPreview} />
           <div className="min-w-0">
             <div className="truncate font-semibold text-fg" title={t.clip.name}>
               {t.clip.name}
@@ -258,17 +260,19 @@ function Row({ t, flash, onPreview, onDownload, onSave }: { t: Task; flash: bool
       </td>
       <td className={td}>
         <div className="flex items-center justify-end gap-1">
-          {t.status === 'failed' ? (
-            <Btn v="ghost" s="sm" onClick={() => (retry(t.id), toast.success(`「${t.clip.name}」已重新加入处理队列`))}>
-              <RotateCcw size={14} />
-              重新处理
-            </Btn>
-          ) : (
+          {done ? (
             <>
-              <Op icon={<Eye size={14} />} label="预览" disabled={!done} onClick={onPreview} />
-              <Op icon={<Download size={14} />} label="下载" disabled={!done} onClick={onDownload} />
-              <Op icon={<WxSave size={14} />} label="保存至素材库" disabled={!done} onClick={onSave} />
+              <Op icon={<Download size={14} />} label="下载" disabled={false} onClick={onDownload} />
+              <Op icon={<WxSave size={14} />} label="保存" disabled={false} onClick={onSave} />
+              <Op icon={<WxDelete size={14} />} label="删除" disabled={false} danger onClick={onDelete} />
             </>
+          ) : t.status === 'failed' ? (
+            <>
+              <Op icon={<RotateCcw size={14} />} label="重试" disabled={false} onClick={() => (retry(t.id), toast.success(`「${t.clip.name}」已重新加入处理队列`))} />
+              <Op icon={<X size={14} />} label="取消" disabled={false} onClick={cancel} />
+            </>
+          ) : (
+            <Op icon={<X size={14} />} label="取消" disabled={false} onClick={cancel} />
           )}
         </div>
       </td>
@@ -286,9 +290,9 @@ export function BeanCost({ n }: { n: number }) {
   )
 }
 
-export function Op({ icon, label, disabled, onClick }: { icon: ReactNode; label: string; disabled: boolean; onClick: () => void }) {
+export function Op({ icon, label, disabled, danger, onClick }: { icon: ReactNode; label: string; disabled: boolean; danger?: boolean; onClick: () => void }) {
   return (
-    <Btn v="ghost" s="sm" disabled={disabled} onClick={onClick} className="!px-2 disabled:opacity-40">
+    <Btn v="ghost" s="sm" disabled={disabled} onClick={onClick} className={`!px-2 disabled:opacity-40 ${danger ? '!text-danger hover:!bg-danger/10' : ''}`}>
       {icon}
       {label}
     </Btn>
@@ -298,10 +302,10 @@ export function Op({ icon, label, disabled, onClick }: { icon: ReactNode; label:
 /** 状态列只放状态标签；处理中在标签内附带进度 */
 function StatusCell({ t }: { t: Task }) {
   const [tone, label] = {
-    queued: ['neutral', '排队中'] as const,
+    queued: ['accent', '处理中 · 排队'] as const,
     running: ['accent', `处理中 ${Math.floor(t.progress)}%`] as const,
     done: ['success', '已完成'] as const,
-    failed: ['danger', '处理失败'] as const,
+    failed: ['danger', '失败'] as const,
   }[t.status]
   return (
     <span title={t.status === 'failed' ? t.error : undefined}>

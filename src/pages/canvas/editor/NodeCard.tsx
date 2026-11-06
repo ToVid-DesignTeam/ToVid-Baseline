@@ -1,14 +1,36 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, Eraser, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, type LucideIcon } from '@/aurora-kit'
-import { BODY_PAD, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
-import { TYPES, fmtDur, specLabel, type CNode } from '../types'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { DURATION_RANGE } from '@/pages/smart-create/free/data'
+import { Segmented } from '@/pages/smart-create/free/Settings'
+import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
+import { costOf } from '@/pages/toolbox/motion/store'
+import { BAR_GAP, BODY_PAD, EXTRACT_W, HEAD_H, NODE_MAX_BODY, PANEL_GAP, PANEL_W, PLUS_OFF, PLUS_ZONE, mediaBox, nodeW } from '../geometry'
+import { TYPES, fmtDur, specLabel, type CNode, type NodeType } from '../types'
+import { accepts, type LinkCheck } from '../rules'
 
 export type Pick = 'upload' | 'library'
+/** 顶部悬浮操作栏的操作 */
+export type NodeAction = 'extract' | 'download' | 'save' | 'zoom'
 
 /** 节点已有内容（文本需非空）：有内容的节点不再提供 AI 对话框 */
 export const hasContent = (n: CNode) => !!n.content && (n.content.kind !== 'text' || !!n.content.text.trim())
+
+/** 已有内容时的顶部悬浮操作栏：按节点类型逐步开放（目前开放视频 / 图片 / 音频）；primary 为图标 + 文字，tools 为图标按钮组 */
+type BarItem = { id: NodeAction; label: string; icon: LucideIcon }
+const DOWNLOAD: BarItem = { id: 'download', label: '下载', icon: Download }
+const SAVE: BarItem = { id: 'save', label: '保存至素材库', icon: WxSave }
+const ZOOM: BarItem = { id: 'zoom', label: '放大预览', icon: Maximize2 }
+const TOOLBARS: Partial<Record<NodeType, { primary: BarItem[]; tools: BarItem[] }>> = {
+  image: { primary: [], tools: [DOWNLOAD, SAVE, ZOOM] },
+  audio: { primary: [], tools: [DOWNLOAD, SAVE] },
+  video: {
+    primary: [{ id: 'extract', label: '动作复刻', icon: WxMotionReplicate }],
+    tools: [DOWNLOAD, SAVE, ZOOM],
+  },
+}
 
 type Props = {
   n: CNode
@@ -39,6 +61,20 @@ type Props = {
   onUnlink: (from: string) => void
   /** 画布缩放：对话框反向缩放，始终保持正常显示大小 */
   zoom: number
+  /** 顶部悬浮操作栏 */
+  onAction: (a: NodeAction) => void
+  /** 「提取动作」节点：开始提取 */
+  onExtract: () => void
+  /** 拖出连线时：当前节点不可被连接（微微置灰） */
+  dim?: boolean
+  /** 连接失败：短暂闪烁红色 */
+  deny?: boolean
+  /** 画布中的其他节点（@ 引用选择器第二层素材列表） */
+  canvas: CNode[]
+  /** 检查某节点能否作为当前节点的参考 */
+  check: (id: string) => LinkCheck
+  /** 将画布节点接为当前节点的参考；返回是否成功 */
+  onRefNode: (id: string) => boolean
 }
 
 /* ================= 节点卡片 ================= */
@@ -47,7 +83,11 @@ export default function NodeCard(props: Props) {
   const t = TYPES[n.type]
   const st = n.status
   const [naming, setNaming] = useState(false)
-  const showPrompt = single && t.gen && !n.collapsed && st !== 'disabled' && !hasContent(n)
+  const pending = !!n.extract && !hasContent(n)
+  const showPrompt = single && t.gen && !n.collapsed && st !== 'disabled' && !hasContent(n) && !pending
+  const showExtract = single && pending && !n.collapsed && st !== 'disabled'
+  const bar = TOOLBARS[n.type]
+  const showBar = single && !!bar && hasContent(n) && st !== 'running' && st !== 'disabled' && !dragging
 
   const ring =
     st === 'running'
@@ -74,7 +114,7 @@ export default function NodeCard(props: Props) {
       data-node={n.id}
       onPointerDown={onPointerDown}
       onContextMenu={onContext}
-      className={`group/node absolute rounded-lg border bg-surface transition-[background-color,border-color,box-shadow,opacity] duration-200 ease-[var(--ease-ui8)] ${ring} ${dragging ? 'opacity-[var(--drag-opacity)] shadow-[var(--shadow-drag)]' : ''}`}
+      className={`group/node absolute rounded-lg border bg-surface transition-[background-color,border-color,box-shadow,opacity] duration-200 ease-[var(--ease-ui8)] ${ring} ${dragging ? 'opacity-[var(--drag-opacity)] shadow-[var(--shadow-drag)]' : ''} ${props.dim ? 'opacity-[var(--disabled-opacity)] grayscale' : ''} ${props.deny ? 'node-deny' : ''}`}
       style={{ left: n.x, top: n.y, width: nodeW(n), zIndex: selected || dragging ? 10 : 1, ...selRing }}
     >
       {/* 运行中：描边流光 · 聚焦模式 */}
@@ -122,6 +162,90 @@ export default function NodeCard(props: Props) {
 
       {/* AI 对话框：唯一选中时独立悬浮在节点下方（不占节点高度，不影响连线定位） */}
       {showPrompt && <PromptPanel {...props} />}
+      {/* 「提取动作」节点：下方为截取操作框（替代 AI 对话框） */}
+      {showExtract && <ExtractPanel {...props} />}
+      {/* 已有内容：顶部悬浮操作栏，与卡片居中对齐、距卡片 BAR_GAP */}
+      {showBar && <NodeToolbar bar={bar} locked={locked} zoom={props.zoom} onAction={props.onAction} />}
+    </div>
+  )
+}
+
+/* ---------------- 顶部悬浮操作栏 ---------------- */
+function NodeToolbar({ bar, locked, zoom, onAction }: { bar: NonNullable<(typeof TOOLBARS)[NodeType]>; locked: boolean; zoom: number; onAction: (a: NodeAction) => void }) {
+  const k = zoom || 1
+  // 创建新节点的操作在锁定画布时不可用
+  const off = (id: NodeAction) => locked && id === 'extract'
+  return (
+    <div
+      data-overlay
+      role="toolbar"
+      aria-label="节点操作"
+      onPointerDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+      className="anim-fade-up absolute left-1/2 z-30 flex cursor-default items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-elevated)] p-1 whitespace-nowrap shadow-[var(--shadow-lg)]"
+      // 反向缩放：屏幕上始终为正常大小、距卡片 BAR_GAP
+      style={{ bottom: `calc(100% + ${BAR_GAP / k}px)`, translate: '-50% 0', scale: `${1 / k}`, transformOrigin: 'bottom center' }}
+    >
+      {bar.primary.map((b) => (
+        <button key={b.id} onClick={() => onAction(b.id)} disabled={off(b.id)} className="flex h-8 items-center gap-1.5 rounded-sm px-2.5 text-[12px] font-medium text-fg-2 transition-colors duration-150 hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+          <b.icon size={16} className="shrink-0" />
+          {b.label}
+        </button>
+      ))}
+      {bar.primary.length > 0 && bar.tools.length > 0 && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
+      {bar.tools.map((b) => (
+        <button key={b.id} onClick={() => onAction(b.id)} disabled={off(b.id)} aria-label={b.label} title={b.label} className="grid size-8 place-items-center rounded-sm text-fg-2 transition-colors duration-150 hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+          <b.icon size={16} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/* ---------------- 「提取动作」操作框（悬浮在节点下方） ---------------- */
+function ExtractPanel({ n, zoom, onPatch, onExtract }: Props) {
+  const k = zoom || 1
+  const x = n.extract!
+  const running = n.status === 'running'
+  const len = Math.round(x.range[1] - x.range[0])
+  return (
+    <div
+      data-overlay
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onContextMenu={(e) => e.stopPropagation()}
+      className="anim-fade-up absolute left-1/2 cursor-default"
+      style={{ top: `calc(100% + ${PANEL_GAP / k}px)`, width: EXTRACT_W, translate: '-50% 0', scale: `${1 / k}`, transformOrigin: 'top center' }}
+    >
+      <div className="flex flex-col gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-elevated)] p-4 shadow-[var(--shadow-lg)]">
+        <div className="flex items-center gap-2">
+          <WxMotionRef size={16} className="shrink-0 text-accent" />
+          <span className="text-[14px] font-semibold text-fg">截取动作片段</span>
+          <span className="num ml-auto text-[12px] text-fg-3">原片时长 {fmtDur(x.src.duration)}</span>
+        </div>
+        <div className={running ? 'pointer-events-none opacity-[var(--disabled-opacity)]' : ''}>
+          <RangeSelector total={x.src.duration} range={x.range} poster={x.src.poster} onChange={(r) => onPatch({ extract: { ...x, range: r } })} />
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="min-w-0 flex-1 text-[12px] text-fg-3">将提取片段中的人物肢体与关节轨迹，生成可复用的动作参考视频</span>
+          <CreditBtn
+            s="sm"
+            cost={costOf(len)}
+            disabled={running}
+            onClick={onExtract}
+            label={
+              running ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  提取中
+                </>
+              ) : (
+                '深度动作捕捉'
+              )
+            }
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -196,6 +320,7 @@ function Body({ n, locked, onPatch, onPick }: Props) {
   const isText = n.type === 'text' || n.type === 'script'
   const edit = () => !locked && onPatch({ editing: true })
   if (isText && n.editing && !locked) return <RichText n={n} onPatch={onPatch} />
+  if (!c && n.extract) return <ExtractPending n={n} />
 
   if (!c) {
     if (!t.empty) return <p className="py-2 text-center text-[12px] text-[var(--text-tertiary)]">连接上下游节点以配置流程</p>
@@ -244,6 +369,25 @@ function Body({ n, locked, onPatch, onPick }: Props) {
   if (c.kind === 'image') return <img src={c.url} alt={c.name ?? n.name} draggable={false} className="anim-fade-up block rounded-md bg-surface-2 object-cover" style={{ width: box?.w, height: box?.h }} />
   if (c.kind === 'audio') return <AudioView wave={c.wave} duration={c.duration} url={c.url} name={c.name} />
   return <VideoView url={c.url} poster={c.poster} duration={c.duration} box={box ?? { w: 294, h: 165 }} />
+}
+
+/** 「提取动作」节点待提取：按原视频比例显示原片封面与当前截取范围；提取中叠加加载态 */
+function ExtractPending({ n }: { n: CNode }) {
+  const x = n.extract!
+  const box = mediaBox(n) ?? { w: 294, h: 165 }
+  const running = n.status === 'running'
+  return (
+    <div className="anim-fade-up relative overflow-hidden rounded-md bg-[var(--canvas-bg)]" style={{ width: box.w, height: box.h }}>
+      {x.src.poster && <img src={x.src.poster} alt="原视频封面" draggable={false} className="size-full object-cover opacity-40" />}
+      <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-3 text-center">
+        <span className="grid size-10 place-items-center rounded-full bg-black/40 text-white backdrop-blur-md">{running ? <Loader2 size={18} className="animate-spin" /> : <WxMotionRef size={18} />}</span>
+        <span className="text-[12px] font-medium text-white">{running ? '正在提取动作…' : '选中节点，截取 2–30 秒片段后开始提取'}</span>
+        <span className="num rounded-xs bg-black/55 px-1.5 py-0.5 text-[11px] text-white backdrop-blur-md">
+          {fmtDur(x.range[0])} – {fmtDur(x.range[1])} · {Math.round(x.range[1] - x.range[0])}s
+        </span>
+      </div>
+    </div>
+  )
 }
 
 /* ---------------- 富文本：节点内直接编辑 + 轻量格式工具栏（聚焦时出现在文本下方） ---------------- */
@@ -486,6 +630,25 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
+/** 画布模型的介绍与每秒影豆费用（选择模型下拉使用）；id 取模型名称，与节点参数 params.model 一致 */
+const MODEL_INFO: Record<string, [string, number]> = {
+  '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
+  '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
+  'DeepSeek-V3': ['推理与结构化输出出色，适合分镜拆解', 1],
+  '万象绘影 2.0': ['画面质感与构图稳定，适合商品与场景图', 2],
+  'Flux Pro': ['细节丰富、风格多样，适合创意海报', 3],
+  SDXL: ['通用开源模型，出图速度快', 1],
+  温柔女声: ['音色柔和亲切，适合种草讲解', 1],
+  活力男声: ['语速明快富有感染力，适合促销口播', 1],
+  知性播报: ['吐字清晰沉稳，适合知识类内容', 1],
+  '万象影动 1.5': ['画质与速度均衡，适合大多数视频生成', 3],
+  'Kling 2.1': ['运镜与动作还原度高，生成耗时较长', 5],
+  'Vidu Q1': ['生成速度快，适合快速试稿', 2],
+  '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
+  '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
+}
+const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1 }))
+
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 
 /** 参考内容的展示：有画面（图片 / 视频 / 数字人）用缩略图，否则用类型图标 */
@@ -648,7 +811,12 @@ function MentionInput({ value, refs, onChange, big, onMention, onKey, apiRef, pl
         }}
         onKeyUp={save}
         onMouseUp={save}
-        onBlur={() => (save(), setTimeout(() => onMention(null), 150))}
+        onBlur={(e) => {
+          save()
+          // 焦点移入 @ 选择器（如搜索框）时保持打开
+          if ((e.relatedTarget as HTMLElement | null)?.closest('[data-mention-pop]')) return
+          setTimeout(() => onMention(null), 150)
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey) {
             e.preventDefault()
@@ -669,12 +837,85 @@ function MentionInput({ value, refs, onChange, big, onMention, onKey, apiRef, pl
   )
 }
 
+/* ---------- @ 素材参考选择器：顶部搜索 + 级联（素材类型 → 具体素材）+ 来源（本地上传 / 素材库 / 画布节点） ---------- */
+const CATS: CNode['type'][] = ['text', 'image', 'video', 'audio', 'avatar', 'script']
+function MentionPicker({ n, at, canvas, upstream, check, onPick, onClose, source }: { n: CNode; at: { x: number; y: number }; canvas: CNode[]; upstream: CNode[]; check: (id: string) => LinkCheck; onPick: (u: CNode) => void; onClose: () => void; source: ReactNode }) {
+  const [q, setQ] = useState('')
+  const [cat, setCat] = useState<CNode['type'] | null>(null)
+  const linked = new Set(upstream.map((u) => u.id))
+  const kw = q.trim().toLowerCase()
+  const list = (kw ? canvas.filter((u) => u.name.toLowerCase().includes(kw)) : cat ? canvas.filter((u) => u.type === cat) : []).filter((u) => CATS.includes(u.type))
+  const keep = (e: React.MouseEvent) => e.target instanceof HTMLInputElement || e.preventDefault() // 不夺走输入焦点（搜索框除外）
+  const Item = ({ u }: { u: CNode }) => {
+    const T = TYPES[u.type]
+    const c = check(u.id)
+    const thumb = thumbOf(u)
+    return (
+      <button type="button" disabled={!c.ok} onMouseDown={keep} onClick={() => onPick(u)} title={c.ok ? undefined : c.reason} className="flex w-full items-center gap-2 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium text-fg transition-colors enabled:hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-[var(--disabled-opacity)]">
+        {thumb ? <img src={thumb} alt="" className="size-4 shrink-0 rounded-xs object-cover" /> : <T.icon size={14} className="shrink-0" style={{ color: T.color }} />}
+        <span className="min-w-0 flex-1 truncate">{u.name}</span>
+        {linked.has(u.id) && <CheckIcon size={14} className="shrink-0 text-accent" />}
+      </button>
+    )
+  }
+  return (
+    <div
+      data-mention-pop
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && !(e.relatedTarget as HTMLElement | null)?.closest('[role="textbox"]') && onClose()}
+      className="anim-fade-up absolute z-30 mt-1 flex items-start gap-1"
+      style={{ top: at.y, left: Math.max(0, Math.min(at.x - 8, PANEL_W - 32 - 448)) }}
+    >
+      <div className="w-56 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)]">
+        <div className="relative mb-1">
+          <Search size={14} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => (e.stopPropagation(), e.key === 'Escape' && onClose())}
+            placeholder="搜索素材"
+            aria-label="搜索素材"
+            className="h-8 w-full rounded-xs bg-surface-2 pr-2.5 pl-8 text-[12.5px] text-fg outline-none placeholder:text-fg-3 focus:ring-1 focus:ring-accent"
+          />
+        </div>
+        {kw ? (
+          <div className="max-h-56 overflow-y-auto">{list.length ? list.map((u) => <Item key={u.id} u={u} />) : <p className="px-2.5 py-3 text-center text-[12px] text-fg-3">没有匹配的素材</p>}</div>
+        ) : (
+          CATS.map((k) => {
+            const T = TYPES[k]
+            const ok = accepts(n.type, k)
+            const count = canvas.filter((u) => u.type === k).length
+            return (
+              <button key={k} type="button" disabled={!ok} onMouseDown={keep} onMouseEnter={() => ok && setCat(k)} onClick={() => ok && setCat(k)} title={ok ? undefined : `${n.name}不支持引用${T.label}`} className={`flex w-full items-center gap-2 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-[var(--disabled-opacity)] ${cat === k ? 'bg-surface-2 text-fg' : 'text-fg enabled:hover:bg-surface-2'}`}>
+                <T.icon size={14} className="shrink-0" style={{ color: T.color }} />
+                <span className="flex-1">{T.label}</span>
+                <span className="num text-[11px] text-fg-3">{count}</span>
+                <ChevronRight size={14} className="shrink-0 text-fg-3" />
+              </button>
+            )
+          })
+        )}
+        <div className="mx-1.5 my-1 h-px bg-line-2" />
+        <PopTitle>添加参考</PopTitle>
+        {source}
+      </div>
+      {!kw && cat && (
+        <div className="anim-fade-up max-h-72 w-56 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)]">
+          <PopTitle>{TYPES[cat].label}</PopTitle>
+          {list.length ? list.map((u) => <Item key={u.id} u={u} />) : <p className="px-2.5 py-3 text-center text-[12px] text-fg-3">画布中暂无{TYPES[cat].label}节点</p>}
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** 添加参考 / @ 引用共用的来源选项 */
-function SourceItems({ onLinkPick, onUpload, onLibrary, done }: { onLinkPick: () => void; onUpload: () => void; onLibrary: () => void; done: () => void }) {
+/** 文本 / 脚本节点：只能引用文本类内容（素材库没有文本文件，不提供素材库选择；本地上传仅限文本文件） */
+const TEXT_ONLY = (n: CNode) => n.type === 'text' || n.type === 'script'
+function SourceItems({ onLinkPick, onUpload, onLibrary, done, textOnly }: { onLinkPick: () => void; onUpload: () => void; onLibrary: () => void; done: () => void; textOnly?: boolean }) {
   const items: [LucideIcon, string, () => void][] = [
     [Boxes, '选择画布节点', onLinkPick],
-    [UploadIcon, '本地上传', onUpload],
-    [FolderOpen, '素材库选择', onLibrary],
+    [UploadIcon, textOnly ? '本地上传文本' : '本地上传', onUpload],
+    ...(textOnly ? [] : [[FolderOpen, '素材库选择', onLibrary] as [LucideIcon, string, () => void]]),
   ]
   return (
     <>
@@ -691,28 +932,36 @@ function SourceItems({ onLinkPick, onUpload, onLibrary, done }: { onLinkPick: ()
 const Pop = ({ children, className = '', style }: { children: ReactNode; className?: string; style?: CSSProperties }) => <div className={`anim-fade-up absolute z-30 w-52 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${className}`} style={style}>{children}</div>
 const PopTitle = ({ children }: { children: ReactNode }) => <div className="px-2.5 pt-1 pb-1.5 text-[11px] text-fg-3">{children}</div>
 
-/** 底栏参数选择：胶囊按钮 + 向下展开的选项菜单 */
-function Chip({ label, value, options, onChange, strong }: { label: string; value: string; options: string[]; onChange: (v: string) => void; strong?: boolean }) {
-  const [open, setOpen] = useState(false)
-  const ref = useOutside(open, () => setOpen(false))
+/** 比例卡片中的示意框（最长边 24） */
+const ratioFrame = (r: string, m = 24) => {
+  const [w, h] = r.split(':').map(Number)
+  const k = w && h ? w / h : 1
+  return k >= 1 ? { width: m, height: m / k } : { width: m * k, height: m }
+}
+
+/** 时长：同自主创作手动输入整数秒（范围同自主创作），参数仍以「N 秒」存储；单位与输入框右边缘留出间距 */
+function DurationField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [lo, hi] = DURATION_RANGE
+  const [d, setD] = useState(String(parseInt(value) || lo))
+  const k = Number(d)
+  const bad = !d || k < lo || k > hi
   return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-label={`${label}：${value}`} aria-expanded={open} className={`flex h-7 items-center gap-1 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : `${strong ? 'text-fg' : 'text-fg-2'} hover:bg-surface-2 hover:text-fg`}`}>
-        <span className="max-w-[112px] truncate">{value}</span>
-        <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </button>
-      {open && (
-        <Pop className="top-full left-0 mt-1 w-auto min-w-32">
-          <PopTitle>{label}</PopTitle>
-          {options.map((o) => (
-            <button key={o} onClick={() => (onChange(o), setOpen(false))} className={`flex w-full items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}>
-              {o}
-              {o === value && <CheckIcon size={14} />}
-            </button>
-          ))}
-        </Pop>
-      )}
-    </div>
+    <Field
+      layout="inline"
+      label="时长"
+      placeholder="如 10"
+      inputMode="numeric"
+      suffix={<span className="shrink-0 pr-1 text-fg-3">秒</span>}
+      value={d}
+      format={(x) => x.replace(/\D/g, '').slice(0, 3)}
+      state={bad ? 'error' : 'default'}
+      error={`请输入 ${lo}–${hi} 之间的整数`}
+      onChange={(x) => {
+        setD(x)
+        const n = Number(x)
+        if (x && n >= lo && n <= hi) onChange(`${n} 秒`)
+      }}
+    />
   )
 }
 
@@ -723,6 +972,18 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   const ref = useOutside(open, () => setOpen(false))
   const val = (k: string, o: string[]) => n.params[k] ?? o[0]
   const summary = t.params.map((p) => val(p.key, p.options ?? [''])).join(' · ')
+  // 浮层渲染后测量：下方放不下且上方更宽裕时向上展开
+  const pop = useRef<HTMLDivElement>(null)
+  const [up, setUp] = useState(false)
+  useLayoutEffect(() => {
+    if (!open) return setUp(false)
+    const b = ref.current?.getBoundingClientRect(),
+      h = pop.current?.offsetHeight ?? 0
+    if (!b) return
+    const below = window.innerHeight - b.bottom - 12,
+      above = b.top - 12
+    setUp(h > below && above > below)
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-label={`参数设置：${summary}`} aria-expanded={open} className={`flex h-7 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium transition-colors ${open ? 'bg-surface-3 text-fg' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'}`}>
@@ -731,23 +992,41 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
         <ChevronDown size={12} className={`shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="anim-fade-up absolute top-full left-0 z-30 mt-1 w-72 space-y-3 rounded-md bg-surface-3 p-3 shadow-[var(--shadow-4)]">
-          <div className="text-[12px] font-semibold text-fg">参数设置</div>
-          {t.params.map((p) => (
-            <div key={p.key}>
-              <div className="mb-1.5 text-[11px] text-fg-3">{p.label}</div>
-              <div className="flex flex-wrap gap-1.5">
-                {(p.options ?? []).map((o) => {
-                  const on = val(p.key, p.options!) === o
-                  return (
-                    <button key={o} onClick={() => onSet(p.key, o)} aria-pressed={on} className={`num h-7 rounded-xs px-2.5 text-[12px] font-medium transition-colors ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2 hover:text-fg'}`}>
-                      {o}
-                    </button>
-                  )
-                })}
+        // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
+        <div ref={pop} className={`anim-fade-up absolute left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line ${up ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'}`}>
+          {/* 宽高比例排在清晰度之前；时长同自主创作为手动输入 */}
+          {[...t.params].sort((a, b) => (a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0)).map((p) => {
+            const opts = p.options ?? []
+            const cur = val(p.key, opts)
+            if (p.key === 'duration') return <DurationField key={p.key} value={cur} onChange={(v) => onSet(p.key, v)} />
+            return (
+              <div key={p.key}>
+                <div className="mb-2 text-[13px] text-fg-2">{p.label}</div>
+                {p.key === 'ratio' ? (
+                  <div role="radiogroup" aria-label={p.label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${Math.min(4, opts.length)}, minmax(0, 1fr))` }}>
+                    {opts.map((r) => {
+                      const on = r === cur
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          role="radio"
+                          aria-checked={on}
+                          onClick={() => onSet(p.key, r)}
+                          className={`flex h-[76px] flex-col items-center justify-center gap-2 rounded-md border text-[12px] font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'border-accent bg-accent-soft text-accent' : 'border-line text-fg-2 hover:border-line-2 hover:text-fg'}`}
+                        >
+                          <span aria-hidden className="rounded-xs border-[1.5px] border-dashed border-current" style={ratioFrame(r)} />
+                          <span className="num">{r}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <Segmented nav label={p.label} options={opts.map((label) => ({ label }))} value={Math.max(0, opts.indexOf(cur))} onChange={(i) => onSet(p.key, opts[i])} />
+                )}
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>
@@ -831,7 +1110,7 @@ function PromptPanel(props: Props) {
   )
 }
 
-function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onLibrary, onUnlink, big, onToggle }: Props & { big?: boolean; onToggle: () => void }) {
+function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onLibrary, onUnlink, big, onToggle, canvas, check, onRefNode }: Props & { big?: boolean; onToggle: () => void }) {
   const t = TYPES[n.type]
   const running = n.status === 'running'
   const api = useRef<MentionApi | null>(null)
@@ -863,7 +1142,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </button>
             {add && (
               <Pop className="top-full left-0 mt-1">
-                <SourceItems onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={() => setAdd(false)} />
+                <SourceItems textOnly={TEXT_ONLY(n)} onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={() => setAdd(false)} />
               </Pop>
             )}
           </div>
@@ -892,32 +1171,28 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
           }}
         />
         {mention && (
-          <Pop className="mt-1 w-56" style={{ top: at!.y, left: Math.max(0, Math.min(at!.x - 8, PANEL_W - 32 - 224)) }}>
-            {upstream.length > 0 && (
-              <>
-                <PopTitle>引用参考</PopTitle>
-                {upstream.map((u) => {
-                  const T = TYPES[u.type]
-                  return (
-                    <button key={u.id} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(u)} className="flex w-full items-center gap-2 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium text-fg transition-colors hover:bg-surface-2">
-                      <T.icon size={14} className="shrink-0" style={{ color: T.color }} />
-                      <span className="truncate">{u.name}</span>
-                    </button>
-                  )
-                })}
-                <div className="mx-1.5 my-1 h-px bg-line-2" />
-              </>
-            )}
-            <PopTitle>添加参考</PopTitle>
-            <SourceItems onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={dropAt} />
-          </Pop>
+          <MentionPicker
+            n={n}
+            at={at!}
+            canvas={canvas}
+            upstream={upstream}
+            check={check}
+            onPick={(u) => onRefNode(u.id) && insert(u)}
+            onClose={() => setMention(false)}
+            source={<SourceItems textOnly={TEXT_ONLY(n)} onLinkPick={onLinkPick} onUpload={onUpload} onLibrary={onLibrary} done={dropAt} />}
+          />
         )}
       </div>
 
       {/* 底栏：选择模型 · 参数设置（按节点类型） · 提示词优化 | 影豆消耗 · 发送 */}
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
-          {t.models.length > 0 && <Chip strong label="选择模型" value={n.params.model ?? t.models[0]} options={t.models} onChange={(v) => set('model', v)} />}
+          {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
+          {t.models.length > 0 && (
+            <div className="shrink-0">
+              <ModelCard chip="sm" price flip models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
+            </div>
+          )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
           <span aria-hidden className="mx-1 h-3.5 w-px bg-line-2" />
           <OptimizeBtn n={n} onPatch={onPatch} />

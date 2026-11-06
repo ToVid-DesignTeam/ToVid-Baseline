@@ -1,5 +1,5 @@
 import { useState, type MouseEvent } from 'react'
-import { AutoGrid, Btn, CircleAlert, Download, Eye, Hourglass, MediaBlank, MediaCard, Play, Plus, ProgressRing, RefreshCw, Save, Tag, toast, type CardAction } from '@/aurora-kit'
+import { AutoGrid, Btn, CheckIcon as Check, CircleAlert, Download, Eye, Hourglass, MediaBlank, MediaCard, Play, Plus, ProgressRing, RefreshCw, Save, Tag, X, toast, type CardAction } from '@/aurora-kit'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
 import { download } from '@/pages/assets/Modals'
 import { fmtSec } from '../element/analyze'
@@ -14,10 +14,10 @@ type Filter = 'all' | TaskStatus
 const FILTERS: Filter[] = ['all', 'running', 'queued', 'done', 'failed']
 
 /**
- * 生成结果步骤（.br-result）：任务概况（总进度 + 状态筛选 + 批量重试）+ 任务卡片列表（最新批次在前）。
+ * 生成结果步骤（.br-result）：任务概况（吸顶：总进度 + 状态筛选 + 勾选后批量取消 / 导出）+ 按批次分组的任务卡片列表（最新批次在前，分割线可全选本批次）。
  * 任务状态：排队中（显示排队位次）→ 生成中（进度环）→ 已完成（封面，可预览 / 下载 / 保存）/ 生成失败（原因 + 重试）。
  */
-export default function Results({ tasks, step, onGo, onRetry, steps = { config: BSTEP.config, result: BSTEP.result }, prefix = '复刻', configName = '生成配置' }: { tasks: Task[]; step: number; onGo: (i: number) => void; onRetry: (ids: string[]) => void; /** 生成配置 / 生成结果所在步骤（切片裂变复用时传入） */ steps?: { config: number; result: number }; /** 任务名前缀：「复刻 #01」 */ prefix?: string; /** 上一步名称（空状态提示用） */ configName?: string }) {
+export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = { config: BSTEP.config, result: BSTEP.result }, prefix = '复刻', configName = '生成配置' }: { tasks: Task[]; step: number; onGo: (i: number) => void; onRetry: (ids: string[]) => void; /** 取消排队中的任务 */ onCancel: (ids: string[]) => void; /** 生成配置 / 生成结果所在步骤（切片裂变复用时传入） */ steps?: { config: number; result: number }; /** 任务名前缀：「复刻 #01」 */ prefix?: string; /** 上一步名称（空状态提示用） */ configName?: string }) {
   const nameOf = (t: Task) => `${prefix} #${pad2(t.no)}`
   const subOf = (t: Task) => t.label ?? comboLabel(t.combo)
   const [filter, setFilter] = useState<Filter>('all')
@@ -46,31 +46,94 @@ export default function Results({ tasks, step, onGo, onRetry, steps = { config: 
         : []
   const pct = (n: number) => `${tasks.length ? (n / tasks.length) * 100 : 0}%`
 
+  /* ---------- 勾选与批量操作 ---------- */
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const live = new Set(tasks.map((t) => t.id))
+  const picked = list.filter((t) => sel.has(t.id) && live.has(t.id))
+  // 不可原地修改上一份 Set：开发模式下 updater 会执行两次，原地 delete 会导致第二次又加回去（取消勾选无效）
+  const toggle = (id: string) =>
+    setSel((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
+  const allOn = list.length > 0 && picked.length === list.length
+  const pickAll = () => setSel(allOn ? new Set() : new Set(list.map((t) => t.id)))
+  const invert = () => setSel(new Set(list.filter((t) => !sel.has(t.id)).map((t) => t.id)))
+  // 自动筛选：只有排队中可取消、只有已完成可导出
+  const cancelable = picked.filter((t) => t.status === 'queued')
+  const exportable = picked.filter((t) => t.status === 'done' && t.src)
+  const cancel = (ids: string[]) => {
+    if (!ids.length) return
+    onCancel(ids)
+    setSel((s) => new Set([...s].filter((x) => !ids.includes(x))))
+    toast.success(ids.length > 1 ? `已取消 ${ids.length} 个排队中的任务` : '已取消该排队任务')
+  }
+  const exportAll = () => {
+    exportable.forEach((t) => download(t.src!, nameOf(t)))
+    const skip = picked.length - exportable.length
+    toast.success(`已开始导出 ${exportable.length} 条视频${skip ? `，已自动跳过 ${skip} 个未完成任务` : ''}`)
+  }
+  const cancelPicked = () => {
+    const skip = picked.length - cancelable.length
+    cancel(cancelable.map((t) => t.id))
+    if (skip) toast.info(`已自动跳过 ${skip} 个非排队中的任务`)
+  }
+  /** 按批次分组（最新批次在前），分割线显示该批次的生成时间 */
+  const groups = [...new Set(list.map((t) => t.batch))].map((b) => {
+    const items = list.filter((t) => t.batch === b)
+    return { batch: b, at: Math.min(...items.map((t) => t.createdAt)), items }
+  })
+  /** 本批次全选（已全选时取消本批次） */
+  const pickBatch = (ids: string[]) => setSel((s) => (ids.every((x) => s.has(x)) ? new Set([...s].filter((x) => !ids.includes(x))) : new Set([...s, ...ids])))
+  /** 本批次反选 */
+  const invertBatch = (ids: string[]) => setSel((s) => {
+    const n = new Set(s)
+    ids.forEach((x) => (n.has(x) ? n.delete(x) : n.add(x)))
+    return n
+  })
+
   return (
     <div hidden={step !== steps.result} className="br-result flex flex-col" style={{ minHeight: 'calc(var(--app-vh) - 136px)' }}>
       <div className="flex-1 space-y-6">
-        <section aria-label="生成概况" className="rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+        <section aria-label="生成概况" className="sticky top-[72px] z-20 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+          {/* 标题行：左侧标题与进度说明，右侧全选 / 反选 · 已选 N 项 · 批量操作；进度条在下方独占整行 */}
           <div className="flex items-center gap-4">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-baseline gap-2">
-                <h2 className="shrink-0 text-[14px] font-semibold text-fg">生成进度</h2>
-                <span className="num shrink-0 text-[13px] text-fg-2">
-                  {settled} / {tasks.length}
-                </span>
-                <span className="truncate text-[12px] text-fg-3">{!tasks.length ? '' : settled < tasks.length ? '任务按顺序排队生成，切换步骤不影响进度' : '全部任务已结束'}</span>
-              </div>
-              {/* 总进度：已完成（success）+ 失败（danger）分段 */}
-              <div role="progressbar" aria-label="总进度" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={settled} className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-surface-3">
-                <span className="h-full bg-success transition-[width] duration-300" style={{ width: pct(done) }} />
-                <span className="h-full bg-danger transition-[width] duration-300" style={{ width: pct(failed.length) }} />
-              </div>
+            <div className="flex min-w-0 flex-1 items-baseline gap-2">
+              <h2 className="shrink-0 text-[14px] font-semibold text-fg">生成进度</h2>
+              <span className="num shrink-0 text-[13px] text-fg-2">
+                {settled} / {tasks.length}
+              </span>
+              <span className="truncate text-[12px] text-fg-3">{!tasks.length ? '' : settled < tasks.length ? '任务按顺序排队生成，切换步骤不影响进度' : '全部任务已结束'}</span>
             </div>
-            {failed.length > 0 && (
-              <Btn v="secondary" s="sm" onClick={() => retry(failed.map((t) => t.id))}>
-                <RefreshCw size={16} />
-                重试全部失败 <span className="num">{failed.length}</span>
+            {/* 全局批量操作：勾选任务后激活；执行时按状态自动筛选（取消仅排队中、导出仅已完成） */}
+            <div className="flex shrink-0 items-center gap-2">
+              <button type="button" disabled={!list.length} onClick={pickAll} className="flex h-8 items-center gap-2 rounded-sm px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+                <Box on={allOn} part={!allOn && picked.length > 0} />
+                全选
+              </button>
+              <button type="button" disabled={!list.length} onClick={invert} className="h-8 rounded-sm px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
+                反选
+              </button>
+              <span className="mx-1 h-4 w-px bg-line-2" />
+              <span className="text-[12px] whitespace-nowrap text-fg-2">
+                已选 <span className="num font-semibold text-fg">{picked.length}</span> 项
+              </span>
+              <Btn v="secondary" s="sm" disabled={!cancelable.length} onClick={cancelPicked} title={picked.length && !cancelable.length ? '所选任务中没有排队中的任务' : undefined}>
+                <X size={16} />
+                取消任务
               </Btn>
-            )}
+              <Btn s="sm" disabled={!exportable.length} onClick={exportAll} title={picked.length && !exportable.length ? '所选任务中没有已完成的任务' : undefined}>
+                <Download size={16} />
+                导出视频
+              </Btn>
+            </div>
+          </div>
+          {/* 总进度：已完成（success）+ 失败（danger）分段 */}
+          <div role="progressbar" aria-label="总进度" aria-valuemin={0} aria-valuemax={tasks.length} aria-valuenow={settled} className="mt-3 flex h-1.5 overflow-hidden rounded-full bg-surface-3">
+            <span className="h-full bg-success transition-[width] duration-300" style={{ width: pct(done) }} />
+            <span className="h-full bg-danger transition-[width] duration-300" style={{ width: pct(failed.length) }} />
           </div>
           <div role="tablist" aria-label="按状态筛选" className="mt-4 flex gap-1">
             {FILTERS.map((f) => (
@@ -83,21 +146,66 @@ export default function Results({ tasks, step, onGo, onRetry, steps = { config: 
         </section>
 
         {list.length ? (
-          <AutoGrid>
-            {list.map((t) => (
-              <MediaCard
-                key={t.id}
-                bare
-                badge={<Tag tone={STATUS_TONE[t.status]}>{STATUS_NAME[t.status]}</Tag>}
-                title={nameOf(t)}
-                sub={subOf(t)}
-                media={<TaskMedia t={t} name={nameOf(t)} busy={prefix === '复刻' ? 'AI 正在合成复刻视频' : `AI 正在合成${prefix}视频`} queue={queue.findIndex((q) => q.id === t.id)} onRetry={() => retry([t.id])} />}
-                moreTitle={nameOf(t)}
-                actions={actions(t).length ? actions(t) : undefined}
-                onOpen={t.status === 'done' ? () => open(t) : undefined}
-              />
+          <div className="space-y-5">
+            {groups.map((g) => (
+              <section key={g.batch} aria-label={`${fmtStamp(g.at)} 生成的批次`} className="space-y-4">
+                {/* 批次分割线：时间戳居左，右侧本批次「全选 / 反选」 */}
+                {(() => {
+                  const ids = g.items.map((t) => t.id)
+                  const n = ids.filter((x) => sel.has(x)).length
+                  return (
+                    <div className="flex items-center gap-3 text-[12px] text-fg-3">
+                      <span className="num shrink-0">{fmtStamp(g.at)} 生成</span>
+                      <span className="h-px flex-1 bg-line" />
+                      <span className="flex shrink-0 items-center gap-0.5">
+                        <button type="button" onClick={() => pickBatch(ids)} className="flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
+                          <Box on={n === ids.length} part={n > 0 && n < ids.length} />
+                          全选
+                        </button>
+                        <button type="button" onClick={() => invertBatch(ids)} className="rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
+                          反选
+                        </button>
+                      </span>
+                    </div>
+                  )
+                })()}
+                <AutoGrid>
+                  {g.items.map((t) => {
+                    const on = sel.has(t.id)
+                    return (
+                      <MediaCard
+                        key={t.id}
+                        bare
+                        badge={
+                          // 悬浮 / 已勾选 / 存在勾选时出现 Checkbox，状态标签随之右移
+                          <span className="flex items-center">
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={on}
+                              aria-label={`选择 ${nameOf(t)}`}
+                              onPointerDown={(e) => e.stopPropagation()}
+                              onClick={(e) => (e.stopPropagation(), toggle(t.id))}
+                              className={`relative z-10 -my-1 grid h-6 shrink-0 cursor-pointer place-items-center overflow-hidden transition-[width,opacity,margin] duration-200 ease-[var(--ease-ui8)] focus-visible:w-6 focus-visible:opacity-100 ${on || picked.length ? 'ml-0.5 w-6 opacity-100' : 'pointer-events-none w-0 opacity-0 group-hover/c:pointer-events-auto group-hover/c:ml-0.5 group-hover/c:w-6 group-hover/c:opacity-100'}`}
+                            >
+                              <Box on={on} />
+                            </button>
+                            <Tag tone={STATUS_TONE[t.status]}>{STATUS_NAME[t.status]}</Tag>
+                          </span>
+                        }
+                        title={nameOf(t)}
+                        sub={subOf(t)}
+                        media={<TaskMedia t={t} name={nameOf(t)} busy={prefix === '复刻' ? 'AI 正在合成复刻视频' : `AI 正在合成${prefix}视频`} queue={queue.findIndex((q) => q.id === t.id)} onRetry={() => retry([t.id])} onCancel={() => cancel([t.id])} />}
+                        moreTitle={nameOf(t)}
+                        actions={actions(t).length ? actions(t) : undefined}
+                        onOpen={t.status === 'done' ? () => open(t) : undefined}
+                      />
+                    )
+                  })}
+                </AutoGrid>
+              </section>
             ))}
-          </AutoGrid>
+          </div>
         ) : (
           <div className="grid place-items-center gap-3 rounded-lg bg-surface px-6 py-14 text-center shadow-[var(--shadow-card)]">
             <MediaBlank size={48} />
@@ -135,7 +243,7 @@ export default function Results({ tasks, step, onGo, onRetry, steps = { config: 
   )
 }
 
-function TaskMedia({ t, name, busy, queue, onRetry }: { t: Task; name: string; busy: string; queue: number; onRetry: () => void }) {
+function TaskMedia({ t, name, busy, queue, onRetry, onCancel }: { t: Task; name: string; busy: string; queue: number; onRetry: () => void; onCancel: () => void }) {
   const retry = (e: MouseEvent) => (e.stopPropagation(), onRetry())
   if (t.status === 'done')
     return (
@@ -171,6 +279,20 @@ function TaskMedia({ t, name, busy, queue, onRetry }: { t: Task; name: string; b
     <div className="grid size-full content-center justify-items-center gap-2 bg-surface-2">
       <Hourglass size={24} className="text-fg-3" />
       <span className="text-[12px] text-fg-3">{queue > 0 ? `排队中，前方 ${queue} 个任务` : '即将开始生成'}</span>
+      {/* 位置与样式同失败状态的「重试」 */}
+      <Btn v="secondary" s="sm" onClick={(e) => (e.stopPropagation(), onCancel())}>
+        <X size={16} />
+        取消任务
+      </Btn>
     </div>
+  )
+}
+
+/** 勾选框：on 选中（主色 + 对勾）、part 部分选中（短横） */
+function Box({ on, part }: { on: boolean; part?: boolean }) {
+  return (
+    <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded-xs border transition-colors ${on || part ? 'border-accent bg-accent text-white' : 'border-line-2 bg-surface'}`}>
+      {on ? <Check size={12} strokeWidth={3} /> : part ? <span className="h-0.5 w-2 rounded-full bg-current" /> : null}
+    </span>
   )
 }

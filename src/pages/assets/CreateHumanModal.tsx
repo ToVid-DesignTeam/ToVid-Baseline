@@ -312,10 +312,6 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
               {f.result && !generating && (
                 <div className="flex shrink-0 items-center gap-3">
                   {missing.length > 0 && <span className="text-[12px] text-fg-3">保存前还需{missing.join('、')}</span>}
-                  <Btn v="secondary" onClick={generate}>
-                    <RefreshCw size={16} />
-                    重新生成
-                  </Btn>
                   <Btn disabled={missing.length > 0} onClick={save}>
                     保存并使用
                   </Btn>

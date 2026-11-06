@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { CheckCircle2, Clock, Crown, Info, Loader2, Panel, Pager, ScrollArea, TriangleAlert, WxBean, XCircle, toast } from '@/aurora-kit'
+import { CheckCircle2, Clock, Info, Loader2, Panel, Pager, ScrollArea, TriangleAlert, WxBean, XCircle, toast } from '@/aurora-kit'
+import TierEmblem from '@/app/TierEmblem'
 import { beansLeft, useBeans } from '@/app/beans'
 import { daysToExpire, useUser } from '@/app/user'
 
@@ -169,7 +170,7 @@ export function BeansCard({ member, team }: { member?: boolean; team?: { gift: n
       <div className="relative flex items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            {member ? <Crown size={20} /> : <WxBean size={20} />}
+            {member ? <TierEmblem tier={user.tier} size={32} className="-my-1.5 -ml-1.5" /> : <WxBean size={20} />}
             <span className="truncate text-[18px] font-bold">{member ? `${user.tier}会员` : team ? '团队剩余影豆' : '剩余影豆'}</span>
           </div>
           <div className="num mt-2 flex items-center gap-1 text-[12px] text-white/70">

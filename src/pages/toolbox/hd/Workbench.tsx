@@ -143,7 +143,7 @@ export function ClipBench({ ref, label, count, onAdd, onClear, emptyTitle, empty
       )}
 
       {/* 结算栏：吸附在视口底部，左侧汇总与右侧按钮水平对齐 */}
-      <footer className="sticky bottom-0 z-10 flex items-center gap-6 rounded-b-lg border-t border-line bg-surface-2 px-6 py-3">
+      <footer className="sticky bottom-0 z-10 flex items-center gap-6 rounded-b-lg border-t border-line bg-surface-2 px-6 py-3 [[data-theme=light]_&]:bg-surface-3">
         <div className="text-[12px] text-fg-3">{summary}</div>
         <div className="ml-auto">{action}</div>
       </footer>

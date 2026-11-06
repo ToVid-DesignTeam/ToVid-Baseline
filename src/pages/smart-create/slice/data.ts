@@ -78,7 +78,7 @@ export function parseSlice(v: VideoSource, info: SliceInfo) {
 
 /* ================= 参数配置 ================= */
 
-export const RATIOS = ['9:16', '16:9', '4:3', '3:4'] as const
+export const RATIOS = ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'] as const
 /** 切片裂变清晰度：仅 768P / 2K（各模型均支持） */
 export const RESOLUTIONS = [
   { id: '768P', sub: '高清' },

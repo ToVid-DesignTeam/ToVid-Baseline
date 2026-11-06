@@ -100,6 +100,10 @@ export function retry(id: string) {
   set(tasks.map((t) => (t.id === id ? { ...t, status: 'queued', progress: 0, error: undefined, at: Date.now() } : t)))
 }
 
+export function removeTask(id: string) {
+  set(tasks.filter((t) => t.id !== id))
+}
+
 /** 最多 2 个任务并行，其余排队（先到先处理）；深度去除处理更慢 */
 const PARALLEL = 2
 let timer: ReturnType<typeof setInterval> | null = null

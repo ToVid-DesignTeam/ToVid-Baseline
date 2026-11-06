@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Breadcrumb, TopBar, toast } from '@/aurora-kit'
+import { Breadcrumb, ConfirmModal, TopBar, toast } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { useFoldHistory } from '../hd/fold'
 import { History } from './History'
 import { ReportModal } from './Report'
 import { Workbench } from './Workbench'
-import { submit, useTasks, type Task, type Video } from './store'
+import { removeTask, submit, useTasks, type Task, type Video } from './store'
 
 /**
  * 百宝箱 · 爆款拆解（#/toolbox/breakdown）
@@ -15,6 +15,7 @@ export default function BreakdownPage() {
   const tasks = useTasks()
   const fold = useFoldHistory()
   const [report, setReport] = useState<Task | null>(null)
+  const [del, setDel] = useState<Task | null>(null)
 
   const create = (v: Video) => {
     const id = submit(v)
@@ -26,7 +27,7 @@ export default function BreakdownPage() {
   const replicate = (t: Task) => (setReport(null), navigate('smart-create/element'), toast.info(`已为「${t.video.name}」打开元素工坊复刻`))
 
   return (
-    <div ref={fold.root} className="hd-page flex min-h-screen flex-col" style={{ gridColumn: '1 / -1' }}>
+    <div ref={fold.root} className="hd-page flex min-h-[var(--app-vh)] flex-col" style={{ gridColumn: '1 / -1' }}>
       <TopBar left={<Breadcrumb path={['百宝箱', '爆款拆解']} onGo={() => navigate('toolbox')} />} />
       <div className="flex flex-1 flex-col gap-4">
         <Workbench tasks={tasks} onSubmit={create} onReport={setReport} />
@@ -42,9 +43,23 @@ export default function BreakdownPage() {
           onCollapse={fold.collapse}
           onReport={setReport}
           onReplicate={replicate}
+          onDelete={setDel}
         />
       </div>
       <ReportModal task={report} onClose={() => setReport(null)} onReplicate={replicate} />
+      <ConfirmModal
+        open={!!del}
+        onClose={() => setDel(null)}
+        title="删除拆解记录"
+        desc="删除后该条爆款拆解记录与拆解报告将无法恢复。"
+        confirm="删除"
+        onConfirm={() => {
+          if (!del) return
+          if (report?.id === del.id) setReport(null)
+          removeTask(del.id)
+          toast.success('已删除拆解记录')
+        }}
+      />
     </div>
   )
 }

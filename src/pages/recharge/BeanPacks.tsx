@@ -1,4 +1,4 @@
-import { AutoGrid, Btn, Gem } from '@/aurora-kit'
+import { AutoGrid, Btn, WxBean } from '@/aurora-kit'
 import { PACKS, orderId, type BadgeTone, type OrderDraft, type Pack } from './data'
 
 /** 角标：半透明渐变底 + 同色系文字 */
@@ -51,13 +51,12 @@ function PackCard({ pack, onBuy }: { pack: Pack; onBuy: (d: OrderDraft) => void 
         <img src={pack.img} alt="" draggable={false} className="relative size-25 object-contain drop-shadow-lg transition-transform duration-500 ease-[var(--ease-ui8)] group-hover:-translate-y-1 group-hover:scale-105" />
       </div>
 
-      {/* 数量（主题色大字 + 极小钻石符号）/ 赠送 / 价格 */}
-      <div className="mt-4 flex items-center gap-0.5 text-accent">
-        <Gem size={16} className="scale-75" />
+      {/* 数量（影豆图标 + 主题色大字）/ 价格 */}
+      <div className="mt-4 flex items-center gap-1 text-accent">
+        <WxBean size={20} />
         <span className="num text-[28px] leading-none font-bold">{total.toLocaleString()}</span>
       </div>
-      <div className="mt-1.5 h-4 text-[11px] leading-4 text-fg-3">{pack.bonus > 0 && `含赠送 ${pack.bonus.toLocaleString()} 影豆`}</div>
-      <div className="num mt-1.5 text-[15px] text-fg-2">¥{pack.price.toLocaleString()}</div>
+      <div className="num mt-2 text-[15px] text-fg-2">¥{pack.price.toLocaleString()}</div>
 
       <Btn v="outline" onClick={buy} className="mt-5 w-full !border-accent/50 bg-bg/40 hover:!border-accent hover:!bg-accent-soft hover:shadow-[var(--shadow-glow)]">
         立即购买

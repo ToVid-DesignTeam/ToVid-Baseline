@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Btn, Copy, Crown, Field, LogOut, Panel, Pencil, Tag, WxEmail, WxEnterprise, WxLogoMarkDark, WxLogoMarkLight, WxPassword, WxPhone, WxProfile, cols, remind, toast, useCompact } from '@/aurora-kit'
+import { Btn, Copy, Field, LogOut, Panel, Pencil, Tag, WxEmail, WxEnterprise, WxLogoMarkDark, WxLogoMarkLight, WxPassword, WxPhone, WxProfile, cols, remind, toast, useCompact } from '@/aurora-kit'
+import TierEmblem from '@/app/TierEmblem'
 import { useTheme } from '@/app/theme'
 import { updateUser, useUser, type User } from '@/app/user'
 import { BeansCard, copyText } from './parts'
@@ -61,7 +62,7 @@ export default function InfoSection() {
             <span className="truncate text-[20px] font-bold tracking-[-0.01em] text-fg">{user.name}</span>
             <Tag tone="warning">
               <span className="flex items-center gap-0.5 leading-none">
-                <Crown size={16} variant="solid" className="scale-75" />
+                <TierEmblem tier={user.tier} size={16} className="-my-1" />
                 {user.tier}
               </span>
             </Tag>

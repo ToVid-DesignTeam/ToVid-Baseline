@@ -9,6 +9,8 @@ export const NODE_MAX_BODY = 360 // 内容区最大高度，超出内部滚动
 export const EST_H = 220
 export const PANEL_W = 800 // 悬浮 AI 对话框宽度（居中悬浮在节点下方）
 export const PANEL_GAP = 12 // 对话框与节点间距 // 未测量时的估算高度
+export const BAR_GAP = 16 // 顶部悬浮操作栏与节点间距
+export const EXTRACT_W = 560 // 「提取动作」操作框宽度
 
 export const PLUS_OFF = 28 // 加号连接桩中心距卡片边缘
 export const PLUS_ZONE = { w: 56, h: 96 } // 加号吸附范围（卡片外侧）
@@ -21,7 +23,7 @@ const MEDIA_MIN_W = 216 // 竖图最窄：保证信息栏名称与规格可读
 const MEDIA_MAX_H = 400 // 竖图最高：超出比例的极端内容按此高度裁切
 /** 画面内容的显示尺寸；无画面内容时返回 null */
 export function mediaBox(n: CNode): { w: number; h: number } | null {
-  const c = n.content
+  const c = n.content ?? n.extract?.src // 待提取节点按原视频比例占位，提取完成后尺寸不跳动
   if (!c || (c.kind !== 'image' && c.kind !== 'video') || !c.w || !c.h) return null
   const r = c.w / c.h
   const w = Math.round(Math.max(MEDIA_MIN_W, Math.min(MEDIA_MAX_W, MEDIA_MAX_H * r)))

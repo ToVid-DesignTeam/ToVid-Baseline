@@ -78,7 +78,7 @@ function Flow({ data, step, onGo }: { data: Analysis; step: number; onGo: (i: nu
     <>
       <Replicate whole={whole} voice={voice} onVoice={setVoice} acts={built.acts} els={els} onEls={setEls} step={step} onGo={onGo} output={output} onOutput={setOutput} />
       <Config whole={whole} voice={voice} onVoice={setVoice} acts={built.acts} els={els} onEls={setEls} tasks={tasks} step={step} onGo={onGo} output={output} onOutput={setOutput} onSubmit={submit} />
-      <Results tasks={tasks} step={step} onGo={onGo} onRetry={retry} />
+      <Results tasks={tasks} step={step} onGo={onGo} onRetry={retry} onCancel={(ids) => setTasks((list) => tick(list.filter((t) => !(ids.includes(t.id) && t.status === 'queued'))))} />
     </>
   )
 }

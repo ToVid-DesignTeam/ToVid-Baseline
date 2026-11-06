@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
-import { Btn, CheckIcon, Info, Mic as MicIcon, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, Tag, TipHead, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, FIELD_GAP, Info, Mic as MicIcon, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, Tag, TipHead, toast } from '@/aurora-kit'
 import { dur } from '../hd/store'
 import { Mic, shrink, type MicError, type Player } from './audio'
 import { EditableName } from './Name'
@@ -21,8 +21,10 @@ const TAKE = 'take'
  * 麦克风在点击「开始录音」时申请；倒计时期间持有音频流但不录制，倒计时结束才开始录制。
  * bare：嵌入弹窗使用（资产库 · 在线录音）——去掉卡片外框，录制完成后不显示内置保存按钮，
  * 由弹窗底部的保存按钮读取 onPhase 回传的录音结果完成保存。
+ * review：录制完成后在音频卡片上方插入的内容（如资产库弹窗的音色名称 / 描述表单），传入时不显示「点击波形可跳转试听」提示，
+ * 卡片名称改为只读显示 review.name（名称由外部表单编辑）。
  */
-export function Studio({ player, onSave, bare, onPhase }: { player: Player; onSave?: (t: Take) => void; bare?: boolean; onPhase?: (k: StudioPhase, take?: Take) => void }) {
+export function Studio({ player, onSave, bare, onPhase, review }: { player: Player; onSave?: (t: Take) => void; bare?: boolean; onPhase?: (k: StudioPhase, take?: Take) => void; review?: { top: ReactNode; name: string } }) {
   const mic = useRef(new Mic()).current
   const [phase, setPhase] = useState<Phase>({ k: 'idle' })
   const [checking, setChecking] = useState(false)
@@ -71,6 +73,8 @@ export function Studio({ player, onSave, bare, onPhase }: { player: Player; onSa
         onRetry={() => discard(phase.take)}
         onRename={(name) => setPhase({ k: 'review', take: { ...phase.take, name } })}
         onSave={bare ? undefined : () => (player.stop(), onSave?.(phase.take), setPhase({ k: 'idle' }))}
+        top={review?.top}
+        fixedName={review?.name}
       />
     )
 
@@ -326,7 +330,7 @@ function LiveWave({ mic }: { mic: Mic }) {
 
 /* ================= 状态 4：录制完成确认 ================= */
 
-function Review({ take, player, onRetry, onRename, onSave }: { take: Take; player: Player; onRetry: () => void; onRename: (name: string) => void; /** 不传时不显示内置保存按钮（弹窗底部保存） */ onSave?: () => void }) {
+function Review({ take, player, onRetry, onRename, onSave, top, fixedName }: { take: Take; player: Player; onRetry: () => void; onRename: (name: string) => void; /** 不传时不显示内置保存按钮（弹窗底部保存） */ onSave?: () => void; /** 音频卡片上方的内容，传入时替代试听提示 */ top?: ReactNode; /** 只读名称（由外部表单编辑） */ fixedName?: string }) {
   const track = { id: TAKE, file: take.file, duration: take.duration }
   const t = player.timeOf(TAKE)
   const on = player.isOn(TAKE)
@@ -349,17 +353,27 @@ function Review({ take, player, onRetry, onRename, onSave }: { take: Take; playe
       }
     >
       <div className="w-full max-w-140">
-        <p className="mb-3 flex items-center justify-center gap-2 text-[12px] text-fg-3">
-          <Info size={14} className="shrink-0" />
-          点击波形可跳转试听
-        </p>
+        {top ? (
+          <div className="mb-4 flex flex-col" style={{ gap: FIELD_GAP }}>
+            {top}
+          </div>
+        ) : (
+          <p className="mb-3 flex items-center justify-center gap-2 text-[12px] text-fg-3">
+            <Info size={14} className="shrink-0" />
+            点击波形可跳转试听
+          </p>
+        )}
         <div className="rounded-lg bg-surface-2 p-6">
           <div className="flex items-center gap-4">
             <Btn aria-label={on ? '暂停' : '播放'} onClick={() => player.toggle(track)} className="!size-12 shrink-0 !rounded-full !px-0">
               {on ? <Pause size={20} /> : <Play size={20} className="translate-x-px" />}
             </Btn>
             <div className="min-w-0 flex-1">
-              <EditableName value={take.name ?? nextName()} onRename={onRename} />
+              {fixedName !== undefined ? (
+                <div className={`truncate text-[14px] font-semibold ${fixedName ? 'text-fg' : 'text-fg-3'}`}>{fixedName || '未命名音色'}</div>
+              ) : (
+                <EditableName value={take.name ?? nextName()} onRename={onRename} />
+              )}
               <div className="mt-1 truncate text-[12px] text-fg-3">{take.text}</div>
             </div>
             <span className="num shrink-0 text-[13px] text-fg-2">

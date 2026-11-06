@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, FilterAction, Icons, MediaBlank, Modal, SearchAction, SortAction, Tag, UploadIcon, WxMaterialLibrary, WxMyWorks, X, toast } from '@/aurora-kit'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
@@ -63,25 +63,78 @@ export function PickerZone({ video, onPick, onClear }: { video: VideoSource | nu
   )
 }
 
-/** 状态 2 · 已选视频信息 */
-function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => void }) {
+const FROM: Record<VideoSource['from'], { name: string; icon: LucideIcon }> = {
+  local: { name: '本地上传', icon: UploadIcon },
+  asset: { name: '素材库', icon: WxMaterialLibrary },
+  work: { name: '我的作品', icon: WxMyWorks },
+}
+
+/** 状态 2 · 已选视频信息：悬浮缩略图显示播放按钮，点击打开视频详情弹窗（元素工坊 / 逆向工坊 / 批量复刻 / 切片裂变共用） */
+export function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => void }) {
+  const [view, setView] = useState(false)
   return (
     <div className="anim-fade-up flex w-full max-w-[440px] items-center gap-4 rounded-md bg-surface-2 p-3 text-left">
-      <div className="relative aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-surface-3">
+      <button
+        type="button"
+        onClick={() => setView(true)}
+        aria-label={`播放「${v.name}」`}
+        title="播放预览"
+        className="group relative aspect-video w-36 shrink-0 overflow-hidden rounded-sm bg-surface-3 outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
         {v.thumb ? <img src={v.thumb} alt="" className="size-full object-cover" /> : v.file ? <video src={`${v.file}#t=0.1`} muted preload="metadata" className="size-full object-cover" /> : <MediaBlank size={32} />}
         <span className="num absolute right-1.5 bottom-1.5 rounded-xs bg-black/55 px-1 text-[11px] text-white">{fmtSec(v.duration)}</span>
-      </div>
+        <span aria-hidden className="absolute inset-0 grid place-items-center bg-black/30 opacity-0 transition-opacity duration-200 ease-[var(--ease-ui8)] group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="grid size-9 place-items-center rounded-full bg-[var(--glass)] text-fg backdrop-blur-md">
+            <Play size={16} variant="solid" />
+          </span>
+        </span>
+      </button>
       <div className="min-w-0 flex-1">
         <div className="truncate text-[14px] font-semibold text-fg">{v.name}</div>
         <div className="mt-1.5 flex items-center gap-1.5">
-          <Tag>{{ local: '本地上传', asset: '素材库', work: '我的作品' }[v.from]}</Tag>
+          <Tag>{FROM[v.from].name}</Tag>
           {v.analyzed && <Tag tone="accent">已拆解</Tag>}
         </div>
       </div>
       <button onClick={onClear} aria-label="移除所选视频" title="移除" className="grid size-8 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
         <X size={16} />
       </button>
+      <VideoDetail v={v} open={view} onClose={() => setView(false)} />
     </div>
+  )
+}
+
+/** 已选视频详情：规范组件多媒体详情弹窗 MediaDetail —— 左侧播放视频（无视频文件时显示封面），右侧来源卡片 + 时长 + 标签 */
+function VideoDetail({ v, open, onClose }: { v: VideoSource; open: boolean; onClose: () => void }) {
+  const player = useRef<HTMLVideoElement>(null)
+  // 关闭弹窗（含关闭动画期间）即暂停，避免后台继续出声
+  useEffect(() => {
+    const el = player.current
+    if (!el) return
+    if (open) void el.play().catch(() => {})
+    else el.pause()
+  }, [open])
+  const src = FROM[v.from]
+  const I = src.icon
+  return (
+    <MediaDetail
+      open={open}
+      onClose={onClose}
+      label={`${v.name} 视频详情`}
+      media={
+        v.file ? (
+          <video ref={player} key={v.id} src={v.file} poster={v.thumb} controls playsInline className="size-full object-contain" />
+        ) : v.thumb ? (
+          <img key={v.id} src={v.thumb} alt={v.name} className="size-full object-contain" />
+        ) : (
+          <MediaBlank size={64} />
+        )
+      }
+      title={v.name}
+      source={{ icon: <I size={20} className="text-accent" />, name: src.name, sub: '视频来源' }}
+      stats={[{ icon: Clock, label: '时长', value: fmtSec(v.duration) }]}
+      tags={['视频', src.name, v.analyzed ? { label: '已拆解', tone: 'accent' } : '未拆解']}
+    />
   )
 }
 
@@ -181,29 +234,73 @@ export type Resolution = (typeof RESOLUTIONS)[number]
 
 /** 复刻模型：不同模型支持的输出分辨率不同（def 为切换到该模型且当前分辨率不受支持时的默认值） */
 export const MODELS = [
-  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', res: ['480P', '720P', '1080P'], def: '720P' },
-  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', res: ['480P', '720P'], def: '720P' },
-  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', res: ['720P', '1080P'], def: '1080P' },
-] as const satisfies readonly { id: string; name: string; desc: string; res: readonly Resolution[]; def: Resolution }[]
+  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', price: 3, res: ['480P', '720P', '1080P'], def: '720P' },
+  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', price: 2, res: ['480P', '720P'], def: '720P' },
+  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', price: 5, res: ['720P', '1080P'], def: '1080P' },
+  { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4, res: ['720P', '1080P'], def: '1080P' },
+  { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2, res: ['480P', '720P'], def: '720P' },
+  { id: 'hailuo02', name: '海螺视频 02', desc: '光影质感细腻，适合产品展示', price: 3, res: ['720P', '1080P'], def: '720P' },
+  { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6, res: ['480P', '720P', '1080P'], def: '1080P' },
+] as const satisfies readonly { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; res: readonly Resolution[]; def: Resolution }[]
 export type Model = (typeof MODELS)[number]
+
+/* ---------- 预计生成消耗：模型基础价 × 分辨率系数（分辨率越高越贵），随选择实时计算 ---------- */
+export const RES_RATE: Record<string, number> = { '480P': 1, '720P': 1.5, '768P': 1.5, '1080P': 2, '2K': 2.5 }
+export const costPerSec = (modelId: string, res: string) => Math.round((MODELS.find((m) => m.id === modelId) ?? MODELS[0]).price * (RES_RATE[res] ?? 1) * 10) / 10
+/** 下拉浮层底部固定提示：左「预计生成消耗：」右「影豆图标 + 数量 + /秒」 */
+export function CostRow({ price }: { price: number }) {
+  return (
+    <div className="flex items-center justify-between px-3 py-2.5 text-[12px] text-fg-3">
+      <span>预计生成消耗：</span>
+      <span className="num inline-flex items-center gap-1 font-medium text-fg-2">
+        <WxBean size={14} />
+        {price}/秒
+      </span>
+    </div>
+  )
+}
 
 /**
  * 模型选择（右侧配置面板「输出设置」卡片内，位于输出分辨率上方，标题由外层提供）：仅显示当前模型（图标 + 名称 + 介绍），点击以下拉浮层展开模型列表。
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
-export function ModelCard({ value, onChange, disabled, compact }: { value: Model['id']; onChange: (m: Model) => void; disabled?: boolean; compact?: boolean }) {
+/** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
+export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
-  const cur = MODELS.find((m) => m.id === value) ?? MODELS[0]
+  const cur = models.find((m) => m.id === value) ?? models[0]
   // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
   useLayoutEffect(() => {
     if (!open) return setPos(null)
     const r = trigger.current!.getBoundingClientRect()
     const top = r.bottom + 4
-    setPos({ left: r.left, top, width: compact ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
-  }, [open, compact])
+    setPos({ left: r.left, top, width: compact || chip ? Math.max(r.width, 300) : r.width, maxHeight: Math.max(120, window.innerHeight - top - 8) })
+  }, [open, compact, chip])
+  // 实测单个选项高度（含间距），用于 maxRows
+  const list = useRef<HTMLDivElement>(null)
+  const [rowH, setRowH] = useState(0)
+  useLayoutEffect(() => {
+    if (!open || !maxRows || rowH) return
+    const first = list.current?.firstElementChild as HTMLElement | null
+    if (first) setRowH(first.offsetHeight + 2)
+  })
+  // 向上展开：浮层渲染后测量实际高度，下方放不下且上方更宽裕时改为贴在触发按钮上方
+  const flipped = useRef(false)
+  useLayoutEffect(() => {
+    if (!open) return void (flipped.current = false)
+    if (!flip || !pos || flipped.current || !menu.current) return
+    const r = trigger.current!.getBoundingClientRect()
+    const h = menu.current.scrollHeight
+    const below = window.innerHeight - r.bottom - 12,
+      above = r.top - 12
+    if (h <= below || above <= below) return
+    flipped.current = true
+    const mh = Math.min(h, above)
+    setPos({ ...pos, top: r.top - 4 - mh, maxHeight: mh })
+  }, [open, flip, pos])
   // 展开时点击外部、按 Esc、滚动或缩放窗口收起；禁用时强制收起
   useEffect(() => {
     if (!open) return
@@ -225,6 +322,25 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
   useEffect(() => void (disabled && setOpen(false)), [disabled])
   return (
     <div>
+      {chip ? (
+        <button
+          ref={trigger}
+          type="button"
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          disabled={disabled}
+          onClick={() => setOpen((o) => !o)}
+          aria-label={`选择模型：${cur.name}`}
+          className={
+            chip === 'sm'
+              ? `flex h-7 shrink-0 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-surface-3 text-fg' : 'text-fg enabled:hover:bg-surface-2'}`
+              : `flex h-9 shrink-0 items-center gap-1.5 rounded-sm px-3 text-[13px] whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] enabled:hover:bg-surface-2 enabled:hover:text-fg'}`
+          }
+        >
+          <Icons.WxModel size={chip === 'sm' ? 14 : 15} className={chip === 'sm' ? 'shrink-0 text-fg-2' : 'text-fg-3'} />
+          <span className={chip === 'sm' ? 'max-w-[140px] truncate' : 'font-medium text-fg'}>{cur.name}</span>
+        </button>
+      ) : (
       <button
         ref={trigger}
         type="button"
@@ -236,7 +352,7 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
         className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
       >
         <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
-          <Icons.WxAiModel size={compact ? 15 : 20} />
+          <Icons.WxModel size={compact ? 15 : 20} />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[13px] font-semibold text-fg">{cur.name}</span>
@@ -244,12 +360,15 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
         </span>
         <Icons.ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
       </button>
+      )}
       {open &&
         createPortal(
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
-          <div ref={menu} role="listbox" aria-label="选择模型" className={`fixed z-[1010] space-y-0.5 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
-            {MODELS.map((m) => {
-              const on = m.id === value
+          <div ref={menu} className={`fixed z-[1010] flex flex-col overflow-hidden rounded-md bg-surface-3 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+          {/* 选项列表单独滚动；maxRows 按实测选项高度（含 2px 间距）限制一次显示的数量 */}
+          <div ref={list} role="listbox" aria-label="选择模型" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
+            {models.map((m) => {
+              const on = m.id === cur.id
               return (
                 <button
                   key={m.id}
@@ -260,10 +379,18 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                   className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                 >
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
-                    <Icons.WxAiModel size={18} />
+                    <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className={`block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span className={`truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                      {price && (
+                        <span className="num inline-flex h-5 shrink-0 items-center gap-0.5 rounded-xs bg-surface-2 px-1.5 text-[11px] font-medium text-fg-2">
+                          <WxBean size={12} />
+                          {m.price}影豆/每秒
+                        </span>
+                      )}
+                    </span>
                     <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-fg-3" title={m.desc}>
                       {m.desc}
                     </span>
@@ -271,6 +398,8 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
                 </button>
               )
             })}
+          </div>
+          {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
           </div>,
           document.body,
         )}
@@ -282,6 +411,71 @@ export function ModelCard({ value, onChange, disabled, compact }: { value: Model
  * 参数区（.ew-params，状态 1 位于大框下部，状态 3 起移动到右侧配置面板）：输出分辨率分段选项卡（同规范「分段」样式）。
  * 固定宽度，两种布局中尺寸一致，位移动画只做平移，不产生形变。
  */
+/**
+ * 分辨率下拉选择（样式同 ModelCard：带背景的下拉表单）：浮层内容同自主创作「参数设置」——小标题「视频分辨率」+ 分段选项卡（当前模型不支持的分辨率置灰），底部可固定内容。
+ * compact：居中布局参数行内的紧凑样式（与 ModelCard compact 等高）。
+ */
+export function ResolutionSelect({ value, onChange, allowed = RESOLUTIONS, disabled, compact, footer }: { value: Resolution; onChange: (v: Resolution) => void; allowed?: readonly Resolution[]; disabled?: boolean; compact?: boolean; footer?: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!open) return setPos(null)
+    const r = trigger.current!.getBoundingClientRect()
+    setPos({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 300) })
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const close = () => setOpen(false)
+    const down = (e: PointerEvent) => trigger.current?.contains(e.target as Node) || menu.current?.contains(e.target as Node) || close()
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    const scroll = (e: Event) => menu.current?.contains(e.target as Node) || close()
+    document.addEventListener('pointerdown', down)
+    document.addEventListener('keydown', key)
+    window.addEventListener('resize', close)
+    window.addEventListener('scroll', scroll, true)
+    return () => (document.removeEventListener('pointerdown', down), document.removeEventListener('keydown', key), window.removeEventListener('resize', close), window.removeEventListener('scroll', scroll, true))
+  }, [open])
+  useEffect(() => void (disabled && setOpen(false)), [disabled])
+  return (
+    <div>
+      <button
+        ref={trigger}
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        disabled={disabled}
+        onClick={() => setOpen((o) => !o)}
+        aria-label={`视频分辨率：${value}`}
+        className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
+      >
+        <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
+          <Icons.WxParams size={compact ? 15 : 20} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="num block truncate text-[13px] font-semibold text-fg">{value}</span>
+          {!compact && <span className="mt-0.5 block truncate text-[12px] text-fg-3">视频分辨率</span>}
+        </span>
+        <Icons.ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open &&
+        createPortal(
+          <div ref={menu} role="dialog" aria-label="视频分辨率" className={`fixed z-[1010] overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
+            <div className="p-4">
+              <div className="mb-2 text-[13px] text-fg-2">视频分辨率</div>
+              <div className="[&>div]:bg-surface">
+                <ResolutionTabs value={value} onChange={onChange} allowed={allowed} />
+              </div>
+            </div>
+            {footer && <div className="border-t border-line">{footer}</div>}
+          </div>,
+          document.body,
+        )}
+    </div>
+  )
+}
+
 export function ResolutionTabs({ value, onChange, disabled, allowed = RESOLUTIONS }: { value: Resolution; onChange: (v: Resolution) => void; disabled?: boolean; allowed?: readonly Resolution[] }) {
   const i = RESOLUTIONS.indexOf(value)
   return (

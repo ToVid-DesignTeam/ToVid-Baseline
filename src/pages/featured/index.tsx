@@ -53,7 +53,7 @@ export default function FeaturedPage() {
       {/* 标题区 */}
       <header className="anim-fade-up relative pt-10 pb-14 text-center">
         <h1 className="t-hero">
-          <span className="text-brand">精选佳作</span>，看见 AI 创作力
+          <span className="text-brand mr-6">精选佳作</span>看见 AI 创作力
         </h1>
         <p className="mx-auto mt-4 max-w-[600px] text-[16px] leading-relaxed text-fg-2">汇集万象拓影创作者的优秀 AI 视频，覆盖带货、广告、影视、短剧与漫剧，每一部都能查看完整创作过程。</p>
       </header>

@@ -4,7 +4,7 @@ import { fmtSec } from '../element/analyze'
 import type { Act } from '../element/workshopData'
 import { TONE, td as baseTd, th } from '../element/WorkshopModals'
 import { ScriptView } from './ScriptEditor'
-import { lineNames, type BindEl, type Mat, type Scripts } from './script'
+import { boundMats, hiddenIn, lineNames, type BindEl, type Mat, type Scripts } from './script'
 
 /**
  * 分镜拆解表（逆向工坊 / 自主创作 v2 · 全局绑定元素标题栏打开）：按片段合并单元格，逐镜列出镜号、时间轴、画面描述与口播；
@@ -73,14 +73,14 @@ export function ScriptTableModal({ open, onClose, acts, scripts, els, mats }: { 
                         {fmtSec(s.start)} - {fmtSec(s.end)}
                       </td>
                       <td className={`${top} min-w-[220px] text-fg-2`}>
-                        <ScriptView text={s.desc} shots={all} els={els} mats={mats} />
+                        <ScriptView text={s.desc} shots={all} els={els} mats={mats} hidden={hiddenIn(s, 'desc')} />
                         {s.camera && <div className="mt-1 text-[12px] text-fg-3">{s.camera}</div>}
                       </td>
                       <td className={`${top} min-w-[200px] font-medium text-fg`}>
                         {s.lines.length ? (
                           s.lines.map((l) => (
                             <div key={l.id} title={names.get(l.id)}>
-                              <ScriptView text={l.text} shots={all} els={els} mats={mats} />
+                              <ScriptView text={l.text} shots={all} els={els} mats={mats} hidden={hiddenIn(s, l.id)} />
                             </div>
                           ))
                         ) : (
@@ -91,7 +91,7 @@ export function ScriptTableModal({ open, onClose, acts, scripts, els, mats }: { 
                         <td rowSpan={n} className={`${mid} w-[240px]`}>
                           <ul className="space-y-1.5">
                             {inAct.map((e) => {
-                              const m = mats.find((x) => x.id === e.mat)
+                              const m = boundMats(e, mats).map((x) => x.name).join('、')
                               return (
                                 <li key={e.id} className="flex min-w-0 items-center gap-1.5 text-[12px]">
                                   <Tag tone={TONE[e.type]}>{e.typeName}</Tag>
@@ -99,7 +99,9 @@ export function ScriptTableModal({ open, onClose, acts, scripts, els, mats }: { 
                                     {e.name}
                                   </span>
                                   <span className="text-fg-3">→</span>
-                                  <span className={`truncate ${m ? 'font-medium text-fg' : 'text-fg-3'}`}>{m?.name ?? '未替换'}</span>
+                                  <span className={`truncate ${m ? 'font-medium text-fg' : 'text-fg-3'}`} title={m || undefined}>
+                                    {m || '未替换'}
+                                  </span>
                                 </li>
                               )
                             })}

@@ -13,10 +13,16 @@ export const MAT_NAME: Record<MatKind, string> = { image: '图片', human: '数�
 export type Mat = { id: string; kind: MatKind; name: string; desc: string; thumb?: string; /** 来源素材 id（素材库选择时去重） */ asset?: string; /** AI 生图中 */ generating?: boolean }
 
 export type BindType = Exclude<ElType, 'voice'>
-export type BindEl = { id: string; type: BindType; typeName: string; /** 当前名称（可重命名） */ name: string; /** 拆解出的原名称 */ original: string; acts: string[]; /** 绑定的素材 id */ mat?: string }
+export type BindEl = { id: string; type: BindType; typeName: string; /** 当前名称（可重命名） */ name: string; /** 拆解出的原名称 */ original: string; acts: string[]; /** 绑定的素材 id（可多选，按绑定顺序） */ bound?: string[] }
+
+/** 元素已绑定的素材（按绑定顺序，忽略已删除的素材） */
+export const boundMats = (e: Pick<BindEl, 'bound'>, mats: Mat[]) => (e.bound ?? []).flatMap((id) => mats.filter((m) => m.id === id))
 
 export type Line = { id: string; text: string }
-export type ShotScript = { no: number; name: string; start: number; end: number; /** 分镜镜头 */ camera: string; /** 画面描述 */ desc: string; lines: Line[] }
+export type ShotScript = { no: number; name: string; start: number; end: number; /** 分镜镜头 */ camera: string; /** 画面描述 */ desc: string; lines: Line[]; /** 脚本中单独移除的绑定素材标签「字段:元素id:素材id」（字段为 camera / desc / 台词 id），不影响全局绑定 */ hidden?: string[] }
+
+/** 某字段中已移除的绑定素材标签「元素id:素材id」 */
+export const hiddenIn = (s: ShotScript, field: string) => (s.hidden ?? []).flatMap((k) => (k.startsWith(`${field}:`) ? [k.slice(field.length + 1)] : []))
 export type Scripts = Record<string, ShotScript[]>
 export type ScriptField = 'camera' | 'desc' | 'line'
 
@@ -70,10 +76,7 @@ export function replaceText(scripts: Scripts, from: string, to: string): Scripts
 /** 片段的生成参数：口播 = 全部台词；元素操作 = 已绑定素材的元素替换 */
 export const voiceOf = (shots: ShotScript[]) => shots.flatMap((s) => s.lines.map((l) => l.text)).join('')
 export function opsOf(actId: string, els: BindEl[], mats: Mat[]): ElementOp[] {
-  return els.flatMap((e) => {
-    const m = e.acts.includes(actId) && mats.find((x) => x.id === e.mat)
-    return m ? [{ id: oid(), type: 'replace' as const, target: e.name, material: { name: m.name, thumb: m.thumb }, materialDesc: m.name, source: e.id }] : []
-  })
+  return els.flatMap((e) => (e.acts.includes(actId) ? boundMats(e, mats).map((m) => ({ id: oid(), type: 'replace' as const, target: e.name, material: { name: m.name, thumb: m.thumb }, materialDesc: m.name, source: e.id })) : []))
 }
 export const fmtShot = (s: ShotScript) => `#${String(s.no).padStart(2, '0')}`
 export const fmtShotRange = (shots: ShotScript[]) => (shots.length ? `${fmtSec(shots[0].start)} - ${fmtSec(shots[shots.length - 1].end)}` : '')

@@ -9,11 +9,13 @@ import { ActTabs, ClipList, OpsEditor, SectionTitle, ShotCard, type ClipOps } fr
 import { FLOAT_SPACE, FloatBar, STEP } from './Chrome'
 import { OutputSettings, modelOf, type Output } from './OutputSettings'
 import { ElementPanel, type Sources } from './ElementPanel'
+import { FineStudio, initFine, type FineState } from './FineStudio'
 import type { ActSnap } from './editor/model'
 import { ClipPreviewModal, ProductInfoModal, ShotTableModal, UploadImageModal, type PreviewTarget } from './WorkshopModals'
 import { aiVoice, buildWorkshop, fmtRange, fmtStamp, makeClip, oid, type ActState, type Element, type ElementOp, type Material } from './workshopData'
+import type { Mode } from './ModePicker'
 
-export type Analysis = { video: VideoSource; segments: Segment[]; sel: Set<number>; res: string; /** 第一步选择的模型 id */ model: string }
+export type Analysis = { video: VideoSource; segments: Segment[]; sel: Set<number>; res: string; /** 第一步选择的模型 id */ model: string; /** 第一步选择的复刻模式（元素工坊） */ mode?: Mode }
 
 const RES_SIZE: Record<string, { w: number; h: number }> = { '480P': { w: 480, h: 854 }, '720P': { w: 720, h: 1280 }, '1080P': { w: 1080, h: 1920 } }
 const GEN_MS = 4500
@@ -22,7 +24,7 @@ const GEN_MS = 4500
  * 元素工坊步骤（.ew-workshop）：左栏批量替换元素 + 右栏片段视频生成（幕标签栏 → 当前幕编辑区 → 片段视频列表），两栏各自滚动。
  * 每幕状态独立：生成中可切换到其他幕继续编辑或发起生成。
  */
-export default function Workshop({ data, step, onGo, onSnapshot, output, onOutput }: { data: Analysis; step: number; onGo: (i: number) => void; onSnapshot?: (s: ActSnap[]) => void; /** 输出设置（默认带出第一步的选择，可在底部操作栏修改；之后生成的片段按此设置） */ output: Output; onOutput: (v: Output) => void }) {
+export default function Workshop({ data, step, onGo, onSnapshot, output, onOutput, mode = 'classic' }: { data: Analysis; step: number; onGo: (i: number) => void; onSnapshot?: (s: ActSnap[]) => void; /** 输出设置（默认带出第一步的选择，可在底部操作栏修改；之后生成的片段按此设置） */ output: Output; onOutput: (v: Output) => void; /** 第一步选择的复刻模式：专业模式下当前片段编辑区替换为专业模式工作台（画面 → 口播 → 口型对齐） */ mode?: Mode }) {
   const built = useMemo(() => buildWorkshop(data.video, data.segments, data.sel), [data])
   const acts = built.acts
   const [elements, setElements] = useState<Element[]>(built.elements)
@@ -38,6 +40,11 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
   const [saving, setSaving] = useState<SaveItem | null>(null)
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
+  const defer = (fn: () => void, ms: number) => void timers.current.push(window.setTimeout(fn, ms))
+  /** 专业模式：各片段的子步骤与中间产物（与快速模式状态并存，切换模式不丢失） */
+  const fine = mode === 'fine'
+  const [fineStates, setFineStates] = useState<Record<string, FineState>>(() => Object.fromEntries(acts.map((a) => [a.id, initFine(output.model)])))
+  const setFine = (id: string, f: (s: FineState) => FineState) => setFineStates((all) => ({ ...all, [id]: f(all[id]) }))
   // 同步各片段的生成记录与选用版本（爱心）给剪辑合成步骤
   useEffect(() => onSnapshot?.(acts.map((a) => ({ id: a.id, no: a.no, name: a.name, voice: states[a.id].voice, cover: a.cover, clips: states[a.id].clips, selected: states[a.id].selected }))), [acts, states, onSnapshot])
 
@@ -77,7 +84,8 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
   }
 
   /* ---------- 生成 / 选择 ---------- */
-  const generate = () => {
+  /** model：模型名称（专业模式口型对齐可单独选择模型，默认取输出设置） */
+  const generate = (model: string = modelOf(output.model).name) => {
     if (!act || st.generating) return
     const id = act.id
     const snap = { voice: st.voice, ops: st.ops.map((o) => ({ ...o })) }
@@ -86,7 +94,7 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
       window.setTimeout(() => {
         setStates((all) => {
           const s = all[id]
-          const clip = makeClip(act, s.clips.length + 1, output.res, snap.voice, snap.ops, modelOf(output.model).name)
+          const clip = makeClip(act, s.clips.length + 1, output.res, snap.voice, snap.ops, model)
           return { ...all, [id]: { ...s, generating: false, clips: [...s.clips, clip], selected: clip.id, voice: clip.voiceSnap, ops: clip.opsSnap.map((o) => ({ ...o })) } }
         })
         toast.success(`片段 ${act.no} 已生成新的片段视频`)
@@ -157,6 +165,30 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
             <ActTabs acts={acts} states={states} active={act.id} onPick={setActive} />
           </div>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto" style={{ paddingBottom: FLOAT_SPACE }}>
+          {fine ? (
+            <>
+              {/* 专业模式：原视频信息卡片 + 专业模式工作台（子步骤导航与操作均在工作台卡片内） */}
+              <section key={act.id} className="anim-fade-up rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+                <ShotCard act={act} clip={clipOf(st.selected)} />
+              </section>
+              <FineStudio
+                key={`fine:${act.id}`}
+                act={act}
+                st={st}
+                fs={fineStates[act.id]}
+                setFine={setFine}
+                patchAct={(p) => patchAct(act.id, () => p)}
+                defer={defer}
+                sources={sources}
+                humans={elements.filter((e) => e.type === 'character' && e.result && e.acts.includes(act.id)).map((e) => e.result!)}
+                output={output}
+                clipOps={clipOps}
+                onPreview={(c, label) => setPreview({ title: `片段 ${act.no} · ${label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', c.model], ['分辨率', c.res], ['时长', `${c.duration}s`]] })}
+                onFinal={(model) => generate(model)}
+              />
+            </>
+          ) : (
+          <>
           <section key={act.id} className="anim-fade-up space-y-5 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
             <ShotCard act={act} clip={clipOf(st.selected)} />
             <div>
@@ -175,8 +207,10 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
               <span className="ml-1 truncate text-[12px] text-fg-3">{st.generating ? '生成中，可切换到其他片段继续编辑' : '以当前选中片段、口播文案与元素操作生成；悬浮卡片可选择使用'}</span>
               </SectionTitle>
             </header>
-            <ClipList act={act} state={st} onGenerate={generate} ops={clipOps} />
+            <ClipList act={act} state={st} onGenerate={() => generate()} ops={clipOps} />
           </section>
+          </>
+          )}
           </div>
         </main>
       </div>

@@ -5,7 +5,7 @@ import { InlineName } from '@/pages/canvas/Cards'
 import { addAssets, ancestors, createFolder, rename, useAssets, type Asset } from '@/pages/assets/store'
 
 /** 待保存的素材：图片传 src；视频传 file（播放地址）+ src（封面）；音色传 file + lang / style */
-export type SaveItem = Pick<Asset, 'src' | 'file' | 'w' | 'h' | 'duration' | 'format' | 'lang' | 'style'> & { kind: 'image' | 'video' | 'voice'; name: string; desc?: string; meta?: [string, ReactNode][] }
+export type SaveItem = Pick<Asset, 'src' | 'file' | 'w' | 'h' | 'duration' | 'format' | 'lang' | 'style' | 'wave'> & { kind: 'image' | 'video' | 'voice' | 'audio'; name: string; desc?: string; meta?: [string, ReactNode][] }
 
 /**
  * 保存至素材库（全站共用）：名称 / 描述 / 保存位置（素材库目录树，同资产库目录样式）；
@@ -32,7 +32,7 @@ export function SaveToLibraryModal({ item, onClose }: { item: SaveItem | null; o
   const [infoRef, side] = useHeight(88)
   const cur = item ?? last
   if (!cur) return null
-  const noun = { video: '视频', image: '图片', voice: '音色' }[cur.kind]
+  const noun = { video: '视频', image: '图片', voice: '音色', audio: '音频' }[cur.kind]
 
   const path = ['素材库', ...ancestors(items, to).map((a) => a.name)].join(' / ')
   const newFolder = () => {
@@ -56,9 +56,9 @@ export function SaveToLibraryModal({ item, onClose }: { item: SaveItem | null; o
         <div className="flex items-start gap-4">
           {/* 缩略图边长 = 右侧「名称 + 属性标签」总高度，二者上下对齐 */}
           <div className="relative shrink-0 overflow-hidden rounded-md bg-surface-2" style={{ width: side, height: side }}>
-            {cur.kind === 'voice' ? (
+            {cur.kind === 'voice' || cur.kind === 'audio' ? (
               <span className="grid size-full place-items-center">
-                <AssetGlyph tone="violet" shape="circle">
+                <AssetGlyph tone={cur.kind === 'audio' ? 'success' : 'violet'} shape="circle">
                   <AudioWaveform size={24} />
                 </AssetGlyph>
               </span>
