@@ -44,13 +44,13 @@ function smooth(pts: [number, number][]) {
 /* ================= 双折线面积图 ================= */
 export type TrendSeries = { k: string; d: number[]; c: string }
 
-/** 双折线面积图：左侧 Y 轴刻度 + 3 条极浅横向虚线辅助线，X 轴只保留首 / 中 / 尾刻度；悬浮显示十字线与数值 */
+/** 双折线面积图：无 Y 轴，3 条横向虚线作为隐形刻度，X 轴只保留首 / 中 / 尾刻度；悬浮显示十字线与数值 */
 export function AreaTrend({ labels, series, fmt }: { labels: string[]; series: TrendSeries[]; fmt: (v: number) => string }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [hi, setHi] = useState<number | null>(null)
   const uid = useId().replace(/[^\w-]/g, '')
   const n = labels.length
-  const M = { l: 32, r: 4, t: 8, b: 20 }
+  const M = { l: 4, r: 4, t: 8, b: 20 }
   const iw = Math.max(1, w - M.l - M.r)
   const ih = Math.max(1, h - M.t - M.b)
   const max = niceMax(Math.max(1, ...series.flatMap((s) => s.d)), 3)
@@ -81,10 +81,7 @@ export function AreaTrend({ labels, series, fmt }: { labels: string[]; series: T
             const yy = M.t + ih - (ih / 3) * t
             return (
               <g key={t}>
-                {t > 0 && <line x1={M.l} x2={w - M.r} y1={yy} y2={yy} strokeDasharray="2 5" className="stroke-line" />}
-                <text x={M.l - 8} y={yy} dy="0.32em" textAnchor="end" className="num fill-fg-3 text-[10px]">
-                  {short((max / 3) * t)}
-                </text>
+                {t > 0 && <line x1={M.l} x2={w - M.r} y1={yy} y2={yy} strokeDasharray="3 4" strokeWidth={1.25} className="stroke-line-2" />}
               </g>
             )
           })}
@@ -99,7 +96,7 @@ export function AreaTrend({ labels, series, fmt }: { labels: string[]; series: T
             )
           })}
           {ticks.map((i) => (
-            <text key={i} x={x(i)} y={h - 4} textAnchor={i === n - 1 ? 'end' : 'middle'} className="num fill-fg-3 text-[10px]">
+            <text key={i} x={x(i)} y={h - 4} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="num fill-fg-3 text-[10px]">
               {labels[i]}
             </text>
           ))}

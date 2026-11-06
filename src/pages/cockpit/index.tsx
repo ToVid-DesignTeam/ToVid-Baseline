@@ -96,9 +96,9 @@ export default function CockpitPage() {
             {/* 标题相对整条顶栏居中，不随两侧内容宽度偏移 */}
             <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-5">
               {/* 极弱聚光托底 */}
-              <span aria-hidden className="ck-spot absolute top-1/2 left-1/2 h-16 w-80 -translate-x-1/2 -translate-y-1/2" />
+              <span aria-hidden className="ck-spot absolute top-1/2 left-1/2 h-20 w-[420px] -translate-x-1/2 -translate-y-1/2" />
               <span aria-hidden className="ck-rule relative w-[120px]" />
-              <span className="ck-shiny relative pl-[0.32em] text-[24px] leading-none font-bold tracking-[0.32em]">企业驾驶舱</span>
+              <span className="ck-shiny relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em]">企业驾驶舱</span>
               <span aria-hidden className="ck-rule relative w-[120px] rotate-180" />
             </h1>
           </>
@@ -125,10 +125,10 @@ export default function CockpitPage() {
           <HotWall qc={hot.qc} inner={hot.inner} range={range} className="flex-[75]" />
           <FnBars sum={sum} className="flex-[25]" />
         </div>
-        {/* 右栏 25%：告警 22% · 员工效能榜 78% */}
+        {/* 右栏 25%：告警（固定 5.5 行高，内部滚动）· 员工效能榜（剩余高度） */}
         <div className="col-span-6 flex min-h-0 flex-col gap-4">
-          <AlertsCard alerts={alerts} className="flex-[22]" />
-          <StaffBoard rows={sum.staff} className="flex-[78]" />
+          <AlertsCard alerts={alerts} />
+          <StaffBoard rows={sum.staff} className="flex-1" />
         </div>
       </main>
     </div>

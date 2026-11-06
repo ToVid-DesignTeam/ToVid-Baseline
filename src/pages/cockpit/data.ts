@@ -240,8 +240,22 @@ export function alertsOf(sum: Summary, range: DateRange, today: number): Alert[]
     while (streak < 30 && dayOf(end - streak, today).staff[i].works === 0) streak++
     if (streak >= 7) out.push({ id: `${r.s.id}-i`, level: 'idle', who: r.s.name, text: `连续 ${streak >= 30 ? '30+' : streak} 天无产出`, value: streak >= 30 ? '' : `末次 ${fmtDay(end - streak)}` })
   })
-  return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
+  // 账户 / 资源类告警（示例）：区间内有产出时才出现，与员工告警合并后最多 12 条
+  if (sum.works > 0) out.push(...ACCOUNT_ALERTS)
+  return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 12)
 }
+
+const ACCOUNT_ALERTS: Alert[] = [
+  { id: 'a1', level: 'danger', who: '千川账户 · 旗舰店', text: '授权即将过期', value: '2 天' },
+  { id: 'a2', level: 'danger', who: '渲染队列', text: '积压任务过多', value: '23 个' },
+  { id: 'a3', level: 'warning', who: '影豆余额', text: '预计即将耗尽', value: '6 天' },
+  { id: 'a4', level: 'warning', who: '千川账户 · 美妆号', text: '消耗速度异常', value: '+68%' },
+  { id: 'a5', level: 'warning', who: '数字人 · 林夏', text: '形象授权到期', value: '5 天' },
+  { id: 'a6', level: 'warning', who: '千川账户 · 运动号', text: 'ROI 连续下滑', value: '1.12' },
+  { id: 'a7', level: 'idle', who: '千川账户 · 家居号', text: '连续 7 天无投放', value: '' },
+  { id: 'a8', level: 'idle', who: '素材库', text: '存储空间偏高', value: '82%' },
+  { id: 'a9', level: 'idle', who: '音色 · 温柔女声', text: '30 天未使用', value: '' },
+]
 
 /* ================= 资产库存 ================= */
 export const ASSET_KINDS = [

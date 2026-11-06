@@ -9,24 +9,19 @@ import { DIMS, fmtClock, fmtDim, fnOf, staffOf, type Dim, type HotWork } from '.
 type Item = { w: HotWork; rank: number }
 
 /**
- * 星云散落布局：TOP1 居中，其余按名次由近及远错落分布（坐标以主卡宽 / 高为单位，相对中心）。
- * 越远越小、越模糊、越暗；px / py 为鼠标视差系数（前景随鼠标、远景反向），rot 为轻微倾斜。
+ * 星云散落布局：5 张核心卡片，TOP1 居中最大，其余四张错落分布在左右两侧的上下位置。
+ * 坐标以主卡宽 / 高为单位（相对中心），已按缩放后的尺寸留出间隙，保证互不覆盖、全部完整可见；
+ * 用缩放、轻微旋转与透明度体现前后层次。px / py 为鼠标视差系数。
  */
 const SCATTER = [
-  { x: 0, y: 0, s: 1, blur: 0, lit: 1, rot: 0, px: 12, py: 8 },
-  { x: -1.0, y: -0.24, s: 0.58, blur: 1.5, lit: 0.78, rot: -3, px: 8, py: 5 },
-  { x: 1.04, y: 0.2, s: 0.62, blur: 1.5, lit: 0.78, rot: 2.5, px: 8, py: 5 },
-  { x: -1.5, y: 0.34, s: 0.44, blur: 3, lit: 0.62, rot: 4, px: 2, py: 1 },
-  { x: 1.52, y: -0.3, s: 0.46, blur: 3, lit: 0.62, rot: -4, px: 2, py: 1 },
-  { x: -0.72, y: 0.5, s: 0.34, blur: 4, lit: 0.55, rot: -6, px: -4, py: -3 },
-  { x: 0.74, y: -0.5, s: 0.34, blur: 4, lit: 0.55, rot: 5, px: -4, py: -3 },
-  { x: -1.86, y: -0.42, s: 0.32, blur: 6, lit: 0.42, rot: 7, px: -8, py: -5 },
-  { x: 1.88, y: 0.44, s: 0.32, blur: 6, lit: 0.42, rot: -7, px: -8, py: -5 },
+  { x: 0, y: 0, s: 1, op: 1, rot: 0, px: 10, py: 6 },
+  { x: -1.16, y: -0.31, s: 0.6, op: 0.9, rot: -4, px: 6, py: 4 },
+  { x: 1.2, y: 0.3, s: 0.6, op: 0.9, rot: 3, px: 6, py: 4 },
+  { x: 1.12, y: -0.34, s: 0.54, op: 0.78, rot: 5, px: 3, py: 2 },
+  { x: -1.1, y: 0.35, s: 0.54, op: 0.78, rot: -3, px: 3, py: 2 },
 ]
 const ENTER_DELAY = 300
 const LEAVE_DELAY = 150
-/** 卡片墙两侧渐隐：最外圈卡片像绕到星球背面 */
-const EDGE_FADE = 'linear-gradient(90deg, transparent, black 7%, black 93%, transparent)'
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 /** 封面加载失败时隐藏破图标记，露出卡片底色 */
 const hideBroken = (e: SyntheticEvent<HTMLImageElement>) => {
@@ -51,7 +46,7 @@ export default function HotWall({ qc, inner, range, className = '' }: { qc: HotW
         <EmptyBox />
       ) : (
         <>
-          <div className="absolute top-0 right-0 z-50">
+          <div className="flex shrink-0 justify-end">
             <Seg options={DIMS} value={dim} onChange={setDim} label="热门作品排序维度" />
           </div>
           <Orbit items={items.slice(0, SCATTER.length)} dim={dim} />
@@ -100,8 +95,8 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     setHot(id)
   }
 
-  // 主卡高度约占区域 72%，四周留出散落空间；宽度同时受横向散布约束
-  const cw = Math.max(64, Math.min((h * 0.72 * 9) / 16, w / 3.6))
+  // 主卡高度占区域 78%（上下两张侧卡恰好容纳）；宽度受横向散布约束（最外侧卡 1.5 倍主卡宽，另留旋转余量）
+  const cw = Math.max(64, Math.min((h * 0.78 * 9) / 16, w / 3.35))
   const ch = (cw * 16) / 9
   const hi = items.findIndex((it) => it.w.id === hot)
   // 预览窗宽度：不遮挡居中主卡
@@ -120,7 +115,7 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
 
   return (
     <div ref={ref} onMouseMove={tilt} onMouseLeave={untilt} className="relative min-h-0 flex-1 [--px:0] [--py:0]">
-      <div className="absolute inset-0" style={{ maskImage: EDGE_FADE, WebkitMaskImage: EDGE_FADE }}>
+      <div className="absolute inset-0">
         {w > 0 && <OrbitRing w={w} h={h} cw={cw} ch={ch} />}
         {w > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} pos={i} dim={dim} cw={cw} ch={ch} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
       </div>
@@ -129,33 +124,13 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
   )
 }
 
-/** 星云带：主卡背后的光晕 + 横贯卡片墙的椭圆星带（主题色渐隐）+ 内侧虚线轨道 + 沿星带运行的光点 */
-function OrbitRing({ w, h, cw, ch }: { w: number; h: number; cw: number; ch: number }) {
-  const id = useId().replace(/[^\w-]/g, '')
-  const cx = w / 2
-  const cy = h / 2 + ch * 0.18
-  const rx = w / 2 - 6
-  const ry = Math.max(20, ch * 0.3)
-  const path = `M ${cx - rx} ${cy} a ${rx} ${ry} 0 1 0 ${rx * 2} 0 a ${rx} ${ry} 0 1 0 ${-rx * 2} 0`
+/** 星云背景：主卡背后的主题色光晕 + 两团偏移的淡蓝星云（不绘制轨道，避免与卡片交叠） */
+function OrbitRing({ cw, ch }: { w: number; h: number; cw: number; ch: number }) {
   return (
     <>
       <span aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-3xl" style={{ width: cw * 1.6, height: ch * 0.8 }} />
-      <svg aria-hidden width={w} height={h} className="pointer-events-none absolute inset-0 overflow-visible">
-        <defs>
-          <linearGradient id={id} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0" style={{ stopColor: 'var(--accent)', stopOpacity: 0 }} />
-            <stop offset="0.5" style={{ stopColor: 'var(--accent)', stopOpacity: 0.75 }} />
-            <stop offset="1" style={{ stopColor: 'var(--blue)', stopOpacity: 0 }} />
-          </linearGradient>
-        </defs>
-        <path d={path} fill="none" stroke={`url(#${id})`} strokeWidth={1.25} />
-        <ellipse cx={cx} cy={cy} rx={rx * 0.72} ry={ry * 0.72} fill="none" strokeDasharray="2 6" className="stroke-line-2" />
-        {!reduceMotion() && (
-          <circle r={2.5} className="fill-accent" style={{ filter: 'drop-shadow(0 0 4px var(--accent))' }}>
-            <animateMotion dur="9s" repeatCount="indefinite" path={path} />
-          </circle>
-        )}
-      </svg>
+      <span aria-hidden className="pointer-events-none absolute top-[28%] left-[22%] rounded-full bg-blue/10 blur-3xl" style={{ width: cw * 1.4, height: ch * 0.5 }} />
+      <span aria-hidden className="pointer-events-none absolute right-[18%] bottom-[22%] rounded-full bg-accent/10 blur-3xl" style={{ width: cw * 1.4, height: ch * 0.5 }} />
     </>
   )
 }
@@ -178,7 +153,7 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
     height: ch,
     zIndex: on ? 40 : Math.round(g.s * 20),
     transform: `translate(-50%, -50%) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotate(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.08 : g.s})`,
-    filter: on || !far ? 'none' : `blur(${g.blur}px) brightness(${g.lit})`,
+    opacity: on ? 1 : g.op,
   }
   return (
     <div
@@ -200,7 +175,7 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
         </span>
       )}
       {biz && <QcMark className="absolute top-3 right-3" />}
-      <div className={`absolute inset-x-0 bottom-0 p-3.5 transition-opacity ${g.s < 0.5 && !on ? 'opacity-0' : ''}`}>
+      <div className="absolute inset-x-0 bottom-0 p-3.5">
         <div className="truncate text-[13px] font-semibold text-white">{it.w.title}</div>
         {biz ? (
           <div className="mt-2">
