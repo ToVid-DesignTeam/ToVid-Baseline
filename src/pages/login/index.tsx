@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Btn, Check, Eye, EyeOff, Field, Key, Loader2, Lock, Smartphone, User, WxLogoFullLight, WxLogoMarkLight, toast, type LucideIcon } from '@/aurora-kit'
 import { navigate } from '@/app/router'
-import { setTheme, type Theme } from '@/app/theme'
+import { useDarkOnly } from '@/app/theme'
 import brandPoster from '@/assets/login/brand-poster.jpg'
 import brandVideo from '@/assets/login/brand-video.mp4'
 import { NebulaBackdrop } from './NebulaBackdrop'
@@ -38,16 +38,6 @@ function useWide() {
     return () => window.removeEventListener('resize', on)
   }, [])
   return wide
-}
-
-/** 登录页期间锁定深色主题；首帧绘制前生效，避免浅色闪烁 */
-function useDarkOnly() {
-  const prev = useRef<Theme>(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
-  useLayoutEffect(() => {
-    const keep = prev.current
-    setTheme('dark')
-    return () => setTheme(keep)
-  }, [])
 }
 
 export default function LoginPage() {
