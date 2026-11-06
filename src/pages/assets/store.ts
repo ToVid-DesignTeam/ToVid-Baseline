@@ -155,6 +155,9 @@ function seed(): Asset[] {
     }),
     /* ---------- 素材库 ---------- */
     a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true }),
+    folder('material', 'm-preset-voice', '音色文件', SLICE_FOLDER),
+    folder('material', 'm-preset-text', '文字模板', SLICE_FOLDER),
+    folder('material', 'm-preset-sfx', '剪辑音效', SLICE_FOLDER),
     folder('material', 'm-brand', '品牌素材'),
     folder('material', 'm-brand-logo', 'LOGO 与字体', 'm-brand'),
     folder('material', 'm-ref', '爆款参考'),
