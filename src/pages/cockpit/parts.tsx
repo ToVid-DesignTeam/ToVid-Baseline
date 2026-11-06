@@ -5,12 +5,12 @@ import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow,
 
 /* ================= 面板外壳 ================= */
 /**
- * 驾驶舱面板：surface 底 + 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
+ * 驾驶舱面板：不透明 surface 底（遮住背景幽灵卡，保证可读性）+ 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
  * 内容区为纵向 flex，子项用 flex-1 / min-h-0 分配剩余高度。
  */
 export function Card({ title, meta, tools, children, className = '', clip }: { title?: ReactNode; meta?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; clip?: boolean }) {
   return (
-    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg bg-surface/90 p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${clip ? 'overflow-hidden' : ''} ${className}`}>
+    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${clip ? 'overflow-hidden' : ''} ${className}`}>
       <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
       {title && (
       <header className="mb-[clamp(8px,1.3vh,12px)] flex min-h-5 shrink-0 items-center justify-between gap-3">
@@ -244,7 +244,7 @@ const statusOf = (r: StaffRow): Status => (r.s.idle ? 'idle' : (['busy', 'busy',
 function Badge({ r }: { r: StaffRow }) {
   const st = STATUS[statusOf(r)]
   return (
-    <li className="flex min-h-0 flex-1 basis-0 items-center justify-between gap-3 overflow-hidden rounded-lg bg-surface/90 px-4 shadow-[var(--shadow-card)]">
+    <li className="flex min-h-0 flex-1 basis-0 items-center justify-between gap-3 overflow-hidden rounded-lg bg-surface px-4 shadow-[var(--shadow-card)]">
       <span className="flex min-w-0 items-center gap-2.5">
         <span className={`grid size-10 shrink-0 place-items-center rounded-full text-[15px] font-semibold ${AVATAR[STAFF.indexOf(r.s) % AVATAR.length]}`}>{r.s.name[0]}</span>
         <span className="min-w-0">
@@ -268,7 +268,7 @@ function Badge({ r }: { r: StaffRow }) {
 /** 空位骨架：与工牌同结构 */
 function BadgeVacant() {
   return (
-    <li aria-hidden className="flex min-h-0 flex-1 basis-0 items-center justify-between gap-3 rounded-lg bg-surface/40 px-4">
+    <li aria-hidden className="flex min-h-0 flex-1 basis-0 items-center justify-between gap-3 rounded-lg bg-surface/70 px-4">
       <span className="flex items-center gap-2.5">
         <span className="skeleton size-10 rounded-full opacity-50" />
         <span className="flex flex-col gap-1.5">

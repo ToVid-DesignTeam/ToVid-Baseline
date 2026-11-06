@@ -16,21 +16,23 @@ const CSS = `
 @keyframes ck-tick { from { color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent) } to { color: var(--fg); text-shadow: none } }
 .ck-card { transition: transform .5s var(--ease-ui8), filter .3s var(--ease-ui8), box-shadow .3s var(--ease-ui8); animation: ck-in .45s ease-out both }
 .ck-spin { animation: ck-spin 30s linear infinite }
+@keyframes ck-zoom { from { transform: scale(1) } to { transform: scale(1.08) } }
+.ck-zoom { animation: ck-zoom 8s ease-out both }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
 /* ---------- Lamp Header ----------
    .ck-lamp 为灯丝中心锚点（标题上方）；左右光束以锚点为顶点，用 conic-gradient 画出指向中心的楔形光，
-   再用两层 mask（向下渐隐 ∩ 向外渐隐）让光自然消散；标题为自上而下的白 → 淡灰渐变字，下方极淡光池托底。 */
+   再用两层 mask（向下渐隐 ∩ 向外渐隐）让光自然消散；标题为自上而下的白 → 淡紫渐变字，下方极淡光池托底。 */
 .ck-lamp { position: absolute; left: 50%; top: -30px; width: 0; height: 0 }
 .ck-beam {
-  position: absolute; top: 0; width: 240px; height: 150px; opacity: 0;
+  position: absolute; top: 0; width: 320px; height: 170px; opacity: 0;
   -webkit-mask-image: linear-gradient(180deg, black 15%, transparent 90%), linear-gradient(var(--fade-dir), black 30%, transparent);
   -webkit-mask-composite: source-in;
   mask-image: linear-gradient(180deg, black 15%, transparent 90%), linear-gradient(var(--fade-dir), black 30%, transparent);
   mask-composite: intersect;
   animation: ck-beam .6s .45s ease-out forwards;
 }
-.ck-beam-l { right: 0; --fade-dir: 270deg; background: conic-gradient(from 180deg at 100% 0%, color-mix(in srgb, var(--accent) 62%, transparent) 0deg, color-mix(in srgb, var(--accent) 18%, transparent) 38deg, transparent 72deg, transparent 360deg) }
-.ck-beam-r { left: 0; --fade-dir: 90deg; background: conic-gradient(from 108deg at 0% 0%, transparent 0deg, color-mix(in srgb, var(--accent) 18%, transparent) 34deg, color-mix(in srgb, var(--accent) 62%, transparent) 72deg, transparent 72.1deg, transparent 360deg) }
+.ck-beam-l { right: -24px; --fade-dir: 270deg; background: conic-gradient(from 172deg at calc(100% - 24px) 0%, color-mix(in srgb, var(--accent) 70%, transparent) 0deg, color-mix(in srgb, var(--accent) 34%, transparent) 30deg, color-mix(in srgb, var(--blue) 14%, transparent) 52deg, transparent 64deg, transparent 360deg) }
+.ck-beam-r { left: -24px; --fade-dir: 90deg; background: conic-gradient(from 124deg at 24px 0%, transparent 0deg, color-mix(in srgb, var(--blue) 14%, transparent) 12deg, color-mix(in srgb, var(--accent) 34%, transparent) 34deg, color-mix(in srgb, var(--accent) 70%, transparent) 64deg, transparent 64.1deg, transparent 360deg) }
 .ck-halo {
   position: absolute; top: -18px; left: -120px; width: 240px; height: 44px; border-radius: 9999px;
   background: color-mix(in srgb, var(--accent) 55%, transparent); filter: blur(22px); opacity: 0;
@@ -48,7 +50,7 @@ const CSS = `
 }
 .ck-title {
   color: transparent;
-  background: linear-gradient(180deg, var(--fg) 20%, color-mix(in srgb, var(--fg) 62%, var(--bg)) 100%);
+  background: linear-gradient(180deg, var(--fg) 25%, color-mix(in srgb, var(--accent-hover) 62%, var(--fg)) 100%);
   -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 28%, transparent));
   opacity: 0; transform: translateY(20px);
@@ -58,6 +60,7 @@ const CSS = `
 @keyframes ck-beam { to { opacity: 1 } }
 @keyframes ck-rise { to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) {
+  .ck-zoom, .ck-spin, .ck-tick { animation: none }
   .ck-beam, .ck-halo, .ck-filament, .ck-title { animation: none; opacity: 1; transform: none }
   .ck-filament { transform: translateX(-50%) }
   .ck-card { transition-duration: 0s; animation: none }
@@ -74,13 +77,24 @@ function useMinutesAgo(t: number) {
   return Math.max(1, Math.round((now - t) / 60_000))
 }
 
-/** 深空背景：顶部主题色光晕 + 向下渐隐的网格点 */
+/** 幽灵卡片：不承载数据的视觉点缀 —— 大角度旋转、重度模糊、极低透明度的紫 / 蓝渐变卡，错落叠放在左栏与主视觉后方 */
+const GHOST_CARDS = [
+  { left: '3%', top: '16%', w: 260, h: 340, rot: 15, op: 0.14, from: 'from-accent', to: 'to-blue' },
+  { left: '13%', top: '58%', w: 220, h: 300, rot: -22, op: 0.12, from: 'from-blue', to: 'to-accent' },
+  { left: '38%', top: '30%', w: 300, h: 400, rot: 28, op: 0.1, from: 'from-accent', to: 'to-violet' },
+  { left: '58%', top: '12%', w: 240, h: 320, rot: -14, op: 0.12, from: 'from-violet', to: 'to-blue' },
+]
+
+/** 深空背景：顶部主题色光晕 + 向下渐隐的网格点 + 幽灵卡片 */
 function Backdrop() {
   const fade = 'radial-gradient(ellipse 75% 65% at 50% 0%, black, transparent)'
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
       <div className="hero-glow absolute inset-x-0 top-0 h-[55vh]" />
       <div className="dot-grid absolute inset-0 opacity-60" style={{ maskImage: fade, WebkitMaskImage: fade }} />
+      {GHOST_CARDS.map((g, i) => (
+        <span key={i} className={`absolute rounded-xl bg-gradient-to-br ${g.from} ${g.to}`} style={{ left: g.left, top: g.top, width: g.w, height: g.h, opacity: g.op, filter: 'blur(24px)', transform: `rotate(${g.rot}deg)` }} />
+      ))}
     </div>
   )
 }

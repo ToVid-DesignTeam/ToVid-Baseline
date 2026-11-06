@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type SyntheticEvent } from 'react'
 import { ArrowRight, Btn, Drawer, IconBtn, Package, RankTag, Sparkles, Tag, fmtDay, fmtRange, type DateRange } from '@/aurora-kit'
+import { createPortal } from 'react-dom'
 import { navigate } from '@/app/router'
 import { Seg } from '@/pages/ad-compass/parts'
 import qianchuanLogo from '@/pages/works/qianchuan.svg'
@@ -34,6 +35,12 @@ const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)')
 /** TOP1 渐变微光描边：1px 渐变环（内容区与边框区做差集遮罩） */
 const GLOW_EDGE: CSSProperties = {
   background: 'linear-gradient(140deg, color-mix(in srgb, var(--fg) 70%, transparent), color-mix(in srgb, var(--accent) 80%, transparent) 35%, transparent 55%, color-mix(in srgb, var(--blue) 70%, transparent))',
+  WebkitMask: 'linear-gradient(black, black) content-box, linear-gradient(black, black)',
+  WebkitMaskComposite: 'xor',
+  mask: 'linear-gradient(black, black) content-box exclude, linear-gradient(black, black)',
+}
+/** 描边流光只保留 1px 环：内容区与边框区做差集遮罩（.spin-border 自带 1px 内边距） */
+const RING_ONLY: CSSProperties = {
   WebkitMask: 'linear-gradient(black, black) content-box, linear-gradient(black, black)',
   WebkitMaskComposite: 'xor',
   mask: 'linear-gradient(black, black) content-box exclude, linear-gradient(black, black)',
@@ -97,8 +104,8 @@ function DimTabs({ value, onChange }: { value: Dim; onChange: (d: Dim) => void }
 
 /* ================= 星云卡片墙 ================= */
 function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
-  const [ref, { w, h }] = useSize<HTMLDivElement>()
-  const [hot, setHot] = useState<string | null>(null)
+  const [ref, { h }] = useSize<HTMLDivElement>()
+  const [hot, setHot] = useState<{ id: string; at: DOMRect } | null>(null)
   const tIn = useRef<number | undefined>(undefined)
   const tOut = useRef<number | undefined>(undefined)
   useEffect(
@@ -108,11 +115,11 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     },
     [],
   )
-  // 悬浮 300ms 后高亮并显示预览；移出 150ms 后消失（移入预览窗可保持）
-  const enter = (id: string) => {
+  // 悬浮 300ms 后高亮并在该卡片旁弹出预览；移出 150ms 后消失（移入预览窗可保持）
+  const enter = (id: string, el: HTMLElement) => {
     clearTimeout(tOut.current)
     clearTimeout(tIn.current)
-    tIn.current = window.setTimeout(() => setHot(id), ENTER_DELAY)
+    tIn.current = window.setTimeout(() => setHot({ id, at: el.getBoundingClientRect() }), ENTER_DELAY)
   }
   const stay = () => clearTimeout(tOut.current)
   const leave = () => {
@@ -121,13 +128,12 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     tOut.current = window.setTimeout(() => setHot(null), LEAVE_DELAY)
   }
   // 键盘聚焦立即显示
-  const focus = (id: string) => {
+  const focus = (id: string, el: HTMLElement) => {
     clearTimeout(tIn.current)
     clearTimeout(tOut.current)
-    setHot(id)
+    setHot({ id, at: el.getBoundingClientRect() })
   }
-  const hi = items.findIndex((it) => it.w.id === hot)
-  const pw = Math.round(Math.max(168, Math.min(240, w * 0.3)))
+  const hi = items.findIndex((it) => it.w.id === hot?.id)
 
   const tilt = (e: MouseEvent<HTMLDivElement>) => {
     if (reduceMotion()) return
@@ -156,8 +162,8 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
             </span>
           )
         })}
-      {h > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} spot={SPOTS[i]} core={i === 0} dim={dim} h={h} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
-      {hi >= 0 && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} side={SPOTS[hi].cx > 0.5 ? 'left' : 'right'} width={pw} maxH={h} onEnter={stay} onLeave={leave} />}
+      {h > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} spot={SPOTS[i]} core={i === 0} dim={dim} h={h} on={hot?.id === it.w.id} onEnter={(el) => enter(it.w.id, el)} onLeave={leave} onFocus={(el) => focus(it.w.id, el)} />)}
+      {hi >= 0 && hot && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} at={hot.at} onEnter={stay} onLeave={leave} />}
     </div>
   )
 }
@@ -170,7 +176,7 @@ function QcMark({ className = '' }: { className?: string }) {
   )
 }
 
-function OrbitCard({ it, spot: g, core, dim, h, on, onEnter, onLeave, onFocus }: { it: Item; spot: Spot; core: boolean; dim: Dim; h: number; on: boolean; onEnter: () => void; onLeave: () => void; onFocus: () => void }) {
+function OrbitCard({ it, spot: g, core, dim, h, on, onEnter, onLeave, onFocus }: { it: Item; spot: Spot; core: boolean; dim: Dim; h: number; on: boolean; onEnter: (el: HTMLElement) => void; onLeave: () => void; onFocus: (el: HTMLElement) => void }) {
   const ch = h * g.hs
   const biz = it.w.biz
   // 漂浮在太空中的三轴倾斜；悬浮时原地清晰、摆正并微放大
@@ -191,16 +197,18 @@ function OrbitCard({ it, spot: g, core, dim, h, on, onEnter, onLeave, onFocus }:
       tabIndex={0}
       role="group"
       aria-label={`${it.rank ? `TOP ${it.rank}` : '内部作品'} · ${it.w.title}`}
-      onMouseEnter={onEnter}
+      onMouseEnter={(e) => onEnter(e.currentTarget)}
       onMouseLeave={onLeave}
-      onFocus={onFocus}
+      onFocus={(e) => onFocus(e.currentTarget)}
       onBlur={onLeave}
       className={`ck-card absolute overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${core ? 'shadow-[var(--shadow-glow)]' : 'shadow-[var(--shadow-xl)]'}`}
       style={style}
     >
       <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="absolute inset-0 size-full object-cover" />
       <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
-      {core && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg p-px" style={GLOW_EDGE} />}
+      {core && !on && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg p-px" style={GLOW_EDGE} />}
+      {/* 悬浮：系统规范「描边流光」—— 一圈光效顺时针绕行 */}
+      {on && <span aria-hidden className="spin-border is-focus pointer-events-none absolute inset-0 z-10 !rounded-lg !shadow-none" style={RING_ONLY} />}
       {it.rank > 0 && (
         <span className="absolute top-3 left-3 origin-top-left whitespace-nowrap" style={{ scale: k }}>
           <RankTag rank={it.rank} />
@@ -234,43 +242,59 @@ function OrbitCard({ it, spot: g, core, dim, h, on, onEnter, onLeave, onFocus }:
 /* ================= 悬浮预览窗 ================= */
 function Metric({ k, v, on }: { k: string; v: string; on?: boolean }) {
   return (
-    <div className={`min-w-0 rounded-sm px-2 py-1.5 ${on ? 'bg-accent-soft' : 'bg-surface-2'}`}>
-      <dt className={`text-[10px] ${on ? 'text-accent' : 'text-fg-3'}`}>{k}</dt>
-      <dd className={`num mt-0.5 truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{v}</dd>
+    <div className={`min-w-0 rounded-sm px-2.5 py-2 transition-colors ${on ? 'bg-accent-soft' : 'bg-surface-2'}`}>
+      <dt className={`text-[11px] ${on ? 'text-accent' : 'text-fg-3'}`}>{k}</dt>
+      <dd className={`num mt-0.5 truncate text-[16px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{v}</dd>
     </div>
   )
 }
 
-/** 视频播放预览 + 精简信息：浮现在卡片墙远离该卡片的一侧；当前排序维度高亮 */
-function Preview({ it, dim, side, width, maxH, onEnter, onLeave }: { it: Item; dim: Dim; side: 'left' | 'right'; width: number; maxH: number; onEnter: () => void; onLeave: () => void }) {
+/** 预览窗尺寸（较上一版放大 20%）与距卡片的间距 */
+const POP_W = 288
+const POP_GAP = 16
+
+/**
+ * 跟随弹出的预览窗：弹在悬浮卡片的旁边（卡片偏右则弹在左侧，偏左则弹在右侧），垂直方向与卡片居中并限制在视口内；
+ * 挂到 body 上叠加在整个页面最上层，系统毛玻璃背景；封面缓慢推近、视频自动播放，当前排序维度高亮。
+ */
+function Preview({ it, dim, at, onEnter, onLeave }: { it: Item; dim: Dim; at: DOMRect; onEnter: () => void; onLeave: () => void }) {
   const [broken, setBroken] = useState(false)
   const fn = fnOf(it.w.fn)
   const who = staffOf(it.w.staff)
   const biz = it.w.biz
-  const vh = Math.round(Math.max(80, Math.min((width * 4) / 3, maxH - (biz ? 200 : 152))))
-  return (
+  const vw = window.innerWidth
+  const vhh = window.innerHeight
+  const vh = Math.round(Math.max(140, Math.min((POP_W * 4) / 3, vhh - (biz ? 260 : 210))))
+  const ph = vh + (biz ? 236 : 186)
+  const right = at.left + at.width / 2 > vw / 2
+  const left = right ? Math.max(8, at.left - POP_GAP - POP_W) : Math.min(vw - POP_W - 8, at.right + POP_GAP)
+  const top = Math.min(Math.max(8, at.top + at.height / 2 - ph / 2), vhh - ph - 8)
+  return createPortal(
     <aside
       aria-label={`${it.w.title} 预览`}
       onMouseEnter={onEnter}
       onMouseLeave={onLeave}
-      className={`anim-fade-up absolute top-1/2 z-40 -translate-y-1/2 rounded-lg bg-[var(--glass)] p-2 shadow-[var(--shadow-4)] backdrop-blur-xl ${side === 'left' ? 'left-2' : 'right-2'}`}
-      style={{ width }}
+      className={`fixed z-[1200] rounded-xl bg-[var(--glass)] p-2.5 shadow-[var(--shadow-4)] backdrop-blur-xl ${right ? 'anim-slide-l' : 'anim-fade-up'}`}
+      style={{ left, top, width: POP_W }}
     >
-      <div className="relative overflow-hidden rounded-md bg-bg" style={{ height: vh }}>
-        <img src={it.w.img} alt="" onError={hideBroken} className="absolute inset-0 size-full object-cover" />
+      {/* 指向卡片的小三角 */}
+      <span aria-hidden className={`absolute top-1/2 size-3 -translate-y-1/2 rotate-45 bg-[var(--glass)] ${right ? '-right-1.5' : '-left-1.5'}`} />
+      <div className="relative overflow-hidden rounded-lg bg-bg" style={{ height: vh }}>
+        <img src={it.w.img} alt="" onError={hideBroken} className="ck-zoom absolute inset-0 size-full object-cover" />
         {!broken && <video src={it.w.video} poster={it.w.img} autoPlay muted loop playsInline disablePictureInPicture disableRemotePlayback preload="auto" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover" />}
-        <span className="absolute top-2 left-2 whitespace-nowrap">{it.rank ? <RankTag rank={it.rank} /> : <span className="inline-flex h-5 items-center rounded-xs bg-black/45 px-1.5 text-[11px] font-semibold text-white backdrop-blur-md">内部作品</span>}</span>
-        <span className="num absolute right-2 bottom-2 rounded-xs bg-black/55 px-1.5 py-0.5 text-[11px] text-white">{fmtClock(it.w.dur)}</span>
+        <span aria-hidden className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/60 to-transparent" />
+        <span className="absolute top-2.5 left-2.5 whitespace-nowrap">{it.rank ? <RankTag rank={it.rank} /> : <span className="inline-flex h-5 items-center rounded-xs bg-black/45 px-1.5 text-[11px] font-semibold text-white backdrop-blur-md">内部作品</span>}</span>
+        <span className="num absolute right-2.5 bottom-2.5 rounded-xs bg-black/55 px-1.5 py-0.5 text-[12px] text-white">{fmtClock(it.w.dur)}</span>
       </div>
-      <div className="px-1.5 pt-2.5 pb-1">
-        <div className="line-clamp-2 text-[13px] leading-snug font-semibold text-fg">{it.w.title}</div>
-        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[11px] text-fg-3">
+      <div className="px-1.5 pt-3 pb-1">
+        <div className="line-clamp-2 text-[15px] leading-snug font-semibold text-fg">{it.w.title}</div>
+        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-[12px] text-fg-3">
           <Tag tone={fn.tone}>{fn.name}</Tag>
           <span className="truncate">
             {who.name} · <span className="num">{fmtDay(it.w.created)}</span>
           </span>
         </div>
-        <dl className="mt-2.5 grid grid-cols-2 gap-1.5">
+        <dl className="mt-3 grid grid-cols-2 gap-2">
           {biz ? (
             DIMS.map((d) => <Metric key={d.k} k={d.label} v={fmtDim(d.k, biz[d.k])} on={d.k === dim} />)
           ) : (
@@ -281,7 +305,8 @@ function Preview({ it, dim, side, width, maxH, onEnter, onLeave }: { it: Item; d
           )}
         </dl>
       </div>
-    </aside>
+    </aside>,
+    document.body,
   )
 }
 
