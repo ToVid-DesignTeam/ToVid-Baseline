@@ -20,26 +20,22 @@ const CSS = `
 .ck-zoom { animation: ck-zoom 8s ease-out both }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
 /* ---------- Lamp Header ----------
-   .ck-lamp 为灯丝中心锚点（标题上方）；左右光束以锚点为顶点，用 conic-gradient 画出指向中心的楔形光，
-   再用两层 mask（向下渐隐 ∩ 向外渐隐）让光自然消散；标题为自上而下的白 → 淡紫渐变字，下方极淡光池托底。 */
+   .ck-lamp 为灯丝中心锚点（标题上方）。光效由两层以灯丝为圆心、向下投射的椭圆径向渐变构成：
+   宽层铺开、核心层更亮更窄，均再做大半径模糊，边缘完全消散、无可见边界与色带；标题为白 → 淡紫渐变字，下方极淡光池托底。 */
 .ck-lamp { position: absolute; left: 50%; top: -30px; width: 0; height: 0 }
-.ck-beam {
-  position: absolute; top: 0; width: 320px; height: 170px; opacity: 0;
-  -webkit-mask-image: linear-gradient(180deg, black 15%, transparent 90%), linear-gradient(var(--fade-dir), black 30%, transparent);
-  -webkit-mask-composite: source-in;
-  mask-image: linear-gradient(180deg, black 15%, transparent 90%), linear-gradient(var(--fade-dir), black 30%, transparent);
-  mask-composite: intersect;
-  animation: ck-beam .6s .45s ease-out forwards;
+.ck-glow { position: absolute; top: 0; transform: translateX(-50%); opacity: 0; pointer-events: none; animation: ck-beam .8s .4s ease-out forwards }
+.ck-glow-wide {
+  width: 760px; height: 230px;
+  background: radial-gradient(50% 100% at 50% 0%, color-mix(in srgb, var(--accent) 30%, transparent) 0%, color-mix(in srgb, var(--blue) 12%, transparent) 45%, transparent 100%);
+  filter: blur(28px);
 }
-.ck-beam-l { right: -24px; --fade-dir: 270deg; background: conic-gradient(from 172deg at calc(100% - 24px) 0%, color-mix(in srgb, var(--accent) 70%, transparent) 0deg, color-mix(in srgb, var(--accent) 34%, transparent) 30deg, color-mix(in srgb, var(--blue) 14%, transparent) 52deg, transparent 64deg, transparent 360deg) }
-.ck-beam-r { left: -24px; --fade-dir: 90deg; background: conic-gradient(from 124deg at 24px 0%, transparent 0deg, color-mix(in srgb, var(--blue) 14%, transparent) 12deg, color-mix(in srgb, var(--accent) 34%, transparent) 34deg, color-mix(in srgb, var(--accent) 70%, transparent) 64deg, transparent 64.1deg, transparent 360deg) }
-.ck-halo {
-  position: absolute; top: -18px; left: -120px; width: 240px; height: 44px; border-radius: 9999px;
-  background: color-mix(in srgb, var(--accent) 55%, transparent); filter: blur(22px); opacity: 0;
-  animation: ck-beam .6s .3s ease-out forwards;
+.ck-glow-core {
+  width: 360px; height: 150px;
+  background: radial-gradient(50% 100% at 50% 0%, color-mix(in srgb, var(--accent) 55%, transparent) 0%, color-mix(in srgb, var(--accent) 22%, transparent) 50%, transparent 100%);
+  filter: blur(16px);
 }
 .ck-filament {
-  position: absolute; top: -1px; left: 0; width: 200px; height: 2px; border-radius: 9999px; transform: translateX(-50%) scaleX(0);
+  position: absolute; top: -1px; left: 0; width: 280px; height: 2px; border-radius: 9999px; transform: translateX(-50%) scaleX(0);
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, var(--fg)) 15%, color-mix(in srgb, var(--accent) 35%, var(--fg)) 50%, color-mix(in srgb, var(--accent) 55%, var(--fg)) 85%, transparent);
   box-shadow: 0 0 8px 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 28px 6px color-mix(in srgb, var(--accent) 35%, transparent);
   animation: ck-filament .5s ease-out forwards;
@@ -61,7 +57,8 @@ const CSS = `
 @keyframes ck-rise { to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) {
   .ck-zoom, .ck-spin, .ck-tick { animation: none }
-  .ck-beam, .ck-halo, .ck-filament, .ck-title { animation: none; opacity: 1; transform: none }
+  .ck-glow, .ck-filament, .ck-title { animation: none; opacity: 1; transform: none }
+  .ck-glow { transform: translateX(-50%) }
   .ck-filament { transform: translateX(-50%) }
   .ck-card { transition-duration: 0s; animation: none }
 }
@@ -79,10 +76,13 @@ function useMinutesAgo(t: number) {
 
 /** 幽灵卡片：不承载数据的视觉点缀 —— 大角度旋转、重度模糊、极低透明度的紫 / 蓝渐变卡，错落叠放在左栏与主视觉后方 */
 const GHOST_CARDS = [
-  { left: '3%', top: '16%', w: 260, h: 340, rot: 15, op: 0.14, from: 'from-accent', to: 'to-blue' },
-  { left: '13%', top: '58%', w: 220, h: 300, rot: -22, op: 0.12, from: 'from-blue', to: 'to-accent' },
-  { left: '38%', top: '30%', w: 300, h: 400, rot: 28, op: 0.1, from: 'from-accent', to: 'to-violet' },
-  { left: '58%', top: '12%', w: 240, h: 320, rot: -14, op: 0.12, from: 'from-violet', to: 'to-blue' },
+  // 左栏底层：透过左侧毛玻璃数据卡片显现
+  { left: '1%', top: '10%', w: 300, h: 380, rot: -15, op: 0.15, blur: 40, from: 'from-accent', to: 'to-blue' },
+  { left: '12%', top: '42%', w: 260, h: 340, rot: 22, op: 0.13, blur: 40, from: 'from-blue', to: 'to-accent' },
+  { left: '0%', top: '70%', w: 320, h: 300, rot: -32, op: 0.12, blur: 40, from: 'from-violet', to: 'to-blue' },
+  // 主视觉深层
+  { left: '38%', top: '30%', w: 300, h: 400, rot: 28, op: 0.1, blur: 24, from: 'from-accent', to: 'to-violet' },
+  { left: '58%', top: '12%', w: 240, h: 320, rot: -14, op: 0.12, blur: 24, from: 'from-violet', to: 'to-blue' },
 ]
 
 /** 深空背景：顶部主题色光晕 + 向下渐隐的网格点 + 幽灵卡片 */
@@ -93,7 +93,7 @@ function Backdrop() {
       <div className="hero-glow absolute inset-x-0 top-0 h-[55vh]" />
       <div className="dot-grid absolute inset-0 opacity-60" style={{ maskImage: fade, WebkitMaskImage: fade }} />
       {GHOST_CARDS.map((g, i) => (
-        <span key={i} className={`absolute rounded-xl bg-gradient-to-br ${g.from} ${g.to}`} style={{ left: g.left, top: g.top, width: g.w, height: g.h, opacity: g.op, filter: 'blur(24px)', transform: `rotate(${g.rot}deg)` }} />
+        <span key={i} className={`absolute rounded-xl bg-gradient-to-br ${g.from} ${g.to}`} style={{ left: g.left, top: g.top, width: g.w, height: g.h, opacity: g.op, filter: `blur(${g.blur}px)`, transform: `rotate(${g.rot}deg)` }} />
       ))}
     </div>
   )
@@ -126,12 +126,11 @@ export default function CockpitPage() {
               <ArrowLeft size={16} />
               退出驾驶舱
             </Btn>
-            {/* Lamp Header：灯丝 → 两束对称锥形光束 → 标题升入光池（入场约 1.5s） */}
+            {/* Lamp Header：灯丝展开 → 柔和光晕向下投射 → 标题升入光池（入场约 1.5s） */}
             <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
               <span aria-hidden className="ck-lamp">
-                <span className="ck-beam ck-beam-l" />
-                <span className="ck-beam ck-beam-r" />
-                <span className="ck-halo" />
+                <span className="ck-glow ck-glow-wide" />
+                <span className="ck-glow ck-glow-core" />
                 <span className="ck-filament" />
               </span>
               <span aria-hidden className="ck-pool" />

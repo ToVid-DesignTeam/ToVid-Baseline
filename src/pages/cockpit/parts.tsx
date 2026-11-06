@@ -5,12 +5,12 @@ import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow,
 
 /* ================= 面板外壳 ================= */
 /**
- * 驾驶舱面板：不透明 surface 底（遮住背景幽灵卡，保证可读性）+ 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
+ * 驾驶舱面板：默认不透明 surface 底；glass 为半透明磨砂玻璃（20px 背景模糊，透出底层幽灵卡片）+ 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
  * 内容区为纵向 flex，子项用 flex-1 / min-h-0 分配剩余高度。
  */
-export function Card({ title, meta, tools, children, className = '', clip }: { title?: ReactNode; meta?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; clip?: boolean }) {
+export function Card({ title, meta, tools, children, className = '', clip, glass }: { title?: ReactNode; meta?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; clip?: boolean; glass?: boolean }) {
   return (
-    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${clip ? 'overflow-hidden' : ''} ${className}`}>
+    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${glass ? 'bg-surface/60 backdrop-blur-[20px]' : 'bg-surface'} ${clip ? 'overflow-hidden' : ''} ${className}`}>
       <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
       {title && (
       <header className="mb-[clamp(8px,1.3vh,12px)] flex min-h-5 shrink-0 items-center justify-between gap-3">
@@ -73,7 +73,7 @@ export function LiveBoard({ sum, live, className }: { sum: Summary; live: boolea
   // 上期样本过少（如凌晨的「今天」）时不显示环比
   const delta = sum.prevWorks >= 5 ? (works - sum.prevWorks) / sum.prevWorks : null
   return (
-    <Card className={className} clip>
+    <Card className={className} clip glass>
       <div className="text-[12px] text-fg-3">
         作品总数
         {live && <span className="ml-2 inline-block size-1.5 rounded-full bg-success align-middle motion-safe:animate-pulse" title="实时更新中" />}
@@ -125,7 +125,7 @@ export function TrendCard({ sum, className }: { sum: Summary; className?: string
     { k: '作品数量', d: t.works, c: CHART_COLORS[0] },
   ]
   return (
-    <Card title="产出趋势" meta={t.hourly ? '按小时' : '按日'} tools={<LineLegend items={series} />} className={className}>
+    <Card title="产出趋势" meta={t.hourly ? '按小时' : '按日'} tools={<LineLegend items={series} />} className={className} glass>
       {sum.works || sum.materials ? <AreaTrend labels={t.labels} series={series} fmt={fmtInt} /> : <Blank text="暂无产出" sub="所选时间范围内没有素材与作品记录" />}
     </Card>
   )
@@ -140,7 +140,7 @@ export function AssetPanel({ assets, className }: { assets: { k: string; v: numb
   const data = assets.map((a, i) => ({ ...a, c: ASSET_COLORS[i] }))
   const sum = data.reduce((x, d) => x + d.v, 0)
   return (
-    <Card title="资产管理" meta={sum ? `${data.length} 类资产` : undefined} className={className}>
+    <Card title="资产管理" meta={sum ? `${data.length} 类资产` : undefined} className={className} glass>
       {sum ? (
         <>
           <DonutRing data={data} hi={hi} onHi={setHi} label="总资产数" fmt={fmtInt} />
