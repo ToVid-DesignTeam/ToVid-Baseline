@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Btn, DateRangePicker, Sparkles, TopBar, lastDays, todayNo, type DateRange } from '@/aurora-kit'
+import { ArrowLeft, Btn, DateRangePicker, TopBar, lastDays, todayNo, type DateRange } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { useDarkOnly } from '@/app/theme'
 import HotWall from './HotWall'
@@ -9,19 +9,40 @@ import { UPDATED_AT, alertsOf, assetsAt, hotWorks, summarize } from './data'
 /** 返回上一页；直接打开链接（无历史）时回到我的作品 */
 const goBack = () => (window.history.length > 1 ? window.history.back() : navigate('works'))
 
-/** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题星光闪烁（减少动态效果时关闭） */
+/** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题微光扫过（减少动态效果时关闭） */
 const CSS = `
 @keyframes ck-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes ck-spin { to { transform: rotate(360deg) } }
 @keyframes ck-tick { from { color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 60%, transparent) } to { color: var(--fg); text-shadow: none } }
-@keyframes ck-twinkle { 0%, 100% { opacity: 1; transform: scale(1) } 50% { opacity: .45; transform: scale(.82) } }
 .ck-card { transition: transform .5s var(--ease-ui8), filter .3s var(--ease-ui8), box-shadow .3s var(--ease-ui8); animation: ck-in .45s ease-out both }
 .ck-spin { animation: ck-spin 30s linear infinite }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
-.ck-twinkle { animation: ck-twinkle 2.8s ease-in-out infinite }
+/* 标题：亮银 → 淡主题色渐变字 + 每 4 秒一次柔和高光扫过；背后极弱主题色聚光；两侧点阵渐隐细线 */
+.ck-shiny {
+  color: transparent;
+  background-image:
+    linear-gradient(110deg, transparent 38%, color-mix(in srgb, var(--fg) 55%, transparent) 50%, transparent 62%),
+    linear-gradient(180deg, var(--fg) 0%, color-mix(in srgb, var(--fg) 82%, var(--accent)) 55%, color-mix(in srgb, var(--fg) 58%, var(--accent)) 100%);
+  background-size: 250% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 150% 0, 0 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: ck-shine 4s ease-in-out infinite;
+}
+@keyframes ck-shine { 0%, 25% { background-position: 150% 0, 0 0 } 75%, 100% { background-position: -50% 0, 0 0 } }
+.ck-spot { background: radial-gradient(closest-side, var(--accent), transparent); opacity: .15; filter: blur(8px) }
+.ck-rule {
+  height: 1px;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--fg) 70%, var(--accent)) 0.6px, transparent 0.8px);
+  background-size: 4px 1px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, black);
+  mask-image: linear-gradient(90deg, transparent, black);
+  opacity: .55;
+}
 @media (prefers-reduced-motion: reduce) {
+  .ck-shiny { animation: none }
   .ck-card { transition-duration: 0s; animation: none }
-  .ck-spin, .ck-tick, .ck-twinkle { animation: none }
 }
 `
 
@@ -73,12 +94,12 @@ export default function CockpitPage() {
               <ArrowLeft size={16} />
             </Btn>
             {/* 标题相对整条顶栏居中，不随两侧内容宽度偏移 */}
-            <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-3">
-              <span aria-hidden className="h-px w-20 bg-gradient-to-r from-transparent to-accent/70" />
-              <Sparkles size={20} aria-hidden className="ck-twinkle text-accent" />
-              <span className="pl-[0.12em] text-[24px] leading-none font-bold tracking-[0.12em] text-fg">企业驾驶舱</span>
-              <Sparkles size={20} aria-hidden className="ck-twinkle text-accent [animation-delay:1.4s]" />
-              <span aria-hidden className="h-px w-20 bg-gradient-to-l from-transparent to-accent/70" />
+            <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-5">
+              {/* 极弱聚光托底 */}
+              <span aria-hidden className="ck-spot absolute top-1/2 left-1/2 h-16 w-80 -translate-x-1/2 -translate-y-1/2" />
+              <span aria-hidden className="ck-rule relative w-[120px]" />
+              <span className="ck-shiny relative pl-[0.32em] text-[24px] leading-none font-bold tracking-[0.32em]">企业驾驶舱</span>
+              <span aria-hidden className="ck-rule relative w-[120px] rotate-180" />
             </h1>
           </>
         }
