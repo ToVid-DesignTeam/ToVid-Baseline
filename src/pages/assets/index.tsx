@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
-import { AdvancedFilter, activeCount, type FilterDim, type FilterValue } from '@/components/AdvancedFilter'
+import VoiceFilterBar, { type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
@@ -17,14 +17,8 @@ const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图�
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
 
-/** 系统预设 / 音色文件的高级筛选维度（结构同万象智作 · 全部项目） */
-const VOICE_DIMS: FilterDim[] = [
-  { key: 'gender', label: '性别', options: ['男声', '女声'] },
-  { key: 'lang', label: '语种', options: ['中文', '英文', '其他'] },
-  { key: 'age', label: '年龄段', options: ['儿童', '少年', '成年', '老年'] },
-]
 /** 音色是否满足已选条件（维度间为「且」，维度内为「或」）；语种非中文 / 英文的归为「其他」 */
-const matchVoice = (v: FilterValue, a: Asset) => {
+const matchVoice = (v: VoiceFilter, a: Asset) => {
   const ok = (key: string, val: string | undefined) => !v[key]?.length || (val !== undefined && v[key].includes(val))
   const lang = a.lang === '中文' || a.lang === '英文' ? a.lang : a.lang ? '其他' : undefined
   return a.kind === 'voice' && ok('gender', a.gender ?? a.style?.split(' · ')[0]) && ok('lang', lang) && ok('age', a.ageGroup)
@@ -43,7 +37,7 @@ export default function AssetsPage() {
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
-  const [voiceFilters, setVoiceFilters] = useState<FilterValue>({})
+  const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -89,7 +83,7 @@ export default function AssetsPage() {
   const kw = q.trim().toLowerCase()
   const voiceDir = loc.root === 'material' && loc.folder === VOICE_FOLDER
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
-  const voiceFiltering = voiceDir && activeCount(voiceFilters) > 0
+  const voiceFiltering = voiceDir && Object.values(voiceFilters).some((xs) => xs.length > 0)
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
@@ -235,7 +229,7 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
-          {voiceDir && <AdvancedFilter dims={VOICE_DIMS} value={voiceFilters} onChange={setVoiceFilters} total={list.length} unit={voiceFiltering ? '音色' : '音色和文件夹'} />}
+          {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={list.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
               <BatchBar
