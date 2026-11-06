@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AudioWaveform, Btn, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Pause, Play, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
-import { useLibraryBrowser, type PickerFilter } from '@/components/MaterialPicker'
+import { useLibraryBrowser, type BrowserScope, type PickerFilter } from '@/components/MaterialPicker'
 import { mediaOf } from './AssetItem'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
-import { KIND_NAME, addAssets, fmtDur, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
+import { KIND_NAME, SLICE_FOLDER, addAssets, fmtDur, isWithin, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
 
 /**
  * 新建数字人：全屏大弹窗（距视口四边 24px），资产库与创作流程共用。
@@ -36,6 +36,11 @@ type Ref = { id: string; name: string; src: string }
 type Form = { name: string; desc: string; gender: string; age: string; look: string; voice: Voice | null; refs: Ref[]; base: Asset | null; result: string | null; tries: number }
 
 const VOICE_KINDS: Exclude<Kind, 'folder'>[] = ['voice']
+/** 选择音色时素材库只显示两个分组：系统预设（「系统预设」目录内的音色）/ 自定义（其余位置的用户音色，含在线录音） */
+const VOICE_SCOPES: BrowserScope[] = [
+  { id: 'scope-preset-voice', name: '系统预设音色', test: (a, items) => isWithin(items, a.parent, SLICE_FOLDER) },
+  { id: 'scope-custom-voice', name: '自定义音色', test: (a, items) => !isWithin(items, a.parent, SLICE_FOLDER) },
+]
 const HUMAN_KINDS: Exclude<Kind, 'folder'>[] = ['human']
 const REF_KINDS: Exclude<Kind, 'folder'>[] = ['image', 'video']
 const REF_FILTER: PickerFilter = { groups: { 类型: ['图片', '视频'] }, test: (a, v) => v.includes(KIND_NAME[a.kind]) }
@@ -551,6 +556,7 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
   const b = useLibraryBrowser({
     root: 'material',
     kinds: VOICE_KINDS,
+    scopes: VOICE_SCOPES,
     current: current?.id,
     onPick: (a) => pick(voiceOf(a)),
     media: (a) => {
