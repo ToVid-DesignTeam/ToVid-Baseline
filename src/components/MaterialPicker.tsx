@@ -179,9 +179,11 @@ export type BrowserOpts = {
   hide?: (a: Asset) => boolean
   /** 只按固定分组浏览（如选择音色：系统预设音色 / 自定义音色）：目录树只显示这些分组，默认进入第一个分组 */
   scopes?: BrowserScope[]
+  /** 列表上方的附加筛选（如音色性别 / 语种 / 年龄段）：bar 渲染筛选栏（传入当前文件数），test 过滤文件，active 为有筛选条件；分组模式下只在分组内显示 */
+  refine?: { bar: (total: number) => ReactNode; test: (a: Asset) => boolean; active: boolean }
 }
 
-export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onPick, current, media, hide, scopes }: BrowserOpts) {
+export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onPick, current, media, hide, scopes, refine }: BrowserOpts) {
   const { items } = useAssets()
   const noun = kinds.map((k) => KIND_NAME[k]).join(' / ')
   // 分组模式下 folder 存分组 id
@@ -208,9 +210,12 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
       .filter((a) => !hide?.(a))
       .filter((a) => !kw || a.name.toLowerCase().includes(kw))
       .filter((a) => !flt.length || a.kind === 'folder' || !filter || filter.test(a, flt))
+      // 附加筛选有条件时只看符合条件的文件，隐藏文件夹
+      .filter((a) => !refine?.active || (a.kind !== 'folder' && refine.test(a)))
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, root, folder, kinds, kw, flt, filter, sort, dir, hide, scopes]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [items, root, folder, kinds, kw, flt, filter, sort, dir, hide, scopes, refine?.active, refine?.test]) // eslint-disable-line react-hooks/exhaustive-deps
   const scopeCards = scopes && !scope ? scopes.filter((s) => !kw || s.name.toLowerCase().includes(kw)) : []
+  const showRefine = !!refine && (!scopes || !!scope)
   const path = [rootOf(root).name, ...(scope ? [scope.name] : trail.map((a) => a.name))]
   const badge = (a: Asset) => (a.id === current ? <Tag tone="accent">当前</Tag> : a.kind === 'video' && a.analyzed ? <Tag tone="accent">已拆解</Tag> : undefined)
   const tools = (
@@ -234,6 +239,7 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
       </aside>
       <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
         <Breadcrumb path={path} onGo={(d) => go(d === 0 ? null : scopes ? folder : trail[d - 1].id)} />
+        {showRefine && refine.bar(list.filter((a) => a.kind !== 'folder').length)}
         {scopeCards.length ? (
           <AutoGrid min={180} max={8} gap={8} className="-mx-2">
             {scopeCards.map((s) => (
@@ -253,7 +259,7 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
             )}
           </AutoGrid>
         ) : (
-          <PickerEmpty>{kw || flt.length ? `没有找到符合条件的${noun}` : `这个文件夹里还没有${noun}`}</PickerEmpty>
+          <PickerEmpty>{kw || flt.length || (showRefine && refine.active) ? `没有找到符合条件的${noun}` : `这个文件夹里还没有${noun}`}</PickerEmpty>
         )}
       </main>
     </>

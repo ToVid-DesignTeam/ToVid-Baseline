@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
-import VoiceFilterBar, { type VoiceFilter } from './VoiceFilterBar'
+import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
@@ -17,12 +17,6 @@ const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图�
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
 
-/** 音色是否满足已选条件（维度间为「且」，维度内为「或」）；语种非中文 / 英文的归为「其他」 */
-const matchVoice = (v: VoiceFilter, a: Asset) => {
-  const ok = (key: string, val: string | undefined) => !v[key]?.length || (val !== undefined && v[key].includes(val))
-  const lang = a.lang === '中文' || a.lang === '英文' ? a.lang : a.lang ? '其他' : undefined
-  return a.kind === 'voice' && ok('gender', a.gender ?? a.style?.split(' · ')[0]) && ok('lang', lang) && ok('age', a.ageGroup)
-}
 
 /**
  * 资产库（一级页面）：左侧资产目录树 + 右侧文件 / 文件夹列表。
@@ -83,7 +77,7 @@ export default function AssetsPage() {
   const kw = q.trim().toLowerCase()
   const voiceDir = loc.root === 'material' && loc.folder === VOICE_FOLDER
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
-  const voiceFiltering = voiceDir && Object.values(voiceFilters).some((xs) => xs.length > 0)
+  const voiceFiltering = voiceDir && isVoiceFiltering(voiceFilters)
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))

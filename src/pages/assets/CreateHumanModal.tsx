@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { AudioWaveform, Btn, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Pause, Play, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
 import { useLibraryBrowser, type BrowserScope, type PickerFilter } from '@/components/MaterialPicker'
 import { mediaOf } from './AssetItem'
+import VoiceFilterBar, { matchVoice, voiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
 import { KIND_NAME, SLICE_FOLDER, addAssets, fmtDur, isWithin, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
@@ -551,12 +552,15 @@ function useVoicePreview(active: boolean) {
 
 export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Voice | null; onPick: (v: Voice) => void }) {
   const [tab, setTab] = useState(0)
+  // 音色筛选（同资产库 · 系统预设 / 音色文件）：在两个音色分组间切换时保留
+  const [vf, setVf] = useState<VoiceFilter>({})
   const preview = useVoicePreview(open)
   const pick = (v: Voice) => (onPick(v), onClose())
   const b = useLibraryBrowser({
     root: 'material',
     kinds: VOICE_KINDS,
     scopes: VOICE_SCOPES,
+    refine: { active: voiceFiltering(vf), test: (a) => matchVoice(vf, a), bar: (total) => <VoiceFilterBar raised value={vf} onChange={setVf} total={total} /> },
     current: current?.id,
     onPick: (a) => pick(voiceOf(a)),
     media: (a) => {
