@@ -9,7 +9,7 @@ import { UPDATED_AT, alertsOf, assetsAt, hotWorks, summarize } from './data'
 /** 返回上一页；直接打开链接（无历史）时回到我的作品 */
 const goBack = () => (window.history.length > 1 ? window.history.back() : navigate('works'))
 
-/** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题星光闪烁（减少动态效果时关闭），以及实时大盘的尺寸容器布局 */
+/** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题星光闪烁（减少动态效果时关闭） */
 const CSS = `
 @keyframes ck-in { from { opacity: 0 } to { opacity: 1 } }
 @keyframes ck-spin { to { transform: rotate(360deg) } }
@@ -19,18 +19,6 @@ const CSS = `
 .ck-spin { animation: ck-spin 30s linear infinite }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
 .ck-twinkle { animation: ck-twinkle 2.8s ease-in-out infinite }
-/* 作品实时大盘：总数字号 = 容器剩余高度；次要数据常规为 3 + 2 宫格，高度不足 150 时改为两列单行 */
-.ck-live { container-type: size }
-.ck-big { font-size: clamp(24px, calc(100cqh - 112px), 48px) }
-.ck-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px }
-.ck-stats > * { grid-column: span 2 }
-.ck-stats > :nth-child(n + 4) { grid-column: span 3 }
-@container (max-height: 150px) {
-  .ck-big { font-size: clamp(22px, calc(100cqh - 96px), 40px) }
-  .ck-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3px 4px }
-  .ck-stats > *, .ck-stats > :nth-child(n + 4) { grid-column: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-block: 3px }
-  .ck-stats dd { margin-top: 0 }
-}
 @media (prefers-reduced-motion: reduce) {
   .ck-card { transition-duration: 0s; animation: none }
   .ck-spin, .ck-tick, .ck-twinkle { animation: none }
@@ -111,15 +99,15 @@ export default function CockpitPage() {
           <TrendCard sum={sum} className="flex-[3]" />
           <AssetPanel assets={assets} className="flex-[4]" />
         </div>
-        {/* 中栏 50%：热门作品卡片墙 65% · 作品投入产出 35% */}
+        {/* 中栏 50%：热门作品星云卡片墙 75%（无包裹层）· 作品投入产出 25% */}
         <div className="col-span-12 flex min-h-0 flex-col gap-4">
-          <HotWall qc={hot.qc} inner={hot.inner} range={range} className="flex-[65]" />
-          <FnBars sum={sum} className="flex-[35]" />
+          <HotWall qc={hot.qc} inner={hot.inner} range={range} className="flex-[75]" />
+          <FnBars sum={sum} className="flex-[25]" />
         </div>
-        {/* 右栏 25%：需要关注 30% · 员工效能榜 70% */}
+        {/* 右栏 25%：告警 22% · 员工效能榜 78% */}
         <div className="col-span-6 flex min-h-0 flex-col gap-4">
-          <AlertsCard alerts={alerts} className="flex-[3]" />
-          <StaffBoard rows={sum.staff} className="flex-[7]" />
+          <AlertsCard alerts={alerts} className="flex-[22]" />
+          <StaffBoard rows={sum.staff} className="flex-[78]" />
         </div>
       </main>
     </div>

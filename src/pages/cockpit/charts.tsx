@@ -44,16 +44,16 @@ function smooth(pts: [number, number][]) {
 /* ================= 双折线面积图 ================= */
 export type TrendSeries = { k: string; d: number[]; c: string }
 
-/** 极简双折线面积图：无网格线、无 Y 轴，只保留首 / 中 / 尾三个时间刻度；悬浮显示十字线与数值 */
+/** 双折线面积图：左侧 Y 轴刻度 + 3 条极浅横向虚线辅助线，X 轴只保留首 / 中 / 尾刻度；悬浮显示十字线与数值 */
 export function AreaTrend({ labels, series, fmt }: { labels: string[]; series: TrendSeries[]; fmt: (v: number) => string }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [hi, setHi] = useState<number | null>(null)
   const uid = useId().replace(/[^\w-]/g, '')
   const n = labels.length
-  const M = { l: 4, r: 4, t: 10, b: 20 }
+  const M = { l: 32, r: 4, t: 8, b: 20 }
   const iw = Math.max(1, w - M.l - M.r)
   const ih = Math.max(1, h - M.t - M.b)
-  const max = Math.max(1, ...series.flatMap((s) => s.d)) * 1.12
+  const max = niceMax(Math.max(1, ...series.flatMap((s) => s.d)), 3)
   const x = (i: number) => M.l + (n > 1 ? (iw * i) / (n - 1) : iw / 2)
   const y = (v: number) => M.t + ih - (v / max) * ih
   // 今天按小时只画到当前小时：悬浮范围限制在已有数据内
@@ -77,6 +77,17 @@ export function AreaTrend({ labels, series, fmt }: { labels: string[]; series: T
               </linearGradient>
             ))}
           </defs>
+          {[0, 1, 2, 3].map((t) => {
+            const yy = M.t + ih - (ih / 3) * t
+            return (
+              <g key={t}>
+                {t > 0 && <line x1={M.l} x2={w - M.r} y1={yy} y2={yy} strokeDasharray="2 5" className="stroke-line" />}
+                <text x={M.l - 8} y={yy} dy="0.32em" textAnchor="end" className="num fill-fg-3 text-[10px]">
+                  {short((max / 3) * t)}
+                </text>
+              </g>
+            )
+          })}
           {series.map((s, i) => {
             if (!s.d.length) return null
             const line = smooth(s.d.map((v, j) => [x(j), y(v)]))
@@ -88,7 +99,7 @@ export function AreaTrend({ labels, series, fmt }: { labels: string[]; series: T
             )
           })}
           {ticks.map((i) => (
-            <text key={i} x={x(i)} y={h - 4} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} className="num fill-fg-3 text-[10px]">
+            <text key={i} x={x(i)} y={h - 4} textAnchor={i === n - 1 ? 'end' : 'middle'} className="num fill-fg-3 text-[10px]">
               {labels[i]}
             </text>
           ))}
@@ -171,11 +182,11 @@ export function DualBars({ labels, a, b, ratio }: { labels: string[]; a: BarSeri
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [hi, setHi] = useState<number | null>(null)
   const uid = useId().replace(/[^\w-]/g, '')
-  const M = { l: 34, r: 40, t: 10, b: 22 }
+  const M = { l: 34, r: 40, t: 6, b: 20 }
   const iw = Math.max(1, w - M.l - M.r)
   const ih = Math.max(1, h - M.t - M.b)
-  const ma = niceMax(Math.max(0, ...a.d), 2)
-  const mb = niceMax(Math.max(0, ...b.d), 2)
+  const ma = niceMax(Math.max(0, ...a.d), 1)
+  const mb = niceMax(Math.max(0, ...b.d), 1)
   const n = labels.length
   const band = iw / (n || 1)
   const bw = Math.max(6, Math.min(18, band * 0.2))
@@ -204,20 +215,14 @@ export function DualBars({ labels, a, b, ratio }: { labels: string[]; a: BarSeri
               </linearGradient>
             ))}
           </defs>
-          {[0, 1, 2].map((t) => {
-            const yy = base - (ih / 2) * t
-            return (
-              <g key={t}>
-                <line x1={M.l} x2={w - M.r} y1={yy} y2={yy} className="stroke-line" strokeDasharray={t ? '3 5' : undefined} />
-                <text x={M.l - 8} y={yy} dy="0.32em" textAnchor="end" className="num fill-fg-3 text-[10px]">
-                  {short((ma / 2) * t)}
-                </text>
-                <text x={w - M.r + 8} y={yy} dy="0.32em" className="num fill-fg-3 text-[10px]">
-                  {short((mb / 2) * t)}
-                </text>
-              </g>
-            )
-          })}
+          {/* 仅保留底线与两轴最大刻度，突出对比柱 */}
+          <line x1={M.l} x2={w - M.r} y1={base} y2={base} className="stroke-line" />
+          <text x={M.l - 8} y={M.t} dy="0.32em" textAnchor="end" className="num fill-fg-3 text-[10px]">
+            {short(ma)}
+          </text>
+          <text x={w - M.r + 8} y={M.t} dy="0.32em" className="num fill-fg-3 text-[10px]">
+            {short(mb)}
+          </text>
           {labels.map((l, i) => {
             const cx = M.l + band * i + band / 2
             return (

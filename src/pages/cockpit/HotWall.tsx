@@ -4,19 +4,24 @@ import { navigate } from '@/app/router'
 import { Seg } from '@/pages/ad-compass/parts'
 import qianchuanLogo from '@/pages/works/qianchuan.svg'
 import { useSize } from './charts'
-import { Card } from './parts'
 import { DIMS, fmtClock, fmtDim, fnOf, staffOf, type Dim, type HotWork } from './data'
 
 type Item = { w: HotWork; rank: number }
 
-/** 卡片墙槽位：TOP1 居中，其余按名次左右交替向外环绕（负数在左） */
-const SLOT = [0, -1, 1, -2, 2, -3, 3]
-/** 每一圈：横向位移（× 卡宽）、缩放、偏转角、高斯模糊、亮度、鼠标视差系数（前排随鼠标、后排反向，形成环绕景深） */
-const RING = [
-  { x: 0, s: 1, ry: 0, blur: 0, lit: 1, px: 14, py: 6 },
-  { x: 0.74, s: 0.82, ry: 18, blur: 2, lit: 0.72, px: 10, py: 4 },
-  { x: 1.32, s: 0.66, ry: 26, blur: 4, lit: 0.55, px: 2, py: 0 },
-  { x: 1.8, s: 0.54, ry: 32, blur: 6, lit: 0.42, px: -8, py: -4 },
+/**
+ * 星云散落布局：TOP1 居中，其余按名次由近及远错落分布（坐标以主卡宽 / 高为单位，相对中心）。
+ * 越远越小、越模糊、越暗；px / py 为鼠标视差系数（前景随鼠标、远景反向），rot 为轻微倾斜。
+ */
+const SCATTER = [
+  { x: 0, y: 0, s: 1, blur: 0, lit: 1, rot: 0, px: 12, py: 8 },
+  { x: -1.0, y: -0.24, s: 0.58, blur: 1.5, lit: 0.78, rot: -3, px: 8, py: 5 },
+  { x: 1.04, y: 0.2, s: 0.62, blur: 1.5, lit: 0.78, rot: 2.5, px: 8, py: 5 },
+  { x: -1.5, y: 0.34, s: 0.44, blur: 3, lit: 0.62, rot: 4, px: 2, py: 1 },
+  { x: 1.52, y: -0.3, s: 0.46, blur: 3, lit: 0.62, rot: -4, px: 2, py: 1 },
+  { x: -0.72, y: 0.5, s: 0.34, blur: 4, lit: 0.55, rot: -6, px: -4, py: -3 },
+  { x: 0.74, y: -0.5, s: 0.34, blur: 4, lit: 0.55, rot: 5, px: -4, py: -3 },
+  { x: -1.86, y: -0.42, s: 0.32, blur: 6, lit: 0.42, rot: 7, px: -8, py: -5 },
+  { x: 1.88, y: 0.44, s: 0.32, blur: 6, lit: 0.42, rot: -7, px: -8, py: -5 },
 ]
 const ENTER_DELAY = 300
 const LEAVE_DELAY = 150
@@ -35,31 +40,22 @@ function rankItems(qc: HotWork[], inner: HotWork[], dim: Dim): Item[] {
 }
 
 /* ================= 热门作品主视觉 ================= */
-export default function HotWall({ qc, inner, range, className }: { qc: HotWork[]; inner: HotWork[]; range: DateRange; className?: string }) {
+export default function HotWall({ qc, inner, range, className = '' }: { qc: HotWork[]; inner: HotWork[]; range: DateRange; className?: string }) {
   const [dim, setDim] = useState<Dim>('revenue')
   const [board, setBoard] = useState(false)
   const items = useMemo(() => rankItems(qc, inner, dim), [qc, inner, dim])
   const empty = !items.length
   return (
-    <Card
-      title="热门作品"
-      meta={
-        empty ? undefined : (
-          <>
-            千川 <span className="num text-fg-2">{qc.length}</span> · 内部 <span className="num text-fg-2">{inner.length}</span>
-          </>
-        )
-      }
-      tools={empty ? undefined : <Seg options={DIMS} value={dim} onChange={setDim} label="热门作品排序维度" />}
-      className={className}
-      clip
-    >
+    <section aria-label="热门作品榜" className={`relative flex min-h-0 min-w-0 flex-col ${className}`}>
       {empty ? (
         <EmptyBox />
       ) : (
         <>
-          <Orbit items={items.slice(0, SLOT.length)} dim={dim} />
-          <div className="flex shrink-0 justify-center pt-1">
+          <div className="absolute top-0 right-0 z-50">
+            <Seg options={DIMS} value={dim} onChange={setDim} label="热门作品排序维度" />
+          </div>
+          <Orbit items={items.slice(0, SCATTER.length)} dim={dim} />
+          <div className="flex shrink-0 justify-center">
             <Btn v="ghost" s="sm" onClick={() => setBoard(true)} className="!text-fg-2 hover:!text-accent">
               查看完整榜单
               <ArrowRight size={16} />
@@ -68,11 +64,11 @@ export default function HotWall({ qc, inner, range, className }: { qc: HotWork[]
         </>
       )}
       <FullBoard open={board} onClose={() => setBoard(false)} items={items} dim={dim} onDim={setDim} range={range} />
-    </Card>
+    </section>
   )
 }
 
-/* ================= 3D 环绕卡片墙 ================= */
+/* ================= 星云卡片墙 ================= */
 function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()
   const [hot, setHot] = useState<string | null>(null)
@@ -104,8 +100,8 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     setHot(id)
   }
 
-  // 主卡高度约占区域 90%，宽度同时受「两侧各露出两圈」约束
-  const cw = Math.max(64, Math.min((h * 0.9 * 9) / 16, w / 3.3))
+  // 主卡高度约占区域 72%，四周留出散落空间；宽度同时受横向散布约束
+  const cw = Math.max(64, Math.min((h * 0.72 * 9) / 16, w / 3.6))
   const ch = (cw * 16) / 9
   const hi = items.findIndex((it) => it.w.id === hot)
   // 预览窗宽度：不遮挡居中主卡
@@ -126,20 +122,20 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     <div ref={ref} onMouseMove={tilt} onMouseLeave={untilt} className="relative min-h-0 flex-1 [--px:0] [--py:0]">
       <div className="absolute inset-0" style={{ maskImage: EDGE_FADE, WebkitMaskImage: EDGE_FADE }}>
         {w > 0 && <OrbitRing w={w} h={h} cw={cw} ch={ch} />}
-        {w > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} slot={SLOT[i]} dim={dim} cw={cw} ch={ch} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
+        {w > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} pos={i} dim={dim} cw={cw} ch={ch} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
       </div>
-      {hi >= 0 && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} side={SLOT[hi] > 0 ? 'left' : 'right'} width={pw} maxH={h} onEnter={stay} onLeave={leave} />}
+      {hi >= 0 && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} side={SCATTER[hi].x > 0 ? 'left' : 'right'} width={pw} maxH={h} onEnter={stay} onLeave={leave} />}
     </div>
   )
 }
 
-/** 星环：主卡背后的光晕 + 椭圆轨道（主题色渐隐）+ 内侧虚线轨道 + 沿轨道运行的光点 */
+/** 星云带：主卡背后的光晕 + 横贯卡片墙的椭圆星带（主题色渐隐）+ 内侧虚线轨道 + 沿星带运行的光点 */
 function OrbitRing({ w, h, cw, ch }: { w: number; h: number; cw: number; ch: number }) {
   const id = useId().replace(/[^\w-]/g, '')
   const cx = w / 2
-  const cy = h / 2 + ch * 0.36
-  const rx = Math.min(w / 2 - 6, cw * 2.1)
-  const ry = Math.max(16, ch * 0.11)
+  const cy = h / 2 + ch * 0.18
+  const rx = w / 2 - 6
+  const ry = Math.max(20, ch * 0.3)
   const path = `M ${cx - rx} ${cy} a ${rx} ${ry} 0 1 0 ${rx * 2} 0 a ${rx} ${ry} 0 1 0 ${-rx * 2} 0`
   return (
     <>
@@ -172,18 +168,17 @@ function QcMark({ className = '' }: { className?: string }) {
   )
 }
 
-function OrbitCard({ it, slot, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it: Item; slot: number; dim: Dim; cw: number; ch: number; on: boolean; onEnter: () => void; onLeave: () => void; onFocus: () => void }) {
-  const L = Math.abs(slot)
-  const sg = Math.sign(slot)
-  const g = RING[L]
+function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it: Item; pos: number; dim: Dim; cw: number; ch: number; on: boolean; onEnter: () => void; onLeave: () => void; onFocus: () => void }) {
+  const g = SCATTER[pos]
+  const far = pos > 0
   const biz = it.w.biz
-  // 悬浮：原地变清晰并微放大，偏转角收小便于看清
+  // 悬浮：原地变清晰、摆正并微放大
   const style: CSSProperties = {
     width: cw,
     height: ch,
-    zIndex: on ? 30 : 10 - L,
-    transform: `translate(-50%, -50%) translate(calc(${(sg * g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(-L * ch * 0.04).toFixed(1)}px + var(--py) * ${g.py}px)) perspective(1200px) rotateY(${sg * g.ry * (on ? 0.4 : 1)}deg) scale(${on ? g.s + 0.06 : g.s})`,
-    filter: on || !L ? 'none' : `blur(${g.blur}px) brightness(${g.lit})`,
+    zIndex: on ? 40 : Math.round(g.s * 20),
+    transform: `translate(-50%, -50%) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotate(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.08 : g.s})`,
+    filter: on || !far ? 'none' : `blur(${g.blur}px) brightness(${g.lit})`,
   }
   return (
     <div
@@ -194,7 +189,7 @@ function OrbitCard({ it, slot, dim, cw, ch, on, onEnter, onLeave, onFocus }: { i
       onMouseLeave={onLeave}
       onFocus={onFocus}
       onBlur={onLeave}
-      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${L || on ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)]'}`}
+      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${far || on ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)]'}`}
       style={style}
     >
       <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="absolute inset-0 size-full object-cover" />
@@ -205,7 +200,7 @@ function OrbitCard({ it, slot, dim, cw, ch, on, onEnter, onLeave, onFocus }: { i
         </span>
       )}
       {biz && <QcMark className="absolute top-3 right-3" />}
-      <div className="absolute inset-x-0 bottom-0 p-3.5">
+      <div className={`absolute inset-x-0 bottom-0 p-3.5 transition-opacity ${g.s < 0.5 && !on ? 'opacity-0' : ''}`}>
         <div className="truncate text-[13px] font-semibold text-white">{it.w.title}</div>
         {biz ? (
           <div className="mt-2">
