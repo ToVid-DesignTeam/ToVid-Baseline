@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type SyntheticEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type SyntheticEvent } from 'react'
 import { ArrowRight, Btn, Drawer, IconBtn, Package, RankTag, Sparkles, Tag, fmtDay, fmtRange, type DateRange } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { Seg } from '@/pages/ad-compass/parts'
@@ -9,22 +9,24 @@ import { DIMS, fmtClock, fmtDim, fnOf, staffOf, type Dim, type HotWork } from '.
 type Item = { w: HotWork; rank: number }
 
 /**
- * 星云 3D 排布（坐标以主卡宽 / 高为单位，相对中心）：TOP1 居中最大最清晰；TOP2 / 3 位于左右、轻微 3D 偏转并微失焦；
- * TOP4 / 5 位于更外侧、更小更虚。ry 为 Y 轴偏转（外沿向后退，形成环绕景深），rot 为 Z 轴倾斜，px / py 为鼠标视差系数。
- * 相邻卡片之间留有间隙，名称与数据始终完整可见。
+ * 星际星云散落：每张卡片的位置、尺寸、三轴倾斜、模糊与透明度各不相同，刻意不对称、不共用水平基线。
+ * cx / cy 为卡片中心在卡片墙中的位置（相对宽 / 高，可小于 0 或大于 1 以溢出边缘），hs 为卡片高度占卡片墙高度的比例。
+ * 层级：TOP1 为核心层（偏右、最大、清晰、始终最上）；TOP2–6 为环绕散落层（漂浮倾斜 + 失焦）；GHOSTS 为远景星尘层。
  */
-const SCATTER = [
-  { x: 0, y: 0, s: 1, op: 1, blur: 0, ry: 0, rot: 0, px: 10, py: 6 },
-  { x: -0.98, y: -0.08, s: 0.72, op: 0.8, blur: 1.5, ry: -16, rot: -2, px: 6, py: 4 },
-  { x: 1.0, y: 0.09, s: 0.72, op: 0.8, blur: 1.5, ry: 16, rot: 2, px: 6, py: 4 },
-  { x: -1.62, y: 0.17, s: 0.52, op: 0.5, blur: 3, ry: -26, rot: -4, px: 2, py: 1 },
-  { x: 1.64, y: -0.16, s: 0.52, op: 0.5, blur: 3, ry: 26, rot: 4, px: 2, py: 1 },
+type Spot = { cx: number; cy: number; hs: number; rz: number; ry: number; rx: number; blur: number; op: number; z: number; px: number; py: number }
+const SPOTS: Spot[] = [
+  { cx: 0.57, cy: 0.49, hs: 0.78, rz: -1.5, ry: -4, rx: 2, blur: 0, op: 1, z: 30, px: 10, py: 6 },
+  { cx: 0.21, cy: 0.29, hs: 0.44, rz: -8, ry: 15, rx: 5, blur: 1.5, op: 0.86, z: 22, px: 6, py: 5 },
+  { cx: 0.865, cy: 0.37, hs: 0.4, rz: 6, ry: -18, rx: -4, blur: 2, op: 0.78, z: 21, px: 5, py: 3 },
+  { cx: 0.31, cy: 0.8, hs: 0.34, rz: 12, ry: 10, rx: 8, blur: 2, op: 0.7, z: 20, px: 4, py: -3 },
+  { cx: 0.8, cy: 0.85, hs: 0.3, rz: -15, ry: -12, rx: 6, blur: 2.5, op: 0.62, z: 19, px: 3, py: -2 },
+  { cx: 0.055, cy: 0.66, hs: 0.26, rz: 5, ry: 22, rx: -6, blur: 3, op: 0.5, z: 18, px: -3, py: 2 },
 ]
-/** 背景星尘：极度模糊、透明度极低的卡片残影 */
-const DEEP = [
-  { x: -0.7, y: -0.2, s: 1.3, rot: -16, op: 0.1 },
-  { x: 0.78, y: 0.18, s: 1.4, rot: 14, op: 0.09 },
-  { x: 0, y: 0.05, s: 1.75, rot: 4, op: 0.06 },
+/** 远景星尘：部分藏在 TOP1 背后、部分溢出卡片墙边缘的模糊残影 */
+const GHOSTS = [
+  { cx: 0.46, cy: 0.27, hs: 0.62, rz: -11, op: 0.2 },
+  { cx: 0.985, cy: 0.08, hs: 0.5, rz: 17, op: 0.16 },
+  { cx: 0.1, cy: 1.02, hs: 0.56, rz: -21, op: 0.14 },
 ]
 const ENTER_DELAY = 300
 const LEAVE_DELAY = 150
@@ -62,7 +64,7 @@ export default function HotWall({ qc, inner, range, className = '' }: { qc: HotW
           <div className="flex shrink-0 justify-center">
             <DimTabs value={dim} onChange={setDim} />
           </div>
-          <Orbit items={items.slice(0, SCATTER.length)} dim={dim} />
+          <Orbit items={items.slice(0, SPOTS.length)} dim={dim} />
           <div className="flex shrink-0 justify-center">
             <Btn v="ghost" s="sm" onClick={() => setBoard(true)} className="!text-fg-2 hover:!text-accent">
               查看完整榜单
@@ -124,13 +126,8 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     clearTimeout(tOut.current)
     setHot(id)
   }
-
-  // 主卡高度占区域 86%；宽度受横向散布约束（最外侧卡外沿约 1.9 倍主卡宽，保证不超出中栏）
-  const cw = Math.max(64, Math.min((h * 0.86 * 9) / 16, w / 3.85))
-  const ch = (cw * 16) / 9
   const hi = items.findIndex((it) => it.w.id === hot)
-  // 预览窗宽度：不遮挡居中主卡
-  const pw = Math.round(Math.max(168, Math.min(240, w / 2 - cw * 0.56 - 16)))
+  const pw = Math.round(Math.max(168, Math.min(240, w * 0.3)))
 
   const tilt = (e: MouseEvent<HTMLDivElement>) => {
     if (reduceMotion()) return
@@ -144,34 +141,24 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
   }
 
   return (
+    // 不裁切、无边框：光晕、模糊与溢出的星尘自然延伸
     <div ref={ref} onMouseMove={tilt} onMouseLeave={untilt} className="relative min-h-0 flex-1 [--px:0] [--py:0]">
-      {/* 不裁切：光晕与模糊自然溢出 */}
-      <div className="absolute inset-0">
-        {w > 0 && <OrbitRing w={w} h={h} cw={cw} ch={ch} />}
-        {w > 0 &&
-          DEEP.map((d, i) => {
-            const it = items[(i + 3) % items.length]
-            return (
-              <span key={i} aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 overflow-hidden rounded-xl bg-surface-2" style={{ width: cw, height: ch, opacity: d.op, filter: 'blur(28px)', transform: `translate(-50%, -50%) translate(${(d.x * cw).toFixed(1)}px, ${(d.y * ch).toFixed(1)}px) rotateZ(${d.rot}deg) scale(${d.s})` }}>
-                <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
-              </span>
-            )
-          })}
-        {w > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} pos={i} dim={dim} cw={cw} ch={ch} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
-      </div>
-      {hi >= 0 && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} side={SCATTER[hi].x > 0 ? 'left' : 'right'} width={pw} maxH={h} onEnter={stay} onLeave={leave} />}
+      {/* 极光星云：两团偏移的紫 / 蓝弥散光晕 */}
+      <span aria-hidden className="pointer-events-none absolute top-[18%] left-[34%] h-[70%] w-[62%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,var(--accent),transparent)] opacity-[0.16] blur-2xl" />
+      <span aria-hidden className="pointer-events-none absolute top-[42%] left-[74%] h-[60%] w-[48%] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,var(--blue),transparent)] opacity-[0.12] blur-2xl" />
+      {h > 0 &&
+        GHOSTS.map((g, i) => {
+          const it = items[(i + 2) % items.length]
+          const gh = h * g.hs
+          return (
+            <span key={i} aria-hidden className="pointer-events-none absolute overflow-hidden rounded-xl bg-surface-2" style={{ left: `${g.cx * 100}%`, top: `${g.cy * 100}%`, width: (gh * 9) / 16, height: gh, zIndex: 1, opacity: g.op, filter: 'blur(6px)', transform: `translate(-50%, -50%) rotateZ(${g.rz}deg)` }}>
+              <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
+            </span>
+          )
+        })}
+      {h > 0 && items.map((it, i) => <OrbitCard key={it.w.id} it={it} spot={SPOTS[i]} core={i === 0} dim={dim} h={h} on={hot === it.w.id} onEnter={() => enter(it.w.id)} onLeave={leave} onFocus={() => focus(it.w.id)} />)}
+      {hi >= 0 && <Preview key={items[hi].w.id} it={items[hi]} dim={dim} side={SPOTS[hi].cx > 0.5 ? 'left' : 'right'} width={pw} maxH={h} onEnter={stay} onLeave={leave} />}
     </div>
-  )
-}
-
-/** 星云背景：主卡背后的主题色光晕 + 两团偏移的淡蓝星云（不绘制轨道，避免与卡片交叠） */
-function OrbitRing({ cw, ch }: { w: number; h: number; cw: number; ch: number }) {
-  return (
-    <>
-      <span aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/25 blur-3xl" style={{ width: cw * 1.6, height: ch * 0.8 }} />
-      <span aria-hidden className="pointer-events-none absolute top-[28%] left-[22%] rounded-full bg-blue/10 blur-3xl" style={{ width: cw * 1.4, height: ch * 0.5 }} />
-      <span aria-hidden className="pointer-events-none absolute right-[18%] bottom-[22%] rounded-full bg-accent/10 blur-3xl" style={{ width: cw * 1.4, height: ch * 0.5 }} />
-    </>
   )
 }
 
@@ -183,19 +170,22 @@ function QcMark({ className = '' }: { className?: string }) {
   )
 }
 
-function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it: Item; pos: number; dim: Dim; cw: number; ch: number; on: boolean; onEnter: () => void; onLeave: () => void; onFocus: () => void }) {
-  const g = SCATTER[pos]
-  const far = pos > 0
+function OrbitCard({ it, spot: g, core, dim, h, on, onEnter, onLeave, onFocus }: { it: Item; spot: Spot; core: boolean; dim: Dim; h: number; on: boolean; onEnter: () => void; onLeave: () => void; onFocus: () => void }) {
+  const ch = h * g.hs
   const biz = it.w.biz
-  // 悬浮：原地变清晰、摆正并微放大
+  // 漂浮在太空中的三轴倾斜；悬浮时原地清晰、摆正并微放大
   const style: CSSProperties = {
-    width: cw,
+    left: `${g.cx * 100}%`,
+    top: `${g.cy * 100}%`,
+    width: (ch * 9) / 16,
     height: ch,
-    zIndex: on ? 20 : far ? 10 - pos : 10,
-    transform: `translate(-50%, -50%) perspective(900px) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotateY(${on ? g.ry * 0.3 : g.ry}deg) rotateZ(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.06 : g.s})`,
+    zIndex: on ? 40 : g.z,
+    transform: `translate(-50%, -50%) translate(calc(var(--px) * ${g.px}px), calc(var(--py) * ${g.py}px)) perspective(1000px) rotateY(${on ? g.ry * 0.3 : g.ry}deg) rotateX(${on ? 0 : g.rx}deg) rotateZ(${on ? 0 : g.rz}deg) scale(${on ? 1.06 : 1})`,
     filter: on || !g.blur ? 'none' : `blur(${g.blur}px)`,
     opacity: on ? 1 : g.op,
   }
+  // 小卡片按比例缩小文字，避免挤出卡片
+  const k = Math.max(0.62, Math.min(1, ch / 300))
   return (
     <div
       tabIndex={0}
@@ -205,19 +195,19 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
       onMouseLeave={onLeave}
       onFocus={onFocus}
       onBlur={onLeave}
-      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${far ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)]'}`}
+      className={`ck-card absolute overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${core ? 'shadow-[var(--shadow-glow)]' : 'shadow-[var(--shadow-xl)]'}`}
       style={style}
     >
       <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="absolute inset-0 size-full object-cover" />
       <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
-      {!far && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg p-px" style={GLOW_EDGE} />}
+      {core && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg p-px" style={GLOW_EDGE} />}
       {it.rank > 0 && (
-        <span className="absolute top-3 left-3 whitespace-nowrap">
+        <span className="absolute top-3 left-3 origin-top-left whitespace-nowrap" style={{ scale: k }}>
           <RankTag rank={it.rank} />
         </span>
       )}
       {biz && <QcMark className="absolute top-3 right-3" />}
-      <div className="absolute inset-x-0 bottom-0 p-3.5">
+      <div className="absolute inset-x-0 bottom-0 origin-bottom-left p-3.5" style={{ scale: k, width: `${100 / k}%` }}>
         <div className="truncate text-[13px] font-semibold text-white">{it.w.title}</div>
         {biz ? (
           <div className="mt-2">
