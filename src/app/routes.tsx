@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from 'react'
-import { WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
+import { LayoutDashboard, WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
 import InspirationPage from '@/pages/inspiration'
 import FeaturedPage from '@/pages/featured'
 import AssetsPage from '@/pages/assets'
@@ -9,6 +9,7 @@ import DreamFactoryPage from '@/pages/dream-factory'
 import ToolboxPage from '@/pages/toolbox'
 import WorksPage from '@/pages/works'
 import AdCompassPage from '@/pages/ad-compass'
+import CockpitPage from '@/pages/cockpit'
 import ProfilePage from '@/pages/profile'
 import LoginPage from '@/pages/login'
 import LandingPage from '@/pages/landing'
@@ -50,6 +51,8 @@ export const routes: AppRoute[] = [
   { id: 'toolbox', en: 'Toolbox', group: 'create', label: '百宝箱', icon: (p) => <WxToolbox {...p} />, component: ToolboxPage },
   { id: 'works', en: 'Works', group: 'deliver', label: '我的作品', icon: (p) => <WxMyWorks {...p} />, component: WorksPage },
   { id: 'ad-compass', en: 'Ads', group: 'deliver', label: '投放罗盘', icon: (p) => <WxAdCompass {...p} />, component: AdCompassPage, collapseNav: true },
+  // 企业驾驶舱：二级页面，进入时隐藏导航（见 App 的 hideNav）
+  { id: 'cockpit', en: 'Cockpit', group: 'deliver', label: '企业驾驶舱', icon: (p) => <LayoutDashboard {...p} />, component: CockpitPage },
   // 不属于任何导航分组：仅通过用户卡片进入
   { id: 'profile', en: 'Profile', group: 'account', label: '个人中心', icon: () => null, component: ProfilePage, container: 'constrained', collapseNav: true },
   // 充值中心：用户卡片「开通 / 升级会员」「充值」进入
