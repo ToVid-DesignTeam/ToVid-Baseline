@@ -38,6 +38,9 @@ export type Asset = {
   /** 数字人 / 音色：语种、风格 */
   lang?: string
   style?: string
+  /** 音色：性别（男声 / 女声）、年龄段（儿童 / 少年 / 成年 / 老年），用于音色文件筛选 */
+  gender?: string
+  ageGroup?: string
   wave?: number[]
   /** 视频（素材库上传）：有口播 / 无口播 */
   speech?: boolean
@@ -110,6 +113,8 @@ const wave = (seed: number, n = 20) => Array.from({ length: n }, (_, i) => 0.25 
 
 /** 素材库根目录下的系统文件夹「爆点切片」 */
 export const SLICE_FOLDER = 'm-hot-slices'
+/** 系统预设 / 音色文件：进入该目录时显示性别 / 语种 / 年龄段筛选 */
+export const VOICE_FOLDER = 'm-preset-voice'
 
 function seed(): Asset[] {
   const now = Date.now()
@@ -155,9 +160,23 @@ function seed(): Asset[] {
     }),
     /* ---------- 素材库 ---------- */
     a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true }),
-    folder('material', 'm-preset-voice', '音色文件', SLICE_FOLDER),
+    folder('material', VOICE_FOLDER, '音色文件', SLICE_FOLDER),
     folder('material', 'm-preset-text', '文字模板', SLICE_FOLDER),
     folder('material', 'm-preset-sfx', '剪辑音效', SLICE_FOLDER),
+    // 系统预设音色
+    ...(
+      [
+        ['知性女主播', '女声', '中文', '成年', '知性', '语速适中、吐字清晰，适合美妆护肤与知识讲解类口播。', 18],
+        ['阳光少年', '男声', '中文', '少年', '阳光', '明亮有朝气，适合校园、运动与潮流服饰种草。', 15],
+        ['童趣小萌', '女声', '中文', '儿童', '童趣', '稚嫩活泼的童声，适合母婴、玩具与绘本类内容。', 12],
+        ['睿智长者', '男声', '中文', '老年', '睿智', '低沉温厚，适合滋补养生、茶叶与传统文化题材。', 20],
+        ['Warm Narrator', '女声', '英文', '成年', '温暖', '自然的美式英语旁白，适合海外品牌故事与产品介绍。', 22],
+        ['Energetic Host', '男声', '英文', '成年', '激昂', '节奏感强的英语主持音色，适合促销倒计时与开箱测评。', 16],
+        ['元气少女', '女声', '日语', '少年', '元气', '日语少女音，适合二次元周边与日系美妆。', 14],
+        ['慈祥奶奶', '女声', '中文', '老年', '慈祥', '亲切温和的讲述感，适合家居生活与家庭剧情类视频。', 19],
+        ['Little Explorer', '男声', '英文', '儿童', '好奇', '英语男童声，适合少儿英语启蒙与益智玩具。', 11],
+      ] as const
+    ).map(([name, gender, lang, ageGroup, tone, desc, duration], i) => a({ root: 'material', parent: VOICE_FOLDER, kind: 'voice', name, gender, lang, ageGroup, style: `${gender} · ${tone}`, desc, format: 'MP3', duration, wave: wave(11 + i) })),
     folder('material', 'm-brand', '品牌素材'),
     folder('material', 'm-brand-logo', 'LOGO 与字体', 'm-brand'),
     folder('material', 'm-ref', '爆款参考'),

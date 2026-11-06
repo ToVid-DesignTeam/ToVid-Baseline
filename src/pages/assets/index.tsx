@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
+import { AdvancedFilter, activeCount, type FilterDim, type FilterValue } from '@/components/AdvancedFilter'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
@@ -10,11 +11,24 @@ import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
 import { EditModal, MoveModal, PreviewModal, TrashDrawer, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { VOICE_FOLDER, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 
 const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
+
+/** 系统预设 / 音色文件的高级筛选维度（结构同万象智作 · 全部项目） */
+const VOICE_DIMS: FilterDim[] = [
+  { key: 'gender', label: '性别', options: ['男声', '女声'] },
+  { key: 'lang', label: '语种', options: ['中文', '英文', '其他'] },
+  { key: 'age', label: '年龄段', options: ['儿童', '少年', '成年', '老年'] },
+]
+/** 音色是否满足已选条件（维度间为「且」，维度内为「或」）；语种非中文 / 英文的归为「其他」 */
+const matchVoice = (v: FilterValue, a: Asset) => {
+  const ok = (key: string, val: string | undefined) => !v[key]?.length || (val !== undefined && v[key].includes(val))
+  const lang = a.lang === '中文' || a.lang === '英文' ? a.lang : a.lang ? '其他' : undefined
+  return a.kind === 'voice' && ok('gender', a.gender ?? a.style?.split(' · ')[0]) && ok('lang', lang) && ok('age', a.ageGroup)
+}
 
 /**
  * 资产库（一级页面）：左侧资产目录树 + 右侧文件 / 文件夹列表。
@@ -29,6 +43,7 @@ export default function AssetsPage() {
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
+  const [voiceFilters, setVoiceFilters] = useState<FilterValue>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -61,6 +76,7 @@ export default function AssetsPage() {
     setSel(new Set())
     setQ('')
     setTypes([])
+    setVoiceFilters({})
     setRenaming(null)
     // 展开所在位置的祖先目录
     setOpen((s) => new Set([...s, l.root, ...ancestors(items, l.folder).slice(0, -1).map((a) => a.id)]))
@@ -71,14 +87,17 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
+  const voiceDir = loc.root === 'material' && loc.folder === VOICE_FOLDER
+  // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
+  const voiceFiltering = voiceDir && activeCount(voiceFilters) > 0
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
     return childrenOf(items, loc.root, loc.folder)
       // 衍生形象收纳在基底数字人卡片内，不单独展示
-      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)))
+      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)) && (!voiceFiltering || matchVoice(voiceFilters, a)))
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming])
+  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
   // AI 生图中的卡片不参与选择
@@ -117,6 +136,7 @@ export default function AssetsPage() {
     clearCut()
     setQ('')
     setTypes([])
+    setVoiceFilters({})
     setRenaming(createFolder(loc.root, loc.folder))
   }
   // 拖拽移动：拖动已选中的卡片时整组移动，否则只移动该卡片
@@ -215,6 +235,7 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
+          {voiceDir && <AdvancedFilter dims={VOICE_DIMS} value={voiceFilters} onChange={setVoiceFilters} total={list.length} unit={voiceFiltering ? '音色' : '音色和文件夹'} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
               <BatchBar
@@ -271,7 +292,7 @@ export default function AssetsPage() {
             </AutoGrid>
           ) : (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-              {kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
+              {voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
             </div>
           )}
         </main>
@@ -283,9 +304,9 @@ export default function AssetsPage() {
       <TrashDrawer root={loc.root} open={trash} onClose={() => setTrash(false)} />
       {loc.root === 'product' && <CreateProductModal parent={loc.folder} open={creating} onClose={() => setCreating(false)} />}
       {/* 生成卡片落在当前目录；清空搜索 / 类型筛选，确保新卡片可见 */}
-      {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]))} />}
-      {material && <AiImageModal open={!!aiImage} from={aiImage?.from} parent={loc.folder} place={path.join(' / ')} onClose={() => setAiImage(null)} onStart={() => (setQ(''), setTypes([]))} />}
-      {material && <RecordModal open={recording} parent={loc.folder} place={path.join(' / ')} onClose={() => setRecording(false)} onSaved={() => (setQ(''), setTypes([]))} />}
+      {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]), setVoiceFilters({}))} />}
+      {material && <AiImageModal open={!!aiImage} from={aiImage?.from} parent={loc.folder} place={path.join(' / ')} onClose={() => setAiImage(null)} onStart={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
+      {material && <RecordModal open={recording} parent={loc.folder} place={path.join(' / ')} onClose={() => setRecording(false)} onSaved={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
       <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.root === 'human' ? loc.folder : null} onClose={() => setHuman(null)} />
       <RegenHumanModal open={!!regen} target={regen} onClose={() => setRegen(null)} />
       <HumanFamilyModal human={family} onClose={() => setFamily(null)} />
