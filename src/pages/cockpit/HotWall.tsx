@@ -9,27 +9,33 @@ import { DIMS, fmtClock, fmtDim, fnOf, staffOf, type Dim, type HotWork } from '.
 type Item = { w: HotWork; rank: number }
 
 /**
- * 星云散落布局：5 张核心卡片，TOP1 居中最大，其余四张错落分布在左右两侧的上下位置。
- * 坐标以主卡宽 / 高为单位（相对中心），已按缩放后的尺寸留出间隙，保证互不覆盖、全部完整可见；
- * 用缩放、轻微旋转与透明度体现前后层次。px / py 为鼠标视差系数。
+ * 星云 3D 排布（坐标以主卡宽 / 高为单位，相对中心）：TOP1 居中最大最清晰；TOP2 / 3 位于左右、轻微 3D 偏转并微失焦；
+ * TOP4 / 5 位于更外侧、更小更虚。ry 为 Y 轴偏转（外沿向后退，形成环绕景深），rot 为 Z 轴倾斜，px / py 为鼠标视差系数。
+ * 相邻卡片之间留有间隙，名称与数据始终完整可见。
  */
 const SCATTER = [
-  { x: 0, y: 0, s: 1, op: 1, rot: 0, px: 10, py: 6 },
-  { x: -1.16, y: -0.31, s: 0.6, op: 0.92, rot: -5, px: 6, py: 4 },
-  { x: 1.2, y: 0.3, s: 0.6, op: 0.86, rot: 4, px: 6, py: 4 },
-  { x: 1.12, y: -0.34, s: 0.54, op: 0.78, rot: 6, px: 3, py: 2 },
-  { x: -1.1, y: 0.35, s: 0.54, op: 0.72, rot: -3.5, px: 3, py: 2 },
+  { x: 0, y: 0, s: 1, op: 1, blur: 0, ry: 0, rot: 0, px: 10, py: 6 },
+  { x: -0.98, y: -0.08, s: 0.72, op: 0.8, blur: 1.5, ry: -16, rot: -2, px: 6, py: 4 },
+  { x: 1.0, y: 0.09, s: 0.72, op: 0.8, blur: 1.5, ry: 16, rot: 2, px: 6, py: 4 },
+  { x: -1.62, y: 0.17, s: 0.52, op: 0.5, blur: 3, ry: -26, rot: -4, px: 2, py: 1 },
+  { x: 1.64, y: -0.16, s: 0.52, op: 0.5, blur: 3, ry: 26, rot: 4, px: 2, py: 1 },
 ]
-/** 背景层：远处星云 —— 大尺寸、重度模糊、低透明度的卡片（坐标同上，以主卡尺寸为单位） */
+/** 背景星尘：极度模糊、透明度极低的卡片残影 */
 const DEEP = [
-  { x: -0.62, y: -0.18, s: 1.25, rot: -14, op: 0.16 },
-  { x: 0.7, y: 0.16, s: 1.35, rot: 12, op: 0.14 },
-  { x: -1.55, y: 0.05, s: 0.95, rot: 20, op: 0.1 },
-  { x: 1.6, y: -0.08, s: 1, rot: -18, op: 0.1 },
+  { x: -0.7, y: -0.2, s: 1.3, rot: -16, op: 0.1 },
+  { x: 0.78, y: 0.18, s: 1.4, rot: 14, op: 0.09 },
+  { x: 0, y: 0.05, s: 1.75, rot: 4, op: 0.06 },
 ]
 const ENTER_DELAY = 300
 const LEAVE_DELAY = 150
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** TOP1 渐变微光描边：1px 渐变环（内容区与边框区做差集遮罩） */
+const GLOW_EDGE: CSSProperties = {
+  background: 'linear-gradient(140deg, color-mix(in srgb, var(--fg) 70%, transparent), color-mix(in srgb, var(--accent) 80%, transparent) 35%, transparent 55%, color-mix(in srgb, var(--blue) 70%, transparent))',
+  WebkitMask: 'linear-gradient(black, black) content-box, linear-gradient(black, black)',
+  WebkitMaskComposite: 'xor',
+  mask: 'linear-gradient(black, black) content-box exclude, linear-gradient(black, black)',
+}
 /** 封面加载失败时隐藏破图标记，露出卡片底色 */
 const hideBroken = (e: SyntheticEvent<HTMLImageElement>) => {
   e.currentTarget.style.visibility = 'hidden'
@@ -119,8 +125,8 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
     setHot(id)
   }
 
-  // 主卡高度占区域 78%（上下两张侧卡恰好容纳）；宽度受横向散布约束（最外侧卡 1.5 倍主卡宽，另留旋转余量）
-  const cw = Math.max(64, Math.min((h * 0.78 * 9) / 16, w / 3.35))
+  // 主卡高度占区域 86%；宽度受横向散布约束（最外侧卡外沿约 1.9 倍主卡宽，保证不超出中栏）
+  const cw = Math.max(64, Math.min((h * 0.86 * 9) / 16, w / 3.85))
   const ch = (cw * 16) / 9
   const hi = items.findIndex((it) => it.w.id === hot)
   // 预览窗宽度：不遮挡居中主卡
@@ -139,13 +145,14 @@ function Orbit({ items, dim }: { items: Item[]; dim: Dim }) {
 
   return (
     <div ref={ref} onMouseMove={tilt} onMouseLeave={untilt} className="relative min-h-0 flex-1 [--px:0] [--py:0]">
-      <div className="absolute inset-0 overflow-hidden">
+      {/* 不裁切：光晕与模糊自然溢出 */}
+      <div className="absolute inset-0">
         {w > 0 && <OrbitRing w={w} h={h} cw={cw} ch={ch} />}
         {w > 0 &&
           DEEP.map((d, i) => {
-            const it = items[(i + 1) % items.length]
+            const it = items[(i + 3) % items.length]
             return (
-              <span key={i} aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 overflow-hidden rounded-xl bg-surface-2" style={{ width: cw, height: ch, opacity: d.op, filter: 'blur(18px)', transform: `translate(-50%, -50%) translate(${(d.x * cw).toFixed(1)}px, ${(d.y * ch).toFixed(1)}px) rotateZ(${d.rot}deg) scale(${d.s})` }}>
+              <span key={i} aria-hidden className="pointer-events-none absolute top-1/2 left-1/2 overflow-hidden rounded-xl bg-surface-2" style={{ width: cw, height: ch, opacity: d.op, filter: 'blur(28px)', transform: `translate(-50%, -50%) translate(${(d.x * cw).toFixed(1)}px, ${(d.y * ch).toFixed(1)}px) rotateZ(${d.rot}deg) scale(${d.s})` }}>
                 <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
               </span>
             )
@@ -184,8 +191,9 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
   const style: CSSProperties = {
     width: cw,
     height: ch,
-    zIndex: on ? 40 : Math.round(g.s * 20),
-    transform: `translate(-50%, -50%) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotateZ(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.08 : g.s})`,
+    zIndex: on ? 20 : far ? 10 - pos : 10,
+    transform: `translate(-50%, -50%) perspective(900px) translate(calc(${(g.x * cw).toFixed(1)}px + var(--px) * ${g.px}px), calc(${(g.y * ch).toFixed(1)}px + var(--py) * ${g.py}px)) rotateY(${on ? g.ry * 0.3 : g.ry}deg) rotateZ(${on ? 0 : g.rot}deg) scale(${on ? g.s * 1.06 : g.s})`,
+    filter: on || !g.blur ? 'none' : `blur(${g.blur}px)`,
     opacity: on ? 1 : g.op,
   }
   return (
@@ -197,12 +205,12 @@ function OrbitCard({ it, pos, dim, cw, ch, on, onEnter, onLeave, onFocus }: { it
       onMouseLeave={onLeave}
       onFocus={onFocus}
       onBlur={onLeave}
-      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${far ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)] ring-1 ring-accent/50'}`}
+      className={`ck-card absolute top-1/2 left-1/2 overflow-hidden rounded-lg bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent ${far ? 'shadow-[var(--shadow-xl)]' : 'shadow-[var(--shadow-glow)]'}`}
       style={style}
     >
       <img src={it.w.img} alt="" draggable={false} onError={hideBroken} className="absolute inset-0 size-full object-cover" />
       <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/10 to-black/30" />
-      {!far && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg bg-gradient-to-br from-fg/20 via-transparent to-accent/25 opacity-60 mix-blend-overlay" />}
+      {!far && <span aria-hidden className="pointer-events-none absolute inset-0 rounded-lg p-px" style={GLOW_EDGE} />}
       {it.rank > 0 && (
         <span className="absolute top-3 left-3 whitespace-nowrap">
           <RankTag rank={it.rank} />

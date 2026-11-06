@@ -17,32 +17,49 @@ const CSS = `
 .ck-card { transition: transform .5s var(--ease-ui8), filter .3s var(--ease-ui8), box-shadow .3s var(--ease-ui8); animation: ck-in .45s ease-out both }
 .ck-spin { animation: ck-spin 30s linear infinite }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
-/* 标题：舞台聚光灯 —— 顶部一道发光灯条 + 自上而下展开的主题色光锥（两侧淡蓝），标题字保持高对比度 */
-.ck-lamp {
-  top: -38px; width: 520px; height: 96px;
-  background:
-    conic-gradient(from 180deg at 50% 0%, transparent 152deg, color-mix(in srgb, var(--accent) 70%, transparent) 180deg, transparent 208deg),
-    radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--blue) 30%, transparent), transparent 70%);
-  -webkit-mask-image: linear-gradient(180deg, black 30%, transparent);
-  mask-image: linear-gradient(180deg, black 30%, transparent);
-  filter: blur(10px);
-  opacity: .55;
+/* ---------- Lamp Header ----------
+   .ck-lamp 为灯丝中心锚点（标题上方）；左右光束以锚点为顶点，用 conic-gradient 画出指向中心的楔形光，
+   再用两层 mask（向下渐隐 ∩ 向外渐隐）让光自然消散；标题为自上而下的白 → 淡灰渐变字，下方极淡光池托底。 */
+.ck-lamp { position: absolute; left: 50%; top: -30px; width: 0; height: 0 }
+.ck-beam {
+  position: absolute; top: 0; width: 240px; height: 150px; opacity: 0;
+  -webkit-mask-image: linear-gradient(180deg, black 15%, transparent 90%), linear-gradient(var(--fade-dir), black 30%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(180deg, black 15%, transparent 90%), linear-gradient(var(--fade-dir), black 30%, transparent);
+  mask-composite: intersect;
+  animation: ck-beam .6s .45s ease-out forwards;
 }
-.ck-lamp-bar {
-  top: -14px; width: 180px; height: 2px; border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 50%, var(--fg)), transparent);
-  box-shadow: 0 0 18px 4px color-mix(in srgb, var(--accent) 45%, transparent);
+.ck-beam-l { right: 0; --fade-dir: 270deg; background: conic-gradient(from 180deg at 100% 0%, color-mix(in srgb, var(--accent) 62%, transparent) 0deg, color-mix(in srgb, var(--accent) 18%, transparent) 38deg, transparent 72deg, transparent 360deg) }
+.ck-beam-r { left: 0; --fade-dir: 90deg; background: conic-gradient(from 108deg at 0% 0%, transparent 0deg, color-mix(in srgb, var(--accent) 18%, transparent) 34deg, color-mix(in srgb, var(--accent) 62%, transparent) 72deg, transparent 72.1deg, transparent 360deg) }
+.ck-halo {
+  position: absolute; top: -18px; left: -120px; width: 240px; height: 44px; border-radius: 9999px;
+  background: color-mix(in srgb, var(--accent) 55%, transparent); filter: blur(22px); opacity: 0;
+  animation: ck-beam .6s .3s ease-out forwards;
 }
-.ck-title { text-shadow: 0 0 24px color-mix(in srgb, var(--accent) 35%, transparent), 0 2px 0 color-mix(in srgb, var(--bg) 60%, transparent) }
-.ck-rule {
-  height: 1px;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--fg) 70%, var(--accent)) 0.6px, transparent 0.8px);
-  background-size: 4px 1px;
-  -webkit-mask-image: linear-gradient(90deg, transparent, black);
-  mask-image: linear-gradient(90deg, transparent, black);
-  opacity: .55;
+.ck-filament {
+  position: absolute; top: -1px; left: 0; width: 200px; height: 2px; border-radius: 9999px; transform: translateX(-50%) scaleX(0);
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, var(--fg)) 15%, color-mix(in srgb, var(--accent) 35%, var(--fg)) 50%, color-mix(in srgb, var(--accent) 55%, var(--fg)) 85%, transparent);
+  box-shadow: 0 0 8px 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 28px 6px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: ck-filament .5s ease-out forwards;
 }
+.ck-pool {
+  position: absolute; top: 50%; left: 50%; width: 380px; height: 70px; transform: translate(-50%, -10%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 22%, transparent), transparent); opacity: .7;
+}
+.ck-title {
+  color: transparent;
+  background: linear-gradient(180deg, var(--fg) 20%, color-mix(in srgb, var(--fg) 62%, var(--bg)) 100%);
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 28%, transparent));
+  opacity: 0; transform: translateY(20px);
+  animation: ck-rise .7s .8s ease-out forwards;
+}
+@keyframes ck-filament { to { transform: translateX(-50%) scaleX(1) } }
+@keyframes ck-beam { to { opacity: 1 } }
+@keyframes ck-rise { to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) {
+  .ck-beam, .ck-halo, .ck-filament, .ck-title { animation: none; opacity: 1; transform: none }
+  .ck-filament { transform: translateX(-50%) }
   .ck-card { transition-duration: 0s; animation: none }
 }
 `
@@ -95,13 +112,16 @@ export default function CockpitPage() {
               <ArrowLeft size={16} />
               退出驾驶舱
             </Btn>
-            {/* 舞台聚光灯：标题正上方打下一束主题色光锥，照亮高对比度的标题字 */}
-            <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-5">
-              <span aria-hidden className="ck-lamp absolute left-1/2 -translate-x-1/2" />
-              <span aria-hidden className="ck-lamp-bar absolute left-1/2 -translate-x-1/2" />
-              <span aria-hidden className="ck-rule relative w-[120px]" />
-              <span className="ck-title relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em] text-fg">企业驾驶舱</span>
-              <span aria-hidden className="ck-rule relative w-[120px] rotate-180" />
+            {/* Lamp Header：灯丝 → 两束对称锥形光束 → 标题升入光池（入场约 1.5s） */}
+            <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+              <span aria-hidden className="ck-lamp">
+                <span className="ck-beam ck-beam-l" />
+                <span className="ck-beam ck-beam-r" />
+                <span className="ck-halo" />
+                <span className="ck-filament" />
+              </span>
+              <span aria-hidden className="ck-pool" />
+              <span className="ck-title relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em]">企业驾驶舱</span>
             </h1>
           </>
         }

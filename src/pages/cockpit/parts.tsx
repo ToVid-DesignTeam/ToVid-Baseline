@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowUp, CHART_COLORS, CheckCircle2, WxBean } from '@/aurora-kit'
+import { CHART_COLORS, CheckCircle2, TrendingDown, TrendingUp, WxBean } from '@/aurora-kit'
 import { AreaTrend, DonutRing, DualBars, type BarSeries } from './charts'
 import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow, type Summary } from './data'
 
@@ -78,19 +78,22 @@ export function LiveBoard({ sum, live, className }: { sum: Summary; live: boolea
         作品总数
         {live && <span className="ml-2 inline-block size-1.5 rounded-full bg-success align-middle motion-safe:animate-pulse" title="实时更新中" />}
       </div>
-      <div className="mt-1.5 flex min-w-0 items-center gap-3">
-        <span key={works} className="ck-tick num shrink-0 text-[clamp(30px,4.8vh,44px)] leading-none font-bold tracking-[-0.02em] text-fg">
+      {/* 大数字右侧：涨跌标签在上、日均产出在下，整体与大数字底部对齐 */}
+      <div className="mt-1.5 flex min-w-0 items-end gap-3">
+        <span key={works} className="ck-tick num shrink-0 text-[clamp(34px,5.6vh,48px)] leading-[0.85] font-bold tracking-[-0.02em] text-fg">
           {fmtInt(works)}
         </span>
-        {delta !== null && (
-          <span className={`num inline-flex h-6 shrink-0 items-center gap-0.5 rounded-xs px-1.5 text-[12px] font-semibold ${delta >= 0 ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'}`}>
-            {delta >= 0 ? <ArrowUp size={16} /> : <ArrowDown size={16} />}
-            {delta >= 0 ? '+' : ''}
-            {dec(delta * 100)}%
+        <span className="flex min-w-0 flex-col items-start gap-1">
+          {delta !== null && (
+            <span className={`num inline-flex h-5 items-center gap-1 rounded-xs px-1.5 text-[12px] font-semibold ${delta >= 0 ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger'}`}>
+              {delta >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+              {delta >= 0 ? '+' : ''}
+              {dec(delta * 100)}%
+            </span>
+          )}
+          <span className="truncate text-[12px] leading-none text-fg-3">
+            日均产出 <span className="num text-fg-2">{sum.days ? dec(works / sum.days) : '0'}</span>个
           </span>
-        )}
-        <span className="min-w-0 truncate text-[12px] text-fg-3">
-          日均产出 <span className="num text-fg-2">{sum.days ? dec(works / sum.days) : '0'}</span> 个
         </span>
       </div>
       <dl className="mt-[clamp(10px,1.6vh,16px)] grid grid-cols-2 gap-4 border-t border-line pt-[clamp(8px,1.2vh,12px)]">

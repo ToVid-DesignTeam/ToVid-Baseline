@@ -112,7 +112,8 @@ function dayOf(d: number, today: number): Day {
       const act = r()
       const cnt = r()
       if ((s.idle && d > today - s.idle) || act > s.rate * (weekend ? 0.55 : 1)) return
-      const n = Math.round((2 + cnt * 6) * s.prod * p)
+      // 每人每天 20–80 个作品（批量复刻 / 切片裂变一次产出多条），企业周产出在千级
+      const n = Math.round((20 + cnt * 60) * s.prod * p)
       const row = day.staff[i]
       for (let k = 0; k < n; k++) {
         const f = pick(s.mix, r())
