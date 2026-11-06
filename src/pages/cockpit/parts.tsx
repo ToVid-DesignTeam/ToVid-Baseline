@@ -5,12 +5,12 @@ import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow,
 
 /* ================= 面板外壳 ================= */
 /**
- * 驾驶舱面板：默认不透明 surface 底；glass 为半透明磨砂玻璃（20px 背景模糊，透出底层幽灵卡片）+ 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
+ * 驾驶舱面板：默认不透明 surface 底；glass 为毛玻璃（--glass 半透明底 ≈ surface 62% + 20px 背景模糊，透出底层幽灵卡片）+ 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
  * 内容区为纵向 flex，子项用 flex-1 / min-h-0 分配剩余高度。
  */
 export function Card({ title, meta, tools, children, className = '', clip, glass }: { title?: ReactNode; meta?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; clip?: boolean; glass?: boolean }) {
   return (
-    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${glass ? 'bg-surface/60 backdrop-blur-[20px]' : 'bg-surface'} ${clip ? 'overflow-hidden' : ''} ${className}`}>
+    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${glass ? 'bg-[var(--glass)] backdrop-blur-[20px]' : 'bg-surface'} ${clip ? 'overflow-hidden' : ''} ${className}`}>
       <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
       {title && (
       <header className="mb-[clamp(8px,1.3vh,12px)] flex min-h-5 shrink-0 items-center justify-between gap-3">
