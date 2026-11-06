@@ -24,7 +24,9 @@ const CSS = `
    灯管 .ck-filament：200 × 4 的纯白实体灯芯（驾驶舱锁定深色主题，--fg 即纯白）+ 20 / 40px 双层紫色外发光。
    光束 .ck-beam：左右两道 conic-gradient 扇形，分别以灯管左 / 右端为顶点向左下、右下展开 ——
    贴着灯管的角度为近白高亮紫，越向外下方越暗；再叠纵向遮罩，自灯管向下逐渐变暗直至完全消散。
-   两道光束在中线汇合；色标的硬切换角度都落在灯管所在的水平线上，光束内部无切割线，外层 2px 模糊柔化接缝与色阶。 */
+   两道光束画在同一个元素的左 / 右两半背景层上（各占 50% 宽、互不重叠，共用一层纵向遮罩），在中线汇合：
+   不拆成两个独立遮罩元素拼接，避免非整数缩放（125% / 150% 等）下拼接处出现模糊暗缝；
+   色标的硬切换角度都落在灯管所在的水平线上，光束内部无切割线，外层 2px 模糊柔化色阶。 */
 .ck-lamp {
   position: absolute; left: 50%; top: 2px; width: 0; height: 0; pointer-events: none;
   --ck-c0: color-mix(in srgb, var(--violet) 65%, var(--fg));
@@ -34,9 +36,13 @@ const CSS = `
   --ck-fade: linear-gradient(180deg, black, color-mix(in srgb, black 72%, transparent) 16%, color-mix(in srgb, black 36%, transparent) 48%, color-mix(in srgb, black 12%, transparent) 76%, transparent);
 }
 .ck-beams { position: absolute; left: 0; top: 0; filter: blur(2px); opacity: 0; animation: ck-beam .8s .35s ease-out forwards }
-.ck-beam { position: absolute; top: 0; width: 540px; height: 360px; -webkit-mask-image: var(--ck-fade); mask-image: var(--ck-fade) }
-.ck-beam-l { right: 0; background: conic-gradient(from 90deg at calc(100% - 100px) 0, var(--ck-c0), var(--ck-c1) 28deg, var(--ck-c2) 90deg, var(--ck-c3) 124deg, transparent 144deg) }
-.ck-beam-r { left: 0; background: conic-gradient(from 126deg at 100px 0, transparent, var(--ck-c3) 20deg, var(--ck-c2) 54deg, var(--ck-c1) 116deg, var(--ck-c0) 144deg, transparent 0) }
+.ck-beam {
+  position: absolute; top: 0; left: -540px; width: 1080px; height: 360px;
+  background:
+    conic-gradient(from 90deg at calc(100% - 100px) 0, var(--ck-c0), var(--ck-c1) 28deg, var(--ck-c2) 90deg, var(--ck-c3) 124deg, transparent 144deg) 0 0 / 50% 100% no-repeat,
+    conic-gradient(from 126deg at 100px 0, transparent, var(--ck-c3) 20deg, var(--ck-c2) 54deg, var(--ck-c1) 116deg, var(--ck-c0) 144deg, transparent 0) 100% 0 / 50% 100% no-repeat;
+  -webkit-mask-image: var(--ck-fade); mask-image: var(--ck-fade);
+}
 .ck-filament {
   position: absolute; left: 0; top: 0; width: 200px; height: 4px; border-radius: 9999px;
   background: var(--fg);
@@ -104,7 +110,7 @@ const GHOST_CARDS = [
 
 /**
  * 左栏幽灵卡片：3 个真实 div，绝对定位在左栏底层（z-0），填充热门作品榜缩略图（只有图片、没有文字），
- * 各自旋转 + 6px 高斯模糊 + 75% 不透明度，错落压在三张前景毛玻璃数据卡片（z-10）正下方，
+ * 各自旋转 + 6px 高斯模糊 + 75% 不透明度 + 50% 亮度（压暗，保证卡片内容可读），错落压在三张前景毛玻璃数据卡片（z-10）正下方，
  * 透过玻璃（再叠 20px 背景模糊）显现为磨砂照片卡，边角从卡片缝隙间露出。
  * x / y 为幽灵卡片中心在左栏中的位置（相对宽 / 高）；作品实时大盘高度随内容固定（约 170–185px），第一张按像素定位，避免矮屏时溢出到顶栏。
  */
@@ -159,8 +165,7 @@ export default function CockpitPage() {
       {/* Lamp：标题正上方的实体灯管 + 左右扇形光束（背景之上、内容层之下）。入场：灯管展开 → 光束亮起 → 标题升入光中 */}
       <div aria-hidden className="ck-lamp">
         <div className="ck-beams">
-          <div className="ck-beam ck-beam-l" />
-          <div className="ck-beam ck-beam-r" />
+          <div className="ck-beam" />
         </div>
         <div className="ck-filament" />
       </div>
@@ -199,7 +204,7 @@ export default function CockpitPage() {
             LEFT_GHOSTS.map((g, i) => {
               const src = board[(GHOST_FROM + i) % board.length].thumb
               return (
-                <div key={i} aria-hidden className="pointer-events-none absolute z-0 overflow-hidden rounded-xl bg-surface-2 opacity-75 blur-[6px]" style={{ left: g.x, top: g.y, width: g.w, height: g.h, transform: `translate(-50%, -50%) rotate(${g.rot}deg)` }}>
+                <div key={i} aria-hidden className="pointer-events-none absolute z-0 overflow-hidden rounded-xl bg-surface-2 opacity-75 blur-[6px] brightness-50" style={{ left: g.x, top: g.y, width: g.w, height: g.h, transform: `translate(-50%, -50%) rotate(${g.rot}deg)` }}>
                   <img key={src} src={src} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
                 </div>
               )
