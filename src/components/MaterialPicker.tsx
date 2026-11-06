@@ -151,10 +151,11 @@ export type PickerFilter = { groups: Record<string, string[]>; test: (a: Asset, 
 type FileKind = Exclude<Kind, 'folder'>
 
 /** 素材库选择弹窗（固定 MEDIA 尺寸）；kind 可传数组，同时浏览多种素材（如图片 / 视频 / 音频） */
-export function MaterialPickerModal({ open, onClose, onPick, kind, root = 'material', title = `从${rootOf(root).name}选择`, multi, max = 1, filter }: { open: boolean; onClose: () => void; onPick: (list: Asset[]) => void; kind: FileKind | FileKind[]; root?: RootId; title?: string; multi?: boolean; max?: number; filter?: PickerFilter }) {
+/** browse：浏览内容的附加设置（固定分组 / 附加筛选栏 / 自定义缩略区），如选择音色传 useVoiceBrowse() 的返回值 */
+export function MaterialPickerModal({ open, onClose, onPick, kind, root = 'material', title = `从${rootOf(root).name}选择`, multi, max = 1, filter, browse }: { open: boolean; onClose: () => void; onPick: (list: Asset[]) => void; kind: FileKind | FileKind[]; root?: RootId; title?: string; multi?: boolean; max?: number; filter?: PickerFilter; browse?: BrowseExtras }) {
   return (
     <Modal open={open} onClose={onClose} variant="media" label={title}>
-      {open && <MaterialPicker root={root} kind={kind} title={title} multi={multi} max={max} filter={filter} onClose={onClose} onPick={onPick} />}
+      {open && <MaterialPicker root={root} kind={kind} title={title} multi={multi} max={max} filter={filter} browse={browse} onClose={onClose} onPick={onPick} />}
     </Modal>
   )
 }
@@ -182,6 +183,7 @@ export type BrowserOpts = {
   /** 列表上方的附加筛选（如音色性别 / 语种 / 年龄段）：bar 渲染筛选栏（传入当前文件数），test 过滤文件，active 为有筛选条件；分组模式下只在分组内显示 */
   refine?: { bar: (total: number) => ReactNode; test: (a: Asset) => boolean; active: boolean }
 }
+export type BrowseExtras = Pick<BrowserOpts, 'scopes' | 'refine' | 'media'>
 
 export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onPick, current, media, hide, scopes, refine }: BrowserOpts) {
   const { items } = useAssets()
@@ -267,7 +269,7 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
   return { tools, body }
 }
 
-function MaterialPicker({ root, kind, title, multi, max, filter, onClose, onPick }: { root: RootId; kind: FileKind | FileKind[]; title: string; multi?: boolean; max: number; filter?: PickerFilter; onClose: () => void; onPick: (list: Asset[]) => void }) {
+function MaterialPicker({ root, kind, title, multi, max, filter, browse, onClose, onPick }: { root: RootId; kind: FileKind | FileKind[]; title: string; multi?: boolean; max: number; filter?: PickerFilter; browse?: BrowseExtras; onClose: () => void; onPick: (list: Asset[]) => void }) {
   const { items } = useAssets()
   const key = String(kind)
   const kinds = useMemo(() => (Array.isArray(kind) ? kind : [kind]), [key]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -279,7 +281,7 @@ function MaterialPicker({ root, kind, title, multi, max, filter, onClose, onPick
     if (on && sel.length >= max) return
     setSel((s) => (on ? [...s, id] : s.filter((x) => x !== id)))
   }
-  const b = useLibraryBrowser({ root, kinds, filter, sel, onToggle: (a, on) => toggle(a.id, on) })
+  const b = useLibraryBrowser({ root, kinds, filter, sel, onToggle: (a, on) => toggle(a.id, on), ...browse })
   const note = multi ? (
     <>
       已选择 <span className="num font-medium text-fg">{sel.length}</span>
