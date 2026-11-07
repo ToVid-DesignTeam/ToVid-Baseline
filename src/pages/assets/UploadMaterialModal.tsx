@@ -40,6 +40,9 @@ const VOICE_GROUPS: { key: keyof VoiceTags; label: string; options: string[] }[]
   { key: 'lang', label: '语种', options: ['中文', '英文', '其他'] },
   { key: 'age', label: '年龄段', options: ['儿童', '少年', '成年', '老年'] },
 ]
+/** 音色分类为必选：返回尚未选择的维度名称 */
+const missingTags = (v: VoiceTags) => VOICE_GROUPS.filter((g) => !v[g.key]).map((g) => g.label)
+const needsTags = (x: { media: string; audioAs: string; voiceTags: VoiceTags }) => x.media === 'audio' && x.audioAs === 'voice' && missingTags(x.voiceTags).length > 0
 type Item = {
   id: number
   key: string
@@ -100,15 +103,19 @@ function Thumb({ it }: { it: Item }) {
 
 const inputCls = 'h-8 min-w-0 rounded-xs border bg-surface/70 px-2.5 text-[13px] text-fg outline-none transition-colors placeholder:text-fg-3 focus:border-accent focus:ring-4 focus:ring-accent/20'
 
-/** 音色分类：选中「音色」时在卡片内平滑展开（grid-rows 过渡），卡片高度随之自适应；左侧与名称输入框对齐 */
+/** 音色分类（必选）：选中「音色」时在卡片内平滑展开（grid-rows 过渡），卡片高度随之自适应；左侧与名称输入框对齐；未选完时末尾提示缺少的维度 */
 function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceTags; onChange: (v: VoiceTags) => void }) {
+  const missing = missingTags(value)
   return (
     <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-ui8)] ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
       <div className="min-h-0 overflow-hidden" inert={!open}>
         <div className="mr-2.5 mb-2.5 ml-[70px] flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-2.5">
           {VOICE_GROUPS.map((g) => (
             <div key={g.key} role="radiogroup" aria-label={`音色${g.label}`} className="flex items-center gap-2">
-              <span className="shrink-0 text-[12px] text-fg-3">{g.label}</span>
+              <span className="shrink-0 text-[12px] text-fg-3">
+                <span aria-hidden className="mr-0.5 text-danger">*</span>
+                {g.label}
+              </span>
               {g.options.map((o) => {
                 const on = value[g.key] === o
                 return (
@@ -117,8 +124,7 @@ function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceT
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    // 再次点击已选标签可取消
-                    onClick={() => onChange({ ...value, [g.key]: on ? undefined : o })}
+                    onClick={() => onChange({ ...value, [g.key]: o })}
                     className={`flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] transition-colors duration-200 outline-none focus-visible:ring-4 focus-visible:ring-accent/20 ${on ? 'bg-accent font-medium text-white' : 'bg-surface-3 text-fg hover:bg-surface'}`}
                   >
                     {o}
@@ -127,6 +133,12 @@ function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceT
               })}
             </div>
           ))}
+          {missing.length > 0 && (
+            <span role="status" className="flex items-center gap-1 text-[12px] text-danger">
+              <TriangleAlert size={14} className="shrink-0" />
+              请选择{missing.join('、')}，否则无法上传该音色
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -299,7 +311,10 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const done = items.filter((x) => x.status === 'done')
   const failed = items.filter((x) => x.status === 'fail').length
   const unnamed = done.some((x) => !x.name.trim())
+  // 音色分类未选完的音色：不可完成上传
+  const untagged = done.filter(needsTags).length
   const finish = () => {
+    if (unnamed || untagged) return
     const added = addAssets(
       done.map(({ meta, media, name, desc, speech, audioAs, voiceTags }) => ({
         ...meta!,
@@ -397,6 +412,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
                   已完成 {done.length} / {items.length}
                   {failed > 0 && <span className="text-danger"> · {failed} 个上传失败</span>}
                   {unnamed && <span className="text-danger"> · 请填写素材名称</span>}
+                  {untagged > 0 && <span className="text-danger"> · {untagged} 个音色未完成分类（性别 / 语种 / 年龄段均为必选）</span>}
                 </span>
               </div>
             )
@@ -405,7 +421,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
           <Btn v="ghost" onClick={close}>
             取消
           </Btn>
-          <Btn disabled={!done.length || uploading || unnamed} onClick={finish}>
+          <Btn disabled={!done.length || uploading || unnamed || untagged > 0} onClick={finish}>
             {uploading ? '上传中…' : done.length ? `完成（${done.length}）` : '完成'}
           </Btn>
         </ModalFoot>
