@@ -78,8 +78,10 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
       />
     )
 
+  // 弹窗内录制完成且带外部表单时，内容高度随表单增长（至少 480），由弹窗内容区滚动；其余状态保持固定高度
+  const grow = phase.k === 'review' && !!review?.top
   return (
-    <section aria-label="录音工作台" className={`relative flex h-120 shrink-0 flex-col overflow-hidden ${bare ? '' : 'rounded-lg bg-surface shadow-[var(--shadow-card)]'}`}>
+    <section aria-label="录音工作台" className={`relative flex shrink-0 flex-col ${grow ? 'min-h-120' : 'h-120 overflow-hidden'} ${bare ? '' : 'rounded-lg bg-surface shadow-[var(--shadow-card)]'}`}>
       {/* key 随状态变化：内容整体淡入，外框尺寸不变 */}
       <div key={phase.k} className="anim-fade-up flex min-h-0 flex-1 flex-col">
         {view}
