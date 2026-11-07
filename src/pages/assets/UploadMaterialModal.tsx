@@ -130,8 +130,8 @@ function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceT
           {VOICE_GROUPS.map((g) => (
             <div key={g.key} role="radiogroup" aria-label={`音色${g.label}`} className="flex items-center gap-2">
               <span className="shrink-0 text-[12px] text-fg-3">
-                <span aria-hidden className="mr-0.5 text-danger">*</span>
                 {g.label}
+                <span aria-hidden className="ml-0.5 text-danger">*</span>
               </span>
               {g.options.map((o) => (
                 <VoiceChip key={o} on={value[g.key] === o} onClick={() => onChange({ ...value, [g.key]: o })}>
