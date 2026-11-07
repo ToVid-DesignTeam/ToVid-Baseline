@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Btn, CheckIcon, Field, Modal, ModalBody, ModalFoot, TitleHead, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, Field, Modal, ModalBody, ModalFoot, TitleHead, TriangleAlert, toast } from '@/aurora-kit'
 import { usePlayer } from '@/pages/toolbox/record/audio'
 import { Studio, type StudioPhase } from '@/pages/toolbox/record/Studio'
 import { nextName, type Take } from '@/pages/toolbox/record/store'
 import { addAssets } from './store'
+import { VOICE_GROUPS, VoiceChip, missingTags, voiceTagFields, type VoiceTags } from './UploadMaterialModal'
 
 /**
  * 素材库 · 在线录音弹窗：内容与交互同百宝箱 / 在线录音的录音工作台（Studio），保存按钮位于弹窗底部。
- * 录制完成后在音频卡片上方填写音色名称（必填）与音色描述，点击保存时校验，新增一条音色素材到当前目录。
+ * 录制完成后在音频卡片上方填写音色名称（必填）、音色描述与音色分类（性别 / 语种 / 年龄段，必选，默认不选），点击保存时校验，新增一条音色素材到当前目录。
+ * 内容变长时弹窗内容区滚动，底部保存按钮始终固定。
  * 仅在待录制时响应 Esc 与遮罩关闭，避免误触丢失录音。
  */
 const NAME_MAX = 40
@@ -19,21 +21,24 @@ export default function RecordModal({ open, parent, place, onClose, onSaved }: {
   const [take, setTake] = useState<Take | null>(null)
   const [name, setName] = useState('')
   const [desc, setDesc] = useState('')
+  const [tags, setTags] = useState<VoiceTags>({})
   const [tried, setTried] = useState(false)
   const saved = useRef(false)
   useEffect(() => {
     if (open) (setPhase('idle'), setTake(null), (saved.current = false))
   }, [open])
-  // 每次进入录制完成（含重新录制后）：名称默认带出自动命名，描述清空，校验状态重置
+  // 每次进入录制完成（含重新录制后）：名称默认带出自动命名，描述与分类清空，校验状态重置
   const reviewing = phase === 'review'
   useEffect(() => {
     if (!reviewing) return
     setName(take?.name ?? nextName())
     setDesc('')
+    setTags({})
     setTried(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewing])
   const nameErr = tried && !name.trim()
+  const missing = missingTags(tags)
 
   const close = () => {
     player.stop()
@@ -44,9 +49,9 @@ export default function RecordModal({ open, parent, place, onClose, onSaved }: {
   const save = () => {
     if (!take) return
     const n = name.trim()
-    if (!n) return setTried(true)
+    if (!n || missing.length) return setTried(true)
     // 未填写描述时沿用录制文本，便于检索
-    addAssets([{ root: 'material', parent, kind: 'voice', name: n, desc: desc.trim() || take.text, file: take.file, duration: take.duration, format: take.ext.toUpperCase(), lang: '中文', wave: take.wave }])
+    addAssets([{ root: 'material', parent, kind: 'voice', name: n, desc: desc.trim() || take.text, file: take.file, duration: take.duration, format: take.ext.toUpperCase(), wave: take.wave, ...voiceTagFields(tags) }])
     saved.current = true
     onSaved?.()
     toast.success(`「${n}」已保存至「${place}」`)
@@ -66,6 +71,30 @@ export default function RecordModal({ open, parent, place, onClose, onSaved }: {
               <>
                 <Field layout="inline" label="音色名称" required value={name} onChange={setName} max={NAME_MAX} placeholder="请输入音色名称" state={nameErr ? 'error' : 'default'} error="请输入音色名称" />
                 <Field layout="inline" kind="textarea" rows={2} label="音色描述" value={desc} onChange={setDesc} max={DESC_MAX} placeholder="描述音色特点，如性别、年龄、语气，便于检索与复用" />
+                {/* 音色分类：三行标签组，直接展示 */}
+                <div role="group" aria-label="音色分类" className={`flex flex-col gap-2.5 rounded-sm bg-surface-2 px-3 py-3 ${tried && missing.length ? 'ring-1 ring-danger' : ''}`}>
+                  {VOICE_GROUPS.map((g) => (
+                    <div key={g.key} role="radiogroup" aria-label={g.label} className="flex items-center gap-2">
+                      <span className="w-14 shrink-0 text-[12px] text-fg-3">
+                        <span aria-hidden className="mr-0.5 text-danger">*</span>
+                        {g.label}
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {g.options.map((o) => (
+                          <VoiceChip key={o} on={tags[g.key] === o} onClick={() => setTags((t) => ({ ...t, [g.key]: o }))}>
+                            {o}
+                          </VoiceChip>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  {tried && missing.length > 0 && (
+                    <span role="alert" className="flex items-center gap-1 text-[12px] text-danger">
+                      <TriangleAlert size={14} className="shrink-0" />
+                      请选择{missing.join('、')}
+                    </span>
+                  )}
+                </div>
               </>
             ),
           }}

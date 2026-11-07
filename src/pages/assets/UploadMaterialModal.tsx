@@ -33,15 +33,32 @@ function check(f: File, taken: Set<string>): { kind: Media } | { reason: string 
 
 /* ================= 上传队列 ================= */
 type Meta = NonNullable<Awaited<ReturnType<typeof readMaterial>>>
-/** 音色分类（与资产库 · 系统预设 / 音色文件的筛选维度一致），各维度单选、可不选 */
-type VoiceTags = { gender?: string; lang?: string; age?: string }
-const VOICE_GROUPS: { key: keyof VoiceTags; label: string; options: string[] }[] = [
+/** 音色分类（与资产库 · 系统预设 / 音色文件的筛选维度一致），各维度单选、必选（上传素材 / 在线录音共用） */
+export type VoiceTags = { gender?: string; lang?: string; age?: string }
+export const VOICE_GROUPS: { key: keyof VoiceTags; label: string; options: string[] }[] = [
   { key: 'gender', label: '性别', options: ['男声', '女声'] },
   { key: 'lang', label: '语种', options: ['中文', '英文', '其他'] },
   { key: 'age', label: '年龄段', options: ['儿童', '少年', '成年', '老年'] },
 ]
 /** 音色分类为必选：返回尚未选择的维度名称 */
-const missingTags = (v: VoiceTags) => VOICE_GROUPS.filter((g) => !v[g.key]).map((g) => g.label)
+export const missingTags = (v: VoiceTags) => VOICE_GROUPS.filter((g) => !v[g.key]).map((g) => g.label)
+/** 入库字段：性别 / 语种 / 年龄段，风格副标题取性别 */
+export const voiceTagFields = (v: VoiceTags) => ({ gender: v.gender, lang: v.lang, ageGroup: v.age, style: v.gender })
+
+/** 音色分类标签：未选中浅灰底 + 深色文字，选中主题紫底 + 白字 */
+export function VoiceChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={`flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] transition-colors duration-200 outline-none focus-visible:ring-4 focus-visible:ring-accent/20 ${on ? 'bg-accent font-medium text-white' : 'bg-surface-3 text-fg hover:bg-surface'}`}
+    >
+      {children}
+    </button>
+  )
+}
 const needsTags = (x: { media: string; audioAs: string; voiceTags: VoiceTags }) => x.media === 'audio' && x.audioAs === 'voice' && missingTags(x.voiceTags).length > 0
 type Item = {
   id: number
@@ -116,21 +133,11 @@ function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceT
                 <span aria-hidden className="mr-0.5 text-danger">*</span>
                 {g.label}
               </span>
-              {g.options.map((o) => {
-                const on = value[g.key] === o
-                return (
-                  <button
-                    key={o}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => onChange({ ...value, [g.key]: o })}
-                    className={`flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] transition-colors duration-200 outline-none focus-visible:ring-4 focus-visible:ring-accent/20 ${on ? 'bg-accent font-medium text-white' : 'bg-surface-3 text-fg hover:bg-surface'}`}
-                  >
-                    {o}
-                  </button>
-                )
-              })}
+              {g.options.map((o) => (
+                <VoiceChip key={o} on={value[g.key] === o} onClick={() => onChange({ ...value, [g.key]: o })}>
+                  {o}
+                </VoiceChip>
+              ))}
             </div>
           ))}
           {missing.length > 0 && (
@@ -325,7 +332,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         ...(media === 'video' ? { speech } : {}),
         ...(media === 'audio' ? { kind: audioAs } : {}),
         // 音色分类写入素材，供音色筛选使用；风格副标题取性别
-        ...(media === 'audio' && audioAs === 'voice' ? { gender: voiceTags.gender, lang: voiceTags.lang, ageGroup: voiceTags.age, style: voiceTags.gender } : {}),
+        ...(media === 'audio' && audioAs === 'voice' ? voiceTagFields(voiceTags) : {}),
       })),
     )
     // 未入库的失败 / 上传中素材释放本地地址
