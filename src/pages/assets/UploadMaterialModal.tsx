@@ -33,6 +33,13 @@ function check(f: File, taken: Set<string>): { kind: Media } | { reason: string 
 
 /* ================= 上传队列 ================= */
 type Meta = NonNullable<Awaited<ReturnType<typeof readMaterial>>>
+/** 音色分类（与资产库 · 系统预设 / 音色文件的筛选维度一致），各维度单选、可不选 */
+type VoiceTags = { gender?: string; lang?: string; age?: string }
+const VOICE_GROUPS: { key: keyof VoiceTags; label: string; options: string[] }[] = [
+  { key: 'gender', label: '性别', options: ['男声', '女声'] },
+  { key: 'lang', label: '语种', options: ['中文', '英文', '其他'] },
+  { key: 'age', label: '年龄段', options: ['儿童', '少年', '成年', '老年'] },
+]
 type Item = {
   id: number
   key: string
@@ -44,6 +51,8 @@ type Item = {
   speech: boolean
   /** 音频：作为音频还是音色入库 */
   audioAs: 'audio' | 'voice'
+  /** 音色：分类标签 */
+  voiceTags: VoiceTags
   progress: number
   status: 'up' | 'done' | 'fail'
   /** 模拟上传失败的进度点（重试后清除） */
@@ -91,6 +100,39 @@ function Thumb({ it }: { it: Item }) {
 
 const inputCls = 'h-8 min-w-0 rounded-xs border bg-surface/70 px-2.5 text-[13px] text-fg outline-none transition-colors placeholder:text-fg-3 focus:border-accent focus:ring-4 focus:ring-accent/20'
 
+/** 音色分类：选中「音色」时在卡片内平滑展开（grid-rows 过渡），卡片高度随之自适应；左侧与名称输入框对齐 */
+function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceTags; onChange: (v: VoiceTags) => void }) {
+  return (
+    <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-ui8)] ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+      <div className="min-h-0 overflow-hidden" inert={!open}>
+        <div className="mr-2.5 mb-2.5 ml-[70px] flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-2.5">
+          {VOICE_GROUPS.map((g) => (
+            <div key={g.key} role="radiogroup" aria-label={`音色${g.label}`} className="flex items-center gap-2">
+              <span className="shrink-0 text-[12px] text-fg-3">{g.label}</span>
+              {g.options.map((o) => {
+                const on = value[g.key] === o
+                return (
+                  <button
+                    key={o}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    // 再次点击已选标签可取消
+                    onClick={() => onChange({ ...value, [g.key]: on ? undefined : o })}
+                    className={`flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] transition-colors duration-200 outline-none focus-visible:ring-4 focus-visible:ring-accent/20 ${on ? 'bg-accent font-medium text-white' : 'bg-surface-3 text-fg hover:bg-surface'}`}
+                  >
+                    {o}
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Row({ it, onChange, onRetry, onRemove }: { it: Item; onChange: (p: Partial<Item>) => void; onRetry: () => void; onRemove: () => void }) {
   const fail = it.status === 'fail'
   const done = it.status === 'done'
@@ -126,6 +168,11 @@ function Row({ it, onChange, onRetry, onRemove }: { it: Item; onChange: (p: Part
           <WxDelete size={16} />
         </button>
       </div>
+      {it.media === 'audio' && (
+        <div className="relative">
+          <VoiceClassify open={it.audioAs === 'voice'} value={it.voiceTags} onChange={(voiceTags) => onChange({ voiceTags })} />
+        </div>
+      )}
     </li>
   )
 }
@@ -223,7 +270,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         continue
       }
       taken.add(keyOf(f))
-      next.push({ id: seq++, key: keyOf(f), media: r.kind, size: f.size, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), desc: '', speech: true, audioAs: 'audio', progress: 0, status: 'up', failAt: Math.random() < 0.12 ? 20 + Math.random() * 60 : undefined })
+      next.push({ id: seq++, key: keyOf(f), media: r.kind, size: f.size, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), desc: '', speech: true, audioAs: 'audio', voiceTags: {}, progress: 0, status: 'up', failAt: Math.random() < 0.12 ? 20 + Math.random() * 60 : undefined })
       // 读取尺寸 / 时长 / 缩略图等元数据（与上传进度并行）
       const id = next[next.length - 1].id
       // 部分系统拖入的文件缺少 MIME：按识别出的类型补齐后再读取
@@ -254,7 +301,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const unnamed = done.some((x) => !x.name.trim())
   const finish = () => {
     const added = addAssets(
-      done.map(({ meta, media, name, desc, speech, audioAs }) => ({
+      done.map(({ meta, media, name, desc, speech, audioAs, voiceTags }) => ({
         ...meta!,
         root: 'material' as const,
         parent,
@@ -262,6 +309,8 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         desc: desc.trim() || undefined,
         ...(media === 'video' ? { speech } : {}),
         ...(media === 'audio' ? { kind: audioAs } : {}),
+        // 音色分类写入素材，供音色筛选使用；风格副标题取性别
+        ...(media === 'audio' && audioAs === 'voice' ? { gender: voiceTags.gender, lang: voiceTags.lang, ageGroup: voiceTags.age, style: voiceTags.gender } : {}),
       })),
     )
     // 未入库的失败 / 上传中素材释放本地地址
@@ -290,13 +339,15 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   }
   const pick = () => input.current?.click()
   const empty = items.length === 0
+  // 有音色素材时（含分类区）弹窗内容区随卡片增高，底部按钮相应下移；超出视口后内容区滚动
+  const grow = items.some((x) => x.media === 'audio' && x.audioAs === 'voice')
 
   return (
     <Modal open={open} onClose={close} size="xl" label="上传素材">
       <div className="relative flex min-h-0 flex-1 flex-col" {...drag}>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => (add([...(e.target.files ?? [])]), (e.target.value = ''))} />
         <TitleHead title="上传素材" right={<span className="max-w-[50%] truncate text-[12px] text-fg-3">上传至：{place}</span>} />
-        <ModalBody className="flex flex-col gap-3" style={{ height: 520, flex: '0 1 auto' }}>
+        <ModalBody className="flex flex-col gap-3" style={grow ? { minHeight: 520, flex: '0 1 auto' } : { height: 520, flex: '0 1 auto' }}>
           {rejects.length > 0 && <RejectBar list={rejects} onClear={() => setRejects([])} />}
           {empty ? (
             <button
