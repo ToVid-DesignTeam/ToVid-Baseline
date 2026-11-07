@@ -76,8 +76,8 @@ export default function RecordModal({ open, parent, place, onClose, onSaved }: {
                   {VOICE_GROUPS.map((g) => (
                     <div key={g.key} role="radiogroup" aria-label={g.label} className="flex items-center gap-2">
                       <span className="w-14 shrink-0 text-[12px] text-fg-3">
-                        <span aria-hidden className="mr-0.5 text-danger">*</span>
                         {g.label}
+                        <span aria-hidden className="ml-0.5 text-danger">*</span>
                       </span>
                       <div className="flex flex-wrap gap-2">
                         {g.options.map((o) => (
