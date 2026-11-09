@@ -54,7 +54,7 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
   }
 
   let view: ReactNode
-  if (phase.k === 'idle') view = <Idle checking={checking} onStart={start} />
+  if (phase.k === 'idle') view = <Idle bare={bare} checking={checking} onStart={start} />
   else if (phase.k === 'count') view = <Countdown onCancel={reset} onDone={() => (mic.start(), setPhase({ k: 'rec' }))} />
   else if (phase.k === 'rec')
     view = (
@@ -106,7 +106,7 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
 type Tone = 'idle' | 'count' | 'rec' | 'done'
 const DOT: Record<Tone, string> = { idle: 'bg-fg-3', count: 'bg-warning', rec: 'rec-dot bg-danger', done: 'bg-success' }
 
-function Frame({ tone, status, meta, foot, children }: { tone: Tone; status: ReactNode; meta?: ReactNode; foot?: ReactNode; children: ReactNode }) {
+function Frame({ tone, status, meta, foot, bodyClass = 'flex-1', children }: { tone: Tone; status: ReactNode; meta?: ReactNode; foot?: ReactNode; bodyClass?: string; children: ReactNode }) {
   return (
     <>
       <header className="flex h-14 shrink-0 items-center gap-3 px-6">
@@ -114,7 +114,7 @@ function Frame({ tone, status, meta, foot, children }: { tone: Tone; status: Rea
         <span className="text-[13px] font-semibold text-fg">{status}</span>
         <span className="ml-auto text-[12px] text-fg-3">{meta}</span>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6">{children}</div>
+      <div className={`flex min-h-0 flex-col items-center justify-center px-6 ${bodyClass}`}>{children}</div>
       {foot && <footer className="flex h-20 shrink-0 items-center justify-center gap-3 px-6">{foot}</footer>}
     </>
   )
@@ -122,12 +122,13 @@ function Frame({ tone, status, meta, foot, children }: { tone: Tone; status: Rea
 
 /* ================= 状态 1：初始 ================= */
 
-function Idle({ checking, onStart }: { checking: boolean; onStart: () => void }) {
+function Idle({ bare, checking, onStart }: { bare?: boolean; checking: boolean; onStart: () => void }) {
   const chars = SCRIPT.length
   return (
     <Frame
       tone="idle"
       status="待录制"
+      bodyClass={bare ? 'h-fit grow-0 basis-auto py-4' : 'flex-1'}
       meta={
         <>
           约 <span className="num text-fg-2">{chars}</span> 字 · 预计用时 <span className="num text-fg-2">{dur(chars / CPS)}</span>
