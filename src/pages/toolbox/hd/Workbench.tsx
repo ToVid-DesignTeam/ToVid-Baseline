@@ -21,7 +21,7 @@ function probe(f: File) {
     v.preload = 'metadata'
     v.muted = true
     v.onloadedmetadata = () =>
-      done({ id: uid('c'), name: f.name, file: url, w: v.videoWidth || 1280, h: v.videoHeight || 720, duration: Number.isFinite(v.duration) ? v.duration : 10, fps: 30, sizeMB: f.size / 1048576 })
+      done({ id: uid('c'), name: f.name, file: url, w: v.videoWidth || 1280, h: v.videoHeight || 720, duration: Number.isFinite(v.duration) ? v.duration : 10, fps: 30, sizeMB: f.size / 1048576, source: '本地上传' })
     v.onerror = () => (URL.revokeObjectURL(url), done(null))
     v.src = url
   })
@@ -30,7 +30,7 @@ function probe(f: File) {
 /** 素材库视频：src 为封面，file 为播放地址；演示数据缺少文件时用公开示例视频代替 */
 const fromAsset = (a: Asset, i: number): Clip => {
   const duration = a.duration ?? 15
-  return { id: uid('c'), name: a.name, file: a.file ?? DEMO[i % DEMO.length], poster: a.src, w: a.w ?? 1280, h: a.h ?? 720, duration, fps: 30, sizeMB: duration * 0.4 }
+  return { id: uid('c'), name: a.name, file: a.file ?? DEMO[i % DEMO.length], poster: a.src, w: a.w ?? 1280, h: a.h ?? 720, duration, fps: 30, sizeMB: duration * 0.4, source: '素材库' }
 }
 
 type Source = 'asset' | 'work'
@@ -39,6 +39,8 @@ type BenchProps = {
   /** 区域无障碍名称 */
   label: string
   count: number
+  /** 已选数量右侧的说明（如「每个视频单独填写配乐提示词」） */
+  hint?: ReactNode
   /** 新增视频（已读取元数据，由页面自行过滤） */
   onAdd: (list: Clip[]) => void
   onClear: () => void
@@ -57,7 +59,7 @@ type BenchProps = {
  * 百宝箱视频工作台外壳（一键高清、消除字幕共用）：视频确认列表（空态为拖放区）/ 底部结算栏（吸底）。
  * 视频来源：本地上传 / 素材库 / 我的作品。高度随内容自然撑开、不在内部滚动；视频较多时由页面整体滚动。
  */
-export function ClipBench({ ref, label, count, onAdd, onClear, emptyTitle, emptyHint, dashed, summary, action, children }: BenchProps) {
+export function ClipBench({ ref, label, count, hint, onAdd, onClear, emptyTitle, emptyHint, dashed, summary, action, children }: BenchProps) {
   const works = useWorks()
   const [over, setOver] = useState(false)
   const [from, setFrom] = useState<Source | null>(null)
@@ -87,7 +89,7 @@ export function ClipBench({ ref, label, count, onAdd, onClear, emptyTitle, empty
     const duration = v.duration || 15
     const own = isVideo(w?.src) ? w?.src : undefined
     const demo = DEMO[Math.max(0, w ? works.indexOf(w) : 0) % DEMO.length]
-    return { id: uid('c'), name: v.name, file: own ?? demo, poster: own ? undefined : v.thumb, w: w?.w ?? 1280, h: w?.h ?? 720, duration, fps: 30, sizeMB: duration * 0.4 }
+    return { id: uid('c'), name: v.name, file: own ?? demo, poster: own ? undefined : v.thumb, w: w?.w ?? 1280, h: w?.h ?? 720, duration, fps: 30, sizeMB: duration * 0.4, source: '我的作品' }
   }
 
   const items: [Source | 'local', string, typeof UploadIcon][] = [
@@ -112,6 +114,7 @@ export function ClipBench({ ref, label, count, onAdd, onClear, emptyTitle, empty
             <span className="text-[13px] font-semibold text-fg">
               已选 <span className="num">{count}</span> 个
             </span>
+            {hint && <span className="truncate text-[12px] text-fg-3">{hint}</span>}
             <div className="ml-auto flex items-center gap-2">
               <AddMenu items={items} onPick={choose} />
               <Btn v="ghost" s="sm" onClick={onClear}>
