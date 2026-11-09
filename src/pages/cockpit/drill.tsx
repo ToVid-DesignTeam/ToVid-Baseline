@@ -97,10 +97,15 @@ const colorAt = (i: number) => {
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((c) => mix(c).toString(16).padStart(2, '0')).join('')
 }
 
+/** 读取设计令牌的实际色值：SVG fill 属性无法解析 CSS 变量，需在运行时取值 */
+const tokenColor = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
+/** 任务状态色（顺序同 TASK_STATUS）：未开始 灰 · 进行中 绿 · 已完成 主色 · 失败 红 */
+const STATUS_COLORS = ['--fg-3', '--success', '--accent', '--danger']
+
 /** 环形图 + 图例（数量与占比）；onPick 时图例可点击进入下一层 */
-function DonutPanel({ title, meta, data, fmt, label, onPick, className = '' }: { title: string; meta?: string; data: { k: string; v: number }[]; fmt: (v: number) => string; label: string; onPick?: (i: number) => void; className?: string }) {
+function DonutPanel({ title, meta, data, fmt, label, onPick, colors, className = '' }: { title: string; meta?: string; data: { k: string; v: number }[]; fmt: (v: number) => string; label: string; onPick?: (i: number) => void; /** 指定各项颜色（设计令牌变量名，如 --accent） */ colors?: string[]; className?: string }) {
   const [hi, setHi] = useState<number | null>(null)
-  const slices = data.map((d, i) => ({ ...d, c: colorAt(i) }))
+  const slices = data.map((d, i) => ({ ...d, c: colors ? tokenColor(colors[i]) : colorAt(i) }))
   const sum = slices.reduce((a, d) => a + d.v, 0)
   return (
     <Section title={title} meta={meta} className={className}>
@@ -473,7 +478,7 @@ export function AlertDrill({ open, onClose, range: pageRange }: { open: boolean;
           </div>
           <div className="flex min-w-0 gap-4">
             <DonutPanel title="模块任务量" meta="点击模块查看任务" className="min-w-0 flex-1" data={stats.map((s) => ({ k: s.fn.name, v: s.total }))} fmt={fmtInt} label="任务总数" onPick={(i) => d.push(`${stats[i].fn.name}任务`, { fn: stats[i].fn.id })} />
-            <DonutPanel title="任务状态分布" className="min-w-0 flex-1" data={status} fmt={fmtInt} label="任务总数" />
+            <DonutPanel title="任务状态分布" className="min-w-0 flex-1" data={status} fmt={fmtInt} label="任务总数" colors={STATUS_COLORS} />
           </div>
           <Section title="告警信息" meta={`共 ${alerts.length} 条`}>
             {alerts.length ? (
