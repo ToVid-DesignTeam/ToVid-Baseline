@@ -6,6 +6,7 @@ import { mediaOf } from './AssetItem'
 import { useVoiceBrowse, voiceOf, type Voice } from './voiceBrowse'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
+import { useVoiceRecorder } from './RecordModal'
 import { KIND_NAME, addAssets, fmtDur, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
 
 export { voiceOf, type Voice }
@@ -516,6 +517,8 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
   const [tab, setTab] = useState(0)
   const voiceBrowse = useVoiceBrowse(open)
   const pick = (v: Voice) => (onPick(v), onClose())
+  // 在线录音 Tab：内容与交互同素材库 · 在线录音弹窗，保存至素材库并直接选用为当前音色
+  const rec = useVoiceRecorder({ active: open && tab === 2, parent: null, place: '素材库', onClose, onSaved: (a) => onPick(voiceOf(a)) })
   const b = useLibraryBrowser({
     root: 'material',
     kinds: VOICE_KINDS,
@@ -532,9 +535,24 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
     pick({ id: uid('v'), name: m.name, sub: `本地上传 | ${fmtDur(m.duration)}`, file: m.file })
   }
   return (
-    <Drawer open={open} onClose={onClose} side="bottom" label="选择音色">
-      <Sheet title="选择音色" tabs={['素材库选择', '本地上传']} tab={tab} onTab={setTab} tools={tab === 0 ? b.tools : undefined} onClose={onClose}>
-        {tab === 0 ? b.body : <UploadArea accept="audio/*" title="点击或拖拽音频到此处上传" hint="支持 MP3 / WAV / M4A，建议 10 – 60 秒清晰人声，上传后直接作为当前音色" onFiles={upload} />}
+    <Drawer open={open} onClose={rec.close} side="bottom" label="选择音色">
+      <Sheet
+        title="选择音色"
+        tabs={['素材库选择', '本地上传', '在线录音']}
+        tab={tab}
+        onTab={setTab}
+        tools={tab === 0 ? b.tools : undefined}
+        foot={
+          tab === 2 && (
+            <>
+              <span className="text-[12px] text-fg-3">{rec.note}</span>
+              <div className="flex items-center gap-2">{rec.actions}</div>
+            </>
+          )
+        }
+        onClose={rec.close}
+      >
+        {tab === 0 ? b.body : tab === 1 ? <UploadArea accept="audio/*" title="点击或拖拽音频到此处上传" hint="支持 MP3 / WAV / M4A，建议 10 – 60 秒清晰人声，上传后直接作为当前音色" onFiles={upload} /> : <div className="scroll-hover min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">{rec.studio}</div>}
       </Sheet>
     </Drawer>
   )
