@@ -34,7 +34,7 @@ export default function App() {
       </>
     )
   // 画布编辑器等全屏页面完全隐藏导航
-  const hideNav = active === 'canvas' && sub[0] === 'edit'
+  const hideNav = (active === 'canvas' && sub[0] === 'edit') || active === 'cockpit'
   return (
     <>
       {/* 新人福利横幅位于全局布局之上并占位下推；GridLayout 根节点内联 100vh，此处以 !important 改为填满剩余高度 */}
