@@ -341,6 +341,7 @@ function Review({ take, player, onRetry, onRename, onSave, top, fixedName }: { t
     <Frame
       tone="done"
       status="录制完成"
+      bodyClass={top ? 'h-fit grow-0 basis-auto' : 'flex-1'}
       meta={
         <>
           录音时长 <span className="num text-fg-2">{dur(take.duration)}</span>
