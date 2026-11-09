@@ -288,6 +288,8 @@ export type HotWork = {
   title: string
   img: string
   thumb: string
+  /** 关联素材（作品的原始拍摄 / 上传素材） */
+  material: { title: string; thumb: string }
   video: string
   fn: FnId
   staff: string
@@ -356,6 +358,7 @@ const make = ([title, img, fn, staff, dur, ago]: Seed, i: number, today: number,
   title,
   img: IMG(img, 540, 960),
   thumb: IMG(img, 120, 214),
+  material: { title: `${title.split(' · ')[0]}_原始素材_${pad2(i + 1)}.mp4`, thumb: IMG((qc ? QC : INNER)[(i + 5) % (qc ? QC : INNER).length][1], 120, 214) },
   video: CLIPS[i % CLIPS.length],
   fn,
   staff: STAFF[staff].id,

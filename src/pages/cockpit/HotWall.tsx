@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type SyntheticEvent } from 'react'
-import { ArrowRight, Btn, Drawer, IconBtn, Package, RankTag, Sparkles, Tag, fmtDay, fmtRange, type DateRange } from '@/aurora-kit'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react'
+import { ArrowRight, Btn, IconBtn, Modal, Package, RankTag, Sparkles, Tag, fmtDay, fmtRange, type DateRange } from '@/aurora-kit'
 import { createPortal } from 'react-dom'
 import { navigate } from '@/app/router'
 import { Seg } from '@/pages/ad-compass/parts'
 import qianchuanLogo from '@/pages/works/qianchuan.svg'
 import { useSize } from './charts'
-import { DIMS, fmtClock, fmtDim, fnOf, staffOf, type Dim, type HotWork } from './data'
+import { DIMS, fmtClock, fmtDim, fmtInt, fnOf, staffOf, type Dim, type HotWork } from './data'
 
 type Item = { w: HotWork; rank: number }
 
@@ -334,73 +334,92 @@ function EmptyBox() {
   )
 }
 
-/* ================= 完整榜单（抽屉） ================= */
-function BoardRow({ it, dim }: { it: Item; dim: Dim }) {
-  const fn = fnOf(it.w.fn)
-  const biz = it.w.biz
+/* ================= 完整榜单（超大弹窗 · 表格） ================= */
+const TH = 'sticky top-0 z-10 bg-surface px-4 py-3 text-left text-[12px] font-medium whitespace-nowrap text-fg-3'
+const TD = 'px-4 py-3 align-middle'
+const NUM = `${TD} num text-right text-[13px] whitespace-nowrap text-fg`
+
+/** 表格内缩略图 + 名称 */
+function MediaCell({ thumb, title, sub }: { thumb: string; title: string; sub?: ReactNode }) {
   return (
-    <li className="flex items-center gap-3 rounded-md px-2 py-2 transition-colors hover:bg-surface-2">
-      <span className="flex w-14 shrink-0 justify-center whitespace-nowrap">{it.rank ? <RankTag rank={it.rank} /> : <span className="text-[12px] text-fg-3">—</span>}</span>
-      <span className="h-16 w-9 shrink-0 overflow-hidden rounded-sm bg-surface-2">
-        <img src={it.w.thumb} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="h-14 w-8 shrink-0 overflow-hidden rounded-xs bg-surface-2">
+        <img src={thumb} alt="" draggable={false} onError={hideBroken} className="size-full object-cover" />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-semibold text-fg">{it.w.title}</div>
-        <div className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] text-fg-3">
-          <Tag tone={fn.tone}>{fn.name}</Tag>
-          <span className="truncate">
-            {staffOf(it.w.staff).name} · <span className="num">{fmtClock(it.w.dur)}</span>
-          </span>
-        </div>
+      <div className="min-w-0">
+        <div className="truncate text-[13px] font-medium text-fg">{title}</div>
+        {sub && <div className="mt-1 flex items-center gap-1.5 text-[11px] text-fg-3">{sub}</div>}
       </div>
-      <div className="shrink-0 text-right">
-        <div className={`num ${biz ? 'text-[15px] font-bold text-fg' : 'text-[13px] text-fg-2'}`}>{biz ? fmtDim(dim, biz[dim]) : fmtDay(it.w.created)}</div>
-        <div className="mt-0.5 text-[11px] text-fg-3">{biz ? DIMS.find((d) => d.k === dim)!.label : '创建日期'}</div>
-      </div>
-    </li>
+    </div>
   )
 }
 
 function FullBoard({ open, onClose, items, dim, onDim, range }: { open: boolean; onClose: () => void; items: Item[]; dim: Dim; onDim: (d: Dim) => void; range: DateRange }) {
-  const qc = items.filter((i) => i.rank)
-  const inner = items.filter((i) => !i.rank)
+  const qc = items.filter((i) => i.rank).length
   return (
-    <Drawer open={open} onClose={onClose} side="right" label="热门作品完整榜单">
-      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-line px-6 py-4">
-        <div className="min-w-0">
-          <div className="truncate text-[16px] font-bold tracking-[-0.015em] text-fg">热门作品完整榜单</div>
-          <div className="mt-0.5 text-[12px] text-fg-3">
-            <span className="num">{fmtRange(range)}</span> · 千川作品 {qc.length} · 内部作品 {inner.length}
+    <Modal open={open} onClose={onClose} label="热门作品完整榜单" width={100000}>
+      {/* 弹窗距视口四边 24px：宽度由 Modal 限制为视口 − 48，高度撑满 */}
+      <div className="flex h-[calc(var(--app-vh,100vh)-48px)] min-h-0 flex-col">
+        <header className="flex shrink-0 items-center justify-between gap-4 px-6 py-4">
+          <div className="min-w-0">
+            <div className="truncate text-[16px] font-bold tracking-[-0.015em] text-fg">热门作品完整榜单</div>
+            <div className="mt-0.5 text-[12px] text-fg-3">
+              <span className="num">{fmtRange(range)}</span> · 千川作品 {qc} · 内部作品 {items.length - qc}
+            </div>
           </div>
+          <div className="flex items-center gap-3">
+            <Seg options={DIMS} value={dim} onChange={onDim} label="榜单排序维度" />
+            <IconBtn n="x" label="关闭" onClick={onClose} />
+          </div>
+        </header>
+        <div className="scroll-hover min-h-0 flex-1 overflow-auto px-2 pb-4">
+          {items.length ? (
+            <table className="w-full min-w-[1100px] border-collapse">
+              <thead>
+                <tr className="border-b border-line">
+                  <th className={`${TH} w-16 text-center`}>排名</th>
+                  <th className={TH}>作品信息</th>
+                  <th className={TH}>关联素材</th>
+                  <th className={TH}>制作人</th>
+                  <th className={`${TH} text-right`}>展示次数</th>
+                  <th className={`${TH} text-right`}>点击次数</th>
+                  <th className={`${TH} text-right`}>支付ROI</th>
+                  <th className={`${TH} text-right`}>成交</th>
+                  <th className={`${TH} text-right`}>消耗</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it) => {
+                  const b = it.w.biz
+                  const fn = fnOf(it.w.fn)
+                  const na = <span className="text-fg-3">—</span>
+                  return (
+                    <tr key={it.w.id} className="border-b border-line transition-colors hover:bg-surface-2">
+                      <td className={TD}>
+                        <span className="flex justify-center whitespace-nowrap">{it.rank ? <RankTag rank={it.rank} /> : <span className="text-[12px] text-fg-3">—</span>}</span>
+                      </td>
+                      <td className={`${TD} max-w-[320px]`}>
+                        <MediaCell thumb={it.w.thumb} title={it.w.title} sub={<><Tag tone={fn.tone}>{fn.name}</Tag><span className="num">{fmtClock(it.w.dur)}</span></>} />
+                      </td>
+                      <td className={`${TD} max-w-[280px]`}>
+                        <MediaCell thumb={it.w.material.thumb} title={it.w.material.title} />
+                      </td>
+                      <td className={`${TD} text-[13px] whitespace-nowrap text-fg-2`}>{staffOf(it.w.staff).name}</td>
+                      <td className={NUM}>{b ? fmtInt(b.shows) : na}</td>
+                      <td className={NUM}>{b ? fmtInt(b.clicks) : na}</td>
+                      <td className={NUM}>{b ? b.roi.toFixed(2) : na}</td>
+                      <td className={NUM}>{b ? `¥${fmtInt(b.revenue)}` : na}</td>
+                      <td className={NUM}>{b ? `¥${fmtInt(b.revenue / b.roi)}` : na}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <p className="py-16 text-center text-[13px] text-fg-3">所选时间范围内暂无作品</p>
+          )}
         </div>
-        <IconBtn n="x" label="关闭" onClick={onClose} />
-      </header>
-      <div className="shrink-0 px-6 pt-4 pb-1">
-        <Seg options={DIMS} value={dim} onChange={onDim} label="榜单排序维度" />
       </div>
-      <div className="scroll-hover min-h-0 flex-1 overflow-y-auto px-4 pb-6">
-        {qc.length > 0 && (
-          <section>
-            <h3 className="px-2 pt-4 pb-2 text-[12px] font-semibold text-fg-3">千川作品 · 按{DIMS.find((d) => d.k === dim)!.label}排序</h3>
-            <ol>
-              {qc.map((it) => (
-                <BoardRow key={it.w.id} it={it} dim={dim} />
-              ))}
-            </ol>
-          </section>
-        )}
-        {inner.length > 0 && (
-          <section>
-            <h3 className="px-2 pt-4 pb-2 text-[12px] font-semibold text-fg-3">内部作品 · 未关联千川数据，按创建时间排序</h3>
-            <ol>
-              {inner.map((it) => (
-                <BoardRow key={it.w.id} it={it} dim={dim} />
-              ))}
-            </ol>
-          </section>
-        )}
-        {!items.length && <p className="py-16 text-center text-[13px] text-fg-3">所选时间范围内暂无作品</p>}
-      </div>
-    </Drawer>
+    </Modal>
   )
 }
