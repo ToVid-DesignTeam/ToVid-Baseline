@@ -54,7 +54,7 @@ function useVoicePreview(active: boolean) {
  * active：所在抽屉 / 弹窗是否打开（关闭时停止试听）。返回值直接展开传给 useLibraryBrowser。
  */
 export function useVoiceBrowse(active: boolean): Pick<BrowserOpts, 'scopes' | 'refine' | 'media'> {
-  // 音色筛选（同资产库 · 系统预设 / 音色文件）：在两个音色分组间切换时保留
+  // 音色筛选（同资产库 · 系统预设）：在两个音色分组间切换时保留
   const [vf, setVf] = useState<VoiceFilter>({})
   const preview = useVoicePreview(active)
   return {

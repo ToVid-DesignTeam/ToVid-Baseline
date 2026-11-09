@@ -33,7 +33,7 @@ function check(f: File, taken: Set<string>): { kind: Media } | { reason: string 
 
 /* ================= 上传队列 ================= */
 type Meta = NonNullable<Awaited<ReturnType<typeof readMaterial>>>
-/** 音色分类（与资产库 · 系统预设 / 音色文件的筛选维度一致），各维度单选、必选（上传素材 / 在线录音共用） */
+/** 音色分类（与资产库 · 系统预设的筛选维度一致），各维度单选、必选（上传素材 / 在线录音共用） */
 export type VoiceTags = { gender?: string; lang?: string; age?: string }
 export const VOICE_GROUPS: { key: keyof VoiceTags; label: string; options: string[] }[] = [
   { key: 'gender', label: '性别', options: ['男声', '女声'] },

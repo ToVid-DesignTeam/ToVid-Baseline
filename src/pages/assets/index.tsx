@@ -11,7 +11,7 @@ import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
 import { EditModal, MoveModal, PreviewModal, TrashDrawer, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { VOICE_FOLDER, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { SLICE_FOLDER, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 
 const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
 /** 「类型」排序顺序 */
@@ -75,7 +75,8 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
-  const voiceDir = loc.root === 'material' && loc.folder === VOICE_FOLDER
+  // 系统预设目录：显示音色筛选栏
+  const voiceDir = loc.root === 'material' && loc.folder === SLICE_FOLDER
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
   const voiceFiltering = voiceDir && isVoiceFiltering(voiceFilters)
   const list = useMemo(() => {
