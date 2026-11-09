@@ -4,7 +4,7 @@ import { navigate } from '@/app/router'
 import { mediaOf, subOf } from '@/pages/assets/AssetItem'
 import { KIND_NAME, fmtDur, resOf, useAssets, type Asset } from '@/pages/assets/store'
 import { DonutRing } from './charts'
-import { STAFF, alertsOf, dec, fmtInt, fmtWan, fnOf, staffOf, summarize, type FnId } from './data'
+import { FUNCS, STAFF, alertsOf, dec, fmtInt, fmtWan, fnOf, staffOf, summarize, type FnId } from './data'
 import { ASSET_KIND_IDS, TASK_STATUS, assetKinds, assetOwners, fnRows, taskStats, taskStream, workStream, type DrillWork, type TaskStatus } from './drillData'
 import { AVATAR, DOT, FILLED, VALUE } from './parts'
 
@@ -620,6 +620,9 @@ export function StaffDrill({ open, onClose, range: pageRange }: { open: boolean;
                   <th className={TH}>员工信息</th>
                   <th className={`${TH} text-right`}>累计消耗影豆</th>
                   <th className={`${TH} text-right`}>产出作品</th>
+                  {FUNCS.map((f) => (
+                    <th key={f.id} className={`${TH} text-right`}>{f.name}</th>
+                  ))}
                   <th className={`${TH} text-right`}>累计产出收益</th>
                 </tr>
               </thead>
@@ -639,6 +642,10 @@ export function StaffDrill({ open, onClose, range: pageRange }: { open: boolean;
                       <span className="inline-flex items-center gap-1">{fmtInt(r.beans)}<WxBean size={16} /></span>
                     </td>
                     <td className={NUM}>{fmtInt(r.works)}</td>
+                    {/* 各功能模式产出的作品数，合计等于「产出作品」 */}
+                    {FUNCS.map((f, i) => (
+                      <td key={f.id} className={`${NUM} ${r.fn[i] ? '' : 'text-fg-3'}`}>{fmtInt(r.fn[i])}</td>
+                    ))}
                     <td className={NUM}>¥{fmtInt(r.revenue)}</td>
                   </tr>
                 ))}

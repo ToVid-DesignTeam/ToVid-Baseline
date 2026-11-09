@@ -96,14 +96,15 @@ function todayProgress() {
   return Math.max(0.02, (total(HOUR_W.slice(0, h)) + HOUR_W[h] * (now.getMinutes() / 60)) / total(HOUR_W))
 }
 
-type StaffDay = { works: number; beans: number; revenue: number; tasks: number; fails: number }
+/** fn：按功能模式（顺序同 FUNCS）拆分的作品数 */
+type StaffDay = { works: number; beans: number; revenue: number; tasks: number; fails: number; fn: number[] }
 type Day = { fnWorks: number[]; fnBeans: number[]; dur: number; materials: number; staff: StaffDay[] }
 const dayCache = new Map<number, Day>()
 
 function dayOf(d: number, today: number): Day {
   const hit = dayCache.get(d)
   if (hit) return hit
-  const day: Day = { fnWorks: FUNCS.map(() => 0), fnBeans: FUNCS.map(() => 0), dur: 0, materials: 0, staff: STAFF.map(() => ({ works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0 })) }
+  const day: Day = { fnWorks: FUNCS.map(() => 0), fnBeans: FUNCS.map(() => 0), dur: 0, materials: 0, staff: STAFF.map(() => ({ works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0, fn: FUNCS.map(() => 0) })) }
   if (d <= today && d > today - START_AGO) {
     const r = rng(d * 7919 + 104729)
     const weekend = (d + 3) % 7 >= 5
@@ -122,6 +123,7 @@ function dayOf(d: number, today: number): Day {
         day.fnBeans[f] += beans
         day.dur += FUNCS[f].dur * (0.75 + r() * 0.6)
         row.works++
+        row.fn[f]++
         row.beans += beans
         if (r() < 0.36) row.revenue += Math.round((600 + r() * 5400) * s.skill)
         if (r() < s.fail) row.fails++
@@ -136,7 +138,7 @@ function dayOf(d: number, today: number): Day {
 }
 
 /* ================= 区间汇总 ================= */
-export type StaffRow = { s: Staff; works: number; beans: number; revenue: number; tasks: number; fails: number }
+export type StaffRow = { s: Staff; works: number; beans: number; revenue: number; tasks: number; fails: number; fn: number[] }
 export type Summary = {
   /** 区间内的自然日数（截至今天） */
   days: number
@@ -161,7 +163,7 @@ export function summarize(range: DateRange, today: number): Summary {
   const list: Day[] = []
   for (let d = range.from; d <= to; d++) list.push(dayOf(d, today))
   const all: StaffRow[] = STAFF.map((s, i) => {
-    const row = { s, works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0 }
+    const row = { s, works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0, fn: FUNCS.map(() => 0) }
     for (const day of list) {
       const x = day.staff[i]
       row.works += x.works
@@ -169,6 +171,7 @@ export function summarize(range: DateRange, today: number): Summary {
       row.revenue += x.revenue
       row.tasks += x.tasks
       row.fails += x.fails
+      x.fn.forEach((v, f) => (row.fn[f] += v))
     }
     return row
   })
