@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type SyntheticEvent } from 'react'
-import { ArrowRight, Btn, IconBtn, Modal, Package, RankTag, Sparkles, Tag, fmtDay, fmtRange, type DateRange } from '@/aurora-kit'
+import { ArrowRight, Btn, DateRangePicker, IconBtn, Modal, todayNo, Package, RankTag, Sparkles, Tag, fmtDay, type DateRange } from '@/aurora-kit'
 import { createPortal } from 'react-dom'
 import { navigate } from '@/app/router'
-import { Seg } from '@/pages/ad-compass/parts'
 import qianchuanLogo from '@/pages/works/qianchuan.svg'
 import { useSize } from './charts'
-import { DIMS, fmtClock, fmtDim, fmtInt, fnOf, staffOf, type Dim, type HotWork } from './data'
+import { DIMS, fmtClock, fmtDim, fmtInt, fnOf, hotWorks, staffOf, type Dim, type HotWork } from './data'
 
 type Item = { w: HotWork; rank: number }
 
@@ -80,7 +79,7 @@ export default function HotWall({ qc, inner, range, className = '' }: { qc: HotW
           </div>
         </>
       )}
-      <FullBoard open={board} onClose={() => setBoard(false)} items={items} dim={dim} onDim={setDim} range={range} />
+      <FullBoard open={board} onClose={() => setBoard(false)} range={range} dim={dim} />
     </section>
   )
 }
@@ -354,21 +353,65 @@ function MediaCell({ thumb, title, sub }: { thumb: string; title: string; sub?: 
   )
 }
 
-function FullBoard({ open, onClose, items, dim, onDim, range }: { open: boolean; onClose: () => void; items: Item[]; dim: Dim; onDim: (d: Dim) => void; range: DateRange }) {
-  const qc = items.filter((i) => i.rank).length
+/** 排序箭头：上下两个实心三角，当前方向高亮为主题色 */
+function SortGlyph({ dir }: { dir: 'asc' | 'desc' | null }) {
+  return (
+    <svg width="8" height="12" viewBox="0 0 8 12" aria-hidden className="shrink-0">
+      <path d="M4 0.5 7.5 5H0.5z" className={dir === 'asc' ? 'fill-accent' : 'fill-fg-3 opacity-50'} />
+      <path d="M4 11.5 0.5 7h7z" className={dir === 'desc' ? 'fill-accent' : 'fill-fg-3 opacity-50'} />
+    </svg>
+  )
+}
+
+/** 表头里的可排序字段：点击当前字段切换正序 / 倒序，点击其他字段切换过去并默认倒序 */
+function SortTh({ k, label, dim, dir, onSort }: { k: Dim; label: string; dim: Dim; dir: 'asc' | 'desc'; onSort: (k: Dim) => void }) {
+  const on = dim === k
+  return (
+    <th className={`${TH} text-right`} aria-sort={on ? (dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" onClick={() => onSort(k)} className={`inline-flex items-center gap-1.5 transition-colors hover:text-fg ${on ? 'text-fg' : ''}`}>
+        {label}
+        <SortGlyph dir={on ? dir : null} />
+      </button>
+    </th>
+  )
+}
+
+/**
+ * 完整榜单：自带时间范围（打开时同步驾驶舱当前范围，弹窗内单独筛选）；排序字段与方向在表头切换。
+ * 排名始终按所选字段从高到低计算；内部作品无投放数据，固定排在千川作品之后。
+ */
+function FullBoard({ open, onClose, range: pageRange, dim: pageDim }: { open: boolean; onClose: () => void; range: DateRange; dim: Dim }) {
+  const [range, setRange] = useState(pageRange)
+  const [dim, setDim] = useState<Dim>(pageDim)
+  const [dir, setDir] = useState<'asc' | 'desc'>('desc')
+  useEffect(() => {
+    if (!open) return
+    setRange(pageRange)
+    setDim(pageDim)
+    setDir('desc')
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  const items = useMemo(() => {
+    const { qc, inner } = hotWorks(range, todayNo())
+    const ranked = rankItems(qc, inner, dim)
+    const q = ranked.filter((i) => i.rank)
+    return [...(dir === 'desc' ? q : [...q].reverse()), ...ranked.filter((i) => !i.rank)]
+  }, [range, dim, dir])
+  const sort = (k: Dim) => {
+    if (k === dim) setDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+    else {
+      setDim(k)
+      setDir('desc')
+    }
+  }
+  const th = { dim, dir, onSort: sort }
   return (
     <Modal open={open} onClose={onClose} label="热门作品完整榜单" width={100000}>
       {/* 弹窗距视口四边 24px：宽度由 Modal 限制为视口 − 48，高度撑满 */}
       <div className="flex h-[calc(var(--app-vh,100vh)-48px)] min-h-0 flex-col">
         <header className="flex shrink-0 items-center justify-between gap-4 px-6 py-4">
-          <div className="min-w-0">
-            <div className="truncate text-[16px] font-bold tracking-[-0.015em] text-fg">热门作品完整榜单</div>
-            <div className="mt-0.5 text-[12px] text-fg-3">
-              <span className="num">{fmtRange(range)}</span> · 千川作品 {qc} · 内部作品 {items.length - qc}
-            </div>
-          </div>
+          <h2 className="truncate text-[16px] font-bold tracking-[-0.015em] text-fg">热门作品完整榜单</h2>
           <div className="flex items-center gap-3">
-            <Seg options={DIMS} value={dim} onChange={onDim} label="榜单排序维度" />
+            <DateRangePicker value={range} onChange={setRange} label="榜单时间范围" />
             <IconBtn n="x" label="关闭" onClick={onClose} />
           </div>
         </header>
@@ -381,10 +424,10 @@ function FullBoard({ open, onClose, items, dim, onDim, range }: { open: boolean;
                   <th className={TH}>作品信息</th>
                   <th className={TH}>关联素材</th>
                   <th className={TH}>制作人</th>
-                  <th className={`${TH} text-right`}>展示次数</th>
-                  <th className={`${TH} text-right`}>点击次数</th>
-                  <th className={`${TH} text-right`}>支付ROI</th>
-                  <th className={`${TH} text-right`}>成交</th>
+                  <SortTh k="shows" label="展示次数" {...th} />
+                  <SortTh k="clicks" label="点击次数" {...th} />
+                  <SortTh k="roi" label="支付ROI" {...th} />
+                  <SortTh k="revenue" label="成交" {...th} />
                   <th className={`${TH} text-right`}>消耗</th>
                 </tr>
               </thead>
