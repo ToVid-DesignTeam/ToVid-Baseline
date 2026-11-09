@@ -8,7 +8,7 @@ import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
 import { NAME_MAX, VoiceMetaForm, useVoiceRecorder } from './RecordModal'
 import { missingTags, voiceTagFields, type VoiceTags } from './UploadMaterialModal'
-import { KIND_NAME, addAssets, fmtDur, patchAsset, useAssets, type Asset, type Kind } from './store'
+import { KIND_NAME, addAssets, fmtDur, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
 
 export { voiceOf, type Voice }
 
