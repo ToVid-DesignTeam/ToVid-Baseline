@@ -7,7 +7,7 @@ import { fmtStamp, oid } from '@/pages/smart-create/element/workshopData'
 import { HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, sizeText, timeText, type Clip } from '../hd/store'
-import { REPLICATE_COST, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
+import { REPLICATE_COST, REP_MODELS, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
 
 const COLS: Col[] = [
   ['任务时间', 136],
@@ -247,9 +247,7 @@ function ReplicateChildRow({
     download: (id) => {
       const c = findClip(id)
       if (!c) return
-      const a = Object.assign(document.createElement('a'), { href: c.src, download: `${t.src.name.replace(/\.[^.]+$/, '')}_${c.label}.mp4` })
-      a.click()
-      toast.success(`开始下载「${c.label}」`)
+      void saveVideo(c.src, `${t.src.name.replace(/\.[^.]+$/, '')}_${c.label}.mp4`)
     },
     save: (id) => {
       const c = findClip(id)
@@ -276,7 +274,7 @@ function ReplicateChildRow({
           res={res}
           onModel={setModel}
           onRes={setRes}
-          onGenerate={() => runReplicate(t.id)}
+          onGenerate={() => runReplicate(t.id, model)}
         />
       </div>
 
@@ -300,7 +298,7 @@ function ReplicateChildRow({
                   key={c.id}
                   id={c.id}
                   title={fmtStamp(c.createdAt)}
-                  sub={c.label}
+                  sub={c.model}
                   cover={c.cover}
                   on={false}
                   ops={clipOps}
@@ -695,13 +693,51 @@ function CanvasPromptBox({
   )
 }
 
-const REP_MODELS = ['万象影动 1.5', 'Kling 2.1', 'Vidu Q1']
 const REP_MODEL_OPTS: ModelOpt[] = [
   { id: REP_MODELS[0], name: REP_MODELS[0], desc: '画质与速度均衡，动作还原稳定', price: 3 },
   { id: REP_MODELS[1], name: REP_MODELS[1], desc: '运镜与动作细节还原度最高，生成耗时较长', price: 5 },
   { id: REP_MODELS[2], name: REP_MODELS[2], desc: '生成速度快，适合快速试稿', price: 2 },
 ]
 const REP_RES = ['720p', '1080p']
+
+type SaveHandle = { createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }
+type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<SaveHandle>
+
+/**
+ * 下载复刻视频：优先调起操作系统「另存为」对话框选择保存路径，再取回文件写入；不跳转到视频预览页。
+ * 浏览器不支持（Safari / Firefox）或在跨域 iframe 中被禁用时，取回文件后以本地 Blob 下载，同样不会跳转。
+ */
+async function saveVideo(url: string, name: string) {
+  const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker
+  let handle: SaveHandle | null = null
+  if (picker) {
+    try {
+      handle = await picker({ suggestedName: name, types: [{ description: 'MP4 视频', accept: { 'video/mp4': ['.mp4'] } }] })
+    } catch (e) {
+      if ((e as DOMException).name === 'AbortError') return // 用户取消了保存
+      handle = null // SecurityError 等：退回 Blob 下载
+    }
+  }
+  const t = toast.loading(`正在下载「${name}」…`)
+  try {
+    const res = await fetch(url)
+    if (!res.ok) throw new Error(String(res.status))
+    const blob = await res.blob()
+    if (handle) {
+      const w = await handle.createWritable()
+      await w.write(blob)
+      await w.close()
+      t.update(`已保存「${name}」`, 'success')
+    } else {
+      const href = URL.createObjectURL(blob)
+      Object.assign(document.createElement('a'), { href, download: name }).click()
+      setTimeout(() => URL.revokeObjectURL(href), 10_000)
+      t.update(`已开始下载「${name}」`, 'success')
+    }
+  } catch {
+    t.update('下载失败，请检查网络后重试', 'error')
+  }
+}
 
 /** 底栏参数选择：按钮样式同自主创作生成脚本底部设置（图标 + 值），选项菜单向上展开 */
 function Chip({ icon, label, value, options, onChange }: { icon: ReactNode; label: string; value: string; options: string[]; onChange: (v: string) => void }) {

@@ -3,6 +3,7 @@ import { ArrowLeft, Btn, DateRangePicker, RefreshCw, TopBar, dayNo, lastDays, to
 import { navigate } from '@/app/router'
 import { useDarkOnly } from '@/app/theme'
 import HotWall from './HotWall'
+import { AlertDrill, AssetDrill, LiveDrill, StaffDrill } from './drill'
 import { AlertsCard, AssetPanel, FnBars, LiveBoard, StaffBoard, TrendCard } from './parts'
 import { UPDATED_AT, alertsOf, assetsAt, hotWorks, summarize } from './data'
 
@@ -19,6 +20,10 @@ const CSS = `
 @keyframes ck-zoom { from { transform: scale(1) } to { transform: scale(1.08) } }
 .ck-zoom { animation: ck-zoom 8s ease-out both }
 .ck-tick { animation: ck-tick 1.2s ease-out both }
+/* 可下钻的卡片：手型 + 悬浮轻微上浮、阴影加深；键盘聚焦显示主题色焦点环 */
+[data-drill] { cursor: pointer; transition: transform .2s var(--ease-ui8), box-shadow .2s var(--ease-ui8) }
+section[data-drill]:hover { transform: translateY(-2px); box-shadow: var(--shadow-3) }
+[data-drill]:focus-visible { outline: none; box-shadow: var(--shadow-focus) }
 /* ---------- Lamp Header ----------
    .ck-lamp 为灯管中心锚点：位于标题正上方、灯管上沿贴页面上边缘（锚点距顶 2px = 灯管半高），层级在背景之上、内容层之下；标题在顶栏内，压在光束上方。
    灯管 .ck-filament：200 × 4 的纯白实体灯芯（驾驶舱锁定深色主题，--fg 即纯白）+ 20 / 40px 双层紫色外发光。
@@ -174,6 +179,9 @@ export default function CockpitPage() {
   const board = useMemo(() => [...hot.qc].sort((a, b) => b.biz!.revenue - a.biz!.revenue).concat(hot.inner), [hot])
   const ghostSrc = (g: Ghost) => board[(GHOST_FROM + g.img) % board.length].thumb
   const now = useNow()
+  // 数据下钻弹窗：实时大盘与作品投入产出共用同一个弹窗
+  const [drill, setDrill] = useState<null | 'live' | 'asset' | 'alert' | 'staff'>(null)
+  const close = () => setDrill(null)
   const live = range.to >= today
 
   return (
@@ -219,22 +227,26 @@ export default function CockpitPage() {
             作品实时大盘（高度自适应）· 产出趋势 · 资产管理（4 : 5 分配剩余高度） */}
         <div className="relative isolate col-span-6 flex min-h-0 flex-col gap-4">
           {board.length > 0 && LEFT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="z-0" />)}
-          <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="relative z-10 shrink-0" />
+          <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="relative z-10 shrink-0" onOpen={() => setDrill('live')} />
           <TrendCard sum={sum} className="relative z-10 flex-[4]" />
-          <AssetPanel assets={assets} className="relative z-10 flex-[5]" />
+          <AssetPanel assets={assets} className="relative z-10 flex-[5]" onOpen={() => setDrill('asset')} />
         </div>
         {/* 中栏 50%：热门作品星云卡片墙 75%（无包裹层）· 作品投入产出 25% */}
         <div className="col-span-12 flex min-h-0 flex-col gap-4">
           <HotWall qc={hot.qc} inner={hot.inner} range={range} className="flex-[75]" />
-          <FnBars sum={sum} className="flex-[25]" />
+          <FnBars sum={sum} className="flex-[25]" onOpen={() => setDrill('live')} />
         </div>
         {/* 右栏 25%（relative）：内容层最底部 1 张幽灵卡片（-z-10）· 告警（固定 4.5 行高，内部滚动）· 员工效能榜（剩余高度） */}
         <div className="relative col-span-6 flex min-h-0 flex-col gap-4">
           {board.length > 0 && RIGHT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="-z-10" />)}
-          <AlertsCard alerts={alerts} />
-          <StaffBoard rows={sum.staff} className="flex-1" />
+          <AlertsCard alerts={alerts} onOpen={() => setDrill('alert')} />
+          <StaffBoard rows={sum.staff} className="flex-1" onOpen={() => setDrill('staff')} />
         </div>
       </main>
+      <LiveDrill open={drill === 'live'} onClose={close} range={range} />
+      <AssetDrill open={drill === 'asset'} onClose={close} />
+      <AlertDrill open={drill === 'alert'} onClose={close} range={range} />
+      <StaffDrill open={drill === 'staff'} onClose={close} range={range} />
     </div>
   )
 }

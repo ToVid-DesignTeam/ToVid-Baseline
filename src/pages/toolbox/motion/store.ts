@@ -19,6 +19,8 @@ export type ReplicateClip = {
   cover: string
   duration: number
   label: string
+  /** 生成使用的模型名称（卡片副标题显示） */
+  model: string
   createdAt: number
   refsSnap: RefItem[]
   promptSnap: string
@@ -48,6 +50,10 @@ export type Task = {
 
 const PLAY = Object.values(CLIPS)
 export const REPLICATE_COST = 15
+/** 动作复刻可选模型（名称即卡片副标题） */
+export const REP_MODELS = ['万象影动 1.5', 'Kling 2.1', 'Vidu Q1']
+/** 复刻结果示例片源：只用允许跨域读取的公开片源，下载时才能取回文件写入用户选择的保存位置 */
+const REP_PLAY = [CLIPS.flower, CLIPS.friday]
 
 const SRC_NAMES = [
   '街舞卡点教学_横版.mp4',
@@ -137,10 +143,11 @@ function seedRep(i: number, duration: number, at: number, done: boolean): Replic
     }))
     return {
       id: `rep-seed-${i}-${k}`,
-      src: PLAY[(i + k) % PLAY.length],
+      src: REP_PLAY[(i + k) % REP_PLAY.length],
       cover: `https://images.unsplash.com/${GEN_COVERS[(i + k) % GEN_COVERS.length]}?auto=format&fit=crop&w=480&h=640&q=70`,
       duration,
       label: `复刻 ${k + 1}`,
+      model: REP_MODELS[(i + k) % REP_MODELS.length],
       createdAt: at + (k + 1) * 45_000,
       refsSnap,
       promptSnap,
@@ -296,7 +303,7 @@ export function removeReplicateClip(taskId: string, clipId: string) {
 
 /** 触发动作复刻生成：新生成的视频卡片追加到右侧结果区 */
 let repGenSeq = 0
-export function runReplicate(taskId: string) {
+export function runReplicate(taskId: string, model: string) {
   const cur = tasks.find((x) => x.id === taskId)
   if (!cur || cur.rep.generating) return
   const refsSnap = cur.rep.refs.map((r) => ({ ...r }))
@@ -310,10 +317,11 @@ export function runReplicate(taskId: string) {
       const n = t.rep.clips.length + 1
       const clip: ReplicateClip = {
         id: oid('mrep'),
-        src: PLAY[k % PLAY.length],
+        src: REP_PLAY[k % REP_PLAY.length],
         cover: `https://images.unsplash.com/${GEN_COVERS[k % GEN_COVERS.length]}?auto=format&fit=crop&w=480&h=640&q=70`,
         duration: t.motion.duration,
         label: `复刻 ${n}`,
+        model,
         createdAt: Date.now(),
         refsSnap,
         promptSnap,

@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CHART_COLORS, CheckCircle2, TrendingDown, TrendingUp, WxBean } from '@/aurora-kit'
 import { AreaTrend, DonutRing, DualBars, type BarSeries } from './charts'
 import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow, type Summary } from './data'
@@ -8,9 +8,9 @@ import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow,
  * 驾驶舱面板：默认不透明 surface 底；glass 为毛玻璃（--glass 半透明底 ≈ surface 62% + 20px 背景模糊，透出底层幽灵卡片）+ 卡片阴影（无描边），顶部一道主题色受光边；内边距随视口高度在 12–20 之间缩放。
  * 内容区为纵向 flex，子项用 flex-1 / min-h-0 分配剩余高度。
  */
-export function Card({ title, meta, tools, children, className = '', clip, glass }: { title?: ReactNode; meta?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; clip?: boolean; glass?: boolean }) {
+export function Card({ title, meta, tools, children, className = '', clip, glass, onOpen, label }: { title?: ReactNode; meta?: ReactNode; tools?: ReactNode; children: ReactNode; className?: string; clip?: boolean; glass?: boolean; onOpen?: () => void; label?: string }) {
   return (
-    <section className={`relative flex min-h-0 min-w-0 flex-col rounded-lg p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${glass ? 'bg-[var(--glass)] backdrop-blur-[20px]' : 'bg-surface'} ${clip ? 'overflow-hidden' : ''} ${className}`}>
+    <section {...openProps(onOpen, label)} className={`relative flex min-h-0 min-w-0 flex-col rounded-lg p-[clamp(12px,1.8vh,20px)] shadow-[var(--shadow-card)] ${glass ? 'bg-[var(--glass)] backdrop-blur-[20px]' : 'bg-surface'} ${clip ? 'overflow-hidden' : ''} ${className}`}>
       <span aria-hidden className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
       {title && (
       <header className="mb-[clamp(8px,1.3vh,12px)] flex min-h-5 shrink-0 items-center justify-between gap-3">
@@ -24,6 +24,19 @@ export function Card({ title, meta, tools, children, className = '', clip, glass
       <div className="relative flex min-h-0 flex-1 flex-col">{children}</div>
     </section>
   )
+}
+
+/** 可下钻的卡片：整卡可点击 / 回车打开数据下钻弹窗；悬浮时卡片阴影加深并显示手型 */
+export function openProps(onOpen?: () => void, label?: string) {
+  if (!onOpen) return {}
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'aria-label': label ? `查看${label}明细` : undefined,
+    onClick: onOpen,
+    onKeyDown: (e: KeyboardEvent<HTMLElement>) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen()),
+    'data-drill': '',
+  }
 }
 
 /** 面板内空态 */
@@ -57,7 +70,7 @@ function SubStat({ k, v, unit, bean, sub }: { k: string; v: string; unit?: strin
  * 作品实时大盘（无标题行，高度自适应）：「作品总数」小字 + 大数字，右侧并排涨跌标签与日均产出；细分割线下两列次级数据（时长 / 影豆）。
  * 区间包含今天时为实时模式：新作品陆续入库，总数与派生指标同步增长（父级按区间重置）。
  */
-export function LiveBoard({ sum, live, className }: { sum: Summary; live: boolean; className?: string }) {
+export function LiveBoard({ sum, live, className, onOpen }: { sum: Summary; live: boolean; className?: string; onOpen?: () => void }) {
   const [extra, setExtra] = useState(0)
   useEffect(() => {
     if (!live) return
@@ -73,7 +86,7 @@ export function LiveBoard({ sum, live, className }: { sum: Summary; live: boolea
   // 上期样本过少（如凌晨的「今天」）时不显示环比
   const delta = sum.prevWorks >= 5 ? (works - sum.prevWorks) / sum.prevWorks : null
   return (
-    <Card className={className} clip glass>
+    <Card className={className} clip glass onOpen={onOpen} label="作品实时大盘">
       <div className="text-[12px] text-fg-3">
         作品总数
         {live && <span className="ml-2 inline-block size-1.5 rounded-full bg-success align-middle motion-safe:animate-pulse" title="实时更新中" />}
@@ -135,12 +148,12 @@ export function TrendCard({ sum, className }: { sum: Summary; className?: string
 /** 资产类型配色：商品 / 数字人与元素分类色（pink / blue）一致，其余按图表色板 */
 const ASSET_COLORS = [0, 2, 4, 1, 3, 5].map((i) => CHART_COLORS[i])
 
-export function AssetPanel({ assets, className }: { assets: { k: string; v: number }[]; className?: string }) {
+export function AssetPanel({ assets, className, onOpen }: { assets: { k: string; v: number }[]; className?: string; onOpen?: () => void }) {
   const [hi, setHi] = useState<number | null>(null)
   const data = assets.map((a, i) => ({ ...a, c: ASSET_COLORS[i] }))
   const sum = data.reduce((x, d) => x + d.v, 0)
   return (
-    <Card title="资产管理" meta={sum ? `${data.length} 类资产` : undefined} className={className} glass>
+    <Card title="资产管理" meta={sum ? `${data.length} 类资产` : undefined} className={className} glass onOpen={onOpen} label="资产管理">
       {sum ? (
         <>
           <DonutRing data={data} hi={hi} onHi={setHi} label="总资产数" fmt={fmtInt} />
@@ -177,11 +190,11 @@ function BarLegend({ items }: { items: { k: string; c: string }[] }) {
   )
 }
 
-export function FnBars({ sum, className }: { sum: Summary; className?: string }) {
+export function FnBars({ sum, className, onOpen }: { sum: Summary; className?: string; onOpen?: () => void }) {
   const a: BarSeries = { k: '产出数量', d: sum.fnWorks, c: CHART_COLORS[0], fmt: (v) => `${fmtInt(v)} 个` }
   const b: BarSeries = { k: '消耗影豆', d: sum.fnBeans, c: CHART_COLORS[5], fmt: (v) => `${fmtInt(v)} 影豆` }
   return (
-    <Card title="作品投入产出" meta="各功能产出数量 vs 影豆消耗" tools={<BarLegend items={[a, b]} />} className={className}>
+    <Card title="作品投入产出" meta="各功能产出数量 vs 影豆消耗" tools={<BarLegend items={[a, b]} />} className={className} onOpen={onOpen} label="作品投入产出">
       {sum.works ? (
         <DualBars labels={FUNCS.map((f) => f.name)} a={a} b={b} ratio={(x, y) => ({ k: '单片消耗', v: x ? `${dec(y / x)} 影豆` : '—' })} />
       ) : (
@@ -192,8 +205,8 @@ export function FnBars({ sum, className }: { sum: Summary; className?: string })
 }
 
 /* ================= 右上：需要关注 ================= */
-const DOT = { danger: 'bg-danger ring-[3px] ring-danger/20', warning: 'bg-warning ring-[3px] ring-warning/20', idle: 'bg-fg-3 ring-[3px] ring-fg-3/15' }
-const VALUE = { danger: 'text-danger', warning: 'text-warning', idle: 'text-fg-3' }
+export const DOT = { danger: 'bg-danger ring-[3px] ring-danger/20', warning: 'bg-warning ring-[3px] ring-warning/20', idle: 'bg-fg-3 ring-[3px] ring-fg-3/15' }
+export const VALUE = { danger: 'text-danger', warning: 'text-warning', idle: 'text-fg-3' }
 
 /** 告警行高与间距：容器固定显示 4.5 行（第 5 行露出一半），其余内部滚动，底部渐隐提示可滑动 */
 const ALERT_ROW = 32
@@ -202,9 +215,9 @@ const ALERT_VIEW = ALERT_ROW * 4.5 + ALERT_GAP * 4
 const ALERT_FADE = 'linear-gradient(180deg, black 78%, transparent)'
 
 /** 告警区：无标题行；每条告警为独立的淡底圆角小卡片，左对齐纵向排列 */
-export function AlertsCard({ alerts, className = '' }: { alerts: Alert[]; className?: string }) {
+export function AlertsCard({ alerts, className = '', onOpen }: { alerts: Alert[]; className?: string; onOpen?: () => void }) {
   return (
-    <Card className={`shrink-0 ${className}`} clip>
+    <Card className={`shrink-0 ${className}`} clip onOpen={onOpen} label="告警信息">
       {alerts.length ? (
         <ul aria-label={`需要关注 ${alerts.length} 项`} className="scroll-hover -mr-1 overflow-y-auto overscroll-contain pr-1" style={{ height: ALERT_VIEW, maskImage: alerts.length > 4 ? ALERT_FADE : undefined, WebkitMaskImage: alerts.length > 4 ? ALERT_FADE : undefined }}>
           {alerts.map((a) => (
@@ -230,8 +243,8 @@ export function AlertsCard({ alerts, className = '' }: { alerts: Alert[]; classN
 /* ================= 右下：员工效能榜（电子工牌） ================= */
 const SLOTS = 8
 /** 真实数据最多 6 人，其余槽位为空位骨架 */
-const FILLED = 6
-const AVATAR = ['bg-accent-soft text-accent', 'bg-blue/15 text-blue', 'bg-pink/15 text-pink', 'bg-success/15 text-success', 'bg-warning/15 text-warning', 'bg-violet/15 text-violet']
+export const FILLED = 6
+export const AVATAR = ['bg-accent-soft text-accent', 'bg-blue/15 text-blue', 'bg-pink/15 text-pink', 'bg-success/15 text-success', 'bg-warning/15 text-warning', 'bg-violet/15 text-violet']
 type Status = 'busy' | 'queue' | 'idle'
 const STATUS: Record<Status, { name: string; dot: string }> = {
   busy: { name: '工作中', dot: 'bg-success ring-2 ring-success/20' },
@@ -285,10 +298,10 @@ function BadgeVacant() {
 }
 
 /** 员工效能榜（无标题、无外层卡片）：8 个等高工牌撑满剩余高度，按带来收益排序；前 6 个为员工，其余为空位骨架 */
-export function StaffBoard({ rows, className = '' }: { rows: StaffRow[]; className?: string }) {
+export function StaffBoard({ rows, className = '', onOpen }: { rows: StaffRow[]; className?: string; onOpen?: () => void }) {
   const top = rows.slice(0, FILLED)
   return (
-    <ol aria-label="员工效能榜（按带来收益排序）" className={`flex min-h-0 flex-col gap-[clamp(6px,1vh,10px)] ${className}`}>
+    <ol {...openProps(onOpen, '员工效能')} aria-label="员工效能榜（按带来收益排序）" className={`flex min-h-0 flex-col gap-[clamp(6px,1vh,10px)] ${className}`}>
       {Array.from({ length: SLOTS }, (_, i) => (top[i] ? <Badge key={top[i].s.id} r={top[i]} /> : <BadgeVacant key={`vacant-${i}`} />))}
     </ol>
   )

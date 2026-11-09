@@ -96,14 +96,15 @@ function todayProgress() {
   return Math.max(0.02, (total(HOUR_W.slice(0, h)) + HOUR_W[h] * (now.getMinutes() / 60)) / total(HOUR_W))
 }
 
-type StaffDay = { works: number; beans: number; revenue: number; tasks: number; fails: number }
+/** fn：按功能模式（顺序同 FUNCS）拆分的作品数 */
+type StaffDay = { works: number; beans: number; revenue: number; tasks: number; fails: number; fn: number[] }
 type Day = { fnWorks: number[]; fnBeans: number[]; dur: number; materials: number; staff: StaffDay[] }
 const dayCache = new Map<number, Day>()
 
 function dayOf(d: number, today: number): Day {
   const hit = dayCache.get(d)
   if (hit) return hit
-  const day: Day = { fnWorks: FUNCS.map(() => 0), fnBeans: FUNCS.map(() => 0), dur: 0, materials: 0, staff: STAFF.map(() => ({ works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0 })) }
+  const day: Day = { fnWorks: FUNCS.map(() => 0), fnBeans: FUNCS.map(() => 0), dur: 0, materials: 0, staff: STAFF.map(() => ({ works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0, fn: FUNCS.map(() => 0) })) }
   if (d <= today && d > today - START_AGO) {
     const r = rng(d * 7919 + 104729)
     const weekend = (d + 3) % 7 >= 5
@@ -122,6 +123,7 @@ function dayOf(d: number, today: number): Day {
         day.fnBeans[f] += beans
         day.dur += FUNCS[f].dur * (0.75 + r() * 0.6)
         row.works++
+        row.fn[f]++
         row.beans += beans
         if (r() < 0.36) row.revenue += Math.round((600 + r() * 5400) * s.skill)
         if (r() < s.fail) row.fails++
@@ -136,7 +138,7 @@ function dayOf(d: number, today: number): Day {
 }
 
 /* ================= 区间汇总 ================= */
-export type StaffRow = { s: Staff; works: number; beans: number; revenue: number; tasks: number; fails: number }
+export type StaffRow = { s: Staff; works: number; beans: number; revenue: number; tasks: number; fails: number; fn: number[] }
 export type Summary = {
   /** 区间内的自然日数（截至今天） */
   days: number
@@ -161,7 +163,7 @@ export function summarize(range: DateRange, today: number): Summary {
   const list: Day[] = []
   for (let d = range.from; d <= to; d++) list.push(dayOf(d, today))
   const all: StaffRow[] = STAFF.map((s, i) => {
-    const row = { s, works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0 }
+    const row = { s, works: 0, beans: 0, revenue: 0, tasks: 0, fails: 0, fn: FUNCS.map(() => 0) }
     for (const day of list) {
       const x = day.staff[i]
       row.works += x.works
@@ -169,6 +171,7 @@ export function summarize(range: DateRange, today: number): Summary {
       row.revenue += x.revenue
       row.tasks += x.tasks
       row.fails += x.fails
+      x.fn.forEach((v, f) => (row.fn[f] += v))
     }
     return row
   })
@@ -227,7 +230,8 @@ export function summarize(range: DateRange, today: number): Summary {
 export type Alert = { id: string; level: 'danger' | 'warning' | 'idle'; who: string; text: string; value: string }
 const LEVEL_ORDER = { danger: 0, warning: 1, idle: 2 }
 
-export function alertsOf(sum: Summary, range: DateRange, today: number): Alert[] {
+/** limit：驾驶舱告警卡片最多 12 条；数据下钻弹窗传 Infinity 取全部 */
+export function alertsOf(sum: Summary, range: DateRange, today: number, limit = 12): Alert[] {
   const out: Alert[] = []
   const end = Math.min(range.to, today)
   const avg = sum.works ? sum.beans / sum.works : 0
@@ -243,7 +247,7 @@ export function alertsOf(sum: Summary, range: DateRange, today: number): Alert[]
   })
   // 账户 / 资源类告警（示例）：区间内有产出时才出现，与员工告警合并后最多 12 条
   if (sum.works > 0) out.push(...ACCOUNT_ALERTS)
-  return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 12)
+  return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, limit)
 }
 
 const ACCOUNT_ALERTS: Alert[] = [
@@ -288,6 +292,8 @@ export type HotWork = {
   title: string
   img: string
   thumb: string
+  /** 关联素材（作品的原始拍摄 / 上传素材） */
+  material: { title: string; thumb: string }
   video: string
   fn: FnId
   staff: string
@@ -356,6 +362,7 @@ const make = ([title, img, fn, staff, dur, ago]: Seed, i: number, today: number,
   title,
   img: IMG(img, 540, 960),
   thumb: IMG(img, 120, 214),
+  material: { title: `${title.split(' · ')[0]}_原始素材_${pad2(i + 1)}.mp4`, thumb: IMG((qc ? QC : INNER)[(i + 5) % (qc ? QC : INNER).length][1], 120, 214) },
   video: CLIPS[i % CLIPS.length],
   fn,
   staff: STAFF[staff].id,
@@ -390,3 +397,6 @@ export function hotWorks(range: DateRange, today: number): { qc: HotWork[]; inne
     .sort((a, b) => b.created - a.created)
   return { qc, inner }
 }
+
+/** 作品素材池（标题 + 封面）：数据下钻的近期作品列表按此循环生成示例作品 */
+export const WORK_POOL = [...QC, ...INNER].map(([title, img]) => ({ title, thumb: IMG(img, 360, 640) }))
