@@ -227,7 +227,8 @@ export function summarize(range: DateRange, today: number): Summary {
 export type Alert = { id: string; level: 'danger' | 'warning' | 'idle'; who: string; text: string; value: string }
 const LEVEL_ORDER = { danger: 0, warning: 1, idle: 2 }
 
-export function alertsOf(sum: Summary, range: DateRange, today: number): Alert[] {
+/** limit：驾驶舱告警卡片最多 12 条；数据下钻弹窗传 Infinity 取全部 */
+export function alertsOf(sum: Summary, range: DateRange, today: number, limit = 12): Alert[] {
   const out: Alert[] = []
   const end = Math.min(range.to, today)
   const avg = sum.works ? sum.beans / sum.works : 0
@@ -243,7 +244,7 @@ export function alertsOf(sum: Summary, range: DateRange, today: number): Alert[]
   })
   // 账户 / 资源类告警（示例）：区间内有产出时才出现，与员工告警合并后最多 12 条
   if (sum.works > 0) out.push(...ACCOUNT_ALERTS)
-  return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 12)
+  return out.sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, limit)
 }
 
 const ACCOUNT_ALERTS: Alert[] = [
@@ -393,3 +394,6 @@ export function hotWorks(range: DateRange, today: number): { qc: HotWork[]; inne
     .sort((a, b) => b.created - a.created)
   return { qc, inner }
 }
+
+/** 作品素材池（标题 + 封面）：数据下钻的近期作品列表按此循环生成示例作品 */
+export const WORK_POOL = [...QC, ...INNER].map(([title, img]) => ({ title, thumb: IMG(img, 360, 640) }))
