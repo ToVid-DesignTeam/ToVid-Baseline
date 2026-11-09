@@ -12,8 +12,60 @@ import { VOICE_GROUPS, VoiceChip, missingTags, voiceTagFields, type VoiceTags } 
  * 内容变长时弹窗内容区滚动，底部保存按钮始终固定。
  * 仅在待录制时响应 Esc 与遮罩关闭，避免误触丢失录音。
  */
-const NAME_MAX = 40
-const DESC_MAX = 200
+export const NAME_MAX = 40
+export const DESC_MAX = 200
+
+/** 音色基础信息表单（在线录音 · 录制完成 / 选择音色抽屉 · 上传音色共用）：音色名称 + 音色描述 + 音色分类（性别 / 语种 / 年龄段） */
+export function VoiceMetaForm({
+  name,
+  onName,
+  desc,
+  onDesc,
+  tags,
+  onTags,
+  tried,
+}: {
+  name: string
+  onName: (v: string) => void
+  desc: string
+  onDesc: (v: string) => void
+  tags: VoiceTags
+  onTags: (v: VoiceTags) => void
+  tried: boolean
+}) {
+  const nameErr = tried && !name.trim()
+  const missing = missingTags(tags)
+  return (
+    <>
+      <Field layout="inline" label="音色名称" required value={name} onChange={onName} max={NAME_MAX} placeholder="请输入音色名称" state={nameErr ? 'error' : 'default'} error="请输入音色名称" />
+      <Field layout="inline" kind="textarea" rows={2} label="音色描述" value={desc} onChange={onDesc} max={DESC_MAX} placeholder="描述音色特点，如性别、年龄、语气，便于检索与复用" />
+      {/* 音色分类：三行标签组，直接展示 */}
+      <div role="group" aria-label="音色分类" className={`flex flex-col gap-2.5 rounded-sm bg-surface-2 px-3 py-3 ${tried && missing.length ? 'ring-1 ring-danger' : ''}`}>
+        {VOICE_GROUPS.map((g) => (
+          <div key={g.key} role="radiogroup" aria-label={g.label} className="flex items-center gap-2">
+            <span className="w-14 shrink-0 text-[12px] text-fg-3">
+              {g.label}
+              <span aria-hidden className="ml-0.5 text-danger">*</span>
+            </span>
+            <div className="flex flex-wrap gap-2">
+              {g.options.map((o) => (
+                <VoiceChip key={o} on={tags[g.key] === o} onClick={() => onTags({ ...tags, [g.key]: o })}>
+                  {o}
+                </VoiceChip>
+              ))}
+            </div>
+          </div>
+        ))}
+        {tried && missing.length > 0 && (
+          <span role="alert" className="flex items-center gap-1 text-[12px] text-danger">
+            <TriangleAlert size={14} className="shrink-0" />
+            请选择{missing.join('、')}
+          </span>
+        )}
+      </div>
+    </>
+  )
+}
 
 export function useVoiceRecorder({ active, parent, place, onClose, onSaved }: { active: boolean; parent: string | null; place: string; onClose: () => void; onSaved?: (a: Asset) => void }) {
   const player = usePlayer()
@@ -39,7 +91,6 @@ export function useVoiceRecorder({ active, parent, place, onClose, onSaved }: { 
     setTried(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewing])
-  const nameErr = tried && !name.trim()
   const missing = missingTags(tags)
 
   const close = () => {
@@ -66,36 +117,7 @@ export function useVoiceRecorder({ active, parent, place, onClose, onSaved }: { 
       player={player}
       review={{
         name: name.trim(),
-        top: (
-          <>
-            <Field layout="inline" label="音色名称" required value={name} onChange={setName} max={NAME_MAX} placeholder="请输入音色名称" state={nameErr ? 'error' : 'default'} error="请输入音色名称" />
-            <Field layout="inline" kind="textarea" rows={2} label="音色描述" value={desc} onChange={setDesc} max={DESC_MAX} placeholder="描述音色特点，如性别、年龄、语气，便于检索与复用" />
-            {/* 音色分类：三行标签组，直接展示 */}
-            <div role="group" aria-label="音色分类" className={`flex flex-col gap-2.5 rounded-sm bg-surface-2 px-3 py-3 ${tried && missing.length ? 'ring-1 ring-danger' : ''}`}>
-              {VOICE_GROUPS.map((g) => (
-                <div key={g.key} role="radiogroup" aria-label={g.label} className="flex items-center gap-2">
-                  <span className="w-14 shrink-0 text-[12px] text-fg-3">
-                    {g.label}
-                    <span aria-hidden className="ml-0.5 text-danger">*</span>
-                  </span>
-                  <div className="flex flex-wrap gap-2">
-                    {g.options.map((o) => (
-                      <VoiceChip key={o} on={tags[g.key] === o} onClick={() => setTags((t) => ({ ...t, [g.key]: o }))}>
-                        {o}
-                      </VoiceChip>
-                    ))}
-                  </div>
-                </div>
-              ))}
-              {tried && missing.length > 0 && (
-                <span role="alert" className="flex items-center gap-1 text-[12px] text-danger">
-                  <TriangleAlert size={14} className="shrink-0" />
-                  请选择{missing.join('、')}
-                </span>
-              )}
-            </div>
-          </>
-        ),
+        top: <VoiceMetaForm name={name} onName={setName} desc={desc} onDesc={setDesc} tags={tags} onTags={setTags} tried={tried} />,
       }}
       onPhase={(k, t) => {
         setPhase(k)
