@@ -55,6 +55,9 @@ function rankItems(qc: HotWork[], inner: HotWork[], dim: Dim): Item[] {
   return [...ranked, ...inner.map((w) => ({ w, rank: 0 }))]
 }
 
+/** 「查看完整榜单」入口暂时隐藏，原位置显示数据来源提示；完整榜单弹窗保留，改为 true 即恢复 */
+const SHOW_FULL_BOARD = false
+
 /* ================= 热门作品主视觉 ================= */
 export default function HotWall({ qc, inner, range, className = '' }: { qc: HotWork[]; inner: HotWork[]; range: DateRange; className?: string }) {
   const [dim, setDim] = useState<Dim>('revenue')
@@ -71,11 +74,15 @@ export default function HotWall({ qc, inner, range, className = '' }: { qc: HotW
             <DimTabs value={dim} onChange={setDim} />
           </div>
           <Orbit items={items.slice(0, SPOTS.length)} dim={dim} />
-          <div className="flex shrink-0 justify-center">
-            <Btn v="ghost" s="sm" onClick={() => setBoard(true)} className="!text-fg-2 hover:!text-accent">
-              查看完整榜单
-              <ArrowRight size={16} />
-            </Btn>
+          <div className="flex h-8 shrink-0 items-center justify-center">
+            {SHOW_FULL_BOARD ? (
+              <Btn v="ghost" s="sm" onClick={() => setBoard(true)} className="!text-fg-2 hover:!text-accent">
+                查看完整榜单
+                <ArrowRight size={16} />
+              </Btn>
+            ) : (
+              <p className="text-[12px] text-fg-3">该榜单数据来自于已关联的千川数据</p>
+            )}
           </div>
         </>
       )}

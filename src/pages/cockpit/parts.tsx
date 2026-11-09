@@ -1,6 +1,7 @@
 import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CHART_COLORS, CheckCircle2, TrendingDown, TrendingUp, WxBean } from '@/aurora-kit'
-import { AreaTrend, DonutRing, DualBars, type BarSeries } from './charts'
+import { Seg } from '@/pages/ad-compass/parts'
+import { AreaTrend, Bars, DonutRing, type BarSeries } from './charts'
 import { FUNCS, STAFF, dec, fmtHours, fmtInt, fmtWan, type Alert, type StaffRow, type Summary } from './data'
 
 /* ================= 面板外壳 ================= */
@@ -117,34 +118,29 @@ export function LiveBoard({ sum, live, className, onOpen }: { sum: Summary; live
   )
 }
 
-/* ================= 左中：产出趋势 ================= */
-function LineLegend({ items }: { items: { k: string; c: string }[] }) {
-  return (
-    <div className="flex items-center gap-3 text-[11px] text-fg-2">
-      {items.map((i) => (
-        <span key={i.k} className="flex items-center gap-1.5">
-          <span className="h-0.5 w-3 rounded-full" style={{ background: i.c }} />
-          {i.k}
-        </span>
-      ))}
-    </div>
-  )
-}
+/* ================= 产出 / 素材趋势 ================= */
 
-export function TrendCard({ sum, className }: { sum: Summary; className?: string }) {
+/** 作品产出趋势（左栏）：单系列面积图 */
+export function WorksTrend({ sum, className }: { sum: Summary; className?: string }) {
   const t = sum.trend
-  const series = [
-    { k: '素材数量', d: t.materials, c: CHART_COLORS[1] },
-    { k: '作品数量', d: t.works, c: CHART_COLORS[0] },
-  ]
   return (
-    <Card title="产出趋势" meta={t.hourly ? '按小时' : '按日'} tools={<LineLegend items={series} />} className={className} glass>
-      {sum.works || sum.materials ? <AreaTrend labels={t.labels} series={series} fmt={fmtInt} /> : <Blank text="暂无产出" sub="所选时间范围内没有素材与作品记录" />}
+    <Card title="作品产出趋势" meta={t.hourly ? '按小时' : '按日'} className={className} glass>
+      {sum.works ? <AreaTrend labels={t.labels} series={[{ k: '作品数量', d: t.works, c: CHART_COLORS[0] }]} fmt={fmtInt} /> : <Blank text="暂无产出" sub="所选时间范围内没有作品记录" />}
     </Card>
   )
 }
 
-/* ================= 左下：资产管理 ================= */
+/** 素材增长趋势（右栏，资产管理下方）：单系列面积图 */
+export function MaterialTrend({ sum, className }: { sum: Summary; className?: string }) {
+  const t = sum.trend
+  return (
+    <Card title="素材增长趋势" meta={t.hourly ? '按小时' : '按日'} className={className} glass>
+      {sum.materials ? <AreaTrend labels={t.labels} series={[{ k: '新增素材', d: t.materials, c: CHART_COLORS[1] }]} fmt={fmtInt} /> : <Blank text="暂无新增素材" sub="所选时间范围内没有素材记录" />}
+    </Card>
+  )
+}
+
+/* ================= 右上：资产管理 ================= */
 /** 资产类型配色：商品 / 数字人与元素分类色（pink / blue）一致，其余按图表色板 */
 const ASSET_COLORS = [0, 2, 4, 1, 3, 5].map((i) => CHART_COLORS[i])
 
@@ -176,27 +172,26 @@ export function AssetPanel({ assets, className, onOpen }: { assets: { k: string;
 }
 
 /* ================= 中下：作品投入产出 ================= */
-function BarLegend({ items }: { items: { k: string; c: string }[] }) {
-  return (
-    <div className="flex items-center gap-4 text-[11px] text-fg-2">
-      {items.map((i, n) => (
-        <span key={i.k} className="flex items-center gap-1.5">
-          <span className="size-2 rounded-xs" style={{ background: i.c }} />
-          {i.k}
-          <span className="text-fg-3">{n ? '右轴' : '左轴'}</span>
-        </span>
-      ))}
-    </div>
-  )
-}
 
+const FN_TABS = [
+  { k: 'works', name: '产出数量' },
+  { k: 'beans', name: '消耗影豆' },
+] as const
+
+/** 作品投入产出：右上选项卡切换「产出数量 / 消耗影豆」，单柱图（每个功能一根宽柱） */
 export function FnBars({ sum, className, onOpen }: { sum: Summary; className?: string; onOpen?: () => void }) {
-  const a: BarSeries = { k: '产出数量', d: sum.fnWorks, c: CHART_COLORS[0], fmt: (v) => `${fmtInt(v)} 个` }
-  const b: BarSeries = { k: '消耗影豆', d: sum.fnBeans, c: CHART_COLORS[5], fmt: (v) => `${fmtInt(v)} 影豆` }
+  const [tab, setTab] = useState<(typeof FN_TABS)[number]['k']>('works')
+  const s: BarSeries = tab === 'works' ? { k: '产出数量', d: sum.fnWorks, c: CHART_COLORS[0], fmt: (v) => `${fmtInt(v)} 个` } : { k: '消耗影豆', d: sum.fnBeans, c: CHART_COLORS[5], fmt: (v) => `${fmtInt(v)} 影豆` }
+  // 选项卡点击不触发整卡的数据下钻
+  const tools = (
+    <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      <Seg options={FN_TABS} value={tab} onChange={setTab} label="投入产出指标" />
+    </span>
+  )
   return (
-    <Card title="作品投入产出" meta="各功能产出数量 vs 影豆消耗" tools={<BarLegend items={[a, b]} />} className={className} onOpen={onOpen} label="作品投入产出">
+    <Card title="作品投入产出" tools={tools} className={className} onOpen={onOpen} label="作品投入产出">
       {sum.works ? (
-        <DualBars labels={FUNCS.map((f) => f.name)} a={a} b={b} ratio={(x, y) => ({ k: '单片消耗', v: x ? `${dec(y / x)} 影豆` : '—' })} />
+        <Bars labels={FUNCS.map((f) => f.name)} s={s} extra={(i) => ({ k: '单片消耗', v: sum.fnWorks[i] ? `${dec(sum.fnBeans[i] / sum.fnWorks[i])} 影豆` : '—' })} />
       ) : (
         <Blank text="暂无投入产出数据" sub="所选时间范围内各功能均无产出" />
       )}
@@ -257,7 +252,7 @@ const statusOf = (r: StaffRow): Status => (r.s.idle ? 'idle' : (['busy', 'busy',
 function Badge({ r }: { r: StaffRow }) {
   const st = STATUS[statusOf(r)]
   return (
-    <li className="flex min-h-0 flex-1 basis-0 items-center justify-between gap-3 overflow-hidden rounded-lg bg-surface px-4 shadow-[var(--shadow-card)]">
+    <li className="flex h-16 shrink-0 items-center justify-between gap-3 overflow-hidden rounded-lg bg-surface px-4 shadow-[var(--shadow-card)]">
       <span className="flex min-w-0 items-center gap-2.5">
         <span className={`grid size-10 shrink-0 place-items-center rounded-full text-[15px] font-semibold ${AVATAR[STAFF.indexOf(r.s) % AVATAR.length]}`}>{r.s.name[0]}</span>
         <span className="min-w-0">
@@ -281,7 +276,7 @@ function Badge({ r }: { r: StaffRow }) {
 /** 空位骨架：与工牌同结构 */
 function BadgeVacant() {
   return (
-    <li aria-hidden className="flex min-h-0 flex-1 basis-0 items-center justify-between gap-3 rounded-lg bg-surface/70 px-4">
+    <li aria-hidden className="flex h-16 shrink-0 items-center justify-between gap-3 rounded-lg bg-surface/70 px-4">
       <span className="flex items-center gap-2.5">
         <span className="skeleton size-10 rounded-full opacity-50" />
         <span className="flex flex-col gap-1.5">
@@ -297,11 +292,11 @@ function BadgeVacant() {
   )
 }
 
-/** 员工效能榜（无标题、无外层卡片）：8 个等高工牌撑满剩余高度，按带来收益排序；前 6 个为员工，其余为空位骨架 */
+/** 员工效能榜（无标题、无外层卡片，左栏底部）：8 个固定高度（64）工牌，超出区域高度时内部纵向滚动；按带来收益排序，前 6 个为员工，其余为空位骨架 */
 export function StaffBoard({ rows, className = '', onOpen }: { rows: StaffRow[]; className?: string; onOpen?: () => void }) {
   const top = rows.slice(0, FILLED)
   return (
-    <ol {...openProps(onOpen, '员工效能')} aria-label="员工效能榜（按带来收益排序）" className={`flex min-h-0 flex-col gap-[clamp(6px,1vh,10px)] ${className}`}>
+    <ol {...openProps(onOpen, '员工效能')} aria-label="员工效能榜（按带来收益排序）" className={`scroll-hover flex min-h-0 flex-col gap-[clamp(6px,1vh,10px)] overflow-y-auto overscroll-contain ${className}`}>
       {Array.from({ length: SLOTS }, (_, i) => (top[i] ? <Badge key={top[i].s.id} r={top[i]} /> : <BadgeVacant key={`vacant-${i}`} />))}
     </ol>
   )
