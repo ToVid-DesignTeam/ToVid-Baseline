@@ -54,11 +54,12 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
   }
 
   let view: ReactNode
-  if (phase.k === 'idle') view = <Idle checking={checking} onStart={start} />
-  else if (phase.k === 'count') view = <Countdown onCancel={reset} onDone={() => (mic.start(), setPhase({ k: 'rec' }))} />
+  if (phase.k === 'idle') view = <Idle bare={bare} checking={checking} onStart={start} />
+  else if (phase.k === 'count') view = <Countdown bare={bare} onCancel={reset} onDone={() => (mic.start(), setPhase({ k: 'rec' }))} />
   else if (phase.k === 'rec')
     view = (
       <Recording
+        bare={bare}
         mic={mic}
         text={SCRIPT}
         onAbort={() => (reset(), toast.info('已中断录制，本次进度已清空'))}
@@ -68,6 +69,7 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
   else
     view = (
       <Review
+        bare={bare}
         take={phase.take}
         player={player}
         onRetry={() => discard(phase.take)}
@@ -78,10 +80,9 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
       />
     )
 
-  // 弹窗内录制完成且带外部表单时，内容高度随表单增长（至少 480），由弹窗内容区滚动；其余状态保持固定高度
-  const grow = phase.k === 'review' && !!review?.top
+  // 弹窗 / 抽屉（bare）内高度随内容自适应，避免撑破容器触发多余滚动；独立工作台保持 480 固定高度
   return (
-    <section aria-label="录音工作台" className={`relative flex shrink-0 flex-col ${grow ? 'min-h-120' : 'h-120 overflow-hidden'} ${bare ? '' : 'rounded-lg bg-surface shadow-[var(--shadow-card)]'}`}>
+    <section aria-label="录音工作台" className={`relative flex shrink-0 flex-col ${bare ? 'h-fit' : 'h-120 overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]'}`}>
       {/* key 随状态变化：内容整体淡入，外框尺寸不变 */}
       <div key={phase.k} className="anim-fade-up flex min-h-0 flex-1 flex-col">
         {view}
@@ -106,28 +107,30 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
 type Tone = 'idle' | 'count' | 'rec' | 'done'
 const DOT: Record<Tone, string> = { idle: 'bg-fg-3', count: 'bg-warning', rec: 'rec-dot bg-danger', done: 'bg-success' }
 
-function Frame({ tone, status, meta, foot, children }: { tone: Tone; status: ReactNode; meta?: ReactNode; foot?: ReactNode; children: ReactNode }) {
+function Frame({ tone, status, meta, foot, bare, bodyClass = 'flex-1', children }: { tone: Tone; status: ReactNode; meta?: ReactNode; foot?: ReactNode; bare?: boolean; bodyClass?: string; children: ReactNode }) {
   return (
     <>
-      <header className="flex h-14 shrink-0 items-center gap-3 px-6">
+      <header className={`flex ${bare ? 'h-11' : 'h-14'} shrink-0 items-center gap-3 px-6`}>
         <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[tone]}`} />
         <span className="text-[13px] font-semibold text-fg">{status}</span>
         <span className="ml-auto text-[12px] text-fg-3">{meta}</span>
       </header>
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6">{children}</div>
-      {foot && <footer className="flex h-20 shrink-0 items-center justify-center gap-3 px-6">{foot}</footer>}
+      <div className={`flex min-h-0 flex-col items-center justify-center px-6 ${bodyClass}`}>{children}</div>
+      {foot && <footer className={`flex ${bare ? 'h-14' : 'h-20'} shrink-0 items-center justify-center gap-3 px-6`}>{foot}</footer>}
     </>
   )
 }
 
 /* ================= 状态 1：初始 ================= */
 
-function Idle({ checking, onStart }: { checking: boolean; onStart: () => void }) {
+function Idle({ bare, checking, onStart }: { bare?: boolean; checking: boolean; onStart: () => void }) {
   const chars = SCRIPT.length
   return (
     <Frame
       tone="idle"
       status="待录制"
+      bare={bare}
+      bodyClass={bare ? 'h-fit grow-0 basis-auto py-4' : 'flex-1'}
       meta={
         <>
           约 <span className="num text-fg-2">{chars}</span> 字 · 预计用时 <span className="num text-fg-2">{dur(chars / CPS)}</span>
@@ -153,7 +156,7 @@ function Idle({ checking, onStart }: { checking: boolean; onStart: () => void })
 
 /* ================= 状态 2：倒计时准备 ================= */
 
-function Countdown({ onCancel, onDone }: { onCancel: () => void; onDone: () => void }) {
+function Countdown({ bare, onCancel, onDone }: { bare?: boolean; onCancel: () => void; onDone: () => void }) {
   const [n, setN] = useState(COUNT)
   const done = useRef(onDone)
   done.current = onDone
@@ -163,8 +166,8 @@ function Countdown({ onCancel, onDone }: { onCancel: () => void; onDone: () => v
     return () => clearTimeout(t)
   }, [n])
   return (
-    <Frame tone="count" status="准备中" foot={<Btn v="ghost" onClick={onCancel}>取消</Btn>}>
-      <div className="relative grid size-40 place-items-center" role="timer" aria-live="assertive" aria-label={`${n} 秒后开始录音`}>
+    <Frame tone="count" status="准备中" bare={bare} bodyClass={bare ? 'h-fit grow-0 basis-auto py-2' : 'flex-1'} foot={<Btn v="ghost" onClick={onCancel}>取消</Btn>}>
+      <div className={`relative grid ${bare ? 'size-32' : 'size-40'} place-items-center`} role="timer" aria-live="assertive" aria-label={`${n} 秒后开始录音`}>
         <svg aria-hidden viewBox="0 0 160 160" className="absolute inset-0 size-full -rotate-90">
           <circle cx="80" cy="80" r="74" fill="none" strokeWidth="4" className="stroke-surface-3" />
           {/* 每秒走完一圈：随数字重新开始 */}
@@ -174,21 +177,21 @@ function Countdown({ onCancel, onDone }: { onCancel: () => void; onDone: () => v
           {n}
         </span>
       </div>
-      <div className="mt-6 text-[16px] font-semibold text-fg">请准备...</div>
-      <div className="mt-2 text-[12px] text-fg-3">倒计时结束后开始录音，字幕会随朗读进度向上滚动</div>
+      <div className={`${bare ? 'mt-3' : 'mt-6'} text-[16px] font-semibold text-fg`}>请准备...</div>
+      <div className={`${bare ? 'mt-1' : 'mt-2'} text-[12px] text-fg-3`}>倒计时结束后开始录音，字幕会随朗读进度向上滚动</div>
     </Frame>
   )
 }
 
 /* ================= 状态 3：录制中（KTV 字幕） ================= */
 
-type RecProps = { mic: Mic; text: string; onAbort: () => void; onDone: (t: Take) => void }
+type RecProps = { bare?: boolean; mic: Mic; text: string; onAbort: () => void; onDone: (t: Take) => void }
 
 /**
  * 字幕推进：按正常语速匀速推进；检测到拾音静默时放慢到约 0.6 倍，让字幕跟随用户的语速。
  * 读完最后一个字后稍作停留自动结束；也可手动「完成录音」。
  */
-function Recording({ mic, text, onAbort, onDone }: RecProps) {
+function Recording({ bare, mic, text, onAbort, onDone }: RecProps) {
   const lines = useMemo(() => toLines(text), [text])
   const total = lines.reduce((s, l) => s + l.length, 0)
   const [pos, setPos] = useState(0)
@@ -239,6 +242,8 @@ function Recording({ mic, text, onAbort, onDone }: RecProps) {
   return (
     <Frame
       tone="rec"
+      bare={bare}
+      bodyClass={bare ? 'h-fit grow-0 basis-auto py-1' : 'flex-1'}
       status={
         <span className="flex items-center gap-2">
           录制中 <span className="num text-danger">{dur(sec)}</span>
@@ -266,7 +271,7 @@ function Recording({ mic, text, onAbort, onDone }: RecProps) {
         </>
       }
     >
-      <Lyrics lines={lines} starts={starts} cur={cur} pos={pos} />
+      <Lyrics bare={bare} lines={lines} starts={starts} cur={cur} pos={pos} />
     </Frame>
   )
 }
@@ -277,16 +282,16 @@ const FADE = 'linear-gradient(to bottom, transparent, black 30%, black 70%, tran
  * KTV 字幕：固定 5 行窗口，当前行居中放大；已读部分逐字变为主题色（按字数比例裁切高亮层，平滑扫过），未读保持暗色。
  * 换行时整列向上平移一行。
  */
-function Lyrics({ lines, starts, cur, pos }: { lines: string[]; starts: number[]; cur: number; pos: number }) {
+function Lyrics({ bare, lines, starts, cur, pos }: { bare?: boolean; lines: string[]; starts: number[]; cur: number; pos: number }) {
   return (
-    <div className="relative h-70 w-full overflow-hidden" style={{ maskImage: FADE, WebkitMaskImage: FADE }}>
-      {/* 行高 h-14：当前行位于第 3 行（窗口正中） */}
-      <div className="transition-transform duration-500 ease-[var(--ease-ui8)]" style={{ transform: `translateY(calc(${2 - cur} * var(--spacing) * 14))` }}>
+    <div className={`relative ${bare ? 'h-55' : 'h-70'} w-full overflow-hidden`} style={{ maskImage: FADE, WebkitMaskImage: FADE }}>
+      {/* 行高 h-14（紧凑态 h-11）：当前行位于第 3 行（窗口正中） */}
+      <div className="transition-transform duration-500 ease-[var(--ease-ui8)]" style={{ transform: `translateY(calc(${2 - cur} * var(--spacing) * ${bare ? 11 : 14}))` }}>
         {lines.map((l, i) => {
           const p = Math.max(0, Math.min(1, (pos - starts[i]) / l.length))
           const on = i === cur
           return (
-            <div key={i} className="flex h-14 items-center justify-center">
+            <div key={i} className={`flex ${bare ? 'h-11' : 'h-14'} items-center justify-center`}>
               <span
                 className={`relative text-[24px] font-semibold tracking-wide whitespace-nowrap transition-[scale,opacity] duration-500 ease-[var(--ease-ui8)] ${on ? 'scale-100' : i < cur ? 'scale-[0.8] opacity-45' : 'scale-[0.8] opacity-70'}`}
               >
@@ -332,7 +337,7 @@ function LiveWave({ mic }: { mic: Mic }) {
 
 /* ================= 状态 4：录制完成确认 ================= */
 
-function Review({ take, player, onRetry, onRename, onSave, top, fixedName }: { take: Take; player: Player; onRetry: () => void; onRename: (name: string) => void; /** 不传时不显示内置保存按钮（弹窗底部保存） */ onSave?: () => void; /** 音频卡片上方的内容，传入时替代试听提示 */ top?: ReactNode; /** 只读名称（由外部表单编辑） */ fixedName?: string }) {
+function Review({ bare, take, player, onRetry, onRename, onSave, top, fixedName }: { bare?: boolean; take: Take; player: Player; onRetry: () => void; onRename: (name: string) => void; /** 不传时不显示内置保存按钮（弹窗底部保存） */ onSave?: () => void; /** 音频卡片上方的内容，传入时替代试听提示 */ top?: ReactNode; /** 只读名称（由外部表单编辑） */ fixedName?: string }) {
   const track = { id: TAKE, file: take.file, duration: take.duration }
   const t = player.timeOf(TAKE)
   const on = player.isOn(TAKE)
@@ -340,6 +345,8 @@ function Review({ take, player, onRetry, onRename, onSave, top, fixedName }: { t
     <Frame
       tone="done"
       status="录制完成"
+      bare={bare}
+      bodyClass={top ? 'h-fit grow-0 basis-auto' : 'flex-1'}
       meta={
         <>
           录音时长 <span className="num text-fg-2">{dur(take.duration)}</span>

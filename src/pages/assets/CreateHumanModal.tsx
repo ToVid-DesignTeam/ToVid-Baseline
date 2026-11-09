@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AudioWaveform, Btn, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, CheckIcon, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
 import { useLibraryBrowser, type PickerFilter } from '@/components/MaterialPicker'
 import { mediaOf } from './AssetItem'
 import { useVoiceBrowse, voiceOf, type Voice } from './voiceBrowse'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
+import { NAME_MAX, VoiceMetaForm, useVoiceRecorder } from './RecordModal'
+import { missingTags, voiceTagFields, type VoiceTags } from './UploadMaterialModal'
 import { KIND_NAME, addAssets, fmtDur, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
 
 export { voiceOf, type Voice }
@@ -516,6 +518,31 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
   const [tab, setTab] = useState(0)
   const voiceBrowse = useVoiceBrowse(open)
   const pick = (v: Voice) => (onPick(v), onClose())
+  // 上传音色 Tab：音频文件 + 音色名称 / 音色描述 / 音色分类（与在线录音 · 录制完成一致）
+  type UpFile = NonNullable<Awaited<ReturnType<typeof readMaterial>>>
+  const [upFile, setUpFile] = useState<UpFile | null>(null)
+  const [upName, setUpName] = useState('')
+  const [upDesc, setUpDesc] = useState('')
+  const [upTags, setUpTags] = useState<VoiceTags>({})
+  const [upTried, setUpTried] = useState(false)
+  const upSaved = useRef(false)
+  const upInput = useRef<HTMLInputElement>(null)
+  const [upOver, setUpOver] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    setUpFile(null)
+    setUpName('')
+    setUpDesc('')
+    setUpTags({})
+    setUpTried(false)
+    upSaved.current = false
+  }, [open])
+  // 在线录音 Tab：内容与交互同素材库 · 在线录音弹窗，保存至素材库并直接选用为当前音色
+  const rec = useVoiceRecorder({ active: open && tab === 2, parent: null, place: '素材库', onClose, onSaved: (a) => onPick(voiceOf(a)) })
+  const closeDrawer = () => {
+    if (upFile?.file && !upSaved.current) URL.revokeObjectURL(upFile.file)
+    rec.close()
+  }
   const b = useLibraryBrowser({
     root: 'material',
     kinds: VOICE_KINDS,
@@ -528,13 +555,110 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
     if (!file) return toast.warning('请上传 MP3、WAV 等音频文件')
     const m = await readMaterial(file)
     if (!m) return toast.error('音频读取失败，请换一个文件')
-    toast.success(`已上传音色「${m.name}」`)
-    pick({ id: uid('v'), name: m.name, sub: `本地上传 | ${fmtDur(m.duration)}`, file: m.file })
+    if (upFile?.file && !upSaved.current) URL.revokeObjectURL(upFile.file)
+    setUpFile(m)
+    if (!upName.trim()) setUpName(m.name.slice(0, NAME_MAX))
+    toast.success(`已选择音频「${m.name}」`)
+  }
+  const saveUpload = () => {
+    if (!upFile) return
+    const n = upName.trim()
+    if (!n || missingTags(upTags).length) return setUpTried(true)
+    const [added] = addAssets([
+      {
+        root: 'material',
+        parent: null,
+        kind: 'voice',
+        name: n,
+        desc: upDesc.trim() || undefined,
+        file: upFile.file,
+        duration: upFile.duration,
+        format: upFile.format,
+        wave: upFile.wave,
+        ...voiceTagFields(upTags),
+      },
+    ])
+    upSaved.current = true
+    toast.success(`「${n}」已保存至「素材库」`)
+    pick(voiceOf(added))
   }
   return (
-    <Drawer open={open} onClose={onClose} side="bottom" label="选择音色">
-      <Sheet title="选择音色" tabs={['素材库选择', '本地上传']} tab={tab} onTab={setTab} tools={tab === 0 ? b.tools : undefined} onClose={onClose}>
-        {tab === 0 ? b.body : <UploadArea accept="audio/*" title="点击或拖拽音频到此处上传" hint="支持 MP3 / WAV / M4A，建议 10 – 60 秒清晰人声，上传后直接作为当前音色" onFiles={upload} />}
+    <Drawer open={open} onClose={closeDrawer} side="bottom" label="选择音色">
+      <Sheet
+        title="选择音色"
+        tabs={['素材库选择', '上传音色', '在线录音']}
+        tab={tab}
+        onTab={setTab}
+        tools={tab === 0 ? b.tools : undefined}
+        foot={
+          tab === 1 ? (
+            <>
+              <span className="text-[12px] text-fg-3">{upFile ? '保存至「素材库」' : '上传音频并填写音色信息后即可保存'}</span>
+              <div className="flex items-center gap-2">
+                <Btn v="ghost" onClick={closeDrawer}>
+                  取消
+                </Btn>
+                <Btn disabled={!upFile} onClick={saveUpload}>
+                  <CheckIcon size={16} />
+                  保存
+                </Btn>
+              </div>
+            </>
+          ) : tab === 2 ? (
+            <>
+              <span className="text-[12px] text-fg-3">{rec.note}</span>
+              <div className="flex items-center gap-2">{rec.actions}</div>
+            </>
+          ) : undefined
+        }
+        onClose={closeDrawer}
+      >
+        {tab === 0 ? (
+          b.body
+        ) : tab === 1 ? (
+          <div className="scroll-hover flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-6 py-4">
+            <div className="flex w-full max-w-140 flex-col" style={{ gap: FIELD_GAP }}>
+              <VoiceMetaForm name={upName} onName={setUpName} desc={upDesc} onDesc={setUpDesc} tags={upTags} onTags={setUpTags} tried={upTried} />
+              {upFile ? (
+                <div className="flex items-center gap-4 rounded-lg bg-surface-2 px-5 py-4">
+                  <span className="grid size-11 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                    <AudioWaveform size={20} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[14px] font-semibold text-fg">{upName.trim() || upFile.name}</div>
+                    <div className="num mt-0.5 text-[12px] text-fg-3">
+                      {upFile.format ?? 'AUDIO'} · {fmtDur(upFile.duration)}
+                    </div>
+                  </div>
+                  <Btn v="secondary" s="sm" onClick={() => upInput.current?.click()}>
+                    <RefreshCw size={14} />
+                    重新上传
+                  </Btn>
+                </div>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => upInput.current?.click()}
+                  onKeyDown={press(() => upInput.current?.click())}
+                  onDragOver={(e) => (e.preventDefault(), setUpOver(true))}
+                  onDragLeave={() => setUpOver(false)}
+                  onDrop={(e) => (e.preventDefault(), setUpOver(false), void upload([...e.dataTransfer.files]))}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed py-6 text-center transition-colors duration-200 outline-none focus-visible:shadow-[var(--shadow-focus)] ${upOver ? 'border-accent bg-accent-soft' : 'border-line-2 hover:bg-surface-2'}`}
+                >
+                  <span className={`grid size-12 place-items-center rounded-full transition-colors ${upOver ? 'bg-accent text-white' : 'bg-accent-soft text-accent'}`}>
+                    <CloudUpload size={24} />
+                  </span>
+                  <p className="mt-2.5 text-[14px] font-semibold">{upOver ? '松开即可上传' : '点击或拖拽音频到此处上传'}</p>
+                  <p className="mt-1 text-[12px] text-fg-3">支持 MP3 / WAV / M4A，建议 10 – 60 秒清晰人声</p>
+                </div>
+              )}
+              <input ref={upInput} type="file" accept="audio/*" hidden onChange={(e) => (void upload([...(e.target.files ?? [])]), (e.target.value = ''))} />
+            </div>
+          </div>
+        ) : (
+          <div className="scroll-hover min-h-0 flex-1 overflow-y-auto px-6 py-2">{rec.studio}</div>
+        )}
       </Sheet>
     </Drawer>
   )
