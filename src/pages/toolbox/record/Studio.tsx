@@ -78,8 +78,10 @@ export function Studio({ player, onSave, bare, onPhase, review }: { player: Play
       />
     )
 
+  // 弹窗内录制完成且带外部表单时，内容高度随表单增长（至少 480），由弹窗内容区滚动；其余状态保持固定高度
+  const grow = phase.k === 'review' && !!review?.top
   return (
-    <section aria-label="录音工作台" className={`relative flex h-120 shrink-0 flex-col overflow-hidden ${bare ? '' : 'rounded-lg bg-surface shadow-[var(--shadow-card)]'}`}>
+    <section aria-label="录音工作台" className={`relative flex shrink-0 flex-col ${grow ? 'min-h-120' : 'h-120 overflow-hidden'} ${bare ? '' : 'rounded-lg bg-surface shadow-[var(--shadow-card)]'}`}>
       {/* key 随状态变化：内容整体淡入，外框尺寸不变 */}
       <div key={phase.k} className="anim-fade-up flex min-h-0 flex-1 flex-col">
         {view}
@@ -380,7 +382,7 @@ function Review({ take, player, onRetry, onRename, onSave, top, fixedName }: { t
               <span className={on || t > 0 ? 'text-accent' : ''}>{dur(t)}</span> / {dur(take.duration)}
             </span>
           </div>
-          <WaveSeek wave={take.wave} pct={take.duration ? t / take.duration : 0} onSeek={(f) => player.seek(track, f)} />
+          <WaveSeek compact={!!top} wave={take.wave} pct={take.duration ? t / take.duration : 0} onSeek={(f) => player.seek(track, f)} />
         </div>
         {/* 卡片操作：紧贴录音卡片，与主操作「确认完成」分开 */}
         <div className="mt-3 flex items-center justify-center gap-3">
@@ -399,7 +401,7 @@ function Review({ take, player, onRetry, onRename, onSave, top, fixedName }: { t
 }
 
 /** 可点击跳转的波形进度条（左右方向键每次 5%） */
-function WaveSeek({ wave, pct, onSeek }: { wave: number[]; pct: number; onSeek: (f: number) => void }) {
+function WaveSeek({ wave, pct, compact, onSeek }: { wave: number[]; pct: number; compact?: boolean; onSeek: (f: number) => void }) {
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
     e.preventDefault()
@@ -418,7 +420,7 @@ function WaveSeek({ wave, pct, onSeek }: { wave: number[]; pct: number; onSeek: 
         const r = e.currentTarget.getBoundingClientRect()
         onSeek((e.clientX - r.left) / r.width)
       }}
-      className="mt-5 flex h-16 cursor-pointer items-center gap-1 rounded-xs outline-none focus-visible:shadow-[var(--shadow-focus)]"
+      className={`mt-5 flex ${compact ? 'h-8' : 'h-16'} cursor-pointer items-center gap-1 rounded-xs outline-none focus-visible:shadow-[var(--shadow-focus)]`}
     >
       {wave.map((v, i) => (
         <span key={i} className={`flex-1 rounded-full transition-colors duration-150 ${(i + 0.5) / wave.length <= pct ? 'bg-accent' : 'bg-fg-3/30'}`} style={{ height: `${v * 100}%` }} />

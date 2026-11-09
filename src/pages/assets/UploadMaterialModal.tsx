@@ -33,6 +33,33 @@ function check(f: File, taken: Set<string>): { kind: Media } | { reason: string 
 
 /* ================= 上传队列 ================= */
 type Meta = NonNullable<Awaited<ReturnType<typeof readMaterial>>>
+/** 音色分类（与资产库 · 系统预设的筛选维度一致），各维度单选、必选（上传素材 / 在线录音共用） */
+export type VoiceTags = { gender?: string; lang?: string; age?: string }
+export const VOICE_GROUPS: { key: keyof VoiceTags; label: string; options: string[] }[] = [
+  { key: 'gender', label: '性别', options: ['男声', '女声'] },
+  { key: 'lang', label: '语种', options: ['中文', '英文', '其他'] },
+  { key: 'age', label: '年龄段', options: ['儿童', '少年', '成年', '老年'] },
+]
+/** 音色分类为必选：返回尚未选择的维度名称 */
+export const missingTags = (v: VoiceTags) => VOICE_GROUPS.filter((g) => !v[g.key]).map((g) => g.label)
+/** 入库字段：性别 / 语种 / 年龄段，风格副标题取性别 */
+export const voiceTagFields = (v: VoiceTags) => ({ gender: v.gender, lang: v.lang, ageGroup: v.age, style: v.gender })
+
+/** 音色分类标签：未选中浅灰底 + 深色文字，选中主题紫底 + 白字 */
+export function VoiceChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: string }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={on}
+      onClick={onClick}
+      className={`flex h-7 shrink-0 items-center rounded-full px-3 text-[12px] transition-colors duration-200 outline-none focus-visible:ring-4 focus-visible:ring-accent/20 ${on ? 'bg-accent font-medium text-white' : 'bg-surface-3 text-fg hover:bg-surface'}`}
+    >
+      {children}
+    </button>
+  )
+}
+const needsTags = (x: { media: string; audioAs: string; voiceTags: VoiceTags }) => x.media === 'audio' && x.audioAs === 'voice' && missingTags(x.voiceTags).length > 0
 type Item = {
   id: number
   key: string
@@ -44,6 +71,8 @@ type Item = {
   speech: boolean
   /** 音频：作为音频还是音色入库 */
   audioAs: 'audio' | 'voice'
+  /** 音色：分类标签 */
+  voiceTags: VoiceTags
   progress: number
   status: 'up' | 'done' | 'fail'
   /** 模拟上传失败的进度点（重试后清除） */
@@ -91,6 +120,38 @@ function Thumb({ it }: { it: Item }) {
 
 const inputCls = 'h-8 min-w-0 rounded-xs border bg-surface/70 px-2.5 text-[13px] text-fg outline-none transition-colors placeholder:text-fg-3 focus:border-accent focus:ring-4 focus:ring-accent/20'
 
+/** 音色分类（必选）：选中「音色」时在卡片内平滑展开（grid-rows 过渡），卡片高度随之自适应；左侧与名称输入框对齐；未选完时末尾提示缺少的维度 */
+function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceTags; onChange: (v: VoiceTags) => void }) {
+  const missing = missingTags(value)
+  return (
+    <div className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-ui8)] ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+      <div className="min-h-0 overflow-hidden" inert={!open}>
+        <div className="mr-2.5 mb-2.5 ml-[70px] flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-2.5">
+          {VOICE_GROUPS.map((g) => (
+            <div key={g.key} role="radiogroup" aria-label={`音色${g.label}`} className="flex items-center gap-2">
+              <span className="shrink-0 text-[12px] text-fg-3">
+                {g.label}
+                <span aria-hidden className="ml-0.5 text-danger">*</span>
+              </span>
+              {g.options.map((o) => (
+                <VoiceChip key={o} on={value[g.key] === o} onClick={() => onChange({ ...value, [g.key]: o })}>
+                  {o}
+                </VoiceChip>
+              ))}
+            </div>
+          ))}
+          {missing.length > 0 && (
+            <span role="status" className="flex items-center gap-1 text-[12px] text-danger">
+              <TriangleAlert size={14} className="shrink-0" />
+              请选择{missing.join('、')}，否则无法上传该音色
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Row({ it, onChange, onRetry, onRemove }: { it: Item; onChange: (p: Partial<Item>) => void; onRetry: () => void; onRemove: () => void }) {
   const fail = it.status === 'fail'
   const done = it.status === 'done'
@@ -126,6 +187,11 @@ function Row({ it, onChange, onRetry, onRemove }: { it: Item; onChange: (p: Part
           <WxDelete size={16} />
         </button>
       </div>
+      {it.media === 'audio' && (
+        <div className="relative">
+          <VoiceClassify open={it.audioAs === 'voice'} value={it.voiceTags} onChange={(voiceTags) => onChange({ voiceTags })} />
+        </div>
+      )}
     </li>
   )
 }
@@ -223,7 +289,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         continue
       }
       taken.add(keyOf(f))
-      next.push({ id: seq++, key: keyOf(f), media: r.kind, size: f.size, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), desc: '', speech: true, audioAs: 'audio', progress: 0, status: 'up', failAt: Math.random() < 0.12 ? 20 + Math.random() * 60 : undefined })
+      next.push({ id: seq++, key: keyOf(f), media: r.kind, size: f.size, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), desc: '', speech: true, audioAs: 'audio', voiceTags: {}, progress: 0, status: 'up', failAt: Math.random() < 0.12 ? 20 + Math.random() * 60 : undefined })
       // 读取尺寸 / 时长 / 缩略图等元数据（与上传进度并行）
       const id = next[next.length - 1].id
       // 部分系统拖入的文件缺少 MIME：按识别出的类型补齐后再读取
@@ -252,9 +318,12 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const done = items.filter((x) => x.status === 'done')
   const failed = items.filter((x) => x.status === 'fail').length
   const unnamed = done.some((x) => !x.name.trim())
+  // 音色分类未选完的音色：不可完成上传
+  const untagged = done.filter(needsTags).length
   const finish = () => {
+    if (unnamed || untagged) return
     const added = addAssets(
-      done.map(({ meta, media, name, desc, speech, audioAs }) => ({
+      done.map(({ meta, media, name, desc, speech, audioAs, voiceTags }) => ({
         ...meta!,
         root: 'material' as const,
         parent,
@@ -262,6 +331,8 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         desc: desc.trim() || undefined,
         ...(media === 'video' ? { speech } : {}),
         ...(media === 'audio' ? { kind: audioAs } : {}),
+        // 音色分类写入素材，供音色筛选使用；风格副标题取性别
+        ...(media === 'audio' && audioAs === 'voice' ? voiceTagFields(voiceTags) : {}),
       })),
     )
     // 未入库的失败 / 上传中素材释放本地地址
@@ -290,13 +361,15 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   }
   const pick = () => input.current?.click()
   const empty = items.length === 0
+  // 有音色素材时（含分类区）弹窗内容区随卡片增高，底部按钮相应下移；超出视口后内容区滚动
+  const grow = items.some((x) => x.media === 'audio' && x.audioAs === 'voice')
 
   return (
     <Modal open={open} onClose={close} size="xl" label="上传素材">
       <div className="relative flex min-h-0 flex-1 flex-col" {...drag}>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => (add([...(e.target.files ?? [])]), (e.target.value = ''))} />
         <TitleHead title="上传素材" right={<span className="max-w-[50%] truncate text-[12px] text-fg-3">上传至：{place}</span>} />
-        <ModalBody className="flex flex-col gap-3" style={{ height: 520, flex: '0 1 auto' }}>
+        <ModalBody className="flex flex-col gap-3" style={grow ? { minHeight: 520, flex: '0 1 auto' } : { height: 520, flex: '0 1 auto' }}>
           {rejects.length > 0 && <RejectBar list={rejects} onClear={() => setRejects([])} />}
           {empty ? (
             <button
@@ -346,6 +419,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
                   已完成 {done.length} / {items.length}
                   {failed > 0 && <span className="text-danger"> · {failed} 个上传失败</span>}
                   {unnamed && <span className="text-danger"> · 请填写素材名称</span>}
+                  {untagged > 0 && <span className="text-danger"> · {untagged} 个音色未完成分类（性别 / 语种 / 年龄段均为必选）</span>}
                 </span>
               </div>
             )
@@ -354,7 +428,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
           <Btn v="ghost" onClick={close}>
             取消
           </Btn>
-          <Btn disabled={!done.length || uploading || unnamed} onClick={finish}>
+          <Btn disabled={!done.length || uploading || unnamed || untagged > 0} onClick={finish}>
             {uploading ? '上传中…' : done.length ? `完成（${done.length}）` : '完成'}
           </Btn>
         </ModalFoot>

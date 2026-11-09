@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
+import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
@@ -16,6 +17,7 @@ const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图�
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
 
+
 /**
  * 资产库（一级页面）：左侧资产目录树 + 右侧文件 / 文件夹列表。
  * 不套用 24 列栅格（只保留页面外边距 24）；卡片列表用 AutoGrid 自适应：1440 宽导航展开 4 列、收起 5 列。
@@ -29,6 +31,7 @@ export default function AssetsPage() {
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
+  const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -61,6 +64,7 @@ export default function AssetsPage() {
     setSel(new Set())
     setQ('')
     setTypes([])
+    setVoiceFilters({})
     setRenaming(null)
     // 展开所在位置的祖先目录
     setOpen((s) => new Set([...s, l.root, ...ancestors(items, l.folder).slice(0, -1).map((a) => a.id)]))
@@ -71,14 +75,19 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
+  // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
+  const voiceDir = loc.root === 'material' && types.includes('音色')
+  // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
+  const voiceFiltering = voiceDir && isVoiceFiltering(voiceFilters)
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
     return childrenOf(items, loc.root, loc.folder)
       // 衍生形象收纳在基底数字人卡片内，不单独展示
-      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)))
+      // 音色筛选只作用于音色；同时选中其他类型时，其他类型照常显示
+      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)) && (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)))
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming])
+  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
   // AI 生图中的卡片不参与选择
@@ -117,6 +126,7 @@ export default function AssetsPage() {
     clearCut()
     setQ('')
     setTypes([])
+    setVoiceFilters({})
     setRenaming(createFolder(loc.root, loc.folder))
   }
   // 拖拽移动：拖动已选中的卡片时整组移动，否则只移动该卡片
@@ -153,7 +163,8 @@ export default function AssetsPage() {
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
-            {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={setTypes} />}
+            {/* 取消「音色」类型时一并清空音色筛选 */}
+            {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
             {canPaste && (
               <ActionBtn active icon={<WxPaste size={16} />} onClick={() => doPaste(loc.folder)}>
                 粘贴
@@ -215,6 +226,7 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
+          {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={list.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
               <BatchBar
@@ -271,7 +283,7 @@ export default function AssetsPage() {
             </AutoGrid>
           ) : (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-              {kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
+              {voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
             </div>
           )}
         </main>
@@ -283,9 +295,9 @@ export default function AssetsPage() {
       <TrashDrawer root={loc.root} open={trash} onClose={() => setTrash(false)} />
       {loc.root === 'product' && <CreateProductModal parent={loc.folder} open={creating} onClose={() => setCreating(false)} />}
       {/* 生成卡片落在当前目录；清空搜索 / 类型筛选，确保新卡片可见 */}
-      {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]))} />}
-      {material && <AiImageModal open={!!aiImage} from={aiImage?.from} parent={loc.folder} place={path.join(' / ')} onClose={() => setAiImage(null)} onStart={() => (setQ(''), setTypes([]))} />}
-      {material && <RecordModal open={recording} parent={loc.folder} place={path.join(' / ')} onClose={() => setRecording(false)} onSaved={() => (setQ(''), setTypes([]))} />}
+      {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]), setVoiceFilters({}))} />}
+      {material && <AiImageModal open={!!aiImage} from={aiImage?.from} parent={loc.folder} place={path.join(' / ')} onClose={() => setAiImage(null)} onStart={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
+      {material && <RecordModal open={recording} parent={loc.folder} place={path.join(' / ')} onClose={() => setRecording(false)} onSaved={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
       <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.root === 'human' ? loc.folder : null} onClose={() => setHuman(null)} />
       <RegenHumanModal open={!!regen} target={regen} onClose={() => setRegen(null)} />
       <HumanFamilyModal human={family} onClose={() => setFamily(null)} />

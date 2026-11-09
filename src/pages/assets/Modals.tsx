@@ -241,7 +241,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
     video: [...(it.speech === undefined ? [] : [it.speech ? '有口播' : '无口播']), it.analyzed ? { label: '已拆解', tone: 'accent' } : '未拆解'],
     image: [],
     audio: [],
-    voice: [it.style, it.lang].filter((x): x is string => !!x),
+    voice: [it.style, it.lang, it.ageGroup].filter((x): x is string => !!x),
     human: [p?.gender, p?.age, p?.look, it.lang, it.style].filter((x): x is string => !!x),
     // 适用人群：按顿号 / 逗号拆成多个标签
     product: (it.crowd ?? '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean),
