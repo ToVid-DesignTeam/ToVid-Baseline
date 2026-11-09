@@ -552,7 +552,7 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
         }
         onClose={rec.close}
       >
-        {tab === 0 ? b.body : tab === 1 ? <UploadArea accept="audio/*" title="点击或拖拽音频到此处上传" hint="支持 MP3 / WAV / M4A，建议 10 – 60 秒清晰人声，上传后直接作为当前音色" onFiles={upload} /> : <div className="scroll-hover min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">{rec.studio}</div>}
+        {tab === 0 ? b.body : tab === 1 ? <UploadArea accept="audio/*" title="点击或拖拽音频到此处上传" hint="支持 MP3 / WAV / M4A，建议 10 – 60 秒清晰人声，上传后直接作为当前音色" onFiles={upload} /> : <div className="scroll-hover min-h-0 flex-1 overflow-y-auto px-6 py-2">{rec.studio}</div>}
       </Sheet>
     </Drawer>
   )
