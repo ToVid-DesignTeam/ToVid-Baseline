@@ -31,7 +31,10 @@ export type Clip = {
   duration: number
   fps: number
   sizeMB: number
+  /** 视频来源（工作台添加时记录，如智能配乐列表中的来源标签） */
+  source?: ClipSource
 }
+export type ClipSource = '本地上传' | '素材库' | '我的作品'
 
 export type Status = 'queued' | 'running' | 'done' | 'failed'
 
