@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Pause, Play, ScrollArea, Sparkles, Trash2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
+import { useVoiceBrowse } from '@/pages/assets/voiceBrowse'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
 import { waveOf } from '@/pages/toolbox/record/store'
 import { ClipList, OpsEditor, SectionTitle, type ClipOps } from './ActEditor'
@@ -264,6 +265,8 @@ function Visual({ act, st, fs, set, patchAct, defer, sources, output, onPreview 
 
 function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps & { patchAct: (p: Partial<ActState>) => void; defer: (fn: () => void, ms: number) => void; humans: Material[]; player: Player }) {
   const [picking, setPicking] = useState(false)
+  // 选择音色弹窗内容同新建数字人 · 选择音色抽屉（系统预设 / 自定义分组 + 音色筛选 + 试听）
+  const voiceBrowse = useVoiceBrowse(picking)
   /** 更换音色：所选音频与弹窗内选中的新音色 */
   const [revoice, setRevoice] = useState<Audio | null>(null)
   const [next, setNext] = useState<VoiceSrc | null>(null)
@@ -379,6 +382,7 @@ function Voice({ act, st, fs, set, patchAct, defer, humans, player }: StepProps 
         multi
         max={Infinity}
         title="从素材库选择音色"
+        browse={voiceBrowse}
         onPick={(list) => {
           setPicking(false)
           if (!list.length) return

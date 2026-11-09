@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AudioWaveform, Btn, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Pause, Play, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
 import { useLibraryBrowser, type PickerFilter } from '@/components/MaterialPicker'
 import { mediaOf } from './AssetItem'
+import { useVoiceBrowse, voiceOf, type Voice } from './voiceBrowse'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
 import { KIND_NAME, addAssets, fmtDur, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
+
+export { voiceOf, type Voice }
 
 /**
  * 新建数字人：全屏大弹窗（距视口四边 24px），资产库与创作流程共用。
@@ -31,7 +34,6 @@ const MAX_REFS = 3
 /** 模拟生成耗时（毫秒） */
 const GEN_MS = 2400
 
-export type Voice = { id: string; name: string; sub?: string; file?: string }
 type Ref = { id: string; name: string; src: string }
 type Form = { name: string; desc: string; gender: string; age: string; look: string; voice: Voice | null; refs: Ref[]; base: Asset | null; result: string | null; tries: number }
 
@@ -41,7 +43,6 @@ const REF_KINDS: Exclude<Kind, 'folder'>[] = ['image', 'video']
 const REF_FILTER: PickerFilter = { groups: { 类型: ['图片', '视频'] }, test: (a, v) => v.includes(KIND_NAME[a.kind]) }
 
 const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '写实', voice: null, refs: [], base: null, result: null, tries: 0 })
-export const voiceOf = (a: Asset): Voice => ({ id: a.id, name: a.name, sub: [a.style, a.lang].filter(Boolean).join(' | '), file: a.file })
 /** 衍生形象名称：「基底数字人名称 · 衍生数字人名称」 */
 export const derivedName = (base: string, name: string) => `${base} · ${name}`
 /** 选择基底形象时排除衍生形象（衍生只基于基底数字人） */
@@ -511,62 +512,16 @@ function UploadArea({ accept, multiple, title, hint, onFiles, children }: { acce
   )
 }
 
-/** 音色试听：有文件时播放文件，示例音色用语音合成朗读试听文案 */
-function useVoicePreview(active: boolean) {
-  const [id, setId] = useState<string | null>(null)
-  const audio = useRef<HTMLAudioElement | null>(null)
-  const stop = () => {
-    audio.current?.pause()
-    audio.current = null
-    window.speechSynthesis?.cancel()
-    setId(null)
-  }
-  useEffect(() => (active ? undefined : stop()), [active]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => stop, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const toggle = (v: Voice) => {
-    const was = id === v.id
-    stop()
-    if (was) return
-    setId(v.id)
-    if (v.file) {
-      const el = new Audio(v.file)
-      el.onended = () => setId(null)
-      audio.current = el
-      void el.play().catch(() => setId(null))
-    } else if (window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(`你好，我是${v.name}，很高兴为你介绍今天的好物。`)
-      u.lang = 'zh-CN'
-      u.pitch = /男|沉稳/.test(`${v.name}${v.sub ?? ''}`) ? 0.7 : 1.2
-      u.onend = () => setId(null)
-      window.speechSynthesis.speak(u)
-    } else setTimeout(() => setId(null), 1500)
-  }
-  return { id, toggle }
-}
-
 export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Voice | null; onPick: (v: Voice) => void }) {
   const [tab, setTab] = useState(0)
-  const preview = useVoicePreview(open)
+  const voiceBrowse = useVoiceBrowse(open)
   const pick = (v: Voice) => (onPick(v), onClose())
   const b = useLibraryBrowser({
     root: 'material',
     kinds: VOICE_KINDS,
+    ...voiceBrowse,
     current: current?.id,
     onPick: (a) => pick(voiceOf(a)),
-    media: (a) => {
-      const on = preview.id === a.id
-      return (
-        <div className="relative flex size-full items-center justify-center">
-          {mediaOf(a)}
-          <span className={`absolute inset-x-0 bottom-1 flex justify-center transition-opacity duration-200 ${on ? 'opacity-100' : 'opacity-0 group-hover/c:opacity-100'}`}>
-            <Btn v="secondary" s="sm" className="!rounded-full" onClick={(e) => (e.stopPropagation(), preview.toggle(voiceOf(a)))}>
-              {on ? <Pause size={16} /> : <Play size={16} />}
-              {on ? '停止' : '试听'}
-            </Btn>
-          </span>
-        </div>
-      )
-    },
   })
   const upload = async (files: File[]) => {
     const file = files.find((x) => x.type.startsWith('audio/'))

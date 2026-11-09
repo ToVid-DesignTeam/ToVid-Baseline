@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { ASSET_TONE, AssetCard, AutoGrid, Breadcrumb, Btn, Field, FilterAction, Folder, FolderOpen, Modal, SearchAction, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
+import { ASSET_TONE, AssetCard, AssetFolder, AutoGrid, Breadcrumb, Btn, Field, FilterAction, Folder, FolderOpen, Modal, SearchAction, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { mediaOf, subOf } from '@/pages/assets/AssetItem'
 import { KIND_NAME, ancestors, childrenOf, foldersOf, pinFirst, rootOf, useAssets, type Asset, type Kind, type RootId } from '@/pages/assets/store'
@@ -82,6 +82,35 @@ export function MaterialTree({ root: rootId = 'material', items, folder, open, q
   )
 }
 
+/** 固定分组目录（替代真实文件夹树）：根目录下只列出各分组，q 实时过滤分组名称 */
+function ScopeTree({ root: rootId, scopes, current, open, q, onGo, onToggle }: { root: RootId; scopes: BrowserScope[]; current: string | null; open: boolean; q: string; onGo: (id: string | null) => void; onToggle: () => void }) {
+  const kw = q.trim().toLowerCase()
+  const shown = kw ? scopes.filter((s) => s.name.toLowerCase().includes(kw)) : scopes
+  const root = rootOf(rootId)
+  const tone = ASSET_TONE[rootId].text
+  const expanded = shown.length > 0 && (!!kw || open)
+  return (
+    <div role="tree" aria-label={`${root.name}目录`} className="space-y-1">
+      <TreeRow depth={0} open={expanded} expandable={shown.length > 0} selected={current === null} icon={<root.icon size={16} variant="solid" className={tone} />} onToggle={kw ? undefined : onToggle} onClick={() => onGo(null)}>
+        <span className="font-semibold text-fg">{root.name}</span>
+      </TreeRow>
+      {expanded && (
+        <TreeGroup depth={0}>
+          {shown.map((s) => {
+            const Icon = current === s.id ? FolderOpen : Folder
+            return (
+              <TreeRow key={s.id} depth={1} selected={current === s.id} icon={<Icon size={16} className={tone} />} onClick={() => onGo(s.id)}>
+                {s.name}
+              </TreeRow>
+            )
+          })}
+        </TreeGroup>
+      )}
+      {kw && shown.length === 0 && <div className="px-2 pt-2 text-[12px] text-fg-3">没有匹配「{q.trim()}」的目录</div>}
+    </div>
+  )
+}
+
 /** 目录展开状态：toggle(id, on?) */
 export function useTreeOpen(init: string[] = ['material', 'human', 'product']) {
   const [open, setOpen] = useState<Set<string>>(() => new Set(init))
@@ -122,15 +151,18 @@ export type PickerFilter = { groups: Record<string, string[]>; test: (a: Asset, 
 type FileKind = Exclude<Kind, 'folder'>
 
 /** 素材库选择弹窗（固定 MEDIA 尺寸）；kind 可传数组，同时浏览多种素材（如图片 / 视频 / 音频） */
-export function MaterialPickerModal({ open, onClose, onPick, kind, root = 'material', title = `从${rootOf(root).name}选择`, multi, max = 1, filter }: { open: boolean; onClose: () => void; onPick: (list: Asset[]) => void; kind: FileKind | FileKind[]; root?: RootId; title?: string; multi?: boolean; max?: number; filter?: PickerFilter }) {
+/** browse：浏览内容的附加设置（固定分组 / 附加筛选栏 / 自定义缩略区），如选择音色传 useVoiceBrowse() 的返回值 */
+export function MaterialPickerModal({ open, onClose, onPick, kind, root = 'material', title = `从${rootOf(root).name}选择`, multi, max = 1, filter, browse }: { open: boolean; onClose: () => void; onPick: (list: Asset[]) => void; kind: FileKind | FileKind[]; root?: RootId; title?: string; multi?: boolean; max?: number; filter?: PickerFilter; browse?: BrowseExtras }) {
   return (
     <Modal open={open} onClose={onClose} variant="media" label={title}>
-      {open && <MaterialPicker root={root} kind={kind} title={title} multi={multi} max={max} filter={filter} onClose={onClose} onPick={onPick} />}
+      {open && <MaterialPicker root={root} kind={kind} title={title} multi={multi} max={max} filter={filter} browse={browse} onClose={onClose} onPick={onPick} />}
     </Modal>
   )
 }
 
 /** 资产库浏览：目录搜索 + 目录树（左）/ 面包屑 + 文件夹与文件卡片（右）+ 顶部搜索 / 排序 / 筛选。返回 tools（放标题栏右侧）与 body（放 flex 行容器内） */
+/** 固定分组：test 决定文件是否属于该分组（不论所在文件夹，平铺展示） */
+export type BrowserScope = { id: string; name: string; test: (a: Asset, items: Asset[]) => boolean }
 export type BrowserOpts = {
   root: RootId
   kinds: Exclude<Kind, 'folder'>[]
@@ -146,32 +178,47 @@ export type BrowserOpts = {
   media?: (a: Asset) => ReactNode
   /** 不参与选择的文件（如选择基底形象时排除衍生形象） */
   hide?: (a: Asset) => boolean
+  /** 只按固定分组浏览（如选择音色：系统音色 / 自定义音色）：目录树只显示这些分组，默认进入第一个分组 */
+  scopes?: BrowserScope[]
+  /** 列表上方的附加筛选（如音色性别 / 语种 / 年龄段）：bar 渲染筛选栏（传入当前文件数），test 过滤文件，active 为有筛选条件；分组模式下只在分组内显示 */
+  refine?: { bar: (total: number) => ReactNode; test: (a: Asset) => boolean; active: boolean }
 }
+export type BrowseExtras = Pick<BrowserOpts, 'scopes' | 'refine' | 'media'>
 
-export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onPick, current, media, hide }: BrowserOpts) {
+export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onPick, current, media, hide, scopes, refine }: BrowserOpts) {
   const { items } = useAssets()
   const noun = kinds.map((k) => KIND_NAME[k]).join(' / ')
-  const [folder, setFolder] = useState<string | null>(null)
+  // 分组模式下 folder 存分组 id
+  const [folder, setFolder] = useState<string | null>(scopes?.[0]?.id ?? null)
   const tree = useTreeOpen()
   const [dirQ, setDirQ] = useState('')
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [flt, setFlt] = useState<string[]>([])
-  const go = (id: string | null) => (setFolder(id), setQ(''), tree.reveal(ancestors(items, id).slice(0, -1).map((a) => a.id)))
-  const trail = ancestors(items, folder)
+  const scope = scopes?.find((s) => s.id === folder)
+  const go = (id: string | null) => (setFolder(id), setQ(''), !scopes && tree.reveal(ancestors(items, id).slice(0, -1).map((a) => a.id)))
+  const trail = scopes ? [] : ancestors(items, folder)
   const kw = q.trim().toLowerCase()
+  const usable = (a: Asset) => (kinds as Kind[]).includes(a.kind) && !a.gen && !hide?.(a)
+  const inScope = (s: BrowserScope) => items.filter((a) => !a.deletedAt && a.root === root && usable(a) && s.test(a, items))
   const list = useMemo(() => {
     const cmp = sorter<Asset>(sort, dir, (a) => (a.kind === 'folder' ? 0 : 1 + kinds.indexOf(a.kind as Exclude<Kind, 'folder'>)))
-    return childrenOf(items, root, folder)
+    // 分组模式：分组内平铺文件；根目录只显示分组卡片（另行渲染）
+    const base = scopes ? (scope ? inScope(scope) : []) : childrenOf(items, root, folder)
+    return base
       // AI 生图中的图片尚无内容，不可选用
       .filter((a) => a.kind === 'folder' || ((kinds as Kind[]).includes(a.kind) && !a.gen))
       .filter((a) => !hide?.(a))
       .filter((a) => !kw || a.name.toLowerCase().includes(kw))
       .filter((a) => !flt.length || a.kind === 'folder' || !filter || filter.test(a, flt))
+      // 附加筛选有条件时只看符合条件的文件，隐藏文件夹
+      .filter((a) => !refine?.active || (a.kind !== 'folder' && refine.test(a)))
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, root, folder, kinds, kw, flt, filter, sort, dir, hide])
-  const path = [rootOf(root).name, ...trail.map((a) => a.name)]
+  }, [items, root, folder, kinds, kw, flt, filter, sort, dir, hide, scopes, refine?.active, refine?.test]) // eslint-disable-line react-hooks/exhaustive-deps
+  const scopeCards = scopes && !scope ? scopes.filter((s) => !kw || s.name.toLowerCase().includes(kw)) : []
+  const showRefine = !!refine && (!scopes || !!scope)
+  const path = [rootOf(root).name, ...(scope ? [scope.name] : trail.map((a) => a.name))]
   const badge = (a: Asset) => (a.id === current ? <Tag tone="accent">当前</Tag> : a.kind === 'video' && a.analyzed ? <Tag tone="accent">已拆解</Tag> : undefined)
   const tools = (
     <>
@@ -185,12 +232,23 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
       <aside className="flex w-60 shrink-0 flex-col gap-3 border-r border-line py-4 pr-4 pl-6">
         <DirSearch value={dirQ} onChange={setDirQ} />
         <div className="-mr-2 min-h-0 flex-1 overflow-y-auto pr-2">
-          <MaterialTree root={root} items={items} folder={folder} open={tree.open} q={dirQ} onGo={go} onToggle={tree.toggle} />
+          {scopes ? (
+            <ScopeTree root={root} scopes={scopes} current={folder} open={tree.open.has(root)} q={dirQ} onGo={go} onToggle={() => tree.toggle(root)} />
+          ) : (
+            <MaterialTree root={root} items={items} folder={folder} open={tree.open} q={dirQ} onGo={go} onToggle={tree.toggle} />
+          )}
         </div>
       </aside>
       <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto px-6 py-4">
-        <Breadcrumb path={path} onGo={(d) => go(d === 0 ? null : trail[d - 1].id)} />
-        {list.length ? (
+        <Breadcrumb path={path} onGo={(d) => go(d === 0 ? null : scopes ? folder : trail[d - 1].id)} />
+        {showRefine && refine.bar(list.filter((a) => a.kind !== 'folder').length)}
+        {scopeCards.length ? (
+          <AutoGrid min={180} max={8} gap={8} className="-mx-2">
+            {scopeCards.map((s) => (
+              <AssetCard key={s.id} media={<AssetFolder kind={root} />} title={s.name} sub={`${inScope(s).length} 个${noun}`} onOpen={() => go(s.id)} />
+            ))}
+          </AutoGrid>
+        ) : list.length ? (
           <AutoGrid min={180} max={8} gap={8} className="-mx-2">
             {list.map((a) =>
               a.kind === 'folder' ? (
@@ -203,7 +261,7 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
             )}
           </AutoGrid>
         ) : (
-          <PickerEmpty>{kw || flt.length ? `没有找到符合条件的${noun}` : `这个文件夹里还没有${noun}`}</PickerEmpty>
+          <PickerEmpty>{kw || flt.length || (showRefine && refine.active) ? `没有找到符合条件的${noun}` : `这个文件夹里还没有${noun}`}</PickerEmpty>
         )}
       </main>
     </>
@@ -211,7 +269,7 @@ export function useLibraryBrowser({ root, kinds, filter, sel = [], onToggle, onP
   return { tools, body }
 }
 
-function MaterialPicker({ root, kind, title, multi, max, filter, onClose, onPick }: { root: RootId; kind: FileKind | FileKind[]; title: string; multi?: boolean; max: number; filter?: PickerFilter; onClose: () => void; onPick: (list: Asset[]) => void }) {
+function MaterialPicker({ root, kind, title, multi, max, filter, browse, onClose, onPick }: { root: RootId; kind: FileKind | FileKind[]; title: string; multi?: boolean; max: number; filter?: PickerFilter; browse?: BrowseExtras; onClose: () => void; onPick: (list: Asset[]) => void }) {
   const { items } = useAssets()
   const key = String(kind)
   const kinds = useMemo(() => (Array.isArray(kind) ? kind : [kind]), [key]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -223,7 +281,7 @@ function MaterialPicker({ root, kind, title, multi, max, filter, onClose, onPick
     if (on && sel.length >= max) return
     setSel((s) => (on ? [...s, id] : s.filter((x) => x !== id)))
   }
-  const b = useLibraryBrowser({ root, kinds, filter, sel, onToggle: (a, on) => toggle(a.id, on) })
+  const b = useLibraryBrowser({ root, kinds, filter, sel, onToggle: (a, on) => toggle(a.id, on), ...browse })
   const note = multi ? (
     <>
       已选择 <span className="num font-medium text-fg">{sel.length}</span>
