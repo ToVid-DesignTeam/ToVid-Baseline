@@ -243,7 +243,7 @@ export function AlertsCard({ alerts, className = '', onOpen }: { alerts: Alert[]
 /* ================= 右下：员工效能榜（电子工牌） ================= */
 const SLOTS = 8
 /** 真实数据最多 6 人，其余槽位为空位骨架 */
-const FILLED = 6
+export const FILLED = 6
 export const AVATAR = ['bg-accent-soft text-accent', 'bg-blue/15 text-blue', 'bg-pink/15 text-pink', 'bg-success/15 text-success', 'bg-warning/15 text-warning', 'bg-violet/15 text-violet']
 type Status = 'busy' | 'queue' | 'idle'
 const STATUS: Record<Status, { name: string; dot: string }> = {

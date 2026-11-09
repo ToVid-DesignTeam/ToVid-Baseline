@@ -6,7 +6,7 @@ import { KIND_NAME, fmtDur, resOf, useAssets, type Asset } from '@/pages/assets/
 import { DonutRing } from './charts'
 import { STAFF, alertsOf, dec, fmtInt, fmtWan, fnOf, staffOf, summarize, type FnId } from './data'
 import { ASSET_KIND_IDS, TASK_STATUS, assetKinds, assetOwners, fnRows, taskStats, taskStream, workStream, type DrillWork, type TaskStatus } from './drillData'
-import { AVATAR, DOT, VALUE } from './parts'
+import { AVATAR, DOT, FILLED, VALUE } from './parts'
 
 /* ================= 通用：弹窗外壳 / 层级 ================= */
 /** 数据下钻层级栈：第一层为弹窗本身，push 进入更深层级；打开弹窗时重置并同步驾驶舱当前时间范围 */
@@ -598,9 +598,10 @@ export function StaffDrill({ open, onClose, range: pageRange }: { open: boolean;
   const d = useDrill<StaffLevel>(open, pageRange)
   const today = todayNo()
   const sum = useMemo(() => summarize(d.range, today), [d.range, today])
-  const rows = [...sum.all].sort((a, b) => b.revenue - a.revenue || b.works - a.works)
-  const byBeans = [...sum.all].filter((r) => r.beans).sort((a, b) => b.beans - a.beans)
-  const byRev = [...sum.all].filter((r) => r.revenue).sort((a, b) => b.revenue - a.revenue)
+  // 与驾驶舱首页员工效能榜一致：取有产出的员工按收益排序后的前 6 位
+  const rows = sum.staff.slice(0, FILLED)
+  const byBeans = rows.filter((r) => r.beans).sort((a, b) => b.beans - a.beans)
+  const byRev = rows.filter((r) => r.revenue).sort((a, b) => b.revenue - a.revenue)
   const stream = useMemo(() => workStream(sum, d.range.to, today, d.cur), [sum, d.range.to, today, d.cur])
   const cur = d.cur
   const go = (id: string) => d.push(staffOf(id).name, { staff: id })
