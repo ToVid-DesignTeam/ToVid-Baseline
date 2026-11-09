@@ -11,7 +11,7 @@ import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
 import { EditModal, MoveModal, PreviewModal, TrashDrawer, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { SLICE_FOLDER, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 
 const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
 /** 「类型」排序顺序 */
@@ -75,8 +75,8 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
-  // 系统预设目录：显示音色筛选栏
-  const voiceDir = loc.root === 'material' && loc.folder === SLICE_FOLDER
+  // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
+  const voiceDir = loc.root === 'material' && types.includes('音色')
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
   const voiceFiltering = voiceDir && isVoiceFiltering(voiceFilters)
   const list = useMemo(() => {
@@ -84,7 +84,8 @@ export default function AssetsPage() {
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
     return childrenOf(items, loc.root, loc.folder)
       // 衍生形象收纳在基底数字人卡片内，不单独展示
-      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)) && (!voiceFiltering || matchVoice(voiceFilters, a)))
+      // 音色筛选只作用于音色；同时选中其他类型时，其他类型照常显示
+      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)) && (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)))
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
   }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters])
   // 选中项只保留当前列表中可见的
@@ -162,7 +163,8 @@ export default function AssetsPage() {
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
-            {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={setTypes} />}
+            {/* 取消「音色」类型时一并清空音色筛选 */}
+            {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
             {canPaste && (
               <ActionBtn active icon={<WxPaste size={16} />} onClick={() => doPaste(loc.folder)}>
                 粘贴
