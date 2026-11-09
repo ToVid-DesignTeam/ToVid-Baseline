@@ -1,5 +1,5 @@
-import { useState, type MouseEvent } from 'react'
-import { AutoGrid, Btn, CheckIcon as Check, CircleAlert, Download, Eye, Hourglass, MediaBlank, MediaCard, Play, Plus, ProgressRing, RefreshCw, Save, Tag, X, toast, type CardAction } from '@/aurora-kit'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
+import { AutoGrid, Btn, CheckIcon as Check, ChevronDown, CircleAlert, Download, Eye, Hourglass, MediaBlank, MediaCard, Play, Plus, ProgressRing, RefreshCw, Save, Tag, X, toast, type CardAction } from '@/aurora-kit'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
 import { download } from '@/pages/assets/Modals'
 import { fmtSec } from '../element/analyze'
@@ -12,10 +12,21 @@ import { BSTEP } from './steps'
 const RES_SIZE: Record<string, { w: number; h: number }> = { '480P': { w: 480, h: 854 }, '720P': { w: 720, h: 1280 }, '1080P': { w: 1080, h: 1920 } }
 type Filter = 'all' | TaskStatus
 const FILTERS: Filter[] = ['all', 'running', 'queued', 'done', 'failed']
+/** 单次最多导出的视频数：勾选 1–9 条已完成任务时可导出 */
+const MAX_EXPORT = 9
+
+/** 切换集合中的一项。返回新 Set：开发模式下 updater 会执行两次，原地修改会让第二次又改回去（切换无效） */
+const flip = <T,>(s: Set<T>, x: T) => {
+  const n = new Set(s)
+  if (n.has(x)) n.delete(x)
+  else n.add(x)
+  return n
+}
 
 /**
- * 生成结果步骤（.br-result）：任务概况（吸顶：总进度 + 状态筛选 + 勾选后批量取消 / 导出）+ 按批次分组的任务卡片列表（最新批次在前，分割线可全选本批次）。
- * 任务状态：排队中（显示排队位次）→ 生成中（进度环）→ 已完成（封面，可预览 / 下载 / 保存）/ 生成失败（原因 + 重试）。
+ * 生成结果步骤（.br-result）：任务概况（吸顶：总进度 + 状态筛选 + 勾选后批量取消 / 导出）+ 按批次分组的任务卡片列表（最新批次在前，分割线右侧可展开 / 收起本批次）。
+ * 任务状态：排队中（显示排队位次；点击卡片除「取消任务」外的任意位置切换勾选）→ 生成中（进度环）→ 已完成（封面，可预览 / 下载 / 保存）/ 生成失败（原因 + 重试）。
+ * 导出视频：勾选 1–9 条已完成任务时可用，未勾选或超过 9 条时置灰。
  */
 export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = { config: BSTEP.config, result: BSTEP.result }, prefix = '复刻', configName = '生成配置' }: { tasks: Task[]; step: number; onGo: (i: number) => void; onRetry: (ids: string[]) => void; /** 取消排队中的任务 */ onCancel: (ids: string[]) => void; /** 生成配置 / 生成结果所在步骤（切片裂变复用时传入） */ steps?: { config: number; result: number }; /** 任务名前缀：「复刻 #01」 */ prefix?: string; /** 上一步名称（空状态提示用） */ configName?: string }) {
   const nameOf = (t: Task) => `${prefix} #${pad2(t.no)}`
@@ -50,20 +61,13 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
   const [sel, setSel] = useState<Set<string>>(new Set())
   const live = new Set(tasks.map((t) => t.id))
   const picked = list.filter((t) => sel.has(t.id) && live.has(t.id))
-  // 不可原地修改上一份 Set：开发模式下 updater 会执行两次，原地 delete 会导致第二次又加回去（取消勾选无效）
-  const toggle = (id: string) =>
-    setSel((s) => {
-      const n = new Set(s)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
-  const allOn = list.length > 0 && picked.length === list.length
-  const pickAll = () => setSel(allOn ? new Set() : new Set(list.map((t) => t.id)))
-  const invert = () => setSel(new Set(list.filter((t) => !sel.has(t.id)).map((t) => t.id)))
+  const toggle = (id: string) => setSel((s) => flip(s, id))
   // 自动筛选：只有排队中可取消、只有已完成可导出
   const cancelable = picked.filter((t) => t.status === 'queued')
   const exportable = picked.filter((t) => t.status === 'done' && t.src)
+  /** 已完成任务勾选 1–9 条时可导出；未勾选或超出上限时置灰 */
+  const canExport = exportable.length > 0 && exportable.length <= MAX_EXPORT
+  const exportTip = exportable.length > MAX_EXPORT ? `单次最多导出 ${MAX_EXPORT} 条视频，当前已勾选 ${exportable.length} 条已完成任务` : picked.length && !exportable.length ? '所选任务中没有已完成的任务' : undefined
   const cancel = (ids: string[]) => {
     if (!ids.length) return
     onCancel(ids)
@@ -71,6 +75,7 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
     toast.success(ids.length > 1 ? `已取消 ${ids.length} 个排队中的任务` : '已取消该排队任务')
   }
   const exportAll = () => {
+    if (!canExport) return
     exportable.forEach((t) => download(t.src!, nameOf(t)))
     const skip = picked.length - exportable.length
     toast.success(`已开始导出 ${exportable.length} 条视频${skip ? `，已自动跳过 ${skip} 个未完成任务` : ''}`)
@@ -85,20 +90,15 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
     const items = list.filter((t) => t.batch === b)
     return { batch: b, at: Math.min(...items.map((t) => t.createdAt)), items }
   })
-  /** 本批次全选（已全选时取消本批次） */
-  const pickBatch = (ids: string[]) => setSel((s) => (ids.every((x) => s.has(x)) ? new Set([...s].filter((x) => !ids.includes(x))) : new Set([...s, ...ids])))
-  /** 本批次反选 */
-  const invertBatch = (ids: string[]) => setSel((s) => {
-    const n = new Set(s)
-    ids.forEach((x) => (n.has(x) ? n.delete(x) : n.add(x)))
-    return n
-  })
+  /** 已收起的批次（切换状态筛选后保持）；收起只影响显示，批次内的勾选仍参与批量操作 */
+  const [folded, setFolded] = useState<Set<number>>(new Set())
+  const fold = (b: number) => setFolded((s) => flip(s, b))
 
   return (
     <div hidden={step !== steps.result} className="br-result flex flex-col" style={{ minHeight: 'calc(var(--app-vh) - 136px)' }}>
       <div className="flex-1 space-y-6">
         <section aria-label="生成概况" className="sticky top-[72px] z-20 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-          {/* 标题行：左侧标题与进度说明，右侧全选 / 反选 · 已选 N 项 · 批量操作；进度条在下方独占整行 */}
+          {/* 标题行：左侧标题与进度说明，右侧已选 N 项 | 批量操作；进度条在下方独占整行 */}
           <div className="flex items-center gap-4">
             <div className="flex min-w-0 flex-1 items-baseline gap-2">
               <h2 className="shrink-0 text-[14px] font-semibold text-fg">生成进度</h2>
@@ -107,24 +107,17 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
               </span>
               <span className="truncate text-[12px] text-fg-3">{!tasks.length ? '' : settled < tasks.length ? '任务按顺序排队生成，切换步骤不影响进度' : '全部任务已结束'}</span>
             </div>
-            {/* 全局批量操作：勾选任务后激活；执行时按状态自动筛选（取消仅排队中、导出仅已完成） */}
+            {/* 全局批量操作：勾选任务后激活；执行时按状态自动筛选（取消仅排队中、导出仅已完成且单次 1–9 条） */}
             <div className="flex shrink-0 items-center gap-2">
-              <button type="button" disabled={!list.length} onClick={pickAll} className="flex h-8 items-center gap-2 rounded-sm px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
-                <Box on={allOn} part={!allOn && picked.length > 0} />
-                全选
-              </button>
-              <button type="button" disabled={!list.length} onClick={invert} className="h-8 rounded-sm px-2 text-[13px] text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]">
-                反选
-              </button>
-              <span className="mx-1 h-4 w-px bg-line-2" />
               <span className="text-[12px] whitespace-nowrap text-fg-2">
                 已选 <span className="num font-semibold text-fg">{picked.length}</span> 项
               </span>
+              <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />
               <Btn v="secondary" s="sm" disabled={!cancelable.length} onClick={cancelPicked} title={picked.length && !cancelable.length ? '所选任务中没有排队中的任务' : undefined}>
                 <X size={16} />
                 取消任务
               </Btn>
-              <Btn s="sm" disabled={!exportable.length} onClick={exportAll} title={picked.length && !exportable.length ? '所选任务中没有已完成的任务' : undefined}>
+              <Btn s="sm" disabled={!canExport} onClick={exportAll} title={exportTip}>
                 <Download size={16} />
                 导出视频
               </Btn>
@@ -148,27 +141,7 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
         {list.length ? (
           <div className="space-y-5">
             {groups.map((g) => (
-              <section key={g.batch} aria-label={`${fmtStamp(g.at)} 生成的批次`} className="space-y-4">
-                {/* 批次分割线：时间戳居左，右侧本批次「全选 / 反选」 */}
-                {(() => {
-                  const ids = g.items.map((t) => t.id)
-                  const n = ids.filter((x) => sel.has(x)).length
-                  return (
-                    <div className="flex items-center gap-3 text-[12px] text-fg-3">
-                      <span className="num shrink-0">{fmtStamp(g.at)} 生成</span>
-                      <span className="h-px flex-1 bg-line" />
-                      <span className="flex shrink-0 items-center gap-0.5">
-                        <button type="button" onClick={() => pickBatch(ids)} className="flex items-center gap-1.5 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
-                          <Box on={n === ids.length} part={n > 0 && n < ids.length} />
-                          全选
-                        </button>
-                        <button type="button" onClick={() => invertBatch(ids)} className="rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft">
-                          反选
-                        </button>
-                      </span>
-                    </div>
-                  )
-                })()}
+              <BatchGroup key={g.batch} at={g.at} count={g.items.length} picked={g.items.filter((t) => sel.has(t.id)).length} open={!folded.has(g.batch)} onToggle={() => fold(g.batch)}>
                 <AutoGrid>
                   {g.items.map((t) => {
                     const on = sel.has(t.id)
@@ -198,12 +171,13 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
                         media={<TaskMedia t={t} name={nameOf(t)} busy={prefix === '复刻' ? 'AI 正在合成复刻视频' : `AI 正在合成${prefix}视频`} queue={queue.findIndex((q) => q.id === t.id)} onRetry={() => retry([t.id])} onCancel={() => cancel([t.id])} />}
                         moreTitle={nameOf(t)}
                         actions={actions(t).length ? actions(t) : undefined}
-                        onOpen={t.status === 'done' ? () => open(t) : undefined}
+                        // 已完成：点击预览；排队中：点击卡片切换勾选（「取消任务」按钮与勾选框自行阻止冒泡）
+                        onOpen={t.status === 'done' ? () => open(t) : t.status === 'queued' ? () => toggle(t.id) : undefined}
                       />
                     )
                   })}
                 </AutoGrid>
-              </section>
+              </BatchGroup>
             ))}
           </div>
         ) : (
@@ -240,6 +214,54 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
       <ClipPreviewModal target={preview} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
     </div>
+  )
+}
+
+/**
+ * 批次分组：分割线（生成时间居左，右侧展开 / 收起按钮）+ 本批次任务卡片。
+ * 展开 / 收起为高度平滑过渡（grid-rows 0fr ↔ 1fr + 淡入淡出，300ms），收起后内容不可交互（inert）；
+ * 收起时若本批次有勾选，分割线右侧提示已选数量（这些任务仍参与批量取消 / 导出）。
+ */
+function BatchGroup({ at, count, picked, open, onToggle, children }: { at: number; count: number; picked: number; open: boolean; onToggle: () => void; children: ReactNode }) {
+  const id = useId()
+  // 过渡结束后才允许内容溢出（bare 卡片悬浮底色外扩 8px）；过渡期间保持裁切，避免展开中的卡片覆盖下方批次
+  const [settled, setSettled] = useState(true)
+  const timer = useRef(0)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const toggle = () => {
+    clearTimeout(timer.current)
+    setSettled(false)
+    timer.current = window.setTimeout(() => setSettled(true), 300)
+    onToggle()
+  }
+  return (
+    <section aria-label={`${fmtStamp(at)} 生成的批次`}>
+      <div className="flex items-center gap-3 text-[12px] text-fg-3">
+        <span className="num shrink-0">{fmtStamp(at)} 生成</span>
+        <span className="h-px flex-1 bg-line" />
+        {!open && picked > 0 && (
+          <span className="anim-fade-up shrink-0 text-accent">
+            已选 <span className="num font-semibold">{picked}</span> 项
+          </span>
+        )}
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={toggle} className="flex shrink-0 items-center gap-1 rounded-xs py-0.5 pr-1 pl-1.5 text-[12px] font-medium text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg">
+          {open ? (
+            '收起'
+          ) : (
+            <span>
+              展开 <span className="num">{count}</span> 个任务
+            </span>
+          )}
+          <ChevronDown size={16} className={`transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
+      <div id={id} className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[var(--ease-ui8)] ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}>
+        <div inert={!open} className={`min-h-0 ${open && settled ? 'overflow-visible' : 'overflow-hidden'}`}>
+          {/* 分割线与卡片的间距放在裁切区内，收起时一并收拢 */}
+          <div className="pt-4">{children}</div>
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -288,11 +310,11 @@ function TaskMedia({ t, name, busy, queue, onRetry, onCancel }: { t: Task; name:
   )
 }
 
-/** 勾选框：on 选中（主色 + 对勾）、part 部分选中（短横） */
-function Box({ on, part }: { on: boolean; part?: boolean }) {
+/** 勾选框：on 选中（主色 + 对勾） */
+function Box({ on }: { on: boolean }) {
   return (
-    <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded-xs border transition-colors ${on || part ? 'border-accent bg-accent text-white' : 'border-line-2 bg-surface'}`}>
-      {on ? <Check size={12} strokeWidth={3} /> : part ? <span className="h-0.5 w-2 rounded-full bg-current" /> : null}
+    <span aria-hidden className={`grid size-4 shrink-0 place-items-center rounded-xs border transition-colors ${on ? 'border-accent bg-accent text-white' : 'border-line-2 bg-surface'}`}>
+      {on && <Check size={12} strokeWidth={3} />}
     </span>
   )
 }

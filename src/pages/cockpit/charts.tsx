@@ -174,6 +174,53 @@ export function DonutRing({ data, hi, onHi, label, fmt }: { data: Slice[]; hi: n
 /* ================= 双 Y 轴柱状图 ================= */
 export type BarSeries = { k: string; d: number[]; c: string; fmt: (v: number) => string }
 
+/** 单系列柱状图：每组一根宽柱（组宽 36%，上限 48）；悬浮高亮整组并提示数值，extra 追加一行（如单片消耗） */
+export function Bars({ labels, s, extra }: { labels: string[]; s: BarSeries; extra?: (i: number) => { k: string; v: string } }) {
+  const [ref, { w, h }] = useSize<HTMLDivElement>()
+  const [hi, setHi] = useState<number | null>(null)
+  const uid = useId().replace(/[^\w-]/g, '')
+  const M = { l: 34, r: 8, t: 6, b: 20 }
+  const iw = Math.max(1, w - M.l - M.r)
+  const ih = Math.max(1, h - M.t - M.b)
+  const max = niceMax(Math.max(0, ...s.d), 1)
+  const band = iw / (labels.length || 1)
+  const bw = Math.max(10, Math.min(48, band * 0.36))
+  const hv = (v: number) => (v / max) * ih
+  const base = M.t + ih
+  const tip: Tip = hi === null ? null : { x: M.l + band * hi + band / 2, y: base - hv(s.d[hi]), title: labels[hi], rows: [{ c: s.c, k: s.k, v: s.fmt(s.d[hi]) }, ...(extra ? [extra(hi)] : [])] }
+  return (
+    <div ref={ref} className="relative min-h-0 flex-1">
+      {w > 0 && h > 0 && (
+        <svg width={w} height={h} className="absolute inset-0 block overflow-visible select-none">
+          <defs>
+            <linearGradient id={`${uid}-g`} x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stopColor={s.c} stopOpacity={1} />
+              <stop offset="1" stopColor={s.c} stopOpacity={0.3} />
+            </linearGradient>
+          </defs>
+          <line x1={M.l} x2={w - M.r} y1={base} y2={base} className="stroke-line" />
+          <text x={M.l - 8} y={M.t} dy="0.32em" textAnchor="end" className="num fill-fg-3 text-[10px]">
+            {short(max)}
+          </text>
+          {labels.map((l, i) => {
+            const cx = M.l + band * i + band / 2
+            return (
+              <g key={l} onMouseEnter={() => setHi(i)} onMouseLeave={() => setHi(null)}>
+                <rect x={M.l + band * i + 3} y={M.t} width={Math.max(0, band - 6)} height={ih} rx={8} className={hi === i ? 'fill-surface-2' : 'fill-transparent'} />
+                <rect x={cx - bw / 2} y={base - hv(s.d[i])} width={bw} height={hv(s.d[i])} rx={4} fill={`url(#${uid}-g)`} className="transition-all duration-500" />
+                <text x={cx} y={h - 5} textAnchor="middle" className={`text-[11px] transition-colors ${hi === i ? 'fill-fg' : 'fill-fg-3'}`}>
+                  {l}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+      )}
+      <ChartTooltip tip={tip} w={w || 1} h={h || 1} />
+    </div>
+  )
+}
+
 /** 双 Y 轴柱状图：每组左柱读左轴、右柱读右轴；悬浮高亮整组并提示两项数值与比值 */
 export function DualBars({ labels, a, b, ratio }: { labels: string[]; a: BarSeries; b: BarSeries; ratio?: (a: number, b: number) => { k: string; v: string } }) {
   const [ref, { w, h }] = useSize<HTMLDivElement>()

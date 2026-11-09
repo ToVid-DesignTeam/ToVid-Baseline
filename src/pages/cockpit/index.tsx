@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type SyntheticEvent } from 'react'
-import { ArrowLeft, Btn, DateRangePicker, RefreshCw, TopBar, dayNo, lastDays, todayNo, type DateRange } from '@/aurora-kit'
+import { ArrowLeft, Btn, DateRangePicker, RefreshCw, TopBar, WxLogoMarkLight, dayNo, lastDays, todayNo, type DateRange } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { useDarkOnly } from '@/app/theme'
 import HotWall from './HotWall'
 import { AlertDrill, AssetDrill, LiveDrill, StaffDrill } from './drill'
-import { AlertsCard, AssetPanel, FnBars, LiveBoard, StaffBoard, TrendCard } from './parts'
+import { AlertsCard, AssetPanel, FnBars, LiveBoard, MaterialTrend, StaffBoard, WorksTrend } from './parts'
 import { UPDATED_AT, alertsOf, assetsAt, hotWorks, summarize } from './data'
 
 /** 返回上一页；直接打开链接（无历史）时回到我的作品 */
@@ -64,15 +64,15 @@ section[data-drill]:hover { transform: translateY(-2px); box-shadow: var(--shado
   background: linear-gradient(180deg, var(--fg) 25%, color-mix(in srgb, var(--accent-hover) 62%, var(--fg)) 100%);
   -webkit-background-clip: text; background-clip: text;
   filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) 28%, transparent));
-  opacity: 0; transform: translateY(20px);
-  animation: ck-rise .7s .8s ease-out forwards;
 }
+/* 标题行（客户 LOGO · 分隔线 · 标题 · 分隔线 · 系统 LOGO）整体升入光中 */
+.ck-title-row { opacity: 0; transform: translateY(20px); animation: ck-rise .7s .8s ease-out forwards }
 @keyframes ck-filament { to { transform: translate(-50%, -50%) scaleX(1) } }
 @keyframes ck-beam { to { opacity: 1 } }
 @keyframes ck-rise { to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) {
   .ck-zoom, .ck-spin, .ck-tick { animation: none }
-  .ck-beams, .ck-filament, .ck-title { animation: none; opacity: 1; transform: none }
+  .ck-beams, .ck-filament, .ck-title-row { animation: none; opacity: 1; transform: none }
   .ck-filament { transform: translate(-50%, -50%) }
   .ck-card { transition-duration: 0s; animation: none }
 }
@@ -124,20 +124,29 @@ type Ghost = { x: string; y: string; w: number; h: number; rot: number; img: num
  */
 const LEFT_GHOSTS: Ghost[] = [
   { x: '70%', y: '140px', w: 200, h: 250, rot: -15, img: 0 }, // 作品实时大盘下方，偏右
-  { x: '70%', y: '76%', w: 200, h: 250, rot: -12, img: 2 }, // 资产管理下方，偏右
+  // 员工效能榜（左栏底部）中下部：工牌为不透明底，只从工牌缝隙、空位工牌与左栏右侧露出
+  { x: '79%', y: '80%', w: 200, h: 250, rot: 10, img: 1 },
 ]
-/**
- * 右栏：员工效能榜中下部、偏左，左缘探出右栏。员工工牌与相邻的作品投入产出卡片都是不透明底，
- * 因此压在内容层最底部（-z-10，不会盖到任何卡片上），只从工牌缝隙、空位工牌与右栏左侧露出。
- */
+/** 右栏：资产管理（右上，毛玻璃）下方，偏右 */
 const RIGHT_GHOSTS: Ghost[] = [
-  { x: '21%', y: '70%', w: 200, h: 250, rot: 10, img: 1 }, // 原产出趋势下方那张，挪到员工效能榜
+  { x: '70%', y: '22%', w: 200, h: 250, rot: -12, img: 2 },
 ]
 /** 幽灵卡片从榜单第 7 名起取图，避开卡片墙已展示的 TOP 6；榜单不足时从头循环 */
 const GHOST_FROM = 6
 /** 缩略图加载失败时隐藏破图标记 */
 const hideBroken = (e: SyntheticEvent<HTMLImageElement>) => {
   e.currentTarget.style.visibility = 'hidden'
+}
+
+/** 客户企业 LOGO（示例，纯白）：几何「星环」图形，接入后替换为企业上传的 LOGO */
+function ClientLogo() {
+  return (
+    <svg width={36} height={36} viewBox="0 0 36 36" role="img" aria-label="客户企业 LOGO" className="shrink-0 text-fg">
+      <path d="M18 2 31.9 10v16L18 34 4.1 26V10z" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinejoin="round" />
+      <path d="M18 9.5 24.5 18 18 26.5 11.5 18z" fill="currentColor" />
+      <circle cx={18} cy={18} r={2.2} className="fill-bg" />
+    </svg>
+  )
 }
 
 function GhostCard({ g, src, className }: { g: Ghost; src: string; className: string }) {
@@ -205,7 +214,14 @@ export default function CockpitPage() {
             {/* 标题：与顶栏两侧控件垂直居中对齐，位于灯管光束中 */}
             <h1 className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
               <span aria-hidden className="ck-pool" />
-              <span className="ck-title relative pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em]">企业驾驶舱</span>
+              {/* 左：客户企业 LOGO · 右：系统 LOGO（纯白图形），与标题之间用极短竖线分隔 */}
+              <span className="ck-title-row relative flex items-center gap-4">
+                <ClientLogo />
+                <span aria-hidden className="h-4 w-px bg-fg/30" />
+                <span className="ck-title pl-[0.28em] text-[34px] leading-none font-black tracking-[0.28em]">企业驾驶舱</span>
+                <span aria-hidden className="h-4 w-px bg-fg/30" />
+                <WxLogoMarkLight size={36} aria-label="万象拓影" className="shrink-0" />
+              </span>
             </h1>
           </>
         }
@@ -223,24 +239,25 @@ export default function CockpitPage() {
       />
 
       <main className="relative z-10 grid min-h-0 flex-1 grid-cols-24 gap-x-4 pt-2 pb-5">
-        {/* 左栏 25%（relative + isolate 自成层叠上下文）：底层 2 张幽灵卡片（z-0），前景 3 张毛玻璃数据卡片（z-10）——
-            作品实时大盘（高度自适应）· 产出趋势 · 资产管理（4 : 5 分配剩余高度） */}
+        {/* 左栏 25%（relative + isolate 自成层叠上下文）：底层 2 张幽灵卡片（z-0），前景 z-10 ——
+            作品实时大盘（高度自适应）· 作品产出趋势 · 员工效能榜（超出滚动），4 : 5 分配剩余高度 */}
         <div className="relative isolate col-span-6 flex min-h-0 flex-col gap-4">
           {board.length > 0 && LEFT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="z-0" />)}
           <LiveBoard key={`${range.from}-${range.to}`} sum={sum} live={live} className="relative z-10 shrink-0" onOpen={() => setDrill('live')} />
-          <TrendCard sum={sum} className="relative z-10 flex-[4]" />
-          <AssetPanel assets={assets} className="relative z-10 flex-[5]" onOpen={() => setDrill('asset')} />
+          <WorksTrend sum={sum} className="relative z-10 flex-[4]" />
+          <StaffBoard rows={sum.staff} className="relative z-10 flex-[5]" onOpen={() => setDrill('staff')} />
         </div>
         {/* 中栏 50%：热门作品星云卡片墙 75%（无包裹层）· 作品投入产出 25% */}
         <div className="col-span-12 flex min-h-0 flex-col gap-4">
           <HotWall qc={hot.qc} inner={hot.inner} range={range} className="flex-[75]" />
           <FnBars sum={sum} className="flex-[25]" onOpen={() => setDrill('live')} />
         </div>
-        {/* 右栏 25%（relative）：内容层最底部 1 张幽灵卡片（-z-10）· 告警（固定 4.5 行高，内部滚动）· 员工效能榜（剩余高度） */}
-        <div className="relative col-span-6 flex min-h-0 flex-col gap-4">
-          {board.length > 0 && RIGHT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="-z-10" />)}
-          <AlertsCard alerts={alerts} onOpen={() => setDrill('alert')} />
-          <StaffBoard rows={sum.staff} className="flex-1" onOpen={() => setDrill('staff')} />
+        {/* 右栏 25%（relative + isolate）：底层 1 张幽灵卡片（z-0）· 资产管理 · 素材增长趋势（5 : 3）· 告警（固定 4.5 行高，最下方） */}
+        <div className="relative isolate col-span-6 flex min-h-0 flex-col gap-4">
+          {board.length > 0 && RIGHT_GHOSTS.map((g) => <GhostCard key={g.img} g={g} src={ghostSrc(g)} className="z-0" />)}
+          <AssetPanel assets={assets} className="relative z-10 flex-[5]" onOpen={() => setDrill('asset')} />
+          <MaterialTrend sum={sum} className="relative z-10 flex-[3]" />
+          <AlertsCard alerts={alerts} className="relative z-10" onOpen={() => setDrill('alert')} />
         </div>
       </main>
       <LiveDrill open={drill === 'live'} onClose={close} range={range} />
