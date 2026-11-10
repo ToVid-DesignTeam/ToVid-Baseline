@@ -337,7 +337,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
       {/* 左侧：标签组目录导航（树菜单） */}
       <aside className="sticky top-[72px] flex w-64 shrink-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
         <GroupNavItem icon={<LayoutGrid size={16} />} label="全部标签" count={space.tags.length} active={view === 'all'} onClick={() => setView('all')} />
-        <div className="mx-1 mt-3 mb-1.5 flex items-center justify-between pr-2 pl-1">
+        <div className="mt-3 mb-1.5 flex items-center justify-between pr-1.5 pl-2.5">
           <span className="text-[12px] font-semibold text-fg-3">
             标签组 · <span className="num">{space.groups.length}</span>
           </span>
