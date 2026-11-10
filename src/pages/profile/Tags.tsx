@@ -337,7 +337,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
       {/* 左侧：标签组目录导航（树菜单） */}
       <aside className="sticky top-[72px] flex w-64 shrink-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
         <GroupNavItem icon={<LayoutGrid size={16} />} label="全部标签" count={space.tags.length} active={view === 'all'} onClick={() => setView('all')} />
-        <div className="mt-3 mb-1.5 flex items-center justify-between px-2.5">
+        <div className="mx-1 mt-3 mb-1.5 flex items-center justify-between pr-2 pl-1">
           <span className="text-[12px] font-semibold text-fg-3">
             标签组 · <span className="num">{space.groups.length}</span>
           </span>
@@ -351,7 +351,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             <Plus size={16} />
           </button>
         </div>
-        <div className="scroll-hover max-h-[calc(var(--app-vh)-320px)] space-y-0.5 overflow-y-auto pr-0.5">
+        <div className="scroll-hover max-h-[calc(var(--app-vh)-320px)] space-y-0.5 overflow-y-auto pr-0">
           {space.groups.map((g) => (
             <GroupNavItem
               key={g.id}
@@ -360,6 +360,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
               count={counts.get(g.id) ?? 0}
               active={view === g.id}
               dropping={dropTarget === g.id}
+              className="w-[232px]"
               onClick={() => setView(g.id)}
               menu={[
                 { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => setModal({ type: 'createTags', groupId: g.id }) },
@@ -656,6 +657,7 @@ function GroupNavItem({
   count,
   active,
   dropping,
+  className = '',
   onClick,
   menu,
   ...drop
@@ -665,6 +667,7 @@ function GroupNavItem({
   count: number
   active: boolean
   dropping?: boolean
+  className?: string
   onClick: () => void
   menu?: { label: string; icon?: ReactNode; danger?: boolean; onClick: () => void }[]
   onDragOver?: (e: DragEvent) => void
@@ -687,7 +690,7 @@ function GroupNavItem({
       onClick={onClick}
       className={`group/nav relative flex h-9 cursor-pointer items-center gap-2.5 rounded-sm pr-1.5 pl-2.5 text-[13px] transition-colors ${
         dropping ? 'bg-accent-soft text-accent ring-2 ring-accent' : active ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
-      }`}
+      } ${className}`}
     >
       <span className={`shrink-0 ${active || dropping ? 'text-accent' : 'text-fg-3'}`}>{icon}</span>
       <span className="flex-1 truncate">{label}</span>
