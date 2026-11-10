@@ -6,7 +6,6 @@ import {
   CheckIcon,
   ChevronRight,
   ConfirmModal,
-  Drawer,
   Eye,
   FIELD_GAP,
   Field,
@@ -1425,7 +1424,6 @@ function RuleDrawer({
         updatedAt: nowString(),
       },
   )
-  const hits = useMemo(() => hitsOf(draft), [draft])
   const name = draft.name.trim()
   const active = draft.conditions.filter((c) => c.enabled)
   const invalidValue = active.some((c) => !(c.value > 0))
@@ -1446,19 +1444,10 @@ function RuleDrawer({
     }))
 
   return (
-    <Drawer open onClose={onClose} side="right" label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
-      <div className="flex h-full w-[520px] max-w-full flex-col">
-        <header className="flex items-center justify-between border-b border-line px-6 py-4">
-          <div>
-            <h3 className="text-[16px] font-bold text-fg">{rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}</h3>
-            <p className="mt-0.5 text-[12px] text-fg-3">设置数据阈值，系统将为达标素材自动打标</p>
-          </div>
-          <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="!w-8 !px-0">
-            <X size={16} />
-          </Btn>
-        </header>
-
-        <div className="scroll-hover flex-1 space-y-6 overflow-y-auto p-6">
+    <Modal open onClose={onClose} size="md" label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
+      <TitleHead title={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'} right={<span className="text-[12px] text-fg-3">设置数据阈值，系统将为达标素材自动打标</span>} />
+      <ModalBody>
+        <div className="space-y-6">
           {/* 1. 标签外观 */}
           <div>
             <div className="mb-3 flex items-center gap-2">
@@ -1564,77 +1553,17 @@ function RuleDrawer({
               })}
             </div>
           </div>
-
-          {/* 3. 效果预估 */}
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">3</span>
-              <h4 className="text-[14px] font-semibold text-fg">效果预估</h4>
-            </div>
-            <div className="rounded-md bg-surface-2 p-4">
-              <div className="text-[13px] leading-relaxed text-fg-2">
-                {active.length === 0 ? (
-                  <span className="text-fg-3">启用至少一个条件后显示命中预估</span>
-                ) : (
-                  <span className="flex flex-wrap items-center gap-1">
-                    <span>当素材</span>
-                    {active.map((c, i) => (
-                      <span key={c.metric} className="inline-flex items-center gap-1">
-                        {i > 0 && <span className="text-accent">{draft.logic === 'any' ? '或' : '且'}</span>}
-                        <strong className="num font-semibold text-fg">
-                          {METRICS[c.metric].label.replace('整体', '')} ≥ {Number.isNaN(c.value) ? '—' : formatMetric(c.metric, c.value)}
-                          {METRICS[c.metric].unit}
-                        </strong>
-                      </span>
-                    ))}
-                    <span>时，自动打上</span>
-                    <Tag tone={draft.tone}>{name || '未命名'}</Tag>
-                  </span>
-                )}
-              </div>
-              <div className="mt-4 flex items-end justify-between border-t border-line pt-3">
-                <div>
-                  <div className="text-[12px] text-fg-3">按当前素材库预计命中</div>
-                  <div className="mt-0.5 flex items-baseline gap-1">
-                    <span className={`num text-[24px] font-bold ${toneMeta(draft.tone).text}`}>{hits.length}</span>
-                    <span className="num text-[13px] text-fg-3">/ {SAMPLE_ASSETS.length} 个素材</span>
-                  </div>
-                </div>
-                <span className="text-[12px] text-fg-3">
-                  {hits.length / SAMPLE_ASSETS.length > 0.4 ? '命中比例偏高，可适当提高阈值' : hits.length === 0 ? '暂无素材达标' : '命中比例合理'}
-                </span>
-              </div>
-              {hits.length > 0 && (
-                <div className="mt-3 flex flex-col gap-1.5">
-                  {hits.slice(0, 3).map((a) => (
-                    <div key={a.id} className="flex items-center gap-2 rounded-sm bg-surface px-3 py-2 text-[12px]">
-                      <span className="flex-1 truncate text-fg">{a.name}</span>
-                      {active
-                        .filter((c) => meets(c, a))
-                        .map((c) => (
-                          <span key={c.metric} className="num rounded-xs bg-accent-soft px-1.5 py-0.5 text-[11px] text-accent">
-                            {METRICS[c.metric].label.replace('整体', '').replace('次数', '')} {formatMetric(c.metric, a[c.metric])}
-                          </span>
-                        ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
         </div>
-
-        <footer className="flex items-center justify-end gap-2 border-t border-line px-6 py-4">
-          {error && <span className="mr-auto text-[12px] text-danger">{error}</span>}
-          <Btn v="ghost" onClick={onClose}>
-            取消
-          </Btn>
-          <Btn disabled={!!error} onClick={() => onSave({ ...draft, name, updatedAt: nowString() })}>
-            {rule ? '保存规则' : '创建并启用'}
-          </Btn>
-        </footer>
-      </div>
-    </Drawer>
+      </ModalBody>
+      <ModalFoot note={error && <span className="text-danger">{error}</span>}>
+        <Btn v="ghost" onClick={onClose}>
+          取消
+        </Btn>
+        <Btn disabled={!!error} onClick={() => onSave({ ...draft, name, updatedAt: nowString() })}>
+          {rule ? '保存规则' : '创建并启用'}
+        </Btn>
+      </ModalFoot>
+    </Modal>
   )
 }
 
