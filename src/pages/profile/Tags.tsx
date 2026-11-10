@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import {
-  ArrowRight,
   BatchBar,
   Btn,
   CheckIcon,
@@ -46,11 +45,9 @@ import {
   METRICS,
   METRIC_ORDER,
   RULE_TONES,
-  SAMPLE_ASSETS,
   UNGROUPED,
   formatMetric,
   hitsOf,
-  meets,
   nowString,
   toneMeta,
   uid,
@@ -61,7 +58,6 @@ import {
   type ManualScope,
   type Metric,
   type RuleTone,
-  type SampleAsset,
   type TagItem,
   type TagSpace,
   type TagTab,
@@ -1166,9 +1162,9 @@ const METRIC_ICON: Record<Metric, typeof Eye> = {
 }
 
 function DataTagPanel({ rules }: { rules: DataRule[] }) {
+  const compact = useCompact()
   const [editing, setEditing] = useState<DataRule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DataRule | null>(null)
-  const [viewing, setViewing] = useState<DataRule | null>(null)
 
   return (
     <div className="flex flex-col gap-4">
@@ -1218,7 +1214,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
         </Btn>
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
         {rules.map((r) => (
           <RuleCard
             key={r.id}
@@ -1229,18 +1225,19 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
             }}
             onEdit={() => setEditing(r)}
             onDelete={() => setDeleting(r)}
-            onView={() => setViewing(r)}
           />
         ))}
+      </div>
+      {rules.length === 0 && (
         <button
           type="button"
           onClick={() => setEditing('new')}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-2 bg-surface py-6 text-[13px] font-medium text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+          className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-2 bg-surface py-10 text-[13px] font-medium text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
         >
           <Plus size={16} />
-          {rules.length === 0 ? '创建第一个数据标签，例如「爆款」' : '新建数据标签，例如「潜力款」「高转化」'}
+          创建第一个数据标签，例如「爆款」
         </button>
-      </div>
+      )}
 
       {editing && (
         <RuleDrawer
@@ -1274,7 +1271,6 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
         }}
       />
 
-      {viewing && <HitsModal rule={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }
@@ -1284,36 +1280,29 @@ function RuleCard({
   onToggle,
   onEdit,
   onDelete,
-  onView,
 }: {
   rule: DataRule
   onToggle: (v: boolean) => void
   onEdit: () => void
   onDelete: () => void
-  onView: () => void
 }) {
-  const compact = useCompact()
   const hits = useMemo(() => hitsOf(rule).length, [rule])
-  const pct = (hits / SAMPLE_ASSETS.length) * 100
   const active = rule.conditions.filter((c) => c.enabled)
-  const joiner = rule.logic === 'any' ? '或' : '且'
   const tm = toneMeta(rule.tone)
 
   return (
-    <div className="overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3.5">
-        <Tag tone={rule.tone}>{rule.name || '未命名'}</Tag>
-        <Tag tone={rule.enabled ? 'success' : 'neutral'}>{rule.enabled ? '自动打标中' : '已停用'}</Tag>
-        <span className="num text-[12px] text-fg-3">更新于 {rule.updatedAt}</span>
-        <div className="ml-auto flex items-center gap-3">
-          <div className="flex items-center gap-2 text-[13px] text-fg-2">
-            <Switch on={rule.enabled} onChange={onToggle} />
-            <span>启用</span>
-          </div>
-          <span className="h-4 w-px bg-line-2" />
-          <Btn v="secondary" s="sm" onClick={onEdit}>
+    <div className="flex flex-col justify-between rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+      {/* 卡片头部：标签 + 状态 | 启用开关 + 编辑图标 + 删除图标 */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Tag tone={rule.tone}>{rule.name || '未命名'}</Tag>
+          <Tag tone={rule.enabled ? 'success' : 'neutral'}>{rule.enabled ? '自动打标中' : '已停用'}</Tag>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Switch on={rule.enabled} onChange={onToggle} />
+          <span className="mx-1 h-4 w-px bg-line" />
+          <Btn v="ghost" s="sm" aria-label="编辑规则" title="编辑规则" onClick={onEdit} className="!px-2">
             <Pencil size={16} />
-            编辑规则
           </Btn>
           <Btn v="ghost" s="sm" aria-label="删除数据标签" title="删除数据标签" onClick={onDelete} className="!px-2 hover:!text-danger">
             <Trash2 size={16} />
@@ -1321,77 +1310,50 @@ function RuleCard({
         </div>
       </div>
 
-      <div className={`grid ${compact ? 'grid-cols-1' : 'grid-cols-[1fr_240px]'} ${rule.enabled ? '' : 'opacity-60'}`}>
-        <div className="p-5">
-          <p className="mb-3 text-[13px] text-fg-2">
-            素材满足以下
-            <span className="mx-1 font-semibold text-fg">{rule.logic === 'any' ? '任意一项' : '全部'}</span>
-            条件时，自动打上「{rule.name}」标签
-          </p>
-          <div className={`flex ${compact ? 'flex-col gap-2' : 'items-stretch'}`}>
-            {METRIC_ORDER.map((m, i) => {
-              const c = rule.conditions.find((x) => x.metric === m)!
-              const Icon = METRIC_ICON[m]
-              const prevActive = i > 0 && rule.conditions.find((x) => x.metric === METRIC_ORDER[i - 1])?.enabled
-              return (
-                <div key={m} className="flex flex-1 items-center">
-                  {i > 0 && !compact && (
-                    <span
-                      className={`mx-2 grid size-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold ${
-                        c.enabled && prevActive ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-fg-3'
-                      }`}
-                    >
-                      {joiner}
-                    </span>
-                  )}
-                  <div
-                    className={`flex-1 rounded-md border px-4 py-3.5 ${
-                      c.enabled ? 'border-line bg-surface-2' : 'border-dashed border-line bg-surface-2/40'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1.5 text-[12px] text-fg-3">
-                      <Icon size={16} className={c.enabled ? 'text-accent' : 'text-fg-3'} />
-                      {METRICS[m].label}
-                    </div>
-                    {c.enabled ? (
-                      <div className="mt-1.5 flex items-baseline gap-1">
-                        <span className="text-[13px] text-fg-3">≥</span>
-                        <span className="num text-[20px] font-bold text-fg">{formatMetric(m, c.value)}</span>
-                        {METRICS[m].unit && <span className="text-[12px] text-fg-3">{METRICS[m].unit}</span>}
-                      </div>
-                    ) : (
-                      <div className="mt-1.5 text-[13px] leading-7 text-fg-3">未启用此条件</div>
-                    )}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          {active.length === 0 && <p className="mt-2 text-[12px] text-danger">尚未启用任何条件，规则不会生效</p>}
-        </div>
-
-        <div className={`flex flex-col justify-center bg-surface-2 px-5 py-5 ${compact ? 'border-t border-line' : 'border-l border-line'}`}>
-          <span className="text-[12px] text-fg-3">{rule.enabled ? '当前已命中' : '若启用将命中'}</span>
-          <div className="mt-1 flex items-baseline gap-1.5">
-            <span className={`num text-[28px] font-bold ${rule.enabled ? tm.text : 'text-fg-2'}`}>{hits}</span>
-            <span className="text-[13px] text-fg-3">个素材</span>
-          </div>
-          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
-            <div className={`h-full rounded-full ${tm.bar}`} style={{ width: `${pct}%` }} />
-          </div>
-          <span className="num mt-1.5 text-[12px] text-fg-3">
-            占全部 {SAMPLE_ASSETS.length} 个素材的 {pct.toFixed(1)}%
+      {/* 卡片中部：触发逻辑 + 三个指标格 */}
+      <div className={`my-4 ${rule.enabled ? '' : 'opacity-60'}`}>
+        <div className="mb-2.5 flex items-center justify-between text-[12px] text-fg-3">
+          <span>
+            满足以下
+            <span className="mx-1 font-semibold text-fg">{rule.logic === 'any' ? '任意一项（或）' : '全部条件（且）'}</span>
+            自动打标
           </span>
-          <button
-            type="button"
-            onClick={onView}
-            disabled={hits === 0}
-            className="mt-3 inline-flex items-center gap-1 self-start text-[13px] font-medium text-accent transition-colors hover:underline disabled:cursor-not-allowed disabled:text-fg-3"
-          >
-            查看命中素材
-            <ArrowRight size={16} />
-          </button>
+          {active.length === 0 && <span className="text-danger">未启用条件</span>}
         </div>
+        <div className="grid grid-cols-3 gap-2">
+          {METRIC_ORDER.map((m) => {
+            const c = rule.conditions.find((x) => x.metric === m)!
+            const shortLabel = METRICS[m].label.replace('整体', '')
+            return (
+              <div
+                key={m}
+                className={`rounded-md border px-3 py-2.5 ${
+                  c.enabled ? 'border-line bg-surface-2' : 'border-dashed border-line bg-surface-2/40'
+                }`}
+              >
+                <div className="truncate text-[12px] text-fg-3">{shortLabel} ≥</div>
+                {c.enabled ? (
+                  <div className="mt-1 flex items-baseline gap-0.5">
+                    <span className="num text-[18px] font-bold text-fg">{formatMetric(m, c.value)}</span>
+                    {METRICS[m].unit && <span className="text-[11px] text-fg-3">{METRICS[m].unit}</span>}
+                  </div>
+                ) : (
+                  <div className="mt-1 text-[13px] leading-[27px] text-fg-3">未启用</div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* 卡片底部：仅展示命中数量 + 更新时间 */}
+      <div className="flex items-center justify-between border-t border-line pt-3 text-[12px]">
+        <span className="text-fg-2">
+          {rule.enabled ? '当前已命中' : '若启用将命中'}
+          <span className={`num mx-1 text-[15px] font-bold ${rule.enabled ? tm.text : 'text-fg'}`}>{hits}</span>
+          个素材
+        </span>
+        <span className="num text-fg-3">更新于 {rule.updatedAt}</span>
       </div>
     </div>
   )
@@ -1561,62 +1523,6 @@ function RuleDrawer({
         </Btn>
         <Btn disabled={!!error} onClick={() => onSave({ ...draft, name, updatedAt: nowString() })}>
           {rule ? '保存规则' : '创建并启用'}
-        </Btn>
-      </ModalFoot>
-    </Modal>
-  )
-}
-
-function HitsModal({ rule, onClose }: { rule: DataRule; onClose: () => void }) {
-  const hits: SampleAsset[] = useMemo(() => hitsOf(rule).sort((a, b) => b.impressions - a.impressions), [rule])
-  const conds = new Map(rule.conditions.filter((c) => c.enabled).map((c) => [c.metric, c]))
-  return (
-    <Modal open onClose={onClose} size="lg" label={`命中素材 · ${rule.name}`}>
-      <TitleHead
-        title={`命中素材 · ${rule.name}`}
-        right={
-          <span className="text-[12px] text-fg-3">
-            共 <span className="num font-semibold text-fg">{hits.length}</span> 个素材（高亮指标表示已达阈值）
-          </span>
-        }
-      />
-      <ModalBody>
-        <div className="scroll-hover max-h-[56vh] overflow-y-auto rounded-md border border-line">
-          <table className="w-full border-separate border-spacing-0 text-[13px]">
-            <thead className="sticky top-0 z-10 bg-surface-2 text-[12px] text-fg-3">
-              <tr>
-                <th className="px-4 py-2.5 text-left font-semibold">素材名称</th>
-                <th className="px-4 py-2.5 text-left font-semibold">投放渠道</th>
-                {METRIC_ORDER.map((m) => (
-                  <th key={m} className="px-4 py-2.5 text-right font-semibold">
-                    {METRICS[m].label.replace('整体', '')}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="[&>tr>td]:border-t [&>tr>td]:border-line [&>tr:first-child>td]:border-t-0">
-              {hits.map((a) => (
-                <tr key={a.id} className="transition-colors hover:bg-surface-2">
-                  <td className="px-4 py-2.5 text-fg">{a.name}</td>
-                  <td className="px-4 py-2.5 text-fg-2">{a.channel}</td>
-                  {METRIC_ORDER.map((m) => {
-                    const c = conds.get(m)
-                    const hit = c && meets(c, a)
-                    return (
-                      <td key={m} className={`num px-4 py-2.5 text-right ${hit ? 'font-semibold text-accent' : 'text-fg-3'}`}>
-                        {formatMetric(m, a[m])}
-                      </td>
-                    )
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </ModalBody>
-      <ModalFoot>
-        <Btn v="secondary" onClick={onClose}>
-          关闭
         </Btn>
       </ModalFoot>
     </Modal>

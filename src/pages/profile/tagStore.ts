@@ -118,6 +118,32 @@ const INITIAL_RULES: DataRule[] = [
     ],
     updatedAt: '2025-06-12 14:20',
   },
+  {
+    id: uid('r'),
+    name: '潜力款',
+    tone: 'warning',
+    enabled: true,
+    logic: 'any',
+    conditions: [
+      { metric: 'impressions', enabled: true, value: 500 },
+      { metric: 'clicks', enabled: true, value: 30 },
+      { metric: 'roi', enabled: false, value: 2 },
+    ],
+    updatedAt: '2025-06-12 11:05',
+  },
+  {
+    id: uid('r'),
+    name: '高转化',
+    tone: 'success',
+    enabled: true,
+    logic: 'all',
+    conditions: [
+      { metric: 'impressions', enabled: false, value: 500 },
+      { metric: 'clicks', enabled: true, value: 40 },
+      { metric: 'roi', enabled: true, value: 4 },
+    ],
+    updatedAt: '2025-06-11 18:30',
+  },
 ]
 
 export type SampleAsset = {
