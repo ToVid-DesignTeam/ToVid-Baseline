@@ -475,10 +475,6 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                     <span className="num rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">{total}</span>
                     {isOver && <span className="text-[12px] font-medium text-accent">松开以移入此组</span>}
                     <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
-                      <Btn v="ghost" s="sm" onClick={() => setAddingIn(key)}>
-                        <Plus size={16} />
-                        添加标签
-                      </Btn>
                       {tags.length > 0 && (
                         <Btn
                           v="ghost"
