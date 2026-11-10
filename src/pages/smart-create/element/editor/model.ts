@@ -135,15 +135,22 @@ export const FANCY_TPL: Asset[] = [
   { id: 'fancy-gold', cat: 'fancy', name: '金色大标题', sample: '金色标题', sub: { size: 96, color: 'gold', letter: 4, effect: 'title' } },
 ]
 
+/** 转场模板：缩略图为 src/new-folder/<id>.svg（直观示意转场效果） */
 export const TR_TPL: Asset[] = [
-  { id: 'tr-dissolve', cat: 'transition', name: '叠化', tr: '叠化', gradient: 'bg-linear-to-r from-accent to-blue' },
-  { id: 'tr-black', cat: 'transition', name: '闪黑', tr: '闪黑', gradient: 'bg-linear-to-r from-accent via-black to-blue' },
-  { id: 'tr-slide-x', cat: 'transition', name: '左右滑动', tr: '左右滑动', gradient: 'bg-linear-to-r from-accent from-50% to-blue to-50%' },
-  { id: 'tr-slide-y', cat: 'transition', name: '上下滑动', tr: '上下滑动', gradient: 'bg-linear-to-b from-accent from-50% to-blue to-50%' },
-  { id: 'tr-zoom', cat: 'transition', name: '缩放', tr: '缩放', gradient: 'bg-radial from-blue from-30% to-accent to-70%' },
-  { id: 'tr-rotate', cat: 'transition', name: '旋转', tr: '旋转', gradient: 'bg-conic from-accent via-blue to-accent' },
-  { id: 'tr-glitch', cat: 'transition', name: '故障', tr: '故障', gradient: 'bg-linear-to-b from-pink via-accent to-blue' },
-  { id: 'tr-page', cat: 'transition', name: '翻页', tr: '翻页', gradient: 'bg-linear-to-br from-accent from-55% to-blue to-55%' },
+  { id: 'tr-dissolve', cat: 'transition', name: '叠化', tr: '叠化' },
+  { id: 'tr-fade', cat: 'transition', name: '淡入淡出', tr: '淡入淡出' },
+  { id: 'tr-slide-x', cat: 'transition', name: '左右滑动', tr: '左右滑动' },
+  { id: 'tr-slide-y', cat: 'transition', name: '上下滑动', tr: '上下滑动' },
+  { id: 'tr-black', cat: 'transition', name: '闪黑', tr: '闪黑' },
+  { id: 'tr-wipe', cat: 'transition', name: '擦除', tr: '擦除' },
+  { id: 'tr-push', cat: 'transition', name: '推拉', tr: '推拉' },
+  { id: 'tr-zoom', cat: 'transition', name: '缩放', tr: '缩放' },
+  { id: 'tr-rotate', cat: 'transition', name: '旋转', tr: '旋转' },
+  { id: 'tr-page', cat: 'transition', name: '翻页', tr: '翻页' },
+  { id: 'tr-blur', cat: 'transition', name: '模糊', tr: '模糊' },
+  { id: 'tr-mask', cat: 'transition', name: '遮挡', tr: '遮挡' },
+  { id: 'tr-whip', cat: 'transition', name: '甩镜', tr: '甩镜' },
+  { id: 'tr-glitch', cat: 'transition', name: '故障', tr: '故障' },
 ]
 export const TR_TYPES = TR_TPL.map((t) => t.tr!)
 

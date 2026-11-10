@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
-import { ArrowDown, ArrowRight, AudioLines, ChevronLeft, ChevronRight, Files, Heart, Layers, Loader2, Moon, Play, Plus, RotateCcw, Sparkles, Tag, ThumbBadge, Type, UnderlineTabs, UploadIcon, WxAudio, WxImage, WxMaterialLibrary, WxSoundFx, WxSubtitle, WxTransition, WxVideo, Zap, ZoomIn, type LucideIcon } from '@/aurora-kit'
+import { ArrowDown, ArrowRight, AudioLines, Eraser, FastForward, Focus, Maximize2, Square, Sun, ChevronLeft, ChevronRight, Files, Heart, Layers, Loader2, Moon, Play, Plus, RotateCcw, Sparkles, Tag, ThumbBadge, Type, UnderlineTabs, UploadIcon, WxAudio, WxImage, WxMaterialLibrary, WxSoundFx, WxSubtitle, WxTransition, WxVideo, Zap, ZoomIn, type LucideIcon } from '@/aurora-kit'
 import { SUB_BASE, fmtDur, isText, type Asset, type AssetCat } from './model'
 import { subCss } from './Stage'
 
@@ -12,7 +12,11 @@ export const CATS: { id: AssetCat; name: string; icon: LucideIcon }[] = [
   { id: 'transition', name: '转场', icon: WxTransition },
   { id: 'sfx', name: '音效', icon: WxSoundFx },
 ]
-const TR_GLYPH: Record<string, LucideIcon> = { 叠化: Layers, 闪黑: Moon, 左右滑动: ArrowRight, 上下滑动: ArrowDown, 缩放: ZoomIn, 旋转: RotateCcw, 故障: Zap, 翻页: Files }
+/** 转场图标（素材卡片与时间轴转场块共用） */
+export const TR_GLYPH: Record<string, LucideIcon> = { 叠化: Layers, 淡入淡出: Sun, 左右滑动: ArrowRight, 上下滑动: ArrowDown, 闪黑: Moon, 擦除: Eraser, 推拉: Maximize2, 缩放: ZoomIn, 旋转: RotateCcw, 翻页: Files, 模糊: Focus, 遮挡: Square, 甩镜: FastForward, 故障: Zap }
+/** 转场缩略图：src/new-folder/<模板 id>.svg */
+const TR_SVG = import.meta.glob<string>('/src/new-folder/*.svg', { eager: true, query: '?url', import: 'default' })
+const trSvg = (id: string) => TR_SVG[`/src/new-folder/${id}.svg`]
 /** 素材网格固定一行四列（收起时单列），卡片为正方形 */
 const COLS = 4
 const GAP = 8
@@ -211,9 +215,11 @@ function TileArt({ a }: { a: Asset }) {
   }
   if (a.cat === 'transition') {
     const G = TR_GLYPH[a.tr ?? ''] ?? Layers
+    // 直观示意图（SVG）+ 中心转场图标；名称由卡片底部标签显示
     return (
-      <div className={`grid size-full place-items-center pb-6 opacity-80 ${a.gradient}`}>
-        <span className="grid size-9 place-items-center rounded-full bg-surface/80 text-fg backdrop-blur-sm">
+      <div className="relative size-full">
+        <img src={trSvg(a.id)} alt="" draggable={false} className="size-full object-cover" />
+        <span className="absolute inset-0 grid place-items-center pb-6 text-white">
           <G size={16} />
         </span>
       </div>
