@@ -328,7 +328,7 @@ export function AssetPanel({
   className,
   onOpen,
 }: {
-  assets: { k: string v: number }[]
+  assets: { k: string; v: number }[]
   className?: string
   onOpen?: () => void
 }) {
@@ -548,7 +548,7 @@ export const AVATAR = [
   "bg-violet/15 text-violet",
 ]
 type Status = "busy" | "queue" | "idle"
-const STATUS: Record<Status, { name: string dot: string }> = {
+const STATUS: Record<Status, { name: string; dot: string }> = {
   busy: { name: "工作中", dot: "bg-success ring-2 ring-success/20" },
   queue: { name: "排队中", dot: "bg-warning ring-2 ring-warning/20" },
   idle: { name: "空闲", dot: "bg-fg-3" },
