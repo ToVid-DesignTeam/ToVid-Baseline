@@ -219,7 +219,7 @@ function TileArt({ a }: { a: Asset }) {
     return (
       <div className="relative size-full">
         <img src={trSvg(a.id)} alt="" draggable={false} className="size-full object-cover" />
-        <span className="absolute inset-0 grid place-items-center pb-6 text-white">
+        <span className="absolute inset-0 grid place-items-center text-white">
           <G size={16} />
         </span>
       </div>
