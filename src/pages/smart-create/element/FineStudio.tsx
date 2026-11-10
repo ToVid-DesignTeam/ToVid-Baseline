@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { AudioWaveform, Btn, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Pause, Play, ScrollArea, Sparkles, Trash2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
+import { AudioWaveform, Btn, GitMerge, Mic, ScanFace, type LucideIcon, CreditBtn, Modal, ModalBody, ModalFoot, Repeat, TitleHead, CheckCircle2, Clapperboard, Field, Loader2, MediaBlank, Pause, Play, ScrollArea, Sparkles, Trash2, WxBean, WxMaterialLibrary, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { useVoiceBrowse } from '@/pages/assets/voiceBrowse'
 import { usePlayer, type Player } from '@/pages/toolbox/record/audio'
@@ -33,8 +33,10 @@ export type FineState = {
   audio: string | null
   bgm: boolean
   model: string
+  /** 音视频合并模式：全程口播 / 混合口播 */
+  merge: MergeMode
 }
-export const initFine = (model: string): FineState => ({ sub: 0, prompt: '', visuals: [], visualGen: false, audios: [], audioGen: false, voice: null, assets: [], video: null, audio: null, bgm: false, model })
+export const initFine = (model: string): FineState => ({ sub: 0, prompt: '', visuals: [], visualGen: false, audios: [], audioGen: false, voice: null, assets: [], video: null, audio: null, bgm: false, model, merge: 'full' })
 
 const GEN_MS = 4500
 const CLONE_MS = 3000
@@ -84,13 +86,16 @@ export function FineStudio({
 
   const wrap = useRef<HTMLDivElement>(null)
   return (
-    // 画面 → 口播 → 口型对齐：自上而下一次完成，分为三张卡片
+    // 画面 → 口播 → 音视频合并模式 → 口型对齐：自上而下一次完成，分为四张卡片
     <div ref={wrap} aria-label="专业模式工作台" className="ew-fine relative space-y-4 pr-6">
       <section aria-label="画面" className={CARD}>
         <Visual act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} sources={sources} output={output} onPreview={onPreview} />
       </section>
       <section aria-label="口播" className={CARD}>
         <Voice act={act} st={st} fs={fs} set={set} patchAct={patchAct} defer={defer} humans={humans} player={player} />
+      </section>
+      <section aria-label="音视频合并模式" className={CARD}>
+        <MergePicker value={fs.merge} onChange={(merge) => set((s) => ({ ...s, merge }))} />
       </section>
       <section aria-label="口型对齐" className={CARD}>
         <LipSync act={act} st={st} fs={fs} clipOps={clipOps} onFinal={onFinal} />
@@ -103,7 +108,7 @@ export function FineStudio({
 
 /* ================= 右侧极简进度指示器 ================= */
 
-const RAIL = ['01 画面生成', '02 选择音色', '03 口型对齐']
+const RAIL = ['01 画面生成', '02 选择音色', '03 合并模式', '04 口型对齐']
 /** 最近的纵向滚动容器（页面内容区）；找不到时以窗口为视口 */
 function scrollParent(el: HTMLElement | null): HTMLElement | null {
   for (let p = el?.parentElement; p; p = p.parentElement) {
@@ -501,7 +506,46 @@ function AudioCard({ a, player, onRemove, onRevoice, on, onPick }: { a: Audio; p
   )
 }
 
-/* ================= 步骤 3 · 口型对齐 ================= */
+/* ================= 步骤 3 · 音视频合并模式 ================= */
+
+export type MergeMode = 'full' | 'mixed'
+const MERGES: { id: MergeMode; name: string; desc: string; icon: LucideIcon }[] = [
+  { id: 'full', name: '全程口播模式', desc: '适合开始就露出嘴说口播的视频，适合全程人物说话的视频', icon: ScanFace },
+  { id: 'mixed', name: '混合口播模式', desc: '适合开头有口播但没露出嘴的视频，纯口播时精细度略低', icon: Mic },
+]
+
+/** 两张单选卡片（图标 + 标题 + 说明），外观同选择爆款的复刻模式卡片 */
+function MergePicker({ value, onChange }: { value: MergeMode; onChange: (m: MergeMode) => void }) {
+  return (
+    <div>
+      <div className="mb-3">
+        <SectionTitle icon={GitMerge} title="音视频合并模式" />
+      </div>
+      <div role="radiogroup" aria-label="音视频合并模式" className="grid grid-cols-2 gap-3">
+        {MERGES.map((m) => {
+          const on = m.id === value
+          const I = m.icon
+          return (
+            <button key={m.id} type="button" role="radio" aria-checked={on} onClick={() => onChange(m.id)} className={`relative flex w-full items-start gap-3 rounded-md p-3 pr-9 text-left outline-none transition-[background-color,box-shadow] duration-200 ease-[var(--ease-ui8)] focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft ring-1 ring-accent shadow-[var(--shadow-glow)]' : 'bg-surface-2 ring-1 ring-line hover:bg-surface-3 hover:ring-line-2'}`}>
+              <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-md transition-colors duration-200 ${on ? 'bg-accent text-white' : 'bg-surface-3 text-fg-2'}`}>
+                <I size={20} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[13px] font-semibold text-fg">{m.name}</span>
+                <span className="mt-0.5 block text-[12px] leading-5 text-fg-3">{m.desc}</span>
+              </span>
+              <span aria-hidden className="absolute top-3 right-3 grid size-4 place-items-center">
+                {on ? <CheckCircle2 size={16} variant="solid" className="text-accent" /> : <span className="size-3.5 rounded-full ring-1 ring-line-2" />}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+/* ================= 步骤 4 · 口型对齐 ================= */
 
 function LipSync({ act, st, fs, clipOps, onFinal }: { act: Act; st: ActState; fs: FineState; clipOps: ClipOps; onFinal: (model: string) => void }) {
   const model = MODELS.find((m) => m.id === fs.model) ?? MODELS[0]
