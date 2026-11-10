@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import {
+  AutoGrid,
   BatchBar,
   Btn,
   CheckIcon,
@@ -1162,7 +1163,6 @@ const METRIC_ICON: Record<Metric, typeof Eye> = {
 }
 
 function DataTagPanel({ rules }: { rules: DataRule[] }) {
-  const compact = useCompact()
   const [editing, setEditing] = useState<DataRule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DataRule | null>(null)
 
@@ -1214,7 +1214,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
         </Btn>
       </div>
 
-      <div className={`grid gap-4 ${compact ? 'grid-cols-1' : 'grid-cols-3'}`}>
+      <AutoGrid min={280} max={4} gap={16}>
         {rules.map((r) => (
           <RuleCard
             key={r.id}
@@ -1227,7 +1227,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
             onDelete={() => setDeleting(r)}
           />
         ))}
-      </div>
+      </AutoGrid>
       {rules.length === 0 && (
         <button
           type="button"
