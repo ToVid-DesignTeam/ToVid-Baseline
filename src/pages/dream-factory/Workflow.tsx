@@ -79,9 +79,9 @@ const FOCUS = ['50% 50%', '30% 40%', '70% 45%', '50% 25%', '45% 70%']
  * 数据层仍为 脚本 0–30 · 视频 30–80 · 剪辑 80–100 三段；展示层按进度细分为 6 位 Agent：
  * 选题 0–8 · 编导 8–18 · 分镜 18–30（原 Script Agent）· 生成 30–80（原 Video Agent）· 剪辑 80–90 · 校准 90–100（原 Edit Agent）
  */
-type CrewId = 'select' | 'director' | 'storyboard' | 'generate' | 'clip' | 'calibrate'
+export type CrewId = 'select' | 'director' | 'storyboard' | 'generate' | 'clip' | 'calibrate'
 type Crew = { id: CrewId; name: string; stage: string; intro: string; verb: string; avatar: string; tone: Tone; from: number; to: number }
-const CREW: Crew[] = [
+export const CREW: Crew[] = [
   { id: 'select', name: '选题', stage: '选题策划', intro: '全网热点、新近爆款、政策动向，产出选题池', verb: '扫描热点趋势', avatar: 'photo-1740252117070-7aa2955b25f8', tone: 'pink', from: 0, to: 8 },
   { id: 'director', name: '编导', stage: '脚本编导', intro: '选题变脚本：结构、钩子、卖点、口播', verb: '撰写口播脚本', avatar: 'photo-1740252117013-4fb21771e7ca', tone: 'blue', from: 8, to: 18 },
   { id: 'storyboard', name: '分镜', stage: '分镜拆解', intro: '脚本拆镜头：景别、时长、节奏', verb: '拆分镜头', avatar: 'photo-1740252117012-bb53ad05e370', tone: 'accent', from: 18, to: 30 },
@@ -106,7 +106,7 @@ function timeAt(t: Task, p: number) {
   return S + ((end - S) * p) / Math.max(1, t.progress)
 }
 /** 数据层 Agent → 展示层（过程播报归属） */
-const CREW_OF_AGENT: Record<AgentId, CrewId> = { script: 'storyboard', video: 'generate', edit: 'calibrate' }
+export const CREW_OF_AGENT: Record<AgentId, CrewId> = { script: 'storyboard', video: 'generate', edit: 'calibrate' }
 
 /* ================= 群聊时间线 ================= */
 

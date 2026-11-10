@@ -3,6 +3,7 @@ import { Btn, CHART_COLORS, Clapperboard, FileText, Film, Inbox, Tag, nn, type D
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { ChartCard, Seg } from '@/pages/ad-compass/parts'
 import { AGENTS, VIDEO_TYPES, avatarUrl, stageOf, taskName, totals, useFactory, type AgentId, type Task, type Tone } from './store'
+import { CREW, CREW_OF_AGENT, type CrewId } from './Workflow'
 
 /* 语义色映射（完整类名，便于 Tailwind 扫描） */
 const TONE: Record<Tone, { text: string; bg: string; soft: string; ring: string }> = {
@@ -21,8 +22,11 @@ export default function Dashboard({ range, onDetail }: { range: DateRange; onDet
   const [agent, setAgent] = useState<AgentId | 'all'>('all')
   const logRef = useRef<HTMLDivElement>(null)
 
-  const pickAgent = (id: AgentId) => {
-    setAgent((a) => (a === id ? 'all' : id))
+  const [crew, setCrew] = useState<CrewId | null>(null)
+  const pickCrew = (id: CrewId) => {
+    const off = crew === id && agent === AGENT_OF[id]
+    setCrew(off ? null : id)
+    setAgent(off ? 'all' : AGENT_OF[id])
     logRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -33,10 +37,10 @@ export default function Dashboard({ range, onDetail }: { range: DateRange; onDet
         <div style={nn(16, 24, compact)}>
           <Overview />
         </div>
-        {/* 三张 Agent 卡片纵向等分，总高度跟随左侧概览卡片 */}
-        <div style={nn(8, 24, compact)} className="flex flex-col gap-4">
-          {AGENTS.map((a) => (
-            <AgentCard key={a.id} id={a.id} active={agent === a.id} onClick={() => pickAgent(a.id)} />
+        {/* 六位数字员工（与任务详情一致）纵向等分，总高度跟随左侧概览卡片；点击按其所属数据 Agent 筛选活动日志 */}
+        <div style={nn(8, 24, compact)} className="flex flex-col gap-3">
+          {CREW.map((c) => (
+            <CrewCard key={c.id} id={c.id} active={crew === c.id && agent === AGENT_OF[c.id]} onClick={() => pickCrew(c.id)} />
           ))}
         </div>
       </div>
@@ -93,13 +97,23 @@ function Kpis({ range }: { range: DateRange }) {
   )
 }
 
-/* ================= 数字员工卡 ================= */
-function AgentCard({ id, active, onClick }: { id: AgentId; active: boolean; onClick: () => void }) {
+/* ================= 数字员工卡（六位，与任务详情工作流一致） ================= */
+/** 展示层员工 → 数据层 Agent（活动日志按 Agent 记录） */
+const AGENT_OF = Object.fromEntries(CREW.map((c) => [c.id, (Object.keys(CREW_OF_AGENT) as AgentId[]).find((a) => CREW_OF_AGENT[a] === c.id) ?? (c.from < 30 ? 'script' : c.from < 80 ? 'video' : 'edit')])) as Record<CrewId, AgentId>
+/** 今日完成量：按阶段产出取数 */
+const TODAY: Record<CrewId, { unit: string; of: (s: ReturnType<typeof useFactory>) => number }> = {
+  select: { unit: '个选题', of: (s) => s.tasks.filter((t) => t.status !== 'config').length },
+  director: { unit: '个脚本', of: (s) => s.today.script },
+  storyboard: { unit: '份分镜', of: (s) => s.today.script },
+  generate: { unit: '条视频', of: (s) => s.today.video },
+  clip: { unit: '条粗剪', of: (s) => s.today.edit },
+  calibrate: { unit: '条成片', of: (s) => s.today.edit },
+}
+function CrewCard({ id, active, onClick }: { id: CrewId; active: boolean; onClick: () => void }) {
   const s = useFactory()
-  const a = AGENTS.find((x) => x.id === id)!
-  const idx = AGENTS.indexOf(a)
-  const t = TONE[a.tone]
-  const working = s.tasks.filter((x) => x.status === 'running' && stageOf(x.progress) === idx)
+  const c = CREW.find((x) => x.id === id)!
+  const t = TONE[c.tone]
+  const working = s.tasks.filter((x) => x.status === 'running' && x.progress >= c.from && x.progress < c.to)
   const busy = working.length > 0
   return (
     <div
@@ -108,27 +122,26 @@ function AgentCard({ id, active, onClick }: { id: AgentId; active: boolean; onCl
       aria-pressed={active}
       onClick={onClick}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}
-      className={`group flex min-h-0 flex-1 cursor-pointer items-center gap-4 rounded-lg bg-surface px-5 py-4 shadow-[var(--shadow-card)] outline-none transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-fg/15 ${active ? `ring-2 ${t.ring}` : ''}`}
+      title={c.intro}
+      className={`group flex min-h-0 flex-1 cursor-pointer items-center gap-3 rounded-lg bg-surface px-4 py-2.5 shadow-[var(--shadow-card)] outline-none transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-fg/15 ${active ? `ring-2 ${t.ring}` : ''}`}
     >
       <div className="relative shrink-0">
-        <img src={avatarUrl(a.avatar)} alt="" loading="lazy" className={`size-14 rounded-full object-cover ${t.soft}`} />
-        <span className={`absolute right-0 bottom-0 size-3.5 rounded-full ring-[3px] ring-surface ${busy ? 'bg-success' : 'bg-fg-3'}`}>{busy && <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />}</span>
+        <img src={avatarUrl(c.avatar)} alt="" loading="lazy" className={`size-10 rounded-full object-cover ${t.soft}`} />
+        <span className={`absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-surface ${busy ? 'bg-success' : 'bg-fg-3'}`}>{busy && <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[15px] font-semibold text-fg">{a.name}</span>
+          <span className="truncate text-[14px] font-semibold text-fg">{c.name} Agent</span>
+          <span className="truncate text-[12px] text-fg-3">{c.stage}</span>
           <Tag tone={busy ? 'success' : 'neutral'}>{busy ? '工作中' : '空闲'}</Tag>
         </div>
-        <div className="mt-0.5 truncate text-[12px] text-fg-3">{a.role} · 负责{a.stage}</div>
-        <div className="mt-2.5 flex items-baseline gap-5 text-[12px] text-fg-3">
-          <span className="flex items-baseline gap-1.5">
-            当前任务
-            <span className="num text-[16px] font-semibold text-fg">{working.length}</span>
+        <div className="mt-1 flex items-baseline gap-4 text-[12px] text-fg-3">
+          <span className="flex items-baseline gap-1">
+            当前任务<span className="num text-[14px] font-semibold text-fg">{working.length}</span>
           </span>
-          <span className="flex items-baseline gap-1.5">
-            今日完成
-            <span className={`num text-[16px] font-semibold ${t.text}`}>{fmtN(s.today[id])}</span>
-            {a.done}
+          <span className="flex items-baseline gap-1">
+            今日完成<span className={`num text-[14px] font-semibold ${t.text}`}>{fmtN(TODAY[id].of(s))}</span>
+            {TODAY[id].unit}
           </span>
         </div>
       </div>
