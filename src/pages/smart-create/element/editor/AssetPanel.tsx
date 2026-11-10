@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
-import { ArrowDown, ArrowRight, AudioLines, ChevronLeft, ChevronRight, Files, Heart, Layers, Loader2, Moon, Play, Plus, RotateCcw, Sparkles, Tag, ThumbBadge, Type, UnderlineTabs, UploadIcon, WxAudio, WxImage, WxMaterialLibrary, WxSoundFx, WxSubtitle, WxTransition, WxVideo, Zap, ZoomIn, type LucideIcon } from '@/aurora-kit'
+import { ArrowDown, ArrowRight, AudioLines, Eraser, FastForward, Focus, Maximize2, Square, Sun, ChevronLeft, ChevronRight, Files, Heart, Layers, Loader2, Moon, Play, Plus, RotateCcw, Sparkles, Tag, ThumbBadge, Type, UnderlineTabs, UploadIcon, WxAudio, WxImage, WxMaterialLibrary, WxSoundFx, WxSubtitle, WxTransition, WxVideo, Zap, ZoomIn, type LucideIcon } from '@/aurora-kit'
 import { SUB_BASE, fmtDur, isText, type Asset, type AssetCat } from './model'
 import { subCss } from './Stage'
+import { TransitionArt } from './TransitionArt'
 
 export const CATS: { id: AssetCat; name: string; icon: LucideIcon }[] = [
   { id: 'video', name: '视频', icon: WxVideo },
@@ -12,7 +13,8 @@ export const CATS: { id: AssetCat; name: string; icon: LucideIcon }[] = [
   { id: 'transition', name: '转场', icon: WxTransition },
   { id: 'sfx', name: '音效', icon: WxSoundFx },
 ]
-const TR_GLYPH: Record<string, LucideIcon> = { 叠化: Layers, 闪黑: Moon, 左右滑动: ArrowRight, 上下滑动: ArrowDown, 缩放: ZoomIn, 旋转: RotateCcw, 故障: Zap, 翻页: Files }
+/** 转场图标（素材卡片与时间轴转场块共用） */
+export const TR_GLYPH: Record<string, LucideIcon> = { 叠化: Layers, 淡入淡出: Sun, 左右滑动: ArrowRight, 上下滑动: ArrowDown, 闪黑: Moon, 擦除: Eraser, 推拉: Maximize2, 缩放: ZoomIn, 旋转: RotateCcw, 翻页: Files, 模糊: Focus, 遮挡: Square, 甩镜: FastForward, 故障: Zap }
 /** 素材网格固定一行四列（收起时单列），卡片为正方形 */
 const COLS = 4
 const GAP = 8
@@ -211,9 +213,11 @@ function TileArt({ a }: { a: Asset }) {
   }
   if (a.cat === 'transition') {
     const G = TR_GLYPH[a.tr ?? ''] ?? Layers
+    // 代码绘制的示意图（悬停播放转场动画）+ 中心转场图标；名称由卡片底部标签显示
     return (
-      <div className={`grid size-full place-items-center pb-6 opacity-80 ${a.gradient}`}>
-        <span className="grid size-9 place-items-center rounded-full bg-surface/80 text-fg backdrop-blur-sm">
+      <div className="relative size-full">
+        <TransitionArt type={a.tr ?? ''} />
+        <span className="absolute inset-0 grid place-items-center text-white">
           <G size={16} />
         </span>
       </div>

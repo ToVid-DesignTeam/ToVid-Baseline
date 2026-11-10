@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from 'react'
 import { Eye, EyeOff, Link, Loader2, Lock, Redo2, Type, Undo2, Unlock, Volume2, VolumeX, WxAudio, WxClipDelete, WxImage, WxSplit, WxSubtitle, WxTransition, WxTrimLeft, WxTrimRight, WxVideo, type LucideIcon } from '@/aurora-kit'
+import { TR_GLYPH } from './AssetPanel'
 import type { SetDoc } from './Editor'
 import { CAT_TRACK, clamp, cuttable, findClip, fitInto, fmtClock, isText, junctions, moveClip, rippleRange, rippleTrim, trimClip, trimRange, type Asset, type Clip, type Doc, type Drop, type Junction, type Sel, type Track, type TrackType } from './model'
 
@@ -308,17 +309,19 @@ export function Timeline({ doc, setDoc, sel, onSelect, t, onSeek, total, view, o
                 {doc.transitions
                   .filter((x) => x.track === tr.id)
                   .map((x) => {
-                    const w = Math.max(14, x.duration * pps)
+                    // 透明小方块：边长为轨道块高度的一半，垂直居中于两个片段交接处，中间为转场图标
+                    const size = Math.round(rows[i].h / 2)
                     const on = sel?.kind === 'tr' && sel.id === x.id
+                    const G = TR_GLYPH[x.type] ?? WxTransition
                     return (
                       <button
                         key={x.id}
                         title={`转场 · ${x.type}`}
                         onPointerDown={(e) => (e.stopPropagation(), !tr.locked && onSelect({ kind: 'tr', id: x.id }))}
-                        className={`absolute top-1 bottom-1 z-10 grid place-items-center rounded-xs text-white backdrop-blur-sm transition-colors ${on ? 'bg-accent/70 ring-2 ring-white' : 'bg-accent/40 hover:bg-accent/60'}`}
-                        style={{ left: X(x.at) - w / 2, width: w }}
+                        className={`absolute top-1/2 z-10 grid -translate-y-1/2 place-items-center rounded-xs bg-[var(--glass)] text-white backdrop-blur-sm transition-shadow ${on ? 'ring-2 ring-accent' : 'ring-1 ring-white/40 hover:ring-white/70'}`}
+                        style={{ left: X(x.at) - size / 2, width: size, height: size }}
                       >
-                        {w >= 20 && <WxTransition size={16} />}
+                        {size >= 20 && <G size={16} />}
                       </button>
                     )
                   })}
