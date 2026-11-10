@@ -263,3 +263,37 @@
 @keyframes flash-highlight { 0%, 100% { box-shadow: 0 0 0 0 transparent; } 25%, 75% { box-shadow: var(--glow-accent); } 50% { box-shadow: 0 0 0 1px var(--accent); } }
 .flash-highlight { animation: flash-highlight 1s var(--ease-ui8) both; }
 @media (prefers-reduced-motion: reduce) { .flash-highlight { animation-duration: 0.01s; } }
+
+/* 转场卡片（剪辑合成 · 素材管理）：悬停卡片时循环播放对应转场动画；静止帧为转场中间态 */
+.group:hover .tra { animation-duration: 1.6s; animation-iteration-count: infinite; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+.group:hover .tra-dissolve { animation-name: tra-dissolve; animation-direction: alternate; }
+.group:hover .tra-swap { animation-name: tra-swap; }
+.group:hover .tra-fade { animation-name: tra-fade; }
+.group:hover .tra-slide-x { animation-name: tra-slide-x; animation-direction: alternate; }
+.group:hover .tra-slide-y { animation-name: tra-slide-y; animation-direction: alternate; }
+.group:hover .tra-flash { animation-name: tra-flash; animation-duration: 1.2s; }
+.group:hover .tra-wipe { animation-name: tra-wipe; animation-direction: alternate; }
+.group:hover .tra-push { animation-name: tra-push; animation-direction: alternate; }
+.group:hover .tra-zoom { animation-name: tra-zoom; animation-direction: alternate; }
+.group:hover .tra-rotate { animation-name: tra-rotate; animation-timing-function: linear; }
+.group:hover .tra-page { animation-name: tra-page; animation-direction: alternate; }
+.group:hover .tra-blur { animation-name: tra-blur; animation-direction: alternate; }
+.group:hover .tra-mask { animation-name: tra-mask; animation-duration: 1.4s; }
+.group:hover .tra-whip { animation-name: tra-whip; animation-duration: 0.6s; animation-timing-function: linear; }
+.group:hover .tra-glitch { animation-name: tra-glitch; animation-duration: 0.5s; animation-timing-function: steps(1); }
+@keyframes tra-dissolve { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tra-swap { 0%, 49% { opacity: 0; } 50%, 100% { opacity: 1; } }
+@keyframes tra-fade { 0%, 100% { opacity: 0; background: black; } 50% { opacity: 1; background: black; } }
+@keyframes tra-slide-x { from { right: 100%; } to { right: 0; } }
+@keyframes tra-slide-y { from { bottom: 100%; } to { bottom: 0; } }
+@keyframes tra-flash { 0%, 30%, 70%, 100% { opacity: 0; } 45%, 55% { opacity: 1; } }
+@keyframes tra-wipe { from { clip-path: polygon(130% 0, 100% 0, 100% 100%, 100% 100%); } to { clip-path: polygon(0 0, 100% 0, 100% 100%, -30% 100%); } }
+@keyframes tra-push { from { inset: 50%; } to { inset: 0; border-radius: 0; } }
+@keyframes tra-zoom { from { transform: scale(1); } to { transform: scale(2.6); } }
+@keyframes tra-rotate { to { transform: rotate(360deg); } }
+@keyframes tra-page { from { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%); } to { clip-path: polygon(0 0, 0 0, 0 0, 0 0); } }
+@keyframes tra-blur { from { filter: blur(0); } to { filter: blur(14px); } }
+@keyframes tra-mask { from { right: 100%; left: -10%; } 50% { right: 0; left: 0; } to { right: -10%; left: 100%; } }
+@keyframes tra-whip { from { transform: translateX(-30%); } to { transform: translateX(30%); } }
+@keyframes tra-glitch { 0% { transform: translateX(0); filter: none; } 25% { transform: translateX(-4px); filter: hue-rotate(90deg); } 50% { transform: translateX(3px) scaleY(1.04); } 75% { transform: translateX(-2px); filter: hue-rotate(-60deg); } }
+@media (prefers-reduced-motion: reduce) { .group:hover .tra { animation: none; } }

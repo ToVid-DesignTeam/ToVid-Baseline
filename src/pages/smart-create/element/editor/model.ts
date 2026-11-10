@@ -135,7 +135,7 @@ export const FANCY_TPL: Asset[] = [
   { id: 'fancy-gold', cat: 'fancy', name: '金色大标题', sample: '金色标题', sub: { size: 96, color: 'gold', letter: 4, effect: 'title' } },
 ]
 
-/** 转场模板：缩略图为 src/new-folder/<id>.svg（直观示意转场效果） */
+/** 转场模板：卡片示意图见 TransitionArt（代码绘制，悬停播放动画） */
 export const TR_TPL: Asset[] = [
   { id: 'tr-dissolve', cat: 'transition', name: '叠化', tr: '叠化' },
   { id: 'tr-fade', cat: 'transition', name: '淡入淡出', tr: '淡入淡出' },
