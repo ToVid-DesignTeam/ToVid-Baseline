@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
@@ -31,6 +31,7 @@ const ENTRIES: { label: string; icon: ReactNode; section: ProfileSection }[] = [
   { label: '影豆记录', icon: <WxHistory size={20} />, section: 'beans' },
   { label: '团队管理', icon: <Users size={20} />, section: 'team' },
   { label: '任务队列', icon: <WxQueue size={20} />, section: 'queue' },
+  { label: '标签管理', icon: <TagIcon size={20} />, section: 'tags' },
   { label: '用户反馈', icon: <MessageSquare size={20} />, section: 'feedback' },
 ]
 
