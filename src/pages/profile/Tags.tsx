@@ -332,15 +332,16 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
           <span className="text-[12px] font-semibold text-fg-3">
             标签组 · <span className="num">{space.groups.length}</span>
           </span>
-          <button
-            type="button"
-            onClick={() => setModal({ type: 'createGroup' })}
-            title="新建标签组"
-            aria-label="新建标签组"
-            className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
-          >
-            <Plus size={16} />
-          </button>
+          <Tip label="新建标签组">
+            <button
+              type="button"
+              onClick={() => setModal({ type: 'createGroup' })}
+              aria-label="新建标签组"
+              className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
+            >
+              <Plus size={16} />
+            </button>
+          </Tip>
         </div>
         <div className="scroll-hover max-h-[calc(var(--app-vh)-320px)] space-y-0.5 overflow-y-auto pr-0">
           {space.groups.map((g) => (
@@ -488,12 +489,16 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                       )}
                       {group && (
                         <>
-                          <Btn v="ghost" s="sm" aria-label="重命名标签组" title="重命名标签组" onClick={() => setModal({ type: 'renameGroup', groupId: key })} className="!px-2">
-                            <Pencil size={16} />
-                          </Btn>
-                          <Btn v="ghost" s="sm" aria-label="删除标签组" title="删除标签组" onClick={() => setModal({ type: 'deleteGroup', groupId: key })} className="!px-2 hover:!text-danger">
-                            <Trash2 size={16} />
-                          </Btn>
+                          <Tip label="编辑">
+                            <Btn v="ghost" s="sm" aria-label="重命名标签组" onClick={() => setModal({ type: 'renameGroup', groupId: key })} className="!px-2">
+                              <Pencil size={16} />
+                            </Btn>
+                          </Tip>
+                          <Tip label="删除">
+                            <Btn v="ghost" s="sm" aria-label="删除标签组" onClick={() => setModal({ type: 'deleteGroup', groupId: key })} className="!px-2 hover:!text-danger">
+                              <Trash2 size={16} />
+                            </Btn>
+                          </Tip>
                         </>
                       )}
                     </div>
