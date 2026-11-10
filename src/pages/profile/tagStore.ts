@@ -17,7 +17,6 @@ export type TagItem = {
 export type TagGroup = {
   id: string
   name: string
-  preset?: boolean
 }
 
 export type TagSpace = {
@@ -28,12 +27,12 @@ export type TagSpace = {
 let seq = 0
 export const uid = (prefix = 'id') => `${prefix}_${Date.now().toString(36)}_${(seq++).toString(36)}`
 
-function buildSpace(defs: [string, [string, number][]][], ungrouped: [string, number][], preset: boolean): TagSpace {
+function buildSpace(defs: [string, [string, number][]][], ungrouped: [string, number][]): TagSpace {
   const groups: TagGroup[] = []
   const tags: TagItem[] = []
   for (const [groupName, items] of defs) {
     const id = uid('g')
-    groups.push({ id, name: groupName, preset })
+    groups.push({ id, name: groupName })
     for (const [name, usage] of items) tags.push({ id: uid('t'), name, groupId: id, usage })
   }
   for (const [name, usage] of ungrouped) tags.push({ id: uid('t'), name, groupId: UNGROUPED, usage })
@@ -56,7 +55,6 @@ const INITIAL_SPACES: Record<ManualScope, TagSpace> = {
       ['直播间类型', [['店播', 2], ['达人播', 3]]],
     ],
     [['新品首发', 0]],
-    true,
   ),
   personal: buildSpace(
     [
@@ -64,7 +62,6 @@ const INITIAL_SPACES: Record<ManualScope, TagSpace> = {
       ['病症', [['流鼻涕', 2], ['咳嗽', 1], ['肚子疼', 0], ['头疼', 3], ['过敏', 1], ['气喘', 0], ['发烧', 2]]],
     ],
     [['待剪辑', 12], ['优质素材', 5]],
-    false,
   ),
 }
 

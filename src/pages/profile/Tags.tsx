@@ -72,8 +72,8 @@ const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typ
   {
     key: 'public',
     label: '公共标签',
-    desc: '全员可见 · 平台预置 + 团队共建',
-    hint: '公共标签对平台全部成员可见，新增、修改或删除会同步影响所有人。标记「预置」的标签组由平台提供，可自由调整。',
+    desc: '全员可见 · 团队共建共享',
+    hint: '公共标签对平台全部成员可见，新增、修改或删除会同步影响所有人。',
     icon: Globe,
     cluster: 'manual',
   },
@@ -477,7 +477,6 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                     {key === UNGROUPED ? <Inbox size={16} className="text-fg-3" /> : <Folder size={16} className="text-accent" />}
                     <h3 className="text-[15px] font-semibold text-fg">{groupName(key)}</h3>
                     <span className="num rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">{total}</span>
-                    {group?.preset && <Tag tone="accent">预置</Tag>}
                     {isOver && <span className="text-[12px] font-medium text-accent">松开以移入此组</span>}
                     <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
                       <Btn v="ghost" s="sm" onClick={() => setAddingIn(key)}>
