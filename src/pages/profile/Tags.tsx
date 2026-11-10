@@ -36,8 +36,6 @@ import {
   TagIcon,
   TitleHead,
   Trash2,
-  TreeGroup,
-  TreeRow,
   TrendingUp,
   Users,
   X,
@@ -205,7 +203,6 @@ type ModalState =
 function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space: TagSpace; onUpdate: (fn: (s: TagSpace) => TagSpace) => void }) {
   const compact = useCompact()
   const [view, setView] = useState<string>('all')
-  const [treeOpen, setTreeOpen] = useState(true)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -339,63 +336,52 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
     <div className="flex min-w-0 items-start gap-5">
       {/* 左侧：标签组目录导航（树菜单） */}
       <aside className="sticky top-[72px] flex w-64 shrink-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
-        <div className="mb-1.5 flex items-center justify-between px-2.5">
+        <GroupNavItem icon={<LayoutGrid size={16} />} label="全部标签" count={space.tags.length} active={view === 'all'} onClick={() => setView('all')} />
+        <div className="mt-3 mb-1.5 flex items-center justify-between px-2.5">
           <span className="text-[12px] font-semibold text-fg-3">
             标签组 · <span className="num">{space.groups.length}</span>
           </span>
           <button
             type="button"
             onClick={() => setModal({ type: 'createGroup' })}
+            title="新建标签组"
+            aria-label="新建标签组"
             className="flex items-center gap-1 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
           >
             <Plus size={16} />
             新建
           </button>
         </div>
-        <div role="tree" aria-label="标签组目录" className="scroll-hover max-h-[calc(var(--app-vh)-280px)] space-y-0.5 overflow-y-auto pr-0.5">
+        <div className="scroll-hover max-h-[calc(var(--app-vh)-320px)] space-y-0.5 overflow-y-auto pr-0.5">
+          {space.groups.map((g) => (
+            <GroupNavItem
+              key={g.id}
+              icon={<Folder size={16} />}
+              label={g.name}
+              count={counts.get(g.id) ?? 0}
+              active={view === g.id}
+              dropping={dropTarget === g.id}
+              onClick={() => setView(g.id)}
+              menu={[
+                { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => setModal({ type: 'createTags', groupId: g.id }) },
+                { label: '重命名标签组', icon: <Pencil size={16} />, onClick: () => setModal({ type: 'renameGroup', groupId: g.id }) },
+                { label: '删除标签组', icon: <Trash2 size={16} />, danger: true, onClick: () => setModal({ type: 'deleteGroup', groupId: g.id }) },
+              ]}
+              {...dropProps(g.id)}
+            />
+          ))}
+          {space.groups.length === 0 && <p className="px-2 py-6 text-center text-[12px] text-fg-3">还没有标签组，点击右上角「新建」创建</p>}
+        </div>
+        <div className="mt-2 border-t border-line pt-2">
           <GroupNavItem
-            depth={0}
-            expandable
-            open={treeOpen}
-            onToggle={() => setTreeOpen((o) => !o)}
-            icon={<LayoutGrid size={16} />}
-            label="全部标签"
-            count={space.tags.length}
-            active={view === 'all'}
-            onClick={() => setView('all')}
+            icon={<Inbox size={16} />}
+            label="未分组"
+            count={counts.get(UNGROUPED) ?? 0}
+            active={view === UNGROUPED}
+            dropping={dropTarget === UNGROUPED}
+            onClick={() => setView(UNGROUPED)}
+            {...dropProps(UNGROUPED)}
           />
-          {treeOpen && (
-            <TreeGroup depth={0}>
-              {space.groups.map((g) => (
-                <GroupNavItem
-                  key={g.id}
-                  depth={1}
-                  icon={<Folder size={16} />}
-                  label={g.name}
-                  count={counts.get(g.id) ?? 0}
-                  active={view === g.id}
-                  dropping={dropTarget === g.id}
-                  onClick={() => setView(g.id)}
-                  menu={[
-                    { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => setModal({ type: 'createTags', groupId: g.id }) },
-                    { label: '重命名标签组', icon: <Pencil size={16} />, onClick: () => setModal({ type: 'renameGroup', groupId: g.id }) },
-                    { label: '删除标签组', icon: <Trash2 size={16} />, danger: true, onClick: () => setModal({ type: 'deleteGroup', groupId: g.id }) },
-                  ]}
-                  {...dropProps(g.id)}
-                />
-              ))}
-              <GroupNavItem
-                depth={1}
-                icon={<Inbox size={16} />}
-                label="未分组"
-                count={counts.get(UNGROUPED) ?? 0}
-                active={view === UNGROUPED}
-                dropping={dropTarget === UNGROUPED}
-                onClick={() => setView(UNGROUPED)}
-                {...dropProps(UNGROUPED)}
-              />
-            </TreeGroup>
-          )}
         </div>
         <p className="mt-3 rounded-sm bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-fg-3">
           提示：拖拽标签到分组即可跨组移动；单击多选，双击标签直接改名。
@@ -667,10 +653,6 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
 }
 
 function GroupNavItem({
-  depth = 0,
-  open: treeOpen,
-  expandable,
-  onToggle,
   icon,
   label,
   count,
@@ -680,10 +662,6 @@ function GroupNavItem({
   menu,
   ...drop
 }: {
-  depth?: number
-  open?: boolean
-  expandable?: boolean
-  onToggle?: () => void
   icon: ReactNode
   label: string
   count: number
@@ -708,54 +686,44 @@ function GroupNavItem({
     <div
       ref={ref}
       {...drop}
-      className={`group/nav rounded-sm transition-colors ${dropping ? 'bg-accent-soft ring-2 ring-accent' : ''}`}
+      onClick={onClick}
+      className={`group/nav relative flex h-9 cursor-pointer items-center gap-2.5 rounded-sm pr-1.5 pl-2.5 text-[13px] transition-colors ${
+        dropping ? 'bg-accent-soft text-accent ring-2 ring-accent' : active ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+      }`}
     >
-      <TreeRow
-        depth={depth}
-        open={treeOpen}
-        expandable={expandable}
-        selected={active}
-        icon={<span className={`shrink-0 ${active || dropping ? 'text-accent' : 'text-fg-3'}`}>{icon}</span>}
-        onClick={onClick}
-        onToggle={onToggle}
-        tail={
-          <>
-            <span className={`num min-w-6 text-center text-[12px] ${active ? 'text-accent' : 'text-fg-3'} ${menu ? 'group-hover/nav:hidden' : ''}`}>{count}</span>
-            {menu && (
-              <div className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
-                <button
-                  type="button"
-                  onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
-                  aria-label="标签组操作"
-                  className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+      <span className={`shrink-0 ${active || dropping ? 'text-accent' : 'text-fg-3'}`}>{icon}</span>
+      <span className="flex-1 truncate">{label}</span>
+      <span className={`num min-w-6 text-center text-[12px] ${active ? 'text-accent' : 'text-fg-3'} ${menu ? 'group-hover/nav:hidden' : ''}`}>{count}</span>
+      {menu && (
+        <div className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
+          <button
+            type="button"
+            onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
+            aria-label="标签组操作"
+            className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+          >
+            <MoreHorizontal size={16} />
+          </button>
+          {open && (
+            <Menu className="right-0">
+              {menu.map((m) => (
+                <MenuItem
+                  key={m.label}
+                  onClick={() => {
+                    setOpen(false)
+                    m.onClick()
+                  }}
                 >
-                  <MoreHorizontal size={16} />
-                </button>
-                {open && (
-                  <Menu className="right-0">
-                    {menu.map((m) => (
-                      <MenuItem
-                        key={m.label}
-                        onClick={() => {
-                          setOpen(false)
-                          m.onClick()
-                        }}
-                      >
-                        <span className={`flex items-center gap-2 ${m.danger ? 'text-danger' : ''}`}>
-                          {m.icon}
-                          {m.label}
-                        </span>
-                      </MenuItem>
-                    ))}
-                  </Menu>
-                )}
-              </div>
-            )}
-          </>
-        }
-      >
-        <span className={active ? 'font-semibold text-accent' : ''}>{label}</span>
-      </TreeRow>
+                  <span className={`flex items-center gap-2 ${m.danger ? 'text-danger' : ''}`}>
+                    {m.icon}
+                    {m.label}
+                  </span>
+                </MenuItem>
+              ))}
+            </Menu>
+          )}
+        </div>
+      )}
     </div>
   )
 }
