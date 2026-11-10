@@ -118,7 +118,6 @@ export default function TagsSection() {
     personal: spaces.personal.tags.length,
     data: rules.length,
   }
-  const activeMeta = TYPES.find((t) => t.key === tab)!
 
   return (
     <div className="flex flex-col gap-4">
@@ -135,10 +134,6 @@ export default function TagsSection() {
               <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
             ))}
           </ScopeCluster>
-        </div>
-        <div className={`flex items-center gap-2 self-center rounded-md px-3.5 py-2 text-[12px] ${tab === 'public' ? 'bg-warning/10 text-warning' : 'bg-accent-soft text-accent'}`}>
-          {tab === 'public' ? <Users size={16} className="shrink-0" /> : tab === 'personal' ? <Lock size={16} className="shrink-0" /> : <Info size={16} className="shrink-0" />}
-          <span>{activeMeta.hint}</span>
         </div>
       </div>
 
