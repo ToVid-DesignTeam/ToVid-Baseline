@@ -346,10 +346,9 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             onClick={() => setModal({ type: 'createGroup' })}
             title="新建标签组"
             aria-label="新建标签组"
-            className="flex items-center gap-1 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
+            className="grid size-6 place-items-center rounded-xs text-accent transition-colors hover:bg-accent-soft"
           >
             <Plus size={16} />
-            新建
           </button>
         </div>
         <div className="scroll-hover max-h-[calc(var(--app-vh)-320px)] space-y-0.5 overflow-y-auto pr-0.5">
