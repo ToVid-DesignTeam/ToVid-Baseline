@@ -1275,6 +1275,20 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
   )
 }
 
+function Tip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <span className="group/tip relative inline-flex">
+      {children}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 translate-y-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] transition-[opacity,translate] duration-150 group-hover/tip:translate-y-0 group-hover/tip:opacity-100"
+      >
+        {label}
+      </span>
+    </span>
+  )
+}
+
 function RuleCard({
   rule,
   onToggle,
@@ -1299,14 +1313,20 @@ function RuleCard({
           <Tag tone={rule.enabled ? 'success' : 'neutral'}>{rule.enabled ? '自动打标中' : '已停用'}</Tag>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <Switch on={rule.enabled} onChange={onToggle} />
+          <Tip label={rule.enabled ? '禁用' : '启用'}>
+            <Switch on={rule.enabled} onChange={onToggle} />
+          </Tip>
           <span className="mx-1 h-4 w-px bg-line" />
-          <Btn v="ghost" s="sm" aria-label="编辑规则" title="编辑规则" onClick={onEdit} className="!px-2">
-            <Pencil size={16} />
-          </Btn>
-          <Btn v="ghost" s="sm" aria-label="删除数据标签" title="删除数据标签" onClick={onDelete} className="!px-2 hover:!text-danger">
-            <Trash2 size={16} />
-          </Btn>
+          <Tip label="编辑">
+            <Btn v="ghost" s="sm" aria-label="编辑规则" onClick={onEdit} className="!px-2">
+              <Pencil size={16} />
+            </Btn>
+          </Tip>
+          <Tip label="删除">
+            <Btn v="ghost" s="sm" aria-label="删除数据标签" onClick={onDelete} className="!px-2 hover:!text-danger">
+              <Trash2 size={16} />
+            </Btn>
+          </Tip>
         </div>
       </div>
 
@@ -1509,7 +1529,9 @@ function RuleDrawer({
                       />
                       {meta.unit && <span className="text-[12px] text-fg-3">{meta.unit}</span>}
                     </div>
-                    <Switch on={c.enabled} onChange={(v) => setCond(m, { enabled: v })} />
+                    <Tip label={c.enabled ? '禁用' : '启用'}>
+                      <Switch on={c.enabled} onChange={(v) => setCond(m, { enabled: v })} />
+                    </Tip>
                   </div>
                 )
               })}
