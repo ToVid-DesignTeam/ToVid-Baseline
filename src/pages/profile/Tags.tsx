@@ -12,11 +12,11 @@ import {
   Field,
   Folder,
   FolderInput,
-  FolderOpen,
   FolderPlus,
   Globe,
   Inbox,
   Info,
+  LayoutGrid,
   Lock,
   Menu,
   MenuItem,
@@ -25,6 +25,7 @@ import {
   ModalFoot,
   MoreHorizontal,
   MousePointerClick,
+  Move,
   Pencil,
   Plus,
   Search,
@@ -38,6 +39,7 @@ import {
   TreeGroup,
   TreeRow,
   TrendingUp,
+  Users,
   X,
   Zap,
   toast,
@@ -68,27 +70,30 @@ import {
   type TagTab,
 } from './tagStore'
 
-const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typeof Globe }[] = [
+const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typeof Globe; cluster: 'manual' | 'auto' }[] = [
   {
     key: 'public',
     label: '公共标签',
-    desc: '平台预置 + 团队共建',
-    hint: '全平台用户可见。你在这里的修改会同步给所有人，请谨慎操作。',
+    desc: '全员可见 · 平台预置 + 团队共建',
+    hint: '公共标签对平台全部成员可见，新增、修改或删除会同步影响所有人。标记「预置」的标签组由平台提供，可自由调整。',
     icon: Globe,
+    cluster: 'manual',
   },
   {
     key: 'personal',
     label: '个人标签',
-    desc: '仅自己可见',
-    hint: '只有你能看到这些标签，其他用户不可见，可随意整理。',
+    desc: '仅自己可见 · 个人整理与检索',
+    hint: '个人标签仅你自己可见，其他成员不可见，可自由创建标签组与标签整理素材。',
     icon: Lock,
+    cluster: 'manual',
   },
   {
     key: 'data',
     label: '数据标签',
-    desc: '系统按数据自动打标',
-    hint: '无需手动打标：任意一项指标超过阈值，系统会自动给素材打上对应标签。',
+    desc: '系统按投放数据阈值自动打标',
+    hint: '无需手动打标：素材的展示、点击或支付 ROI 达到设定阈值后，系统会自动为其打上对应标签。',
     icon: Zap,
+    cluster: 'auto',
   },
 ]
 
@@ -119,17 +124,24 @@ export default function TagsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 顶部三类标签切换器 */}
-      <div className="flex flex-wrap items-stretch gap-2">
-        {TYPES.map((t) => (
-          <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-        ))}
-      </div>
-
-      {/* 权限说明提示条 */}
-      <div className={`flex items-center gap-2 rounded-md px-4 py-2.5 text-[13px] ${tab === 'public' ? 'bg-warning/10 text-warning' : 'bg-accent-soft text-accent'}`}>
-        <Info size={16} className="shrink-0" />
-        <span>{activeMeta.hint}</span>
+      {/* 顶部三类标签切换器：手动打标（公共 / 个人）+ 自动打标（数据标签） */}
+      <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-stretch gap-3">
+          <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
+            {TYPES.filter((t) => t.cluster === 'manual').map((t) => (
+              <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+            ))}
+          </ScopeCluster>
+          <ScopeCluster label="自动打标" hint="系统按规则计算">
+            {TYPES.filter((t) => t.cluster === 'auto').map((t) => (
+              <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+            ))}
+          </ScopeCluster>
+        </div>
+        <div className={`flex items-center gap-2 self-center rounded-md px-3.5 py-2 text-[12px] ${tab === 'public' ? 'bg-warning/10 text-warning' : 'bg-accent-soft text-accent'}`}>
+          {tab === 'public' ? <Users size={16} className="shrink-0" /> : tab === 'personal' ? <Lock size={16} className="shrink-0" /> : <Info size={16} className="shrink-0" />}
+          <span>{activeMeta.hint}</span>
+        </div>
       </div>
 
       {tab === 'data' ? (
@@ -141,23 +153,35 @@ export default function TagsSection() {
   )
 }
 
+function ScopeCluster({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5 rounded-md bg-surface-2 p-2">
+      <div className="flex items-center gap-2 px-2 text-[11px]">
+        <span className="font-semibold text-fg-2">{label}</span>
+        <span className="text-fg-3">{hint}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
+    </div>
+  )
+}
+
 function ScopeCard({ item, count, active, onClick }: { item: (typeof TYPES)[number]; count: number; active: boolean; onClick: () => void }) {
   const Icon = item.icon
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-w-[208px] items-center gap-3 rounded-lg px-4 py-3 text-left transition-colors ${
-        active ? 'bg-surface text-fg shadow-[var(--shadow-card)]' : 'bg-transparent text-fg-2 hover:bg-surface/60 hover:text-fg'
+      className={`flex min-w-[220px] items-center gap-3 rounded-sm border px-3.5 py-2.5 text-left transition-colors ${
+        active ? 'border-accent bg-surface text-fg shadow-[var(--shadow-1)]' : 'border-transparent bg-transparent text-fg-2 hover:bg-surface/60 hover:text-fg'
       }`}
     >
-      <span className={`grid size-9 shrink-0 place-items-center rounded-sm transition-colors ${active ? 'bg-accent text-white' : 'bg-surface-2 text-fg-3'}`}>
+      <span className={`grid size-9 shrink-0 place-items-center rounded-sm transition-colors ${active ? 'bg-accent text-white' : 'bg-surface-3 text-fg-3'}`}>
         <Icon size={16} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-2">
-          <span className={`text-[14px] font-semibold ${active ? 'text-accent' : 'text-fg'}`}>{item.label}</span>
-          <span className="num rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-fg-3">{count}</span>
+          <span className={`text-[14px] font-semibold ${active ? 'text-fg' : 'text-fg-2'}`}>{item.label}</span>
+          <span className={`num rounded-xs px-1.5 py-0.5 text-[11px] font-medium ${active ? 'bg-accent-soft text-accent' : 'bg-surface-3 text-fg-3'}`}>{count}</span>
         </span>
         <span className="mt-0.5 block truncate text-[12px] text-fg-3">{item.desc}</span>
       </span>
@@ -179,6 +203,7 @@ type ModalState =
   | { type: 'deleteTags'; ids: string[] }
 
 function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space: TagSpace; onUpdate: (fn: (s: TagSpace) => TagSpace) => void }) {
+  const compact = useCompact()
   const [view, setView] = useState<string>('all')
   const [treeOpen, setTreeOpen] = useState(true)
   const [query, setQuery] = useState('')
@@ -300,8 +325,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
   })
 
   const q = query.trim().toLowerCase()
-  const allGroups = [...space.groups, { id: UNGROUPED, name: '未分组' }]
-  const keys = view === 'all' ? allGroups.map((g) => g.id) : [view]
+  const keys = view === 'all' ? [...space.groups.map((g) => g.id), UNGROUPED] : [view]
   const sections = keys
     .map((key) => ({
       key,
@@ -312,72 +336,82 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
   const pickedIds = visibleTags.filter((t) => selected.has(t.id)).map((t) => t.id)
 
   return (
-    <div className="grid min-w-0 grid-cols-[248px_1fr] items-start gap-5">
-      {/* 左侧：标签组树菜单 */}
-      <aside className="sticky top-[72px] flex w-[248px] shrink-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
-        <div className="flex items-center justify-between px-2 pt-1 pb-2">
-          <span className="text-[12px] font-semibold tracking-wider text-fg-3">标签组</span>
+    <div className="flex min-w-0 items-start gap-5">
+      {/* 左侧：标签组目录导航（树菜单） */}
+      <aside className="sticky top-[72px] flex w-64 shrink-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
+        <div className="mb-1.5 flex items-center justify-between px-2.5">
+          <span className="text-[12px] font-semibold text-fg-3">
+            标签组 · <span className="num">{space.groups.length}</span>
+          </span>
           <button
             type="button"
             onClick={() => setModal({ type: 'createGroup' })}
-            className="flex items-center gap-1 rounded-xs px-1.5 py-1 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
+            className="flex items-center gap-1 rounded-xs px-1.5 py-0.5 text-[12px] font-medium text-accent transition-colors hover:bg-accent-soft"
           >
             <Plus size={16} />
             新建
           </button>
         </div>
-        <div role="tree" aria-label="标签组目录" className="scroll-hover max-h-[calc(var(--app-vh)-280px)] space-y-0.5 overflow-y-auto">
-          <TreeRow
+        <div role="tree" aria-label="标签组目录" className="scroll-hover max-h-[calc(var(--app-vh)-280px)] space-y-0.5 overflow-y-auto pr-0.5">
+          <GroupNavItem
             depth={0}
+            expandable
             open={treeOpen}
-            expandable={allGroups.length > 0}
-            selected={view === 'all'}
-            icon={treeOpen || view === 'all' ? <FolderOpen size={16} className="text-accent" /> : <Folder size={16} className="text-accent" />}
-            tail={<span className={`num pr-1.5 text-[12px] ${view === 'all' ? 'font-semibold text-accent' : 'text-fg-3'}`}>{space.tags.length}</span>}
             onToggle={() => setTreeOpen((o) => !o)}
+            icon={<LayoutGrid size={16} />}
+            label="全部标签"
+            count={space.tags.length}
+            active={view === 'all'}
             onClick={() => setView('all')}
-          >
-            <span className={view === 'all' ? 'font-semibold text-accent' : ''}>全部标签</span>
-          </TreeRow>
+          />
           {treeOpen && (
             <TreeGroup depth={0}>
-              {allGroups.map((g) => {
-                const on = view === g.id
-                const dropping = dropTarget === g.id
-                const n = counts.get(g.id) ?? 0
-                const Icon = on ? FolderOpen : Folder
-                return (
-                  <div key={g.id} {...dropProps(g.id)} className={`rounded-sm transition-colors ${dropping ? 'bg-accent-soft ring-2 ring-accent' : ''}`}>
-                    <TreeRow
-                      depth={1}
-                      selected={on}
-                      icon={<Icon size={16} className={on || dropping ? 'text-accent' : 'text-fg-3'} />}
-                      tail={<span className={`num pr-1.5 text-[12px] ${on ? 'font-semibold text-accent' : 'text-fg-3'}`}>{n}</span>}
-                      onClick={() => setView(g.id)}
-                    >
-                      <span className={on ? 'font-semibold text-accent' : ''}>{g.name}</span>
-                    </TreeRow>
-                  </div>
-                )
-              })}
+              {space.groups.map((g) => (
+                <GroupNavItem
+                  key={g.id}
+                  depth={1}
+                  icon={<Folder size={16} />}
+                  label={g.name}
+                  count={counts.get(g.id) ?? 0}
+                  active={view === g.id}
+                  dropping={dropTarget === g.id}
+                  onClick={() => setView(g.id)}
+                  menu={[
+                    { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => setModal({ type: 'createTags', groupId: g.id }) },
+                    { label: '重命名标签组', icon: <Pencil size={16} />, onClick: () => setModal({ type: 'renameGroup', groupId: g.id }) },
+                    { label: '删除标签组', icon: <Trash2 size={16} />, danger: true, onClick: () => setModal({ type: 'deleteGroup', groupId: g.id }) },
+                  ]}
+                  {...dropProps(g.id)}
+                />
+              ))}
+              <GroupNavItem
+                depth={1}
+                icon={<Inbox size={16} />}
+                label="未分组"
+                count={counts.get(UNGROUPED) ?? 0}
+                active={view === UNGROUPED}
+                dropping={dropTarget === UNGROUPED}
+                onClick={() => setView(UNGROUPED)}
+                {...dropProps(UNGROUPED)}
+              />
             </TreeGroup>
           )}
         </div>
         <p className="mt-3 rounded-sm bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-fg-3">
-          提示：拖动标签到左侧分组，即可快速跨组迁移。
+          提示：拖拽标签到分组即可跨组移动；单击多选，双击标签直接改名。
         </p>
       </aside>
 
-      {/* 右侧：搜索行 + 批量操作栏 + 分组标签卡片 */}
-      <section className="flex min-w-0 flex-col gap-4">
-        <div className="flex items-center gap-3">
+      {/* 右侧：搜索工具栏 + 批量操作栏 + 分组标签卡片 */}
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
           <Field
             layout="icon"
             icon="search"
             value={query}
             onChange={setQuery}
-            placeholder="搜索标签名称"
-            className="flex-1"
+            placeholder={view === 'all' ? '搜索全部标签名称' : `在「${groupName(view)}」中搜索`}
+            className="w-72"
             suffix={
               query && (
                 <button
@@ -391,10 +425,27 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
               )
             }
           />
-          <Btn v="primary" onClick={() => setModal({ type: 'createTags', groupId: view === 'all' ? UNGROUPED : view })}>
-            <Plus size={16} />
-            新建标签
-          </Btn>
+          {q && (
+            <span className="text-[13px] text-fg-2">
+              找到 <span className="num font-semibold text-fg">{visibleTags.length}</span> 个标签
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            {!compact && (
+              <span className="mr-2 flex items-center gap-1.5 text-[12px] text-fg-3">
+                <Move size={16} />
+                拖拽标签可跨组移动，点击可多选
+              </span>
+            )}
+            <Btn v="secondary" s="sm" onClick={() => setModal({ type: 'createGroup' })}>
+              <FolderPlus size={16} />
+              新建标签组
+            </Btn>
+            <Btn v="primary" s="sm" onClick={() => setModal({ type: 'createTags', groupId: view === 'all' ? UNGROUPED : view })}>
+              <Plus size={16} />
+              新建标签
+            </Btn>
+          </div>
         </div>
 
         {pickedIds.length > 0 && (
@@ -425,10 +476,11 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
             {sections.map(({ key, tags }) => {
               const group = space.groups.find((g) => g.id === key)
               const total = counts.get(key) ?? 0
+              const allSelected = tags.length > 0 && tags.every((t) => selected.has(t.id))
               const isOver = dropTarget === key
               return (
                 <div
@@ -437,19 +489,42 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                   className={`group/sec rounded-lg bg-surface p-5 shadow-[var(--shadow-card)] transition-colors ${isOver ? 'ring-2 ring-accent bg-accent-soft' : ''}`}
                 >
                   <div className="mb-3.5 flex items-center gap-2">
+                    {key === UNGROUPED ? <Inbox size={16} className="text-fg-3" /> : <Folder size={16} className="text-accent" />}
                     <h3 className="text-[15px] font-semibold text-fg">{groupName(key)}</h3>
-                    <span className="num rounded-full bg-surface-2 px-2 py-0.5 text-[12px] text-fg-3">{total}</span>
+                    <span className="num rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">{total}</span>
+                    {group?.preset && <Tag tone="accent">预置</Tag>}
                     {isOver && <span className="text-[12px] font-medium text-accent">松开以移入此组</span>}
-                    {group && (
-                      <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
-                        <Btn v="ghost" s="sm" aria-label="重命名分组" title="重命名分组" onClick={() => setModal({ type: 'renameGroup', groupId: key })} className="!px-2">
-                          <Pencil size={16} />
+                    <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
+                      <Btn v="ghost" s="sm" onClick={() => setAddingIn(key)}>
+                        <Plus size={16} />
+                        添加标签
+                      </Btn>
+                      {tags.length > 0 && (
+                        <Btn
+                          v="ghost"
+                          s="sm"
+                          onClick={() =>
+                            setSelected((prev) => {
+                              const n = new Set(prev)
+                              tags.forEach((t) => (allSelected ? n.delete(t.id) : n.add(t.id)))
+                              return n
+                            })
+                          }
+                        >
+                          {allSelected ? '取消全选' : '全选本组'}
                         </Btn>
-                        <Btn v="ghost" s="sm" aria-label="删除分组" title="删除分组" onClick={() => setModal({ type: 'deleteGroup', groupId: key })} className="!px-2 hover:!text-danger">
-                          <Trash2 size={16} />
-                        </Btn>
-                      </div>
-                    )}
+                      )}
+                      {group && (
+                        <>
+                          <Btn v="ghost" s="sm" aria-label="重命名标签组" title="重命名标签组" onClick={() => setModal({ type: 'renameGroup', groupId: key })} className="!px-2">
+                            <Pencil size={16} />
+                          </Btn>
+                          <Btn v="ghost" s="sm" aria-label="删除标签组" title="删除标签组" onClick={() => setModal({ type: 'deleteGroup', groupId: key })} className="!px-2 hover:!text-danger">
+                            <Trash2 size={16} />
+                          </Btn>
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -491,7 +566,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             })}
           </div>
         )}
-      </section>
+      </div>
 
       {/* 弹窗：批量新建标签 */}
       {modal?.type === 'createTags' && (
@@ -587,6 +662,100 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
           }}
         />
       )}
+    </div>
+  )
+}
+
+function GroupNavItem({
+  depth = 0,
+  open: treeOpen,
+  expandable,
+  onToggle,
+  icon,
+  label,
+  count,
+  active,
+  dropping,
+  onClick,
+  menu,
+  ...drop
+}: {
+  depth?: number
+  open?: boolean
+  expandable?: boolean
+  onToggle?: () => void
+  icon: ReactNode
+  label: string
+  count: number
+  active: boolean
+  dropping?: boolean
+  onClick: () => void
+  menu?: { label: string; icon?: ReactNode; danger?: boolean; onClick: () => void }[]
+  onDragOver?: (e: DragEvent) => void
+  onDragLeave?: (e: DragEvent) => void
+  onDrop?: (e: DragEvent) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    document.addEventListener('pointerdown', down)
+    return () => document.removeEventListener('pointerdown', down)
+  }, [open])
+
+  return (
+    <div
+      ref={ref}
+      {...drop}
+      className={`group/nav rounded-sm transition-colors ${dropping ? 'bg-accent-soft ring-2 ring-accent' : ''}`}
+    >
+      <TreeRow
+        depth={depth}
+        open={treeOpen}
+        expandable={expandable}
+        selected={active}
+        icon={<span className={`shrink-0 ${active || dropping ? 'text-accent' : 'text-fg-3'}`}>{icon}</span>}
+        onClick={onClick}
+        onToggle={onToggle}
+        tail={
+          <>
+            <span className={`num min-w-6 text-center text-[12px] ${active ? 'text-accent' : 'text-fg-3'} ${menu ? 'group-hover/nav:hidden' : ''}`}>{count}</span>
+            {menu && (
+              <div className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
+                <button
+                  type="button"
+                  onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
+                  aria-label="标签组操作"
+                  className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+                >
+                  <MoreHorizontal size={16} />
+                </button>
+                {open && (
+                  <Menu className="right-0">
+                    {menu.map((m) => (
+                      <MenuItem
+                        key={m.label}
+                        onClick={() => {
+                          setOpen(false)
+                          m.onClick()
+                        }}
+                      >
+                        <span className={`flex items-center gap-2 ${m.danger ? 'text-danger' : ''}`}>
+                          {m.icon}
+                          {m.label}
+                        </span>
+                      </MenuItem>
+                    ))}
+                  </Menu>
+                )}
+              </div>
+            )}
+          </>
+        }
+      >
+        <span className={active ? 'font-semibold text-accent' : ''}>{label}</span>
+      </TreeRow>
     </div>
   )
 }
