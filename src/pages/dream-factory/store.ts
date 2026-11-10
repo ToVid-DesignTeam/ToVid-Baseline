@@ -9,7 +9,9 @@ export const AGENTS: { id: AgentId; name: string; role: string; stage: string; t
   { id: 'video', name: 'Video Agent', role: '视频摄制', stage: '视频生成', tone: 'blue', avatar: 'photo-1740252117044-2af197eea287', done: '条视频' },
   { id: 'edit', name: 'Edit Agent', role: '剪辑合成', stage: '剪辑合成', tone: 'pink', avatar: 'photo-1740252117027-4275d3f84385', done: '条成片' },
 ]
-export const avatarUrl = (id: string) => `https://images.unsplash.com/${id}?w=160&h=160&fit=crop&q=80`
+/** 数字员工头像：本地文件 src/assets/crew/<Unsplash 图片 id>.jpg（Unsplash License，已随代码提交，不依赖外网） */
+const CREW_AVATARS = import.meta.glob<string>('/src/assets/crew/*.jpg', { eager: true, query: '?url', import: 'default' })
+export const avatarUrl = (id: string) => CREW_AVATARS[`/src/assets/crew/${id}.jpg`] ?? `https://images.unsplash.com/${id}?w=160&h=160&fit=crop&q=80`
 /** 阶段区间：脚本 0–30 · 视频 30–80 · 剪辑 80–100 */
 const STAGE_END = [30, 80, 100]
 export const stageOf = (progress: number) => (progress < STAGE_END[0] ? 0 : progress < STAGE_END[1] ? 1 : 2)
