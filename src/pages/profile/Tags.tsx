@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import TagGroupSelect from './TagGroupSelect'
 import {
   AutoGrid,
   BatchBar,
@@ -945,7 +946,7 @@ function CreateTagsModal({
               {names.length !== fresh.length && <span className="text-[12px] text-danger">划线标签已存在，将被自动跳过</span>}
             </div>
           )}
-          <Field kind="select" label="所属标签组" value={groupName} onChange={setGroupName} options={groups.map((g) => g.name)} />
+          <TagGroupSelect value={groupName} onChange={setGroupName} options={groups.map((g) => g.name)} />
         </div>
       </ModalBody>
       <ModalFoot>
