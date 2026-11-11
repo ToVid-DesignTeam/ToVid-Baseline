@@ -64,8 +64,8 @@ export type Asset = {
 export const ROOTS: { id: RootId; name: string; icon: LucideIcon; unit: string; item: string }[] = [
   { id: 'product', name: '商品库', icon: WxProductLibrary, unit: '个商品', item: '商品' },
   { id: 'human', name: '数字人', icon: WxDigitalHuman, unit: '个数字人', item: '数字人' },
-  { id: 'motion', name: '我生成的', icon: Sparkles, unit: '个视频', item: '视频' },
   { id: 'material', name: '素材库', icon: WxMaterialLibrary, unit: '个素材', item: '素材' },
+  { id: 'motion', name: '我生成的', icon: Sparkles, unit: '个视频', item: '视频' },
 ]
 export const ALL_ROOT: { id: 'all'; name: string; icon: LucideIcon; unit: string; item: string } = {
   id: 'all',
