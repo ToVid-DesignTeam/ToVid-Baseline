@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { X } from '@/aurora-kit'
 
 /** 展示时长：5 秒后自动淡出 */
@@ -37,4 +37,41 @@ export function ModelTip({ open, onClose, children }: { open: boolean; onClose: 
       </div>
     </span>
   )
+}
+
+/** 同一片段未切换模型连续生成达到该次数时提示 */
+const RETRY_TIP = 3
+/** 页面会话级频次：每个功能步骤（scope）首次进入引导、连续抽卡防挫败各最多一次 */
+const seen: Record<string, { intro: boolean; retry: boolean }> = {}
+
+/**
+ * 切换模型提示的触发逻辑（逆向工坊 / 元素工坊 / 自主创作片段生成 / 批量复刻生成配置共用）：
+ * - 首次进入步骤（active 首次为真）延迟 500ms 弹出；
+ * - 同一片段（key）生成累计 3 次且期间未切换模型时弹出（会话内最多一次）；切换模型（model 变化）或调用 next() 时计数清零；
+ * - 触发时步骤不在前台（如批量生成后跳转结果页），回到该步骤时再弹出。
+ */
+export function useModelTip(scope: string, active: boolean, model: string) {
+  const s = (seen[scope] ??= { intro: false, retry: false })
+  const [open, setOpen] = useState(false)
+  const [pending, setPending] = useState(false)
+  const close = useCallback(() => setOpen(false), [])
+  useEffect(() => {
+    if (!active) return setOpen(false)
+    if (pending) return setPending(false), setOpen(true)
+    if (s.intro) return
+    const t = window.setTimeout(() => ((s.intro = true), setOpen(true)), 500)
+    return () => clearTimeout(t)
+  }, [active]) // eslint-disable-line react-hooks/exhaustive-deps
+  const gens = useRef<Record<string, number>>({})
+  useEffect(() => void (gens.current = {}), [model])
+  const count = (key: string) => {
+    const n = (gens.current[key] ?? 0) + 1
+    gens.current[key] = n
+    if (n < RETRY_TIP || s.retry) return
+    s.retry = true
+    if (active) setOpen(true)
+    else setPending(true)
+  }
+  const next = () => void (gens.current = {})
+  return { open, close, count, next }
 }
