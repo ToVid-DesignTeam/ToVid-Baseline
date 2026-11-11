@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
 import { MiniThumb, mediaOf } from './AssetItem'
+import { AssetTagDrawer, AssetTagSection } from './AssetTagDrawer'
 import { KIND_NAME, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId, type ViewRoot } from './store'
 
 export const fmtTime = (t: number) => {
@@ -191,8 +192,13 @@ function DocList({ docs }: { docs: { name: string; size: number }[] }) {
 export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => void }) {
   const { items } = useAssets()
   const [last, setLast] = useState(a)
+  const [tagging, setTagging] = useState(false)
   useEffect(() => void (a && setLast(a)), [a])
-  const it = a ?? last
+  useEffect(() => {
+    if (!a) setTagging(false)
+  }, [a])
+  const raw = a ?? last
+  const it = raw ? (items.find((x) => x.id === raw.id) ?? raw) : null
   // 商品：多张商品图左右切换（切换商品时回到第一张）
   const [idx, setIdx] = useState(0)
   useEffect(() => setIdx(0), [it?.id])
@@ -271,6 +277,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
   const product = it.kind === 'product'
   const edited = it.updatedAt && it.updatedAt !== it.createdAt
   return (
+    <>
     <MediaDetail
       open={!!a}
       onClose={onClose}
@@ -306,9 +313,13 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             {it.category ? it.category.join(' / ') : '未分类'}
             <span className="mt-5 mb-2.5 block text-[12px] font-semibold text-fg-3">商品附件</span>
             <DocList docs={it.docs ?? []} />
+            <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
         ) : (
-          it.desc
+          <>
+            {it.desc || '暂无描述'}
+            <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
+          </>
         )
       }
       descLabel={product ? '商品类目' : `${KIND_NAME[it.kind]}描述`}
@@ -326,6 +337,8 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
         </Btn>
       }
     />
+    <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} />
+    </>
   )
 }
 

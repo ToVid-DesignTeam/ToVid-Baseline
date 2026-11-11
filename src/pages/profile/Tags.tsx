@@ -43,6 +43,7 @@ import {
   toast,
   useCompact,
 } from '@/aurora-kit'
+import { removeTagsAcrossAssets, renameTagAcrossAssets } from '@/pages/assets/store'
 import {
   METRICS,
   METRIC_ORDER,
@@ -257,7 +258,9 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
   }
 
   function deleteTags(ids: string[]) {
+    const names = space.tags.filter((t) => ids.includes(t.id)).map((t) => t.name)
     onUpdate((s) => ({ ...s, tags: s.tags.filter((t) => !ids.includes(t.id)) }))
+    if (names.length) removeTagsAcrossAssets(names)
     setSelected((prev) => {
       const n = new Set(prev)
       ids.forEach((id) => n.delete(id))
@@ -271,6 +274,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
     const tag = space.tags.find((t) => t.id === id)
     if (!tag || !name || name === tag.name) return
     if (tagExists(name, id)) return void toast.warning(`标签「${name}」已存在`)
+    renameTagAcrossAssets(tag.name, name)
     onUpdate((s) => ({ ...s, tags: s.tags.map((t) => (t.id === id ? { ...t, name } : t)) }))
     toast.success('标签已重命名')
   }
@@ -592,6 +596,10 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
           onSubmit={(mode) => {
             const id = modal.groupId
             const name = groupName(id)
+            if (mode === 'delete') {
+              const names = space.tags.filter((t) => t.groupId === id).map((t) => t.name)
+              if (names.length) removeTagsAcrossAssets(names)
+            }
             onUpdate((s) => ({
               groups: s.groups.filter((g) => g.id !== id),
               tags: mode === 'delete' ? s.tags.filter((t) => t.groupId !== id) : s.tags.map((t) => (t.groupId === id ? { ...t, groupId: UNGROUPED } : t)),

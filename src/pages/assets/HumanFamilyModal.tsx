@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { createPortal } from 'react-dom'
 import { AudioWaveform, Btn, Maximize, Minus, Plus, Tag, X, toast } from '@/aurora-kit'
 import { VoiceDrawer, voiceOf, type Voice } from './CreateHumanModal'
+import { AssetTagDrawer, AssetTagSection } from './AssetTagDrawer'
 import { derivedOf, patchAsset, useAssets, type Asset } from './store'
 
 /**
@@ -47,6 +48,7 @@ function Family({ id, closing, onClose }: { id: string; closing: boolean; onClos
   const voices = useMemo(() => items.filter((a) => a.kind === 'voice' && !a.deletedAt), [items])
   const [active, setActive] = useState(id)
   const [rebind, setRebind] = useState<Asset | null>(null)
+  const [tagging, setTagging] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
 
   /* ---------- 布局：基底居左、衍生形象纵向排列在右侧，基底与衍生列垂直居中对齐 ---------- */
@@ -194,6 +196,9 @@ function Family({ id, closing, onClose }: { id: string; closing: boolean; onClos
                 <ListItem key={k.id} a={k} on={active === k.id} onClick={() => pick(k.id)} />
               ))}
             </ListGroup>
+            <div className="px-2">
+              <AssetTagSection asset={root} onOpenDrawer={() => setTagging(true)} />
+            </div>
           </div>
         </aside>
 
@@ -262,6 +267,7 @@ function Family({ id, closing, onClose }: { id: string; closing: boolean; onClos
       </div>
 
       <VoiceDrawer open={!!rebind} onClose={() => setRebind(null)} current={rebind && voiceFor(rebind)} onPick={(v) => rebind && bind(rebind, v)} />
+      <AssetTagDrawer asset={root} open={tagging} onClose={() => setTagging(false)} />
     </div>
   )
 }
