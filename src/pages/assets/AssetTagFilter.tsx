@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActionBtn, Btn, CheckIcon, ChevronUp, Field, ListFilter, Search, UnderlineTabs, X } from '@/aurora-kit'
+import { ActionBtn, Btn, CheckIcon, ListFilter, Search, SearchAction, UnderlineTabs, X } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 
 /**
@@ -87,7 +87,7 @@ export function TagFilterPanel({
 
   return (
     <section aria-label="标签过滤器面板" className="anim-fade-down rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-      {/* 面板头部：公共标签 / 个人标签切换 + 搜索 + 收起 */}
+      {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
           <UnderlineTabs
@@ -97,30 +97,7 @@ export function TagFilterPanel({
           />
         </div>
         <div className="flex items-center gap-2">
-          <Field
-            layout="icon"
-            icon="search"
-            value={q}
-            onChange={setQ}
-            placeholder="输入关键字筛选标签..."
-            className="w-60"
-            suffix={
-              q && (
-                <button
-                  type="button"
-                  onClick={() => setQ('')}
-                  aria-label="清空搜索"
-                  className="mr-2 grid size-6 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:text-fg"
-                >
-                  <X size={16} />
-                </button>
-              )
-            }
-          />
-          <Btn v="ghost" s="sm" onClick={onClose}>
-            收起
-            <ChevronUp size={16} />
-          </Btn>
+          <SearchAction value={q} onChange={setQ} placeholder="搜索标签..." />
         </div>
       </div>
 
