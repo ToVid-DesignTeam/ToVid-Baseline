@@ -141,8 +141,21 @@ export function AssetTagSection({ asset, onOpenDrawer }: { asset: Asset; onOpenD
 
 /* =====================================================================
  * 3. 添加标签上滑抽屉（同步标签管理的公共标签 & 个人标签 + AI 智能打标签）
+ * 支持单个资产（asset）或批量资产（assets）共用
  * ===================================================================== */
-export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; open: boolean; onClose: () => void }) {
+export function AssetTagDrawer({
+  asset,
+  assets,
+  open,
+  onClose,
+  onDone,
+}: {
+  asset?: Asset | null
+  assets?: Asset[] | null
+  open: boolean
+  onClose: () => void
+  onDone?: () => void
+}) {
   const { spaces } = useTagState()
   const [tab, setTab] = useState(0)
   const [groupFilter, setGroupFilter] = useState<string>('all')
@@ -151,6 +164,10 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
   const [aiOpen, setAiOpen] = useState(false)
   const [aiSeed, setAiSeed] = useState(0)
   const [aiSelected, setAiSelected] = useState<string[]>([])
+
+  const targets = useMemo(() => (assets?.length ? assets : asset ? [asset] : []), [assets, asset])
+  const primary = targets[0] ?? null
+  const targetKey = targets.map((t) => t.id).join(',')
 
   const scope: ManualScope = tab === 0 ? 'public' : 'personal'
   const space = spaces[scope]
@@ -168,15 +185,23 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
     return list
   }, [spaces])
 
-  useEffect(() => {
-    if (!open || !asset) return
+  // 批量选择时：取所有选中资产共有的标签作为初始已选
+  const initialCommon = useMemo(() => {
+    if (!targets.length) return []
     const valid = new Set(allPool.map((x) => x.name))
-    setPicked((asset.tags ?? []).filter((t) => valid.has(t)))
+    const first = (targets[0].tags ?? []).filter((t) => valid.has(t))
+    if (targets.length === 1) return first
+    return first.filter((t) => targets.every((a) => a.tags?.includes(t)))
+  }, [targetKey, allPool]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!open || !targets.length) return
+    setPicked(initialCommon)
     setTab(0)
     setGroupFilter('all')
     setQuery('')
     setAiOpen(false)
-  }, [open, asset?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, targetKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     setGroupFilter('all')
@@ -184,8 +209,8 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
 
   // AI 推荐标签：根据当前资产信息与轮次种子从标签管理池中智能抽取 6 个推荐标签
   const aiRecommendations = useMemo(() => {
-    if (!asset || !allPool.length) return []
-    const seedBase = [...`${asset.id}:${asset.name}:${aiSeed}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 17)
+    if (!primary || !allPool.length) return []
+    const seedBase = [...`${targetKey}:${primary.name}:${aiSeed}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 17)
     const scored = allPool.map((item, idx) => {
       const h = ((seedBase ^ ((idx + 1) * 2654435761)) >>> 0) % 997
       return { item, score: h }
@@ -200,7 +225,7 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
       if (out.length >= 6) break
     }
     return out
-  }, [asset, allPool, aiSeed])
+  }, [primary, targetKey, allPool, aiSeed])
 
   // 打开或重新生成 AI 推荐时，默认全选推荐结果
   useEffect(() => {
@@ -208,7 +233,7 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
     setAiSelected(aiRecommendations.map((r) => r.name))
   }, [aiOpen, aiRecommendations])
 
-  if (!asset) return null
+  if (!primary) return null
 
   const toggleTag = (name: string) => {
     setPicked((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]))
@@ -232,8 +257,19 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
   }
 
   const save = () => {
-    patchAsset(asset.id, { tags: picked })
-    toast.success(`已保存「${asset.name}」的标签`)
+    if (targets.length === 1) {
+      patchAsset(primary.id, { tags: picked })
+      toast.success(`已保存「${primary.name}」的标签`)
+    } else {
+      // 批量打标：新增的标签追加到每个资产，取消的共有标签从每个资产移除
+      const removed = new Set(initialCommon.filter((t) => !picked.includes(t)))
+      targets.forEach((a) => {
+        const kept = (a.tags ?? []).filter((t) => !removed.has(t))
+        patchAsset(a.id, { tags: [...new Set([...kept, ...picked])] })
+      })
+      toast.success(`已为 ${targets.length} 个资产更新标签`)
+    }
+    onDone?.()
     onClose()
   }
 
@@ -256,7 +292,9 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
           <div className="flex items-center gap-2">
             <TagIcon size={16} className="text-accent" />
             <h3 className="text-[16px] font-bold tracking-[-0.015em] text-fg">添加标签</h3>
-            <span className="max-w-48 truncate rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">{asset.name}</span>
+            <span className="max-w-48 truncate rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">
+              {targets.length > 1 ? `已选 ${targets.length} 个资产` : primary.name}
+            </span>
           </div>
           <UnderlineTabs
             tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}

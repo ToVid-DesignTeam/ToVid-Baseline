@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ChevronDown, ConfirmModal, Field, FilterAction, Menu, MenuItem, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxDigitalHuman, WxEdit, WxMaterialLibrary, WxMove, WxNewFolder, WxPaste, WxProductLibrary, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ChevronDown, ConfirmModal, Field, FilterAction, Menu, MenuItem, Mic, PageTitle, Plus, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxDigitalHuman, WxEdit, WxMaterialLibrary, WxMove, WxNewFolder, WxPaste, WxProductLibrary, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
+import { AssetTagDrawer } from './AssetTagDrawer'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import FolderTree, { type Loc } from './FolderTree'
 import HumanFamilyModal from './HumanFamilyModal'
@@ -90,6 +91,8 @@ export default function AssetsPage() {
   // 带衍生形象的数字人详情（超大弹窗 + 衍生关系画布）
   const [family, setFamily] = useState<Asset | null>(null)
   const [uploading, setUploading] = useState(false)
+  // 批量打标签抽屉
+  const [batchTagging, setBatchTagging] = useState<Asset[] | null>(null)
 
   const root = rootOf(loc.root)
   const trail = ancestors(items, loc.folder)
@@ -135,6 +138,8 @@ export default function AssetsPage() {
   }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
+  // 选中项中的非文件夹资产（用于批量打标签）
+  const pickedAssets = list.filter((a) => sel.has(a.id) && a.kind !== 'folder')
   // AI 生图中的卡片不参与选择
   const selectable = list.filter((a) => !a.gen)
   const selecting = picked.length > 0
@@ -296,6 +301,7 @@ export default function AssetsPage() {
                 onInvert={() => setSel(new Set(selectable.filter((a) => !sel.has(a.id)).map((a) => a.id)))}
                 onClear={() => setSel(new Set())}
                 actions={[
+                  { label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) },
                   { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1 || pickedLocked, onClick: () => (editItem(list.find((a) => a.id === picked[0])!), setSel(new Set())) },
                   { label: '移动', icon: <WxMove size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMoving(picked)) },
                   { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
@@ -361,6 +367,7 @@ export default function AssetsPage() {
       <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.root === 'human' ? loc.folder : null} onClose={() => setHuman(null)} />
       <RegenHumanModal open={!!regen} target={regen} onClose={() => setRegen(null)} />
       <HumanFamilyModal human={family} onClose={() => setFamily(null)} />
+      <AssetTagDrawer assets={batchTagging} open={!!batchTagging?.length} onClose={() => setBatchTagging(null)} onDone={() => setSel(new Set())} />
       <ConfirmModal
         open={!!deleting}
         onClose={() => setDeleting(null)}
