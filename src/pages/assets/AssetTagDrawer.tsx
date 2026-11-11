@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, Drawer, Folder, Inbox, LayoutGrid, Plus, RefreshCw, Search, SearchAction, Sparkles, TagIcon, UnderlineTabs, X, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, Drawer, Folder, Inbox, LayoutGrid, Loader2, Plus, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, UnderlineTabs, X, toast } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
-import { patchAsset, type Asset } from './store'
+import { MiniThumb } from './AssetItem'
+import { KIND_NAME, patchAsset, type Asset } from './store'
 
 /* =====================================================================
  * 1. 资产卡片标题下方的标签栏（最多显示两行，超出两行悬停气泡展示全部，统一使用主色）
@@ -656,6 +657,622 @@ export function AssetTagDrawer({
             </Btn>
           </div>
         </footer>
+      </div>
+    </Drawer>
+  )
+}
+
+/* =====================================================================
+ * 4. 批量打标签专属上滑抽屉（仅在资产库批量操作「打标签」时使用）
+ * 清晰拆分为两种互斥模式：
+ * - 模式 A「手动统一打标」：从公共标签 / 个人标签中选择一组标签，一键同时应用到全部已选资产（支持追加或覆盖）。
+ * - 模式 B「AI 独立打标」：针对每个资产排队独立分析并生成各自的专属标签，支持单资产勾选、单资产重新生成与批量重跑。
+ * ===================================================================== */
+type AiJobStatus = 'queued' | 'running' | 'done'
+type AiAssetJob = {
+  assetId: string
+  status: AiJobStatus
+  seed: number
+  recommended: { name: string; scope: ManualScope; groupName: string }[]
+  selected: string[]
+}
+
+function recommendForAsset(
+  asset: Asset,
+  pool: { name: string; scope: ManualScope; groupName: string }[],
+  seed: number,
+) {
+  if (!pool.length) return []
+  const text = `${asset.id}:${asset.name}:${asset.desc ?? ''}:${asset.brand ?? ''}:${(asset.category ?? []).join(',')}:${seed}`
+  const base = [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 23)
+  const scored = pool.map((item, idx) => {
+    // 若资产名称或描述包含标签词根，提高推荐权重
+    const matchBonus = text.includes(item.name) ? -500 : 0
+    const h = (((base ^ ((idx + 1) * 2654435761)) >>> 0) % 997) + matchBonus
+    return { item, score: h }
+  })
+  scored.sort((a, b) => a.score - b.score)
+  const seen = new Set<string>()
+  const out: { name: string; scope: ManualScope; groupName: string }[] = []
+  for (const { item } of scored) {
+    if (seen.has(item.name)) continue
+    seen.add(item.name)
+    out.push(item)
+    if (out.length >= 4) break
+  }
+  return out
+}
+
+export function BatchTagDrawer({
+  assets,
+  open,
+  onClose,
+  onDone,
+}: {
+  assets: Asset[] | null
+  open: boolean
+  onClose: () => void
+  onDone?: () => void
+}) {
+  const { spaces } = useTagState()
+  // 顶层模式：'manual' 手动统一打标 | 'ai' AI 独立排队打标
+  const [mode, setMode] = useState<'manual' | 'ai'>('manual')
+  // 手动统一打标状态
+  const [tab, setTab] = useState(0)
+  const [groupFilter, setGroupFilter] = useState<string>('all')
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<string[]>([])
+  const [ applyStrategy, setApplyStrategy ] = useState<'append' | 'replace'>('append')
+  // AI 独立排队打标状态
+  const [jobs, setJobs] = useState<AiAssetJob[]>([])
+
+  const targets = useMemo(() => assets ?? [], [assets])
+  const targetKey = targets.map((a) => a.id).join(',')
+
+  const allPool = useMemo(() => {
+    const list: { name: string; scope: ManualScope; groupName: string }[] = []
+    ;(['public', 'personal'] as const).forEach((sc) => {
+      const sp = spaces[sc]
+      const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
+      sp.tags.forEach((t) => {
+        list.push({ name: t.name, scope: sc, groupName: t.groupId === UNGROUPED ? '未分组' : (gMap.get(t.groupId) ?? '未分组') })
+      })
+    })
+    return list
+  }, [spaces])
+
+  // 打开抽屉时初始化
+  useEffect(() => {
+    if (!open || !targets.length) return
+    setMode('manual')
+    setTab(0)
+    setGroupFilter('all')
+    setQuery('')
+    setPicked([])
+    setApplyStrategy('append')
+    // 预设 AI 队列任务：切换到 AI 模式时自动按队列依次处理
+    setJobs(
+      targets.map((a, i) => {
+        const rec = recommendForAsset(a, allPool, 1)
+        return {
+          assetId: a.id,
+          status: i === 0 ? 'running' : 'queued',
+          seed: 1,
+          recommended: rec,
+          selected: rec.map((r) => r.name),
+        }
+      }),
+    )
+  }, [open, targetKey]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    setGroupFilter('all')
+  }, [tab])
+
+  // AI 独立打标：模拟队列逐个依次分析生成（仅在切换到 AI 模式且存在 running / queued 任务时推进）
+  const hasPendingAi = mode === 'ai' && jobs.some((j) => j.status === 'running' || j.status === 'queued')
+  useEffect(() => {
+    if (!open || !hasPendingAi) return
+    const timer = window.setTimeout(() => {
+      setJobs((prev) => {
+        const next = [...prev]
+        const runIdx = next.findIndex((j) => j.status === 'running')
+        if (runIdx >= 0) {
+          next[runIdx] = { ...next[runIdx], status: 'done' }
+        }
+        const nextQueued = next.findIndex((j) => j.status === 'queued')
+        if (nextQueued >= 0) {
+          next[nextQueued] = { ...next[nextQueued], status: 'running' }
+        }
+        return next
+      })
+    }, 520)
+    return () => clearTimeout(timer)
+  }, [open, hasPendingAi, jobs])
+
+  if (!targets.length) return null
+
+  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  const space = spaces[scope]
+  const q = query.trim().toLowerCase()
+  const allGroups = [...space.groups, { id: UNGROUPED, name: '未分组' }]
+  const visibleGroups = (groupFilter === 'all' ? allGroups : allGroups.filter((g) => g.id === groupFilter))
+    .map((g) => ({
+      g,
+      tags: space.tags.filter((t) => t.groupId === g.id && (!q || t.name.toLowerCase().includes(q))),
+    }))
+    .filter((sec) => (q ? sec.tags.length > 0 : groupFilter !== 'all' || sec.g.id !== UNGROUPED || sec.tags.length > 0))
+
+  const toggleManualTag = (name: string) => {
+    setPicked((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]))
+  }
+
+  // 单条资产重新生成 AI 标签（进入分析队列）
+  const regenOneAi = (assetId: string) => {
+    const asset = targets.find((a) => a.id === assetId)
+    if (!asset) return
+    setJobs((prev) => {
+      const anyRunning = prev.some((j) => j.status === 'running' && j.assetId !== assetId)
+      return prev.map((j) => {
+        if (j.assetId !== assetId) return j
+        const nextSeed = j.seed + 1
+        const rec = recommendForAsset(asset, allPool, nextSeed)
+        return {
+          ...j,
+          seed: nextSeed,
+          status: anyRunning ? 'queued' : 'running',
+          recommended: rec,
+          selected: rec.map((r) => r.name),
+        }
+      })
+    })
+  }
+
+  // 全部重新排队生成
+  const regenAllAi = () => {
+    setJobs((prev) =>
+      prev.map((j, i) => {
+        const asset = targets.find((a) => a.id === j.assetId)!
+        const nextSeed = j.seed + 1
+        const rec = recommendForAsset(asset, allPool, nextSeed)
+        return {
+          ...j,
+          seed: nextSeed,
+          status: i === 0 ? 'running' : 'queued',
+          recommended: rec,
+          selected: rec.map((r) => r.name),
+        }
+      }),
+    )
+    toast.info('已重新启动 AI 批量排队分析')
+  }
+
+  const toggleAiItemTag = (assetId: string, tagName: string) => {
+    setJobs((prev) =>
+      prev.map((j) =>
+        j.assetId === assetId
+          ? { ...j, selected: j.selected.includes(tagName) ? j.selected.filter((x) => x !== tagName) : [...j.selected, tagName] }
+          : j,
+      ),
+    )
+  }
+
+  const doneCount = jobs.filter((j) => j.status === 'done').length
+  const runningCount = jobs.filter((j) => j.status === 'running').length
+  const queuedCount = jobs.filter((j) => j.status === 'queued').length
+  const totalAiSelected = jobs.filter((j) => j.status === 'done').reduce((n, j) => n + j.selected.length, 0)
+
+  const saveManual = () => {
+    if (!picked.length) return void toast.warning('请先选择要批量添加的标签')
+    targets.forEach((a) => {
+      const nextTags = applyStrategy === 'replace' ? [...picked] : [...new Set([...(a.tags ?? []), ...picked])]
+      patchAsset(a.id, { tags: nextTags })
+    })
+    toast.success(`已为 ${targets.length} 个资产统一${applyStrategy === 'replace' ? '设置' : '追加'} ${picked.length} 个标签`)
+    onDone?.()
+    onClose()
+  }
+
+  const saveAi = () => {
+    const readyJobs = jobs.filter((j) => j.status === 'done' && j.selected.length > 0)
+    if (!readyJobs.length) return void toast.warning('请等待 AI 分析完成并至少保留一个勾选标签')
+    readyJobs.forEach((j) => {
+      const a = targets.find((x) => x.id === j.assetId)
+      if (!a) return
+      patchAsset(a.id, { tags: [...new Set([...(a.tags ?? []), ...j.selected])] })
+    })
+    toast.success(`已为 ${readyJobs.length} 个资产分别应用专属 AI 标签`)
+    onDone?.()
+    onClose()
+  }
+
+  return (
+    <Drawer open={open} onClose={onClose} side="bottom" label="批量打标签">
+      <div className="flex h-[72vh] min-h-0 flex-col">
+        {/* 顶部栏：标题 + 模式切换（手动统一打标 vs AI 独立打标） + 右侧工具栏 */}
+        <header className="flex shrink-0 items-center gap-6 border-b border-line px-6 pb-3">
+          <div className="flex items-center gap-2">
+            <TagIcon size={16} className="text-accent" />
+            <h3 className="text-[16px] font-bold tracking-[-0.015em] text-fg">批量打标签</h3>
+            <span className="num rounded-xs bg-accent-soft px-2 py-0.5 text-[12px] font-medium text-accent">
+              已选 {targets.length} 个资产
+            </span>
+          </div>
+
+          {/* 核心模式切换器：解决手动统一打标与 AI 逐个独立打标的模式冲突 */}
+          <div role="radiogroup" aria-label="批量打标方式" className="flex items-center gap-1 rounded-md bg-surface-2 p-1">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === 'manual'}
+              onClick={() => setMode('manual')}
+              className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors ${
+                mode === 'manual' ? 'bg-surface text-fg shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg'
+              }`}
+            >
+              <TagIcon size={16} className={mode === 'manual' ? 'text-accent' : 'text-fg-3'} />
+              手动统一打标
+              <span className="text-[11px] text-fg-3">同标签一键应用</span>
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={mode === 'ai'}
+              onClick={() => setMode('ai')}
+              className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors ${
+                mode === 'ai' ? 'bg-accent text-white shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg'
+              }`}
+            >
+              <Sparkles size={16} />
+              AI 独立打标
+              <span className={`text-[11px] ${mode === 'ai' ? 'text-white/80' : 'text-fg-3'}`}>逐个排队生成</span>
+            </button>
+          </div>
+
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            {mode === 'manual' ? (
+              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+            ) : (
+              <Btn v="secondary" s="sm" onClick={regenAllAi} disabled={hasPendingAi}>
+                <RefreshCw size={16} className={hasPendingAi ? 'animate-spin' : ''} />
+                全部重新生成
+              </Btn>
+            )}
+            <span className="mx-1 h-5 w-px bg-line-2" />
+            <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
+              <X size={16} />
+            </Btn>
+          </div>
+        </header>
+
+        {/* ================= 模式 A：手动统一打标 ================= */}
+        {mode === 'manual' ? (
+          <>
+            <div className="flex min-h-0 flex-1">
+              {/* 左侧：公共 / 个人切换 + 标签组导航 */}
+              <aside className="flex w-64 shrink-0 flex-col border-r border-line p-4">
+                <div className="mb-3 border-b border-line pb-2">
+                  <UnderlineTabs
+                    tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+                    value={tab}
+                    onChange={setTab}
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGroupFilter('all')}
+                  className={`flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                    groupFilter === 'all' ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                  }`}
+                >
+                  <LayoutGrid size={16} className={groupFilter === 'all' ? 'text-accent' : 'text-fg-3'} />
+                  <span className="flex-1 truncate">全部标签组</span>
+                  <span className={`num text-[12px] ${groupFilter === 'all' ? 'text-accent' : 'text-fg-3'}`}>{space.tags.length}</span>
+                </button>
+                <div className="mt-3 mb-1.5 px-2.5 text-[12px] font-semibold text-fg-3">
+                  标签组 · <span className="num">{space.groups.length}</span>
+                </div>
+                <div className="scroll-hover flex-1 space-y-0.5 overflow-y-auto">
+                  {space.groups.map((g) => {
+                    const on = groupFilter === g.id
+                    const n = space.tags.filter((t) => t.groupId === g.id).length
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setGroupFilter(g.id)}
+                        className={`flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                          on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                        }`}
+                      >
+                        <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
+                        <span className="flex-1 truncate">{g.name}</span>
+                        <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                <div className="mt-2 border-t border-line pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setGroupFilter(UNGROUPED)}
+                    className={`flex h-9 w-full items-center gap-2.5 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                      groupFilter === UNGROUPED ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                    }`}
+                  >
+                    <Inbox size={16} className={groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'} />
+                    <span className="flex-1 truncate">未分组</span>
+                    <span className={`num text-[12px] ${groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'}`}>
+                      {space.tags.filter((t) => t.groupId === UNGROUPED).length}
+                    </span>
+                  </button>
+                </div>
+              </aside>
+
+              {/* 右侧：待统一应用的标签栏 + 分组标签列表 */}
+              <main className="scroll-hover flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4">
+                <div className="flex flex-wrap items-center gap-2 rounded-md bg-surface-2 px-4 py-2.5">
+                  <span className="shrink-0 text-[12px] font-semibold text-fg-3">
+                    待统一添加 <span className="num text-accent">{picked.length}</span>：
+                  </span>
+                  {picked.length > 0 ? (
+                    <>
+                      <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                        {picked.map((t) => (
+                          <span
+                            key={t}
+                            className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+                          >
+                            <span>{t}</span>
+                            <button
+                              type="button"
+                              aria-label={`移除 ${t}`}
+                              onClick={() => toggleManualTag(t)}
+                              className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
+                            >
+                              <X size={16} />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setPicked([])}
+                        className="shrink-0 text-[12px] text-fg-3 transition-colors hover:text-danger"
+                      >
+                        清空
+                      </button>
+                    </>
+                  ) : (
+                    <span className="text-[12px] text-fg-3">
+                      在下方勾选标签后，将一键统一应用到全部 {targets.length} 个已选资产
+                    </span>
+                  )}
+                </div>
+
+                {visibleGroups.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-surface-2 py-16 text-center">
+                    <Search size={24} className="text-fg-3" />
+                    <div className="text-[13px] text-fg-3">{q ? `没有找到包含「${query.trim()}」的标签` : '该分组下暂无标签'}</div>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {visibleGroups.map(({ g, tags }) => (
+                      <div key={g.id} className="rounded-lg bg-surface-2 p-4">
+                        <div className="mb-3 flex items-center gap-2">
+                          <h4 className="text-[13px] font-semibold text-fg-2">{g.name}</h4>
+                          <span className="num rounded-xs bg-surface-3 px-1.5 py-0.5 text-[11px] text-fg-3">{tags.length}</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {tags.map((t) => {
+                            const on = picked.includes(t.name)
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                role="checkbox"
+                                aria-checked={on}
+                                onClick={() => toggleManualTag(t.name)}
+                                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3.5 text-[13px] transition-colors ${
+                                  on
+                                    ? 'border-accent bg-accent font-medium text-white'
+                                    : 'border-line bg-surface text-fg-2 hover:border-accent/50 hover:text-fg'
+                                }`}
+                              >
+                                {on && <CheckIcon size={16} />}
+                                <span>{t.name}</span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </main>
+            </div>
+
+            <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
+              <div className="flex items-center gap-3 text-[12px]">
+                <span className="text-fg-3">应用方式：</span>
+                <div role="radiogroup" aria-label="批量应用方式" className="inline-flex items-center rounded-sm bg-surface-2 p-0.5">
+                  {(
+                    [
+                      ['append', '追加到原有标签'],
+                      ['replace', '覆盖原有标签'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      role="radio"
+                      aria-checked={applyStrategy === k}
+                      onClick={() => setApplyStrategy(k)}
+                      className={`h-6 rounded-xs px-2.5 text-[12px] font-medium transition-colors ${
+                        applyStrategy === k ? 'bg-accent text-white' : 'text-fg-2 hover:text-fg'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Btn v="ghost" onClick={onClose}>
+                  取消
+                </Btn>
+                <Btn v="primary" disabled={picked.length === 0} onClick={saveManual}>
+                  统一应用到 {targets.length} 个资产
+                </Btn>
+              </div>
+            </footer>
+          </>
+        ) : (
+          /* ================= 模式 B：AI 独立排队打标 ================= */
+          <>
+            <div className="scroll-hover flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-6 py-4">
+              {/* 队列状态总览条 */}
+              <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-accent/30 bg-accent-soft px-4 py-3">
+                <div className="flex items-center gap-2.5">
+                  <Sparkles size={16} className="text-accent" />
+                  <span className="text-[13px] font-semibold text-fg">
+                    {hasPendingAi
+                      ? `AI 正在按队列逐个分析资产特征（已完成 ${doneCount} / ${targets.length}）`
+                      : `已完成全部 ${targets.length} 个资产的 AI 独立标签生成`}
+                  </span>
+                </div>
+                <div className="num flex items-center gap-3 text-[12px]">
+                  <span className="text-success">已完成 {doneCount}</span>
+                  {runningCount > 0 && <span className="text-accent">分析中 {runningCount}</span>}
+                  {queuedCount > 0 && <span className="text-fg-3">排队中 {queuedCount}</span>}
+                </div>
+              </div>
+
+              {/* 每个资产独立的 AI 打标排队卡片列表 */}
+              <ul className="space-y-2.5">
+                {targets.map((a, idx) => {
+                  const job = jobs.find((j) => j.assetId === a.id)
+                  if (!job) return null
+                  const allChecked = job.recommended.length > 0 && job.recommended.every((r) => job.selected.includes(r.name))
+                  return (
+                    <li
+                      key={a.id}
+                      className="flex flex-wrap items-center gap-4 rounded-lg bg-surface-2 px-4 py-3 transition-colors"
+                    >
+                      {/* 左侧：序号 + 资产缩略图与基础信息 */}
+                      <div className="flex w-64 shrink-0 items-center gap-3">
+                        <span className="num w-5 text-center text-[12px] font-semibold text-fg-3">
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-sm bg-surface-3">
+                          <MiniThumb a={a} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-[13px] font-semibold text-fg" title={a.name}>
+                            {a.name}
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-fg-3">
+                            <span>{KIND_NAME[a.kind]}</span>
+                            {a.tags && a.tags.length > 0 && (
+                              <>
+                                <span>·</span>
+                                <span className="num">已有 {a.tags.length} 个标签</span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 中间：排队状态 / 正在分析 / 独立生成的专属推荐标签 */}
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                        {job.status === 'queued' && (
+                          <span className="inline-flex items-center gap-1.5 text-[12px] text-fg-3">
+                            <Tag tone="neutral">排队中</Tag>
+                            <span>等待前序资产分析完成…</span>
+                          </span>
+                        )}
+                        {job.status === 'running' && (
+                          <span className="inline-flex items-center gap-2 text-[12px] font-medium text-accent">
+                            <Loader2 size={16} className="animate-spin" />
+                            <span>AI 正在识别该资产特征并生成专属标签…</span>
+                          </span>
+                        )}
+                        {job.status === 'done' &&
+                          job.recommended.map((r) => {
+                            const checked = job.selected.includes(r.name)
+                            const already = a.tags?.includes(r.name)
+                            return (
+                              <button
+                                key={r.name}
+                                type="button"
+                                role="checkbox"
+                                aria-checked={checked}
+                                onClick={() => toggleAiItemTag(a.id, r.name)}
+                                className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12px] transition-colors ${
+                                  checked
+                                    ? 'border-accent bg-accent font-medium text-white'
+                                    : 'border-line bg-surface text-fg-2 hover:border-accent/50 hover:text-fg'
+                                }`}
+                              >
+                                {checked && <CheckIcon size={16} />}
+                                <span>{r.name}</span>
+                                <span className={`text-[10px] ${checked ? 'text-white/80' : 'text-fg-3'}`}>
+                                  {r.groupName}
+                                  {already ? '·已有' : ''}
+                                </span>
+                              </button>
+                            )
+                          })}
+                      </div>
+
+                      {/* 右侧：单资产独立操作（全选本条 / 单独重新生成） */}
+                      <div className="flex shrink-0 items-center gap-1">
+                        {job.status === 'done' && (
+                          <>
+                            <Btn
+                              v="ghost"
+                              s="sm"
+                              onClick={() =>
+                                setJobs((prev) =>
+                                  prev.map((j) =>
+                                    j.assetId === a.id
+                                      ? { ...j, selected: allChecked ? [] : j.recommended.map((r) => r.name) }
+                                      : j,
+                                  ),
+                                )
+                              }
+                            >
+                              {allChecked ? '取消本条' : '全选本条'}
+                            </Btn>
+                            <Btn v="ghost" s="sm" onClick={() => regenOneAi(a.id)}>
+                              <RefreshCw size={16} />
+                              重新生成
+                            </Btn>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+
+            <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
+              <span className="text-[12px] text-fg-3">
+                AI 已完成 <span className="num font-semibold text-fg">{doneCount} / {targets.length}</span> 个资产，共勾选{' '}
+                <span className="num font-semibold text-accent">{totalAiSelected}</span> 个专属标签待写入各自资产
+              </span>
+              <div className="flex items-center gap-2">
+                <Btn v="ghost" onClick={onClose}>
+                  取消
+                </Btn>
+                <Btn v="primary" disabled={totalAiSelected === 0 || hasPendingAi} onClick={saveAi}>
+                  {hasPendingAi ? '正在排队分析…' : `确认应用专属标签（${doneCount} 个资产）`}
+                </Btn>
+              </div>
+            </footer>
+          </>
+        )}
       </div>
     </Drawer>
   )

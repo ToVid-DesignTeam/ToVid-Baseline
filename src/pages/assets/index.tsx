@@ -5,7 +5,7 @@ import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type Vo
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
-import { AssetTagDrawer } from './AssetTagDrawer'
+import { BatchTagDrawer } from './AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import FolderTree, { type Loc } from './FolderTree'
@@ -402,7 +402,7 @@ export default function AssetsPage() {
       <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.root === 'human' ? loc.folder : null} onClose={() => setHuman(null)} />
       <RegenHumanModal open={!!regen} target={regen} onClose={() => setRegen(null)} />
       <HumanFamilyModal human={family} onClose={() => setFamily(null)} />
-      <AssetTagDrawer assets={batchTagging} open={!!batchTagging?.length} onClose={() => setBatchTagging(null)} onDone={() => setSel(new Set())} />
+      <BatchTagDrawer assets={batchTagging} open={!!batchTagging?.length} onClose={() => setBatchTagging(null)} onDone={() => setSel(new Set())} />
       <ConfirmModal
         open={!!deleting}
         onClose={() => setDeleting(null)}
