@@ -248,7 +248,7 @@ export default function AssetsPage() {
                     </ActionBtn>
                   </>
                 ) : (
-                  <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'text' }) : setCreating(true)))}>
+                  <ActionBtn primary={ASSET_TONE[loc.root as RootId].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'text' }) : setCreating(true)))}>
                     新建{root.item}
                   </ActionBtn>
                 )}

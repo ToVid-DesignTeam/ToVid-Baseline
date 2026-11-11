@@ -37,7 +37,9 @@ function Hl({ text, kw }: { text: string; kw: string }) {
  * q：实时模糊查询，展开区只保留命中文件夹及其祖先并自动展开；折叠行显示命中数量。
  * 拖拽：列表卡片可拖到目录行（含折叠标题行）上移动（canDrop / onDrop），经过时目录行高亮。
  */
-export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDrop, onDrop }: { items: Asset[]; loc: Loc; open: Set<string>; q: string; onGo: (l: Loc) => void; onToggle: (id: string, on?: boolean) => void; canDrop: (dragId: string, to: Loc) => boolean; onDrop: (dragId: string, to: Loc) => void }) {
+export type DropLoc = { root: RootId; folder: string | null }
+
+export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDrop, onDrop }: { items: Asset[]; loc: Loc; open: Set<string>; q: string; onGo: (l: Loc) => void; onToggle: (id: string, on?: boolean) => void; canDrop: (dragId: string, to: DropLoc) => boolean; onDrop: (dragId: string, to: DropLoc) => void }) {
   // 当前处于「全部资产」时，保持最近展开的分类树在手风琴中展开，选中高亮落在顶部「全部资产」
   const [expandedRoot, setExpandedRoot] = useState<RootId>(loc.root === 'all' ? 'product' : loc.root)
   if (loc.root !== 'all' && loc.root !== expandedRoot) setExpandedRoot(loc.root)
