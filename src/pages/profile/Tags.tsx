@@ -391,7 +391,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             value={query}
             onChange={setQuery}
             placeholder={view === 'all' ? '搜索全部标签名称' : `在「${groupName(view)}」中搜索`}
-            className="w-72"
+            className="w-72 [&>div]:!h-9"
             suffix={
               query && (
                 <button
