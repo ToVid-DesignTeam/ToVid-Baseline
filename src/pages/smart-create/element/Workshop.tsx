@@ -7,6 +7,7 @@ import { download } from '@/pages/assets/Modals'
 import type { Segment, VideoSource } from './analyze'
 import { ActTabs, ClipList, OpsEditor, SectionTitle, ShotCard, type ClipOps } from './ActEditor'
 import { FLOAT_SPACE, FloatBar, STEP } from './Chrome'
+import { ModelTip, useModelTip } from '../reverse/ModelTip'
 import { OutputSettings, modelOf, type Output } from './OutputSettings'
 import { ElementPanel, type Sources } from './ElementPanel'
 import { FineStudio, initFine, type FineState } from './FineStudio'
@@ -83,11 +84,15 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
     timers.current.push(window.setTimeout(() => setVoiceDone(false), 2000))
   }
 
+  /* ---------- 切换模型提示（同逆向工坊） ---------- */
+  const tip = useModelTip('element', step === STEP.workshop, output.model)
+
   /* ---------- 生成 / 选择 ---------- */
   /** model：模型名称（专业模式口型对齐可单独选择模型，默认取输出设置） */
   const generate = (model: string = modelOf(output.model).name) => {
     if (!act || st.generating) return
     const id = act.id
+    tip.count(id)
     const snap = { voice: st.voice, ops: st.ops.map((o) => ({ ...o })) }
     patchAct(id, () => ({ generating: true }))
     timers.current.push(
@@ -215,7 +220,7 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
         </main>
       </div>
       {/* 悬浮操作栏：叠在内容上层，相对整个内容区（左栏 + 右栏）居中 */}
-      <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={() => onGo(STEP.editor)} extra={<OutputSettings value={output} onChange={onOutput} />} />
+      <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={() => (tip.next(), onGo(STEP.editor))} extra={<ModelTip open={tip.open} onClose={tip.close}><OutputSettings value={output} onChange={onOutput} /></ModelTip>} />
 
       <ShotTableModal open={table} onClose={() => setTable(false)} acts={acts} elements={elements} />
       <ProductInfoModal open={voiceCfg} onClose={() => setVoiceCfg(false)} onConfirm={batchVoice} />
