@@ -24,10 +24,10 @@ export function ModelTip({ open, onClose, children }: { open: boolean; onClose: 
         ref={box}
         role="status"
         aria-hidden={!open}
-        className={`absolute bottom-full left-1/2 mb-3.5 w-[248px] -translate-x-1/2 transition-[opacity,translate] duration-300 ease-[var(--ease-ui8)] ${open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'}`}
+        className={`absolute bottom-full left-1/2 mb-3.5 w-max -translate-x-1/2 transition-[opacity,translate] duration-300 ease-[var(--ease-ui8)] ${open ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'}`}
       >
         <div className="relative rounded-md bg-surface-3 py-3 pr-8 pl-3 shadow-[var(--shadow-3)] ring-1 ring-line-2">
-          <p className="text-[12px] leading-5 text-fg">效果不佳？点击这里可切换模型重试，各模型适配场景有差异</p>
+          <p className="text-[12px] leading-5 whitespace-nowrap text-fg">效果不佳？点击这里可切换模型重试，各模型适配场景有差异</p>
           <button type="button" onClick={onClose} aria-label="关闭提示" tabIndex={open ? 0 : -1} className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
             <X size={16} />
           </button>
