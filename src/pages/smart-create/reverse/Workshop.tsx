@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Clapperboard, ScrollText, toast } from '@/aurora-kit'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
 import { download } from '@/pages/assets/Modals'
@@ -12,6 +12,7 @@ import { ClipPreviewModal, type PreviewTarget } from '../element/WorkshopModals'
 import { buildWorkshop, fmtRange, fmtStamp, makeClip, type ActState } from '../element/workshopData'
 import { AiAssistant } from './AiAssistant'
 import { MaterialPanel } from './MaterialPanel'
+import { ModelTip } from './ModelTip'
 import { ActProse, ActScript, ElementBar, type ShotPatch } from './ScriptEditor'
 import { aiRevise, buildScripts, opsOf, replaceText, voiceOf, type BindEl, type Mat, type Scripts } from './script'
 
@@ -20,6 +21,10 @@ export type ScriptSnap = { scripts: Scripts; els: BindEl[]; mats: Mat[] }
 
 const RES_SIZE: Record<string, { w: number; h: number }> = { '480P': { w: 480, h: 854 }, '720P': { w: 720, h: 1280 }, '1080P': { w: 1080, h: 1920 } }
 const GEN_MS = 4500
+/** 切换模型提示（页面会话级）：首次进入引导、连续抽卡防挫败各最多一次 */
+const tipSeen = { intro: false, retry: false }
+/** 同一片段未切换模型连续生成达到该次数时提示 */
+const RETRY_TIP = 3
 
 /**
  * 逆向工坊步骤（.rw-workshop）：左栏素材选择 · 中栏脚本编辑（全局绑定元素 → 幕标签栏 → 当前幕脚本 → 片段视频列表）· 右栏 AI 助手，三栏各自滚动。
@@ -105,11 +110,34 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
     if (el) toast.info(matId ? `已移除「${el.name}」绑定的「${mats.find((m) => m.id === matId)?.name}」` : `已解除「${el.name}」的素材绑定`)
   }
 
+  /* ---------- 切换模型提示 ---------- */
+  const [tip, setTip] = useState(false)
+  const closeTip = useCallback(() => setTip(false), [])
+  // 首次进入本步骤：延迟 500ms 弹出
+  useEffect(() => {
+    if (step !== STEP.workshop || tipSeen.intro) return
+    const t = window.setTimeout(() => ((tipSeen.intro = true), setTip(true)), 500)
+    return () => clearTimeout(t)
+  }, [step])
+  // 连续抽卡计数（按片段）：切换模型或点击下一步时清零
+  const gens = useRef<Record<string, number>>({})
+  const countGen = (id: string) => {
+    const n = (gens.current[id] ?? 0) + 1
+    gens.current[id] = n
+    if (n >= RETRY_TIP && !tipSeen.retry) ((tipSeen.retry = true), setTip(true))
+  }
+  const changeOutput = (v: Output) => {
+    if (v.model !== output.model) gens.current = {}
+    onOutput(v)
+  }
+  const next = () => ((gens.current = {}), onGo(STEP.editor))
+
   /* ---------- 片段视频 ---------- */
   const patchAct = (id: string, f: (s: ActState) => Partial<ActState>) => setStates((all) => ({ ...all, [id]: { ...all[id], ...f(all[id]) } }))
   const generate = () => {
     if (!act || st.generating) return
     const id = act.id
+    countGen(id)
     const voice = voiceOf(shots) || act.voice
     const ops = opsOf(id, els, mats)
     patchAct(id, () => ({ generating: true }))
@@ -221,7 +249,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
 
         <AiAssistant scope={{ id: act.id, label: `片段 ${act.no}` }} onRevise={revise} onJump={jump} />
       </div>
-      <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认脚本与效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={() => onGo(STEP.editor)} extra={settings ?? <OutputSettings value={output} onChange={onOutput} />} />
+      <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认脚本与效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={next} extra={<ModelTip open={tip} onClose={closeTip}>{settings ?? <OutputSettings value={output} onChange={changeOutput} />}</ModelTip>} />
 
       <ClipPreviewModal target={preview} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
