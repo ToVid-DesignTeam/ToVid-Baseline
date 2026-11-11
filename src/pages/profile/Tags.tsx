@@ -380,9 +380,6 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             {...dropProps(UNGROUPED)}
           />
         </div>
-        <p className="mt-3 rounded-sm bg-surface-2 px-3 py-2 text-[12px] leading-relaxed text-fg-3">
-          提示：拖拽标签到分组即可跨组移动；单击多选，双击标签直接改名。
-        </p>
       </aside>
 
       {/* 右侧：搜索工具栏 + 批量操作栏 + 分组标签卡片 */}
