@@ -140,18 +140,120 @@ export function AssetTagSection({ asset, onOpenDrawer }: { asset: Asset; onOpenD
 }
 
 /* =====================================================================
+ * 2b. 新建商品 / 新建数字人 / 上传素材时的受控标签字段（虚线「+ 添加标签」固定在最前）
+ * ===================================================================== */
+export function DraftTagField({
+  label = '标签',
+  value,
+  onChange,
+  onOpenDrawer,
+  inline,
+}: {
+  label?: string
+  value: string[]
+  onChange: (next: string[]) => void
+  onOpenDrawer: () => void
+  /** 上传素材行内紧凑展示 */
+  inline?: boolean
+}) {
+  const { spaces } = useTagState()
+  const validNames = useMemo(() => {
+    const s = new Set<string>()
+    spaces.public.tags.forEach((t) => s.add(t.name))
+    spaces.personal.tags.forEach((t) => s.add(t.name))
+    return s
+  }, [spaces])
+
+  const tags = value.filter((t) => validNames.has(t))
+  const removeOne = (name: string) => onChange(tags.filter((t) => t !== name))
+
+  if (inline) {
+    return (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenDrawer}
+          className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+        >
+          <Plus size={16} />
+          添加标签
+        </button>
+        {tags.map((t) => (
+          <span
+            key={t}
+            className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+          >
+            <span>{t}</span>
+            <button
+              type="button"
+              aria-label={`移除标签 ${t}`}
+              onClick={() => removeOne(t)}
+              className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
+            >
+              <X size={16} />
+            </button>
+          </span>
+        ))}
+      </div>
+    )
+  }
+
+  return (
+    <div className="rounded-md bg-surface-2 px-4 py-3">
+      <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
+        <span>{label}</span>
+        {tags.length > 0 && <span className="num font-normal text-fg-3">{tags.length}</span>}
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenDrawer}
+          className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-2 bg-surface px-2.5 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+        >
+          <Plus size={16} />
+          添加标签
+        </button>
+        {tags.map((t) => (
+          <span
+            key={t}
+            className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+          >
+            <span>{t}</span>
+            <button
+              type="button"
+              aria-label={`移除标签 ${t}`}
+              onClick={() => removeOne(t)}
+              className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
+            >
+              <X size={16} />
+            </button>
+          </span>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+/* =====================================================================
  * 3. 添加标签上滑抽屉（同步标签管理的公共标签 & 个人标签 + AI 智能打标签）
- * 支持单个资产（asset）或批量资产（assets）共用
+ * 支持单个资产（asset）、批量资产（assets）或新建表单受控模式（value / onChange）共用
  * ===================================================================== */
 export function AssetTagDrawer({
   asset,
   assets,
+  value,
+  onChange,
+  title,
   open,
   onClose,
   onDone,
 }: {
   asset?: Asset | null
   assets?: Asset[] | null
+  /** 受控模式（新建商品 / 新建数字人 / 上传素材） */
+  value?: string[]
+  onChange?: (tags: string[]) => void
+  title?: string
   open: boolean
   onClose: () => void
   onDone?: () => void
@@ -167,7 +269,8 @@ export function AssetTagDrawer({
 
   const targets = useMemo(() => (assets?.length ? assets : asset ? [asset] : []), [assets, asset])
   const primary = targets[0] ?? null
-  const targetKey = targets.map((t) => t.id).join(',')
+  const controlled = value !== undefined && !!onChange
+  const targetKey = controlled ? `draft:${title ?? ''}` : targets.map((t) => t.id).join(',')
 
   const scope: ManualScope = tab === 0 ? 'public' : 'personal'
   const space = spaces[scope]
@@ -187,15 +290,16 @@ export function AssetTagDrawer({
 
   // 批量选择时：取所有选中资产共有的标签作为初始已选
   const initialCommon = useMemo(() => {
-    if (!targets.length) return []
     const valid = new Set(allPool.map((x) => x.name))
+    if (controlled) return (value ?? []).filter((t) => valid.has(t))
+    if (!targets.length) return []
     const first = (targets[0].tags ?? []).filter((t) => valid.has(t))
     if (targets.length === 1) return first
     return first.filter((t) => targets.every((a) => a.tags?.includes(t)))
-  }, [targetKey, allPool]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [controlled, value, targetKey, allPool]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!open || !targets.length) return
+    if (!open || (!controlled && !targets.length)) return
     setPicked(initialCommon)
     setTab(0)
     setGroupFilter('all')
@@ -209,8 +313,8 @@ export function AssetTagDrawer({
 
   // AI 推荐标签：根据当前资产信息与轮次种子从标签管理池中智能抽取 6 个推荐标签
   const aiRecommendations = useMemo(() => {
-    if (!primary || !allPool.length) return []
-    const seedBase = [...`${targetKey}:${primary.name}:${aiSeed}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 17)
+    if ((!controlled && !primary) || !allPool.length) return []
+    const seedBase = [...`${targetKey}:${title ?? primary?.name ?? ''}:${aiSeed}`].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 17)
     const scored = allPool.map((item, idx) => {
       const h = ((seedBase ^ ((idx + 1) * 2654435761)) >>> 0) % 997
       return { item, score: h }
@@ -225,7 +329,7 @@ export function AssetTagDrawer({
       if (out.length >= 6) break
     }
     return out
-  }, [primary, targetKey, allPool, aiSeed])
+  }, [controlled, primary, title, targetKey, allPool, aiSeed])
 
   // 打开或重新生成 AI 推荐时，默认全选推荐结果
   useEffect(() => {
@@ -233,7 +337,7 @@ export function AssetTagDrawer({
     setAiSelected(aiRecommendations.map((r) => r.name))
   }, [aiOpen, aiRecommendations])
 
-  if (!primary) return null
+  if (!controlled && !primary) return null
 
   const toggleTag = (name: string) => {
     setPicked((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]))
@@ -257,6 +361,13 @@ export function AssetTagDrawer({
   }
 
   const save = () => {
+    if (controlled) {
+      onChange(picked)
+      toast.success(picked.length ? `已添加 ${picked.length} 个标签` : '已清空标签')
+      onDone?.()
+      onClose()
+      return
+    }
     if (targets.length === 1) {
       patchAsset(primary.id, { tags: picked })
       toast.success(`已保存「${primary.name}」的标签`)
@@ -293,7 +404,7 @@ export function AssetTagDrawer({
             <TagIcon size={16} className="text-accent" />
             <h3 className="text-[16px] font-bold tracking-[-0.015em] text-fg">添加标签</h3>
             <span className="max-w-48 truncate rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">
-              {targets.length > 1 ? `已选 ${targets.length} 个资产` : primary.name}
+              {controlled ? title || '新建资产' : targets.length > 1 ? `已选 ${targets.length} 个资产` : primary!.name}
             </span>
           </div>
           <UnderlineTabs
