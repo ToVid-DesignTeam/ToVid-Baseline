@@ -6,6 +6,7 @@ import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
 import { AssetTagDrawer } from './AssetTagDrawer'
+import { AppliedTagBar, TagFilterBtn, TagFilterPanel } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import FolderTree, { type Loc } from './FolderTree'
 import HumanFamilyModal from './HumanFamilyModal'
@@ -74,6 +75,9 @@ export default function AssetsPage() {
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
   const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
+  // 标签过滤器：面板展开态 + 已生效过滤标签
+  const [tagFilterOpen, setTagFilterOpen] = useState(false)
+  const [tagFilters, setTagFilters] = useState<string[]>([])
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -119,6 +123,7 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
+  const tagFiltering = tagFilters.length > 0
   // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
   const voiceDir = loc.root === 'material' && types.includes('音色')
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
@@ -128,14 +133,23 @@ export default function AssetsPage() {
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
     const base =
       loc.root === 'all'
-        ? items.filter((a) => !a.deletedAt && (kw ? a.kind !== 'folder' || a.parent === null : a.parent === null))
+        ? items.filter((a) => !a.deletedAt && (kw || tagFiltering ? a.kind !== 'folder' || a.parent === null : a.parent === null))
+        : tagFiltering && loc.folder === null
+          ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder')
         : childrenOf(items, loc.root, loc.folder)
     return base
       // 衍生形象收纳在基底数字人卡片内，不单独展示
       // 音色筛选只作用于音色；同时选中其他类型时，其他类型照常显示
-      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)) && (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)))
+      .filter(
+        (a) =>
+          !a.base &&
+          (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) &&
+          (!kinds.length || kinds.includes(a.kind)) &&
+          (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)) &&
+          (!tagFiltering || (a.kind !== 'folder' && !!a.tags?.some((t) => tagFilters.includes(t)))),
+      )
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters])
+  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
   // 选中项中的非文件夹资产（用于批量打标签）
@@ -217,6 +231,7 @@ export default function AssetsPage() {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
+            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
             {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
@@ -291,6 +306,13 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
+          <TagFilterPanel open={tagFilterOpen} applied={tagFilters} onApply={setTagFilters} onClose={() => setTagFilterOpen(false)} />
+          <AppliedTagBar
+            tags={tagFilters}
+            total={list.length}
+            onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
+            onClear={() => setTagFilters([])}
+          />
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={list.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
@@ -349,7 +371,7 @@ export default function AssetsPage() {
             </AutoGrid>
           ) : (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-              {voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
+              {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
             </div>
           )}
         </main>
