@@ -6,7 +6,7 @@ import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
 import { AssetTagDrawer } from './AssetTagDrawer'
-import { AppliedTagBar, TagFilterBtn, TagFilterPanel } from './AssetTagFilter'
+import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import FolderTree, { type Loc } from './FolderTree'
 import HumanFamilyModal from './HumanFamilyModal'
@@ -78,6 +78,7 @@ export default function AssetsPage() {
   // 标签过滤器：面板展开态 + 已生效过滤标签
   const [tagFilterOpen, setTagFilterOpen] = useState(false)
   const [tagFilters, setTagFilters] = useState<string[]>([])
+  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -146,10 +147,14 @@ export default function AssetsPage() {
           (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) &&
           (!kinds.length || kinds.includes(a.kind)) &&
           (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)) &&
-          (!tagFiltering || (a.kind !== 'folder' && !!a.tags?.some((t) => tagFilters.includes(t)))),
+          (!tagFiltering ||
+            (a.kind !== 'folder' &&
+              (tagMatchMode === 'all'
+                ? tagFilters.every((t) => a.tags?.includes(t))
+                : !!a.tags?.some((t) => tagFilters.includes(t))))),
       )
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters])
+  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters, tagMatchMode])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
   // 选中项中的非文件夹资产（用于批量打标签）
@@ -306,10 +311,18 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
-          <TagFilterPanel open={tagFilterOpen} applied={tagFilters} onApply={setTagFilters} onClose={() => setTagFilterOpen(false)} />
+          <TagFilterPanel
+            open={tagFilterOpen}
+            applied={tagFilters}
+            mode={tagMatchMode}
+            onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
+            onClose={() => setTagFilterOpen(false)}
+          />
           <AppliedTagBar
             tags={tagFilters}
+            mode={tagMatchMode}
             total={list.length}
+            onModeChange={setTagMatchMode}
             onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
             onClear={() => setTagFilters([])}
           />
