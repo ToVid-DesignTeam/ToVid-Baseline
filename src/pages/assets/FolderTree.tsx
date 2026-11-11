@@ -1,8 +1,8 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ASSET_TONE, ChevronRight, DropZone, Folder, FolderOpen, Pin, TreeGroup, TreeRow } from '@/aurora-kit'
-import { ROOTS, ancestors, foldersOf, pinFirst, type Asset, type RootId } from './store'
+import { ALL_ROOT, ROOTS, ancestors, foldersOf, pinFirst, type Asset, type RootId, type ViewRoot } from './store'
 
-export type Loc = { root: RootId; folder: string | null }
+export type Loc = { root: ViewRoot; folder: string | null }
 
 const norm = (v: string) => v.trim().toLowerCase()
 
@@ -38,7 +38,11 @@ function Hl({ text, kw }: { text: string; kw: string }) {
  * 拖拽：列表卡片可拖到目录行（含折叠标题行）上移动（canDrop / onDrop），经过时目录行高亮。
  */
 export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDrop, onDrop }: { items: Asset[]; loc: Loc; open: Set<string>; q: string; onGo: (l: Loc) => void; onToggle: (id: string, on?: boolean) => void; canDrop: (dragId: string, to: Loc) => boolean; onDrop: (dragId: string, to: Loc) => void }) {
-  const zone = (to: Loc, row: ReactNode, className?: string) => (
+  // 当前处于「全部资产」时，保持最近展开的分类树在手风琴中展开，选中高亮落在顶部「全部资产」
+  const [expandedRoot, setExpandedRoot] = useState<RootId>(loc.root === 'all' ? 'product' : loc.root)
+  if (loc.root !== 'all' && loc.root !== expandedRoot) setExpandedRoot(loc.root)
+
+  const zone = (to: { root: RootId; folder: string | null }, row: ReactNode, className?: string) => (
     <DropZone id={`tree:${to.root}:${to.folder ?? ''}`} accept={(d) => canDrop(d, to)} onDrop={(d) => onDrop(d, to)} className={className}>
       {row}
     </DropZone>
@@ -86,12 +90,30 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
         )
       })
 
+  const atAll = loc.root === 'all'
+  const AllIcon = ALL_ROOT.icon
+
   return (
     // 统一导航卡片：大圆角 16 + surface + 卡片阴影，圆角裁切内部所有层
     <div role="tree" aria-label="资产目录" className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+      {/* 顶部总分类：全部资产 */}
+      <div className={`relative z-10 flex h-10 shrink-0 items-center border-b border-line bg-surface ${atAll ? '' : 'px-1.5'}`}>
+        <button
+          type="button"
+          role="treeitem"
+          aria-selected={atAll}
+          onClick={() => onGo({ root: 'all', folder: null })}
+          className={`flex w-full items-center gap-2 text-left text-[14px] transition-colors duration-150 ${
+            atAll ? 'h-10 rounded-t-lg bg-accent-soft px-3.5 font-bold text-fg' : 'h-9 rounded-sm px-2 font-medium text-fg-2 hover:bg-surface-3/50 hover:text-fg'
+          }`}
+        >
+          <AllIcon size={16} variant="solid" className={`shrink-0 transition-colors duration-300 ${atAll ? 'text-accent' : 'text-fg-3'}`} />
+          <span className="min-w-0 flex-1 truncate">{ALL_ROOT.name}</span>
+        </button>
+      </div>
       {ROOTS.map((r, i) => {
-        const active = loc.root === r.id
-        const atRoot = active && loc.folder === null
+        const active = expandedRoot === r.id
+        const atRoot = loc.root === r.id && loc.folder === null
         const tone = ASSET_TONE[r.id]
         const n = hitCount(r.id)
         const empty = kidsOf(r.id, null).length === 0
@@ -99,7 +121,7 @@ export default function FolderTree({ items, loc, open, q, onGo, onToggle, canDro
         // 根目录被选中：高亮铺满标题行（尺寸、上圆角与本层卡片一致）；下方有子目录时底边为直角贴合展开区（子目录不加底色）
         const joined = atRoot && !empty
         // 「夹击」展开区的两层：展开项自身（压住上方）与紧随其后的一项（压住展开区底边）
-        const pressing = active || ROOTS[i - 1]?.id === loc.root
+        const pressing = active || ROOTS[i - 1]?.id === expandedRoot
         // 标题行 40；非末项多出 OVERLAP 被下一层压住
         const base = last ? ROW : ROW + OVERLAP
         return (

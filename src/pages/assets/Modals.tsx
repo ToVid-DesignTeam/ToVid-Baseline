@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
 import { MiniThumb, mediaOf } from './AssetItem'
-import { KIND_NAME, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
+import { KIND_NAME, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId, type ViewRoot } from './store'
 
 export const fmtTime = (t: number) => {
   const d = new Date(t)
@@ -330,7 +330,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
 }
 
 /* ================= 回收站 ================= */
-export function TrashDrawer({ root, open, onClose }: { root: RootId; open: boolean; onClose: () => void }) {
+export function TrashDrawer({ root, open, onClose }: { root: ViewRoot; open: boolean; onClose: () => void }) {
   const { items } = useAssets()
   const list = trashOf(items, root)
   const r = rootOf(root)
