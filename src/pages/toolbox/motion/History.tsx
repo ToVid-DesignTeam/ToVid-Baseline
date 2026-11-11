@@ -7,7 +7,7 @@ import { fmtStamp, oid } from '@/pages/smart-create/element/workshopData'
 import { HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, sizeText, timeText, type Clip } from '../hd/store'
-import { REPLICATE_COST, REP_MODELS, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
+import { REP_MODELS, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
 
 const COLS: Col[] = [
   ['任务时间', 136],
@@ -274,6 +274,7 @@ function ReplicateChildRow({
           res={res}
           onModel={setModel}
           onRes={setRes}
+          duration={t.motion.duration}
           onGenerate={() => runReplicate(t.id, model)}
         />
       </div>
@@ -571,7 +572,10 @@ function CanvasPromptBox({
   res,
   onModel,
   onRes,
+  duration,
 }: {
+  /** 生成视频时长（秒，同原视频时长），本次消耗 = 时长 × 每秒消耗 */
+  duration: number
   model: string
   res: string
   onModel: (v: string) => void
@@ -584,6 +588,8 @@ function CanvasPromptBox({
   onChangePrompt: (prompt: string) => void
   onGenerate: () => void
 }) {
+  // 本次消耗：生成视频时长 × 所选模型与分辨率的每秒消耗（向上取整）
+  const total = Math.ceil(duration * repCost(model, res))
   const api = useRef<MentionApi | null>(null)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const mention = !!at
@@ -681,9 +687,9 @@ function CanvasPromptBox({
           </div>
           <Chip icon={<Monitor size={15} className="text-fg-3" />} label="视频分辨率" value={res} options={REP_RES} onChange={onRes} footer={<CostRow price={repCost(model, res)} />} />
         </div>
-        <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${REPLICATE_COST} 影豆`}>
+        <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${total} 影豆（${duration} 秒 × ${repCost(model, res)}/秒）`}>
           <WxBean size={16} />
-          {REPLICATE_COST}
+          {total}
         </span>
         <button type="button" onClick={onGenerate} disabled={running} aria-label={running ? '生成中' : '视频重绘'} title="视频重绘（⌘ / Ctrl + Enter）" className="ml-2 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition-all duration-200 ease-[var(--ease-ui8)] hover:bg-accent-hover hover:shadow-[var(--shadow-glow)] active:scale-95 disabled:bg-surface-3 disabled:text-fg-3 disabled:shadow-none">
           {running ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={16} />}
