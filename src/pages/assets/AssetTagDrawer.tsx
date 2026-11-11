@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, Drawer, Field, Folder, Inbox, LayoutGrid, Plus, RefreshCw, Search, Sparkles, TagIcon, UnderlineTabs, X, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, Drawer, Folder, Inbox, LayoutGrid, Plus, RefreshCw, Search, SearchAction, Sparkles, TagIcon, UnderlineTabs, X, toast } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 import { patchAsset, type Asset } from './store'
 
@@ -277,30 +277,11 @@ export function AssetTagDrawer({ asset, open, onClose }: { asset: Asset | null; 
             value={tab}
             onChange={setTab}
           />
-          <div className="ml-auto flex shrink-0 items-center gap-2.5">
-            <Field
-              layout="icon"
-              icon="search"
-              value={query}
-              onChange={setQuery}
-              placeholder="搜索标签..."
-              className="w-56"
-              suffix={
-                query && (
-                  <button
-                    type="button"
-                    onClick={() => setQuery('')}
-                    aria-label="清空搜索"
-                    className="mr-2 grid size-6 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:text-fg"
-                  >
-                    <X size={16} />
-                  </button>
-                )
-              }
-            />
+          <div className="ml-auto flex shrink-0 items-center gap-2">
+            <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
             <Btn
-              v={aiOpen ? 'primary' : 'secondary'}
-              s="sm"
+              v="primary"
+              className="!h-9"
               onClick={() => {
                 if (!aiOpen) {
                   setAiSeed((s) => s + 1)
