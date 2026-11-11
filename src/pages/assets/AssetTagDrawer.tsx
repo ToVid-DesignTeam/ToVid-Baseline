@@ -105,50 +105,36 @@ export function AssetTagSection({ asset, onOpenDrawer }: { asset: Asset; onOpenD
 
   return (
     <span className="mt-5 block border-t border-line pt-4">
-      <span className="mb-2.5 flex items-center justify-between">
-        <span className="flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
-          <span>标签</span>
-          {tags.length > 0 && <span className="num font-normal text-fg-3">{tags.length}</span>}
-        </span>
-        <span className="group/tip relative inline-flex">
-          <button
-            type="button"
-            aria-label="添加标签"
-            onClick={onOpenDrawer}
-            className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
-          >
-            <Plus size={16} />
-          </button>
-          <span
-            role="tooltip"
-            className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 translate-y-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] transition-[opacity,translate] duration-150 group-hover/tip:translate-y-0 group-hover/tip:opacity-100"
-          >
-            添加标签
-          </span>
-        </span>
+      <span className="mb-2.5 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
+        <span>标签</span>
+        {tags.length > 0 && <span className="num font-normal text-fg-3">{tags.length}</span>}
       </span>
-      {tags.length > 0 ? (
-        <span className="flex flex-wrap items-center gap-1.5">
-          {tags.map((t) => (
-            <span
-              key={t}
-              className="group/t inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+      <span className="flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenDrawer}
+          className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+        >
+          <Plus size={16} />
+          添加标签
+        </button>
+        {tags.map((t) => (
+          <span
+            key={t}
+            className="group/t inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+          >
+            <span>{t}</span>
+            <button
+              type="button"
+              aria-label={`移除标签 ${t}`}
+              onClick={() => removeOne(t)}
+              className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
             >
-              <span>{t}</span>
-              <button
-                type="button"
-                aria-label={`移除标签 ${t}`}
-                onClick={() => removeOne(t)}
-                className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
-              >
-                <X size={16} />
-              </button>
-            </span>
-          ))}
-        </span>
-      ) : (
-        <span className="block text-[12px] text-fg-3">暂无标签</span>
-      )}
+              <X size={16} />
+            </button>
+          </span>
+        ))}
+      </span>
     </span>
   )
 }
