@@ -86,9 +86,9 @@ export function TagFilterPanel({
   }
 
   return (
-    <section aria-label="标签过滤器面板" className="anim-fade-down rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+    <section aria-label="标签过滤器面板" className="anim-fade-down flex max-h-[420px] flex-col rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
           <UnderlineTabs
             tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
@@ -102,47 +102,49 @@ export function TagFilterPanel({
       </div>
 
       {/* 面板主体：双列分组标签网格（参考截图的双列条件表单结构） */}
-      {groups.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-2 py-10 text-fg-3">
-          <Search size={20} />
-          <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的标签` : '暂无可用标签'}</span>
-        </div>
-      ) : (
-        <div className="my-4 grid grid-cols-2 gap-x-8 gap-y-3">
-          {groups.map(({ g, tags }) => (
-            <div key={g.id} className="flex items-start gap-3 rounded-md bg-surface-2/60 px-3.5 py-2.5">
-              <span className="w-24 shrink-0 pt-1 text-[12px] font-semibold text-fg-3 truncate" title={g.name}>
-                {g.name}
-              </span>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                {tags.map((t) => {
-                  const on = draft.includes(t.name)
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      onClick={() => toggle(t.name)}
-                      className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors ${
-                        on
-                          ? 'border-accent bg-accent font-medium text-white'
-                          : 'border-line bg-surface text-fg-2 hover:border-accent/50 hover:text-fg'
-                      }`}
-                    >
-                      {on && <CheckIcon size={16} />}
-                      <span>{t.name}</span>
-                    </button>
-                  )
-                })}
+      <div className="scroll-hover my-3 min-h-0 flex-1 overflow-y-auto pr-1">
+        {groups.length === 0 ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-10 text-fg-3">
+            <Search size={20} />
+            <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的标签` : '暂无可用标签'}</span>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+            {groups.map(({ g, tags }) => (
+              <div key={g.id} className="flex items-start gap-3 rounded-md bg-surface-2/60 px-3.5 py-2.5">
+                <span className="w-24 shrink-0 truncate pt-1 text-[12px] font-semibold text-fg-3" title={g.name}>
+                  {g.name}
+                </span>
+                <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                  {tags.map((t) => {
+                    const on = draft.includes(t.name)
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="checkbox"
+                        aria-checked={on}
+                        onClick={() => toggle(t.name)}
+                        className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors ${
+                          on
+                            ? 'border-accent bg-accent font-medium text-white'
+                            : 'border-line bg-surface text-fg-2 hover:border-accent/50 hover:text-fg'
+                        }`}
+                      >
+                        {on && <CheckIcon size={16} />}
+                        <span>{t.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* 面板底部：已勾选预览 + 重置 + 一键过滤按钮 */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span className="shrink-0 text-[12px] text-fg-3">
             已选 <span className="num font-semibold text-fg">{draft.length}</span> 个标签
