@@ -465,7 +465,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                 <div
                   key={key}
                   {...dropProps(key)}
-                  className={`group/sec rounded-lg bg-surface p-5 shadow-[var(--shadow-card)] transition-colors ${isOver ? 'ring-2 ring-accent bg-accent-soft' : ''}`}
+                  className={`group/sec rounded-lg bg-surface p-5 shadow-[var(--shadow-card)] transition-colors ${isOver ? 'bg-accent-soft ring-2 ring-inset ring-accent' : ''}`}
                 >
                   <div className="mb-3.5 flex items-center gap-2">
                     {key === UNGROUPED ? <Inbox size={16} className="text-fg-3" /> : <Folder size={16} className="text-accent" />}
@@ -682,7 +682,7 @@ function GroupNavItem({
       {...drop}
       onClick={onClick}
       className={`group/nav relative flex h-9 cursor-pointer items-center gap-2.5 rounded-sm pr-1.5 pl-2.5 text-[13px] transition-colors ${
-        dropping ? 'bg-accent-soft text-accent ring-2 ring-accent' : active ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+        dropping ? 'bg-accent-soft text-accent ring-2 ring-inset ring-accent' : active ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
       } ${className}`}
     >
       <span className={`shrink-0 ${active || dropping ? 'text-accent' : 'text-fg-3'}`}>{icon}</span>
