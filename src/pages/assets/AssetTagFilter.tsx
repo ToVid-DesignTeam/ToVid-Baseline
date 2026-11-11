@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ActionBtn, Btn, CheckIcon, ListFilter, Search, SearchAction, UnderlineTabs, X } from '@/aurora-kit'
+import { ActionBtn, Btn, CheckIcon, Search, SearchAction, TagIcon, UnderlineTabs, X } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 
 /**
@@ -20,10 +20,10 @@ export function TagFilterBtn({
     <span className="group/tip relative inline-flex">
       <ActionBtn
         active={active}
-        icon={<ListFilter size={16} />}
+        icon={<TagIcon size={16} />}
         onClick={onClick}
       >
-        标签过滤
+        过滤器
         {count > 0 && (
           <span className="num ml-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[11px] leading-none font-bold text-white">
             {count}
