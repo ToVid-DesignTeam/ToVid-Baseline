@@ -1455,7 +1455,7 @@ function RuleDrawer({
   }
 
   return (
-    <Modal open onClose={onClose} size="md" label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
+    <Modal open onClose={onClose} width={560} label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
       <TitleHead title={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'} right={<span className="text-[12px] text-fg-3">设置数据阈值，系统将为达标素材自动打标</span>} />
       <ModalBody>
         <div className="space-y-6">
