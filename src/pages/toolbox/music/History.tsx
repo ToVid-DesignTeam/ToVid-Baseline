@@ -1,10 +1,14 @@
-import { type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { Download, Eye, Music, RotateCcw, Tag, WxDelete, WxSave, X, toast } from '@/aurora-kit'
 import { BeanCost, HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, timeText } from '../hd/store'
 import { BgmFlow, SOURCE_TONE } from './Workbench'
-import { removeTask, retry, type Task } from './store'
+import { PROMPT_MAX, removeTask, retry, type Task } from './store'
+
+const EDGE = 8
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi))
 
 const COLS: Col[] = [
   ['任务时间', 144],
@@ -74,9 +78,7 @@ function Row({ t, flash, onPreview, onDownload, onSave, onDelete }: { t: Task; f
       <td className={td}>
         <div className="flex min-w-0 flex-col gap-1">
           <BgmFlow />
-          <span className="truncate text-[12px] text-fg-2" title={t.prompt || undefined}>
-            提示词：{t.prompt || <span className="text-fg-3">未填写（模型自动匹配）</span>}
-          </span>
+          <PromptCell prompt={t.prompt} />
         </div>
       </td>
       <td className={td}>
@@ -118,4 +120,113 @@ function StatusCell({ t }: { t: Task }) {
       </span>
     )
   return <Tag tone="accent">{t.status === 'queued' ? '处理中 · 排队' : `处理中 ${Math.floor(t.progress)}%`}</Tag>
+}
+
+/** 提示词行：未填写时显示自动匹配说明；已填写时截断展示并提供「详情」按钮，点击在鼠标旁弹出完整提示词浮层（上限 1024 字符） */
+function PromptCell({ prompt }: { prompt: string }) {
+  const btnRef = useRef<HTMLButtonElement>(null)
+  const popRef = useRef<HTMLDivElement>(null)
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
+  const [xy, setXY] = useState<{ left: number; top: number } | null>(null)
+
+  const text = prompt.slice(0, PROMPT_MAX)
+
+  useLayoutEffect(() => {
+    if (!anchor || !popRef.current) {
+      setXY(null)
+      return
+    }
+    const el = popRef.current
+    const w = el.offsetWidth
+    const h = el.offsetHeight
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    // 默认出现在鼠标右下方；右侧或下方空间不足时翻到鼠标左侧或上方
+    const left = anchor.x + 12 + w > vw - EDGE ? anchor.x - 12 - w : anchor.x + 12
+    const top = anchor.y + 8 + h > vh - EDGE ? anchor.y - 8 - h : anchor.y + 8
+    setXY({ left: clamp(left, EDGE, vw - w - EDGE), top: clamp(top, EDGE, vh - h - EDGE) })
+  }, [anchor, text])
+
+  useEffect(() => {
+    if (!anchor) return
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node
+      if (btnRef.current?.contains(target) || popRef.current?.contains(target)) return
+      setAnchor(null)
+    }
+    const onScroll = (e: Event) => {
+      if (e.target && popRef.current?.contains(e.target as Node)) return
+      setAnchor(null)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setAnchor(null)
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('resize', () => setAnchor(null))
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [anchor])
+
+  if (!text) {
+    return (
+      <span className="truncate text-[12px] text-fg-2">
+        提示词：<span className="text-fg-3">未填写（模型自动匹配）</span>
+      </span>
+    )
+  }
+
+  return (
+    <>
+      <div className="flex min-w-0 items-center gap-1.5 text-[12px]">
+        <span className="min-w-0 truncate text-fg-2">提示词：{text}</span>
+        <button
+          ref={btnRef}
+          type="button"
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect()
+            const x = e.clientX || r.right
+            const y = e.clientY || r.top + r.height / 2
+            setAnchor((prev) => (prev ? null : { x, y }))
+          }}
+          className="shrink-0 font-medium text-accent transition-colors hover:underline"
+        >
+          详情
+        </button>
+      </div>
+      {anchor &&
+        createPortal(
+          <div
+            ref={popRef}
+            role="dialog"
+            aria-label="提示词详情"
+            style={xy ?? { left: 0, top: 0 }}
+            className={`fixed z-[1100] w-80 rounded-md bg-surface-3 p-3.5 shadow-[var(--shadow-4)] ${xy ? 'anim-fade-up' : 'invisible'}`}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold text-fg-2">提示词详情</span>
+              <div className="flex items-center gap-2">
+                <span className="num text-[11px] text-fg-3">
+                  {text.length} / {PROMPT_MAX}
+                </span>
+                <button
+                  type="button"
+                  aria-label="关闭"
+                  onClick={() => setAnchor(null)}
+                  className="grid size-5 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="scroll-hover max-h-56 overflow-y-auto text-[13px] leading-relaxed break-words whitespace-pre-wrap text-fg">
+              {text}
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
+  )
 }
