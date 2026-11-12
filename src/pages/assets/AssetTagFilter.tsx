@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { ActionBtn, Btn, CheckIcon, Folder, FolderOpen, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, TreeGroup, TreeRow, UnderlineTabs, X } from '@/aurora-kit'
+import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, UnderlineTabs, X } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 
 export type TagMatchMode = 'any' | 'all'
@@ -115,8 +115,8 @@ export function TagFilterBtn({
 
 /**
  * 展开式标签过滤面板（点击顶栏「标签」按钮后在下方展开）：
- * 同步标签管理中的「公共标签」与「个人标签」，下方内容区采用左右分栏结构：
- * 左侧以树菜单形式展示「全部标签」与各标签组名称（默认选中「全部标签」），右侧展示对应标签列表。
+ * 顶部为「公共标签 / 个人标签」切换与搜索，正下方为「历史检索」；
+ * 主体采用左右分栏结构：左侧为不折叠的标签组菜单（默认选中「全部标签」），右侧将对应标签直接平铺展示（不显示标签组名称，样式与标签管理一致）。
  */
 export function TagFilterPanel({
   open,
@@ -135,7 +135,6 @@ export function TagFilterPanel({
   const history = useTagHistory()
   const [tab, setTab] = useState(0)
   const [groupFilter, setGroupFilter] = useState<string>('all')
-  const [treeOpen, setTreeOpen] = useState(true)
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<string[]>(applied)
   const [draftMode, setDraftMode] = useState<TagMatchMode>(mode)
@@ -146,44 +145,28 @@ export function TagFilterPanel({
     setDraftMode(mode)
   }, [applied, mode, open])
 
-  // 切换公共标签 / 个人标签时重置左侧树选中到「全部标签」并保持树展开
+  // 切换公共标签 / 个人标签时重置左侧菜单选中到「全部标签」
   useEffect(() => {
     setGroupFilter('all')
-    setTreeOpen(true)
   }, [tab])
 
   const scope: ManualScope = tab === 0 ? 'public' : 'personal'
   const space = spaces[scope]
   const kw = q.trim().toLowerCase()
 
-  const treeGroups = useMemo(() => {
-    const ungroupedCount = space.tags.filter((t) => t.groupId === UNGROUPED).length
-    const base = space.groups.map((g) => ({
-      id: g.id,
-      name: g.name,
-      ungrouped: false,
-      tags: space.tags.filter((t) => t.groupId === g.id),
-    }))
-    if (ungroupedCount > 0 || groupFilter === UNGROUPED) {
-      base.push({
-        id: UNGROUPED,
-        name: '未分组',
-        ungrouped: true,
-        tags: space.tags.filter((t) => t.groupId === UNGROUPED),
-      })
-    }
-    return base
-  }, [space, groupFilter])
+  const counts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const t of space.tags) m.set(t.groupId, (m.get(t.groupId) ?? 0) + 1)
+    return m
+  }, [space.tags])
 
-  const groups = useMemo(() => {
-    const source = groupFilter === 'all' ? treeGroups : treeGroups.filter((g) => g.id === groupFilter)
-    return source
-      .map((g) => ({
-        g,
-        tags: g.tags.filter((t) => !kw || t.name.toLowerCase().includes(kw)),
-      }))
-      .filter((sec) => (groupFilter === 'all' ? sec.tags.length > 0 : true))
-  }, [treeGroups, groupFilter, kw])
+  // 右侧平铺标签列表：按标签组顺序排列，不显示标签组标题
+  const visibleTags = useMemo(() => {
+    const order = groupFilter === 'all' ? [...space.groups.map((g) => g.id), UNGROUPED] : [groupFilter]
+    return order.flatMap((gid) =>
+      space.tags.filter((t) => t.groupId === gid && (!kw || t.name.toLowerCase().includes(kw))),
+    )
+  }, [space, groupFilter, kw])
 
   if (!open) return null
 
@@ -191,21 +174,10 @@ export function TagFilterPanel({
     setDraft((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]))
   }
 
-  const toggleGroupAll = (names: string[]) => {
-    if (!names.length) return
-    const allPicked = names.every((n) => draft.includes(n))
-    if (allPicked) {
-      const rm = new Set(names)
-      setDraft((prev) => prev.filter((x) => !rm.has(x)))
-    } else {
-      setDraft((prev) => [...new Set([...prev, ...names])])
-    }
-  }
-
-  const pickedInScope = space.tags.filter((t) => draft.includes(t.name)).length
+  const ungroupedCount = counts.get(UNGROUPED) ?? 0
 
   return (
-    <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[520px] flex-col rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+    <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[480px] flex-col rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
@@ -220,181 +192,152 @@ export function TagFilterPanel({
         </div>
       </div>
 
-      {/* 面板主体：左侧标签组树菜单 + 右侧标签内容区 */}
-      <div className="my-3 flex min-h-0 flex-1 gap-4">
-        {/* 左侧：树形菜单（默认选中「全部标签」，展开显示各标签组名称） */}
-        <aside
-          role="tree"
-          aria-label="标签组导航"
-          className="scroll-hover flex w-56 shrink-0 flex-col overflow-y-auto border-r border-line pr-3"
-        >
-          <TreeRow
-            depth={0}
-            open={treeOpen}
-            expandable={treeGroups.length > 0}
-            selected={groupFilter === 'all'}
-            icon={<LayoutGrid size={16} className={groupFilter === 'all' ? 'text-accent' : 'text-fg-3'} />}
-            onToggle={() => setTreeOpen((o) => !o)}
-            onClick={() => setGroupFilter('all')}
-            tail={
-              <span className="flex items-center gap-1 pr-1">
-                {pickedInScope > 0 && (
-                  <span className="num inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-bold text-white">
-                    {pickedInScope}
-                  </span>
-                )}
-                <span className={`num text-[12px] ${groupFilter === 'all' ? 'font-semibold text-accent' : 'text-fg-3'}`}>
-                  {space.tags.length}
-                </span>
-              </span>
-            }
-          >
-            <span className={groupFilter === 'all' ? 'font-semibold text-accent' : ''}>全部标签</span>
-          </TreeRow>
-
-          {treeOpen && treeGroups.length > 0 && (
-            <TreeGroup depth={0}>
-              {treeGroups.map((g) => {
-                const on = groupFilter === g.id
-                const hitCount = kw ? g.tags.filter((t) => t.name.toLowerCase().includes(kw)).length : g.tags.length
-                const pickedCount = g.tags.filter((t) => draft.includes(t.name)).length
-                const Icon = g.ungrouped ? Inbox : on ? FolderOpen : Folder
-                return (
-                  <TreeRow
-                    key={g.id}
-                    depth={1}
-                    selected={on}
-                    icon={<Icon size={16} className={on ? 'text-accent' : 'text-fg-3'} />}
-                    onClick={() => setGroupFilter(g.id)}
-                    tail={
-                      <span className="flex items-center gap-1 pr-1">
-                        {pickedCount > 0 && (
-                          <span className="num inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-bold text-white">
-                            {pickedCount}
-                          </span>
-                        )}
-                        <span className={`num text-[12px] ${on ? 'font-semibold text-accent' : 'text-fg-3'}`}>
-                          {hitCount}
-                        </span>
-                      </span>
-                    }
-                  >
-                    <span className={on ? 'font-semibold text-accent' : ''}>{g.name}</span>
-                  </TreeRow>
-                )
-              })}
-            </TreeGroup>
-          )}
-        </aside>
-
-        {/* 右侧：历史检索 + 标签列表 */}
-        <div className="scroll-hover flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
-          {/* 标签检索历史记录（最多保留 10 条） */}
-          {history.length > 0 && !kw && (
-            <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-surface-2/60 px-3.5 py-2">
-              <span className="mr-1 flex shrink-0 items-center gap-1 text-[12px] font-semibold text-fg-3">
-                <History size={16} />
-                历史检索
-                <span className="num font-normal">({history.length}/{MAX_HISTORY})</span>
-              </span>
-              {history.map((h) => (
-                <span
-                  key={h.id}
-                  className="group/h inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface pr-1 pl-2.5 text-[12px] text-fg-2 transition-colors hover:border-accent/50 hover:text-fg"
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDraft(h.tags)
-                      setDraftMode(h.mode)
-                    }}
-                    className="inline-flex items-center gap-1"
-                    title={`点击回填：${h.mode === 'all' ? '同时满足' : '任意满足'} · ${h.tags.join('、')}`}
-                  >
-                    <span className="rounded-xs bg-accent-soft px-1 text-[10px] font-medium text-accent">
-                      {h.mode === 'all' ? '且' : '或'}
-                    </span>
-                    <span className="max-w-44 truncate">{h.tags.join('、')}</span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="删除此条历史"
-                    onClick={() => removeTagHistory(h.id)}
-                    className="grid size-4 place-items-center rounded-full text-fg-3 transition-colors hover:bg-surface-3 hover:text-danger"
-                  >
-                    <X size={16} />
-                  </button>
-                </span>
-              ))}
+      {/* 历史检索：位于 Tab 切换正下方、全部标签与标签内容区的顶部 */}
+      {history.length > 0 && !kw && (
+        <div className="mt-3 flex shrink-0 flex-wrap items-center gap-1.5 rounded-md bg-surface-2/60 px-3 py-2">
+          <span className="mr-1 flex shrink-0 items-center gap-1 text-[12px] font-semibold text-fg-3">
+            <History size={16} />
+            历史检索
+            <span className="num font-normal">({history.length}/{MAX_HISTORY})</span>
+          </span>
+          {history.map((h) => (
+            <span
+              key={h.id}
+              className="group/h inline-flex h-6 items-center gap-1 rounded-full border border-line bg-surface pr-1 pl-2.5 text-[12px] text-fg-2 transition-colors hover:border-accent/50 hover:text-fg"
+            >
               <button
                 type="button"
-                onClick={clearTagHistory}
-                title="清空历史记录"
-                className="ml-auto inline-flex items-center gap-1 text-[12px] text-fg-3 transition-colors hover:text-danger"
+                onClick={() => {
+                  setDraft(h.tags)
+                  setDraftMode(h.mode)
+                }}
+                className="inline-flex items-center gap-1"
+                title={`点击回填：${h.mode === 'all' ? '同时满足' : '任意满足'} · ${h.tags.join('、')}`}
               >
-                <Trash2 size={16} />
-                清空历史
+                <span className="rounded-xs bg-accent-soft px-1 text-[10px] font-medium text-accent">
+                  {h.mode === 'all' ? '且' : '或'}
+                </span>
+                <span className="max-w-44 truncate">{h.tags.join('、')}</span>
+              </button>
+              <button
+                type="button"
+                aria-label="删除此条历史"
+                onClick={() => removeTagHistory(h.id)}
+                className="grid size-4 place-items-center rounded-full text-fg-3 transition-colors hover:bg-surface-3 hover:text-danger"
+              >
+                <X size={16} />
+              </button>
+            </span>
+          ))}
+          <button
+            type="button"
+            onClick={clearTagHistory}
+            title="清空历史记录"
+            className="ml-auto inline-flex items-center gap-1 text-[12px] text-fg-3 transition-colors hover:text-danger"
+          >
+            <Trash2 size={16} />
+            清空历史
+          </button>
+        </div>
+      )}
+
+      {/* 面板主体：左侧不折叠标签组菜单 + 右侧平铺标签区 */}
+      <div className="my-3 flex min-h-0 flex-1 gap-4">
+        {/* 左侧：与标签管理一致的轻量标签组列表（不折叠，默认选中「全部标签」） */}
+        <aside
+          aria-label="标签组导航"
+          className="flex w-52 shrink-0 flex-col border-r border-line pr-3"
+        >
+          <button
+            type="button"
+            onClick={() => setGroupFilter('all')}
+            className={`flex h-8 w-full shrink-0 items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+              groupFilter === 'all' ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+            }`}
+          >
+            <LayoutGrid size={16} className={groupFilter === 'all' ? 'text-accent' : 'text-fg-3'} />
+            <span className="flex-1 truncate">全部标签</span>
+            <span className={`num text-[12px] ${groupFilter === 'all' ? 'text-accent' : 'text-fg-3'}`}>{space.tags.length}</span>
+          </button>
+
+          <div className="mt-2.5 mb-1 px-2.5 text-[12px] font-semibold text-fg-3">
+            标签组 · <span className="num">{space.groups.length}</span>
+          </div>
+
+          <div className="scroll-hover min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+            {space.groups.map((g) => {
+              const on = groupFilter === g.id
+              const n = counts.get(g.id) ?? 0
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGroupFilter(g.id)}
+                  className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                    on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                  }`}
+                >
+                  <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
+                  <span className="flex-1 truncate">{g.name}</span>
+                  <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
+                </button>
+              )
+            })}
+          </div>
+
+          {(ungroupedCount > 0 || groupFilter === UNGROUPED) && (
+            <div className="mt-1.5 shrink-0 border-t border-line pt-1.5">
+              <button
+                type="button"
+                onClick={() => setGroupFilter(UNGROUPED)}
+                className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                  groupFilter === UNGROUPED ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                }`}
+              >
+                <Inbox size={16} className={groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'} />
+                <span className="flex-1 truncate">未分组</span>
+                <span className={`num text-[12px] ${groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'}`}>{ungroupedCount}</span>
               </button>
             </div>
           )}
+        </aside>
 
-          {groups.length === 0 || groups.every((s) => s.tags.length === 0) ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-md bg-surface-2/40 py-12 text-fg-3">
+        {/* 右侧：所有标签直接平铺展示（不展示标签组名称，采用与标签管理一致的轻量胶囊样式） */}
+        <div className="scroll-hover min-h-0 flex-1 overflow-y-auto pr-1">
+          {visibleTags.length === 0 ? (
+            <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 text-fg-3">
               <Search size={20} />
-              <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的标签` : '该标签组下暂无可用标签'}</span>
+              <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的标签` : '当前分组暂无可用标签'}</span>
               {kw && groupFilter !== 'all' && (
                 <button
                   type="button"
                   onClick={() => setGroupFilter('all')}
-                  className="mt-1 text-[12px] font-medium text-accent hover:underline"
+                  className="text-[12px] font-medium text-accent hover:underline"
                 >
                   在全部标签中查看匹配结果
                 </button>
               )}
             </div>
           ) : (
-            <div className="flex flex-col gap-3">
-              {groups.map(({ g, tags }) => {
-                const names = tags.map((t) => t.name)
-                const allGroupPicked = names.length > 0 && names.every((n) => draft.includes(n))
+            <div className="flex flex-wrap content-start items-start gap-2">
+              {visibleTags.map((t) => {
+                const on = draft.includes(t.name)
                 return (
-                  <div key={g.id} className="rounded-md bg-surface-2/60 px-4 py-3">
-                    <div className="mb-2.5 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-semibold text-fg-2">{g.name}</span>
-                        <span className="num rounded-xs bg-surface-3 px-1.5 py-0.5 text-[11px] text-fg-3">{tags.length}</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleGroupAll(names)}
-                        className="text-[12px] text-fg-3 transition-colors hover:text-accent"
-                      >
-                        {allGroupPicked ? '取消全选' : '全选本组'}
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {tags.map((t) => {
-                        const on = draft.includes(t.name)
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            role="checkbox"
-                            aria-checked={on}
-                            onClick={() => toggle(t.name)}
-                            className={`inline-flex h-7 items-center gap-1 rounded-full border px-3 text-[12px] transition-colors ${
-                              on
-                                ? 'border-accent bg-accent font-medium text-white'
-                                : 'border-line bg-surface text-fg-2 hover:border-accent/50 hover:text-fg'
-                            }`}
-                          >
-                            {on && <CheckIcon size={16} />}
-                            <span>{t.name}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    onClick={() => toggle(t.name)}
+                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
+                      on
+                        ? 'border-accent bg-accent-soft font-medium text-accent'
+                        : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
+                    }`}
+                  >
+                    {on && <CheckIcon size={16} />}
+                    <span>{t.name}</span>
+                  </button>
                 )
               })}
             </div>
