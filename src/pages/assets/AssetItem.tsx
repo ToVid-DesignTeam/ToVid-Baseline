@@ -74,7 +74,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
   const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
-  const cardTags = folder ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
+  const cardTags = folder || a.root !== 'material' ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
   const badge = badgeOf(a, items)
   const sub = subOf(a, items)
   // 菜单分四组，组间以横向分割线分隔：查看 / 剪贴与移动 / 编辑（数字人：形象衍生、重新生成）与下载 / 删除
