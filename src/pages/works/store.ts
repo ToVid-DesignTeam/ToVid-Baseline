@@ -31,6 +31,8 @@ export type Work = {
   deletedAt?: number
   /** 已在投放罗盘中关联千川投放数据的素材（缩略图右下角显示千川角标） */
   qianchuan?: boolean
+  /** 作品标签（与个人中心 · 标签管理中的公共标签 / 个人标签同步） */
+  tags?: string[]
 }
 
 /* ================= 示例数据 ================= */
@@ -54,6 +56,11 @@ function seed(): Work[] {
   const f = (id: string, source: SourceId, name: string): Work => ({ id, kind: 'folder', source, parent: null, name, ...stamp() })
   // 已在投放罗盘关联千川数据的示例作品
   const qc = new Set(['玫瑰果油 · 种草口播', '跑鞋复刻 · 版本 A', '跑鞋复刻 · 版本 C', '精华滴管 · 元素合成', '城市黄金时刻 · 品牌片', '精华复刻 · 版本 B'])
+  const initTags: Record<string, string[]> = {
+    '玫瑰果油 · 种草口播': ['修护屏障', '痛点直击', '口播'],
+    '精华滴管 · 元素合成': ['成分浓度', '测评'],
+    '街头穿搭 · 逆向复刻': ['户外', '抖音自然流'],
+  }
   const list = [
     v('free', '玫瑰果油 · 种草口播', 'photo-1779228900994-5b055597a0ec', 32),
     f('wb-618', 'batch', '618 跑鞋爆款复刻'),
@@ -78,7 +85,11 @@ function seed(): Work[] {
     v('slice', '街拍切片 02', 'photo-1669901165514-e30072ec8dc9', 11, 'ws-street'),
     v('free', '琥珀精油 · 氛围短片', 'photo-1617800553712-2db4ebd9d908', 24),
   ]
-  return list.map((w) => (qc.has(w.name) ? { ...w, qianchuan: true } : w))
+  return list.map((w) => ({
+    ...w,
+    ...(qc.has(w.name) ? { qianchuan: true } : {}),
+    ...(initTags[w.name] ? { tags: initTags[w.name] } : {}),
+  }))
 }
 
 /* ================= 状态 ================= */
@@ -93,6 +104,14 @@ export const useWorks = () => useSyncExternalStore((f) => (subs.add(f), () => vo
 export const childrenOf = (list: Work[], parent: string | null) => list.filter((w) => !w.deletedAt && w.parent === parent)
 export const countVideos = (list: Work[], folder: string) => childrenOf(list, folder).length
 export const rename = (id: string, name: string) => set((s) => s.map((w) => (w.id === id ? { ...w, name, updatedAt: Date.now() } : w)))
+export const patchWork = (id: string, p: Partial<Omit<Work, 'id'>>) =>
+  set((s) => s.map((w) => (w.id === id ? { ...w, ...p, updatedAt: Date.now() } : w)))
+export const renameTagAcrossWorks = (oldName: string, newName: string) =>
+  set((s) => s.map((w) => (w.tags?.includes(oldName) ? { ...w, tags: w.tags.map((t) => (t === oldName ? newName : t)) } : w)))
+export const removeTagsAcrossWorks = (names: string[]) => {
+  const rm = new Set(names)
+  set((s) => s.map((w) => (w.tags?.some((t) => rm.has(t)) ? { ...w, tags: w.tags.filter((t) => !rm.has(t)) } : w)))
+}
 /** 删除：移入回收站（文件夹内视频随文件夹一起隐藏） */
 export const remove = (ids: string[]) => set((s) => s.map((w) => (ids.includes(w.id) ? { ...w, deletedAt: Date.now() } : w)))
 /** 恢复：所在文件夹已删除时恢复到一级列表 */

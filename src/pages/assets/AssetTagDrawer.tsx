@@ -148,7 +148,20 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
 /* =====================================================================
  * 2. 资产详情面板「详细信息」下方的标签字段（回显已打标签 + 唤起添加标签抽屉）
  * ===================================================================== */
-export function AssetTagSection({ asset, onOpenDrawer }: { asset: Asset; onOpenDrawer: () => void }) {
+export function AssetTagSection({
+  asset,
+  value,
+  onChange,
+  onOpenDrawer,
+  bare,
+}: {
+  asset?: Asset
+  value?: string[]
+  onChange?: (next: string[]) => void
+  onOpenDrawer: () => void
+  /** 外层已由 MediaDetail ModTitle 提供标题时，仅渲染标签胶囊流 */
+  bare?: boolean
+}) {
   const { spaces } = useTagState()
   // 过滤掉在标签管理中已被删除的标签，保证与标签管理实时同步
   const validNames = useMemo(() => {
@@ -158,12 +171,45 @@ export function AssetTagSection({ asset, onOpenDrawer }: { asset: Asset; onOpenD
     return s
   }, [spaces])
 
-  const tags = (asset.tags ?? []).filter((t) => validNames.has(t))
+  const raw = value ?? asset?.tags ?? []
+  const tags = raw.filter((t) => validNames.has(t))
   const removeOne = (name: string) => {
     const next = tags.filter((t) => t !== name)
-    patchAsset(asset.id, { tags: next })
+    if (onChange) onChange(next)
+    else if (asset) patchAsset(asset.id, { tags: next })
     toast.success(`已移除标签「${name}」`)
   }
+
+  const pills = (
+    <span className="flex flex-wrap items-center gap-1.5">
+      <button
+        type="button"
+        onClick={onOpenDrawer}
+        className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+      >
+        <Plus size={16} />
+        添加标签
+      </button>
+      {tags.map((t) => (
+        <span
+          key={t}
+          className="group/t inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+        >
+          <span>{t}</span>
+          <button
+            type="button"
+            aria-label={`移除标签 ${t}`}
+            onClick={() => removeOne(t)}
+            className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
+          >
+            <X size={16} />
+          </button>
+        </span>
+      ))}
+    </span>
+  )
+
+  if (bare) return pills
 
   return (
     <span className="mt-5 block border-t border-line pt-4">
@@ -171,32 +217,7 @@ export function AssetTagSection({ asset, onOpenDrawer }: { asset: Asset; onOpenD
         <span>标签</span>
         {tags.length > 0 && <span className="num font-normal text-fg-3">{tags.length}</span>}
       </span>
-      <span className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={onOpenDrawer}
-          className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
-        >
-          <Plus size={16} />
-          添加标签
-        </button>
-        {tags.map((t) => (
-          <span
-            key={t}
-            className="group/t inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
-          >
-            <span>{t}</span>
-            <button
-              type="button"
-              aria-label={`移除标签 ${t}`}
-              onClick={() => removeOne(t)}
-              className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
-            >
-              <X size={16} />
-            </button>
-          </span>
-        ))}
-      </span>
+      {pills}
     </span>
   )
 }
@@ -306,6 +327,7 @@ export function AssetTagDrawer({
   value,
   onChange,
   title,
+  enableAi,
   open,
   onClose,
   onDone,
@@ -316,6 +338,8 @@ export function AssetTagDrawer({
   value?: string[]
   onChange?: (tags: string[]) => void
   title?: string
+  /** 受控模式下是否允许 AI 打标签（如「我的作品」详情添加标签与素材库保持一致） */
+  enableAi?: boolean
   open: boolean
   onClose: () => void
   onDone?: () => void
@@ -332,6 +356,7 @@ export function AssetTagDrawer({
   const targets = useMemo(() => (assets?.length ? assets : asset ? [asset] : []), [assets, asset])
   const primary = targets[0] ?? null
   const controlled = value !== undefined && !!onChange
+  const allowAi = !controlled || !!enableAi
   const targetKey = controlled ? `draft:${title ?? ''}` : targets.map((t) => t.id).join(',')
 
   const scope: ManualScope = tab === 0 ? 'public' : 'personal'
@@ -425,7 +450,8 @@ export function AssetTagDrawer({
   const save = () => {
     if (controlled) {
       onChange(picked)
-      toast.success(picked.length ? `已添加 ${picked.length} 个标签` : '已清空标签')
+      if (enableAi && title) toast.success(`已保存「${title}」的标签`)
+      else toast.success(picked.length ? `已添加 ${picked.length} 个标签` : '已清空标签')
       onDone?.()
       onClose()
       return
@@ -476,7 +502,7 @@ export function AssetTagDrawer({
           />
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
-            {!controlled && (
+            {allowAi && (
               <Btn
                 v="primary"
                 className="!h-9"
@@ -592,13 +618,13 @@ export function AssetTagDrawer({
                 </>
               ) : (
                 <span className="text-[12px] text-fg-3">
-                  {controlled ? '暂未选择标签，点击下方标签快速添加' : '暂未选择标签，点击下方标签或使用「AI 打标签」快速添加'}
+                  {allowAi ? '暂未选择标签，点击下方标签或使用「AI 打标签」快速添加' : '暂未选择标签，点击下方标签快速添加'}
                 </span>
               )}
             </div>
 
             {/* AI 推荐标签面板（点击右上角「AI 打标签」展开） */}
-            {!controlled && aiOpen && (
+            {allowAi && aiOpen && (
               <section aria-label="AI 推荐标签" className="anim-fade-up rounded-lg border border-accent/40 bg-accent-soft p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-accent/20 pb-3">
                   <div className="flex items-center gap-2 text-[13px] font-semibold text-accent">

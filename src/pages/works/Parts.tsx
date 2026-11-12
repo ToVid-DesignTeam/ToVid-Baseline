@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react'
 import { AssetCard, AssetFolder, AssetThumb, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, MediaDetail, ModalBody, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
+import { AssetTagDrawer, AssetTagSection } from '@/pages/assets/AssetTagDrawer'
 import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
 import { fmtDur, resOf } from '@/pages/assets/store'
-import { countVideos, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
+import { countVideos, patchWork, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
 
 export const SourceTag = ({ w }: { w: Work }) => {
   const s = sourceOf(w.source)
@@ -58,14 +59,20 @@ const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-war
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
   const [last, setLast] = useState(w)
+  const [tagging, setTagging] = useState(false)
   useEffect(() => void (w && setLast(w)), [w])
-  const it = w ?? last
+  useEffect(() => {
+    if (!w) setTagging(false)
+  }, [w])
+  const raw = w ?? last
+  const it = raw ? (list.find((x) => x.id === raw.id) ?? raw) : null
   if (!it) return null
   const folder = it.parent ? list.find((x) => x.id === it.parent) : undefined
   const src = sourceOf(it.source)
   const big = it.src?.replace('w=360&h=640', 'w=900&h=1600').replace('w=640&h=360', 'w=1600&h=900')
   const edited = it.updatedAt && it.updatedAt !== it.createdAt
   return (
+    <>
     <MediaDetail
       open={!!w}
       onClose={onClose}
@@ -81,6 +88,15 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         { icon: RectangleHorizontal, label: '宽高比例', value: ratioText(it.w, it.h) },
       ]}
       tags={['视频', src.name]}
+      descLabel="标签"
+      desc={
+        <AssetTagSection
+          value={it.tags}
+          onChange={(tags) => patchWork(it.id, { tags })}
+          onOpenDrawer={() => setTagging(true)}
+          bare
+        />
+      }
       primary={
         <Btn disabled={!it.src} onClick={() => it.src && download(it.src, it.name)}>
           <Download size={16} />
@@ -88,6 +104,15 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         </Btn>
       }
     />
+    <AssetTagDrawer
+      open={tagging}
+      value={it.tags ?? []}
+      onChange={(tags) => patchWork(it.id, { tags })}
+      title={it.name}
+      enableAi
+      onClose={() => setTagging(false)}
+    />
+    </>
   )
 }
 
