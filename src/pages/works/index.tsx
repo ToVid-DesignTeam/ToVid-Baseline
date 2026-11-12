@@ -5,6 +5,7 @@ import { AdvancedFilter, MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, matchMe
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
+import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
 import { download } from '@/pages/assets/Modals'
 import { WorkCard, WorkDetail, WorksTrash } from './Parts'
 import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } from './store'
@@ -33,6 +34,9 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [filters, setFilters] = useState<FilterValue>({})
+  const [tagFilterOpen, setTagFilterOpen] = useState(false)
+  const [tagFilters, setTagFilters] = useState<string[]>([])
+  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [preview, setPreview] = useState<Work | null>(null)
@@ -51,13 +55,27 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
 
   const kw = q.trim().toLowerCase()
   const filtering = !folder && activeCount(filters) > 0
+  const tagFiltering = tagFilters.length > 0
   const shown = useMemo(() => {
     const hitMeta = (w: Work) => !filtering || (w.kind === 'folder' ? childrenOf(list, w.id).some((c) => matchMeta(filters, metaOf(c))) : matchMeta(filters, metaOf(w)))
-    return childrenOf(list, folder?.id ?? null)
-      .filter((w) => (!kw || w.name.toLowerCase().includes(kw) || w.id === renaming) && hitMeta(w))
+    const base =
+      tagFiltering && !folder
+        ? list.filter((w) => !w.deletedAt && w.kind !== 'folder')
+        : childrenOf(list, folder?.id ?? null)
+    return base
+      .filter(
+        (w) =>
+          (!kw || w.name.toLowerCase().includes(kw) || w.id === renaming) &&
+          hitMeta(w) &&
+          (!tagFiltering ||
+            (w.kind !== 'folder' &&
+              (tagMatchMode === 'all'
+                ? tagFilters.every((t) => w.tags?.includes(t))
+                : !!w.tags?.some((t) => tagFilters.includes(t))))),
+      )
       // 类型：任务文件夹在前、单个视频在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, kw, filters, filtering, sort, dir, renaming])
+  }, [list, folder, kw, filters, filtering, sort, dir, renaming, tagFiltering, tagFilters, tagMatchMode])
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -88,6 +106,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : '搜索作品'} />
+            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             <ActionBtn icon={<Trash2 size={16} />} onClick={() => setTrash(true)}>
               回收站
@@ -100,6 +119,22 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
 
       {/* 二级（任务文件夹内）不提供筛选 */}
       {!folder && !missing && <AdvancedFilter dims={DIMS} value={filters} onChange={setFilters} total={shown.length} unit="作品" />}
+
+      <TagFilterPanel
+        open={tagFilterOpen}
+        applied={tagFilters}
+        mode={tagMatchMode}
+        onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
+        onClose={() => setTagFilterOpen(false)}
+      />
+      <AppliedTagBar
+        tags={tagFilters}
+        mode={tagMatchMode}
+        total={shown.length}
+        onModeChange={setTagMatchMode}
+        onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
+        onClear={() => setTagFilters([])}
+      />
 
       {selecting && (
         <div className="sticky top-[72px] z-20">
@@ -149,7 +184,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
           ))}
         </AutoGrid>
       ) : (
-        <Empty>{kw || filtering ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
+        <Empty>{tagFiltering ? '没有包含所选标签的作品' : kw || filtering ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
       )}
 
       <WorkDetail w={preview} onClose={() => setPreview(null)} />
