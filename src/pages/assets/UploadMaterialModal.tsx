@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import { AssetGlyph, AssetWave, AudioWaveform, Btn, Check, ChevronDown, CloudUpload, Film, ImageIcon, Modal, ModalBody, ModalFoot, Music, Play, Plus, RotateCcw, TitleHead, TriangleAlert, WxDelete, X, toast } from '@/aurora-kit'
 import { readMaterial } from './Modals'
+import { AssetTagDrawer, DraftTagField } from './AssetTagDrawer'
 import { addAssets, type Asset } from './store'
 
 /* ================= 上传规则 ================= */
@@ -73,6 +74,8 @@ type Item = {
   audioAs: 'audio' | 'voice'
   /** 音色：分类标签 */
   voiceTags: VoiceTags
+  /** 素材标签（与标签管理同步） */
+  tags: string[]
   progress: number
   status: 'up' | 'done' | 'fail'
   /** 模拟上传失败的进度点（重试后清除） */
@@ -152,7 +155,7 @@ function VoiceClassify({ open, value, onChange }: { open: boolean; value: VoiceT
   )
 }
 
-function Row({ it, onChange, onRetry, onRemove }: { it: Item; onChange: (p: Partial<Item>) => void; onRetry: () => void; onRemove: () => void }) {
+function Row({ it, onChange, onTag, onRetry, onRemove }: { it: Item; onChange: (p: Partial<Item>) => void; onTag: () => void; onRetry: () => void; onRemove: () => void }) {
   const fail = it.status === 'fail'
   const done = it.status === 'done'
   return (
@@ -186,6 +189,9 @@ function Row({ it, onChange, onRetry, onRemove }: { it: Item; onChange: (p: Part
         <button onClick={onRemove} aria-label="删除" title="删除" className="grid size-7 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-danger/15 hover:text-danger">
           <WxDelete size={16} />
         </button>
+      </div>
+      <div className="relative mr-2.5 mb-2.5 ml-[70px] border-t border-line pt-2">
+        <DraftTagField inline value={it.tags} onChange={(tags) => onChange({ tags })} onOpenDrawer={onTag} />
       </div>
       {it.media === 'audio' && (
         <div className="relative">
@@ -245,6 +251,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const [items, setItems] = useState<Item[]>([])
   const [rejects, setRejects] = useState<Reject[]>([])
   const [over, setOver] = useState(false)
+  const [taggingId, setTaggingId] = useState<number | null>(null)
   const input = useRef<HTMLInputElement>(null)
   const live = useRef(items)
   live.current = items
@@ -257,6 +264,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
     setItems([])
     setRejects([])
     setOver(false)
+    setTaggingId(null)
   }, [open])
 
   // 模拟上传：统一节拍推进所有上传中的素材，文件越大越慢
@@ -289,7 +297,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         continue
       }
       taken.add(keyOf(f))
-      next.push({ id: seq++, key: keyOf(f), media: r.kind, size: f.size, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), desc: '', speech: true, audioAs: 'audio', voiceTags: {}, progress: 0, status: 'up', failAt: Math.random() < 0.12 ? 20 + Math.random() * 60 : undefined })
+      next.push({ id: seq++, key: keyOf(f), media: r.kind, size: f.size, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40), desc: '', speech: true, audioAs: 'audio', voiceTags: {}, tags: [], progress: 0, status: 'up', failAt: Math.random() < 0.12 ? 20 + Math.random() * 60 : undefined })
       // 读取尺寸 / 时长 / 缩略图等元数据（与上传进度并行）
       const id = next[next.length - 1].id
       // 部分系统拖入的文件缺少 MIME：按识别出的类型补齐后再读取
@@ -323,12 +331,13 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const finish = () => {
     if (unnamed || untagged) return
     const added = addAssets(
-      done.map(({ meta, media, name, desc, speech, audioAs, voiceTags }) => ({
+      done.map(({ meta, media, name, desc, speech, audioAs, voiceTags, tags }) => ({
         ...meta!,
         root: 'material' as const,
         parent,
         name: name.trim(),
         desc: desc.trim() || undefined,
+        tags: tags.length ? tags : undefined,
         ...(media === 'video' ? { speech } : {}),
         ...(media === 'audio' ? { kind: audioAs } : {}),
         // 音色分类写入素材，供音色筛选使用；风格副标题取性别
@@ -363,8 +372,10 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const empty = items.length === 0
   // 有音色素材时（含分类区）弹窗内容区随卡片增高，底部按钮相应下移；超出视口后内容区滚动
   const grow = items.some((x) => x.media === 'audio' && x.audioAs === 'voice')
+  const taggingItem = items.find((x) => x.id === taggingId) ?? null
 
   return (
+    <>
     <Modal open={open} onClose={close} size="xl" label="上传素材">
       <div className="relative flex min-h-0 flex-1 flex-col" {...drag}>
         <input ref={input} type="file" multiple accept={ACCEPT} hidden onChange={(e) => (add([...(e.target.files ?? [])]), (e.target.value = ''))} />
@@ -402,7 +413,7 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
           ) : (
             <ul className="flex flex-col gap-2">
               {items.map((it) => (
-                <Row key={it.id} it={it} onChange={(p) => patch(it.id, p)} onRetry={() => patch(it.id, { status: 'up', progress: 0, failAt: undefined })} onRemove={() => remove(it.id)} />
+                <Row key={it.id} it={it} onChange={(p) => patch(it.id, p)} onTag={() => setTaggingId(it.id)} onRetry={() => patch(it.id, { status: 'up', progress: 0, failAt: undefined })} onRemove={() => remove(it.id)} />
               ))}
             </ul>
           )}
@@ -443,5 +454,13 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
         )}
       </div>
     </Modal>
+    <AssetTagDrawer
+      open={!!taggingItem}
+      value={taggingItem?.tags ?? []}
+      onChange={(tags) => taggingItem && patch(taggingItem.id, { tags })}
+      title={taggingItem?.name.trim() || '上传素材'}
+      onClose={() => setTaggingId(null)}
+    />
+    </>
   )
 }

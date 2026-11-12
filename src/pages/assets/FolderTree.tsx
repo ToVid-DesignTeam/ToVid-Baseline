@@ -9,9 +9,9 @@ const norm = (v: string) => v.trim().toLowerCase()
 /* 压叠书签：标题行高、相邻层压叠量（与 -mt-2 一致）、自上而下递增的层级与底色色阶 */
 const ROW = 40
 const OVERLAP = 8
-const Z = ['z-10', 'z-20', 'z-30', 'z-40']
-/** 顶层为基础容器色，逐层向 surface-2 过渡（深色微亮、浅色微深，每阶约 1%） */
-const LAYER = ['bg-surface', 'bg-[color-mix(in_srgb,var(--surface-2)_33%,var(--surface))]', 'bg-[color-mix(in_srgb,var(--surface-2)_66%,var(--surface))]', 'bg-surface-2']
+const Z = ['z-10', 'z-20', 'z-30']
+/** 顶层为基础容器色，中层过渡，底层为提升色阶（深色微亮、浅色微深，每阶约 1.5%） */
+const LAYER = ['bg-surface', 'bg-[color-mix(in_srgb,var(--surface-2)_50%,var(--surface))]', 'bg-surface-2']
 /** 展开区内凹底色：向页面底色收一阶 */
 const WELL = 'bg-[color-mix(in_srgb,var(--bg)_40%,var(--surface))]'
 

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TopBar, Trash2, WxAiImage, WxCopy, X, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
+import { BatchTagDrawer } from './AssetTagDrawer'
+import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import FolderTree, { type Loc } from './FolderTree'
 import HumanFamilyModal from './HumanFamilyModal'
@@ -25,13 +27,17 @@ const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human
 export default function AssetsPage() {
   const { items, clip } = useAssets()
   const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
-  const [open, setOpen] = useState<Set<string>>(() => new Set(['product', 'human', 'material', 'motion']))
+  const [open, setOpen] = useState<Set<string>>(() => new Set(['product', 'human', 'material']))
   const [q, setQ] = useState('')
   const [dirQ, setDirQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
   const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
+  // 标签过滤器：面板展开态 + 已生效过滤标签
+  const [tagFilterOpen, setTagFilterOpen] = useState(false)
+  const [tagFilters, setTagFilters] = useState<string[]>([])
+  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -49,6 +55,8 @@ export default function AssetsPage() {
   // 带衍生形象的数字人详情（超大弹窗 + 衍生关系画布）
   const [family, setFamily] = useState<Asset | null>(null)
   const [uploading, setUploading] = useState(false)
+  // 批量打标签抽屉
+  const [batchTagging, setBatchTagging] = useState<Asset[] | null>(null)
 
   const root = rootOf(loc.root)
   const trail = ancestors(items, loc.folder)
@@ -75,6 +83,7 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
+  const tagFiltering = tagFilters.length > 0
   // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
   const voiceDir = loc.root === 'material' && types.includes('音色')
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
@@ -82,14 +91,31 @@ export default function AssetsPage() {
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
-    return childrenOf(items, loc.root, loc.folder)
+    const base =
+      tagFiltering && loc.folder === null
+        ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder')
+        : childrenOf(items, loc.root, loc.folder)
+    return base
       // 衍生形象收纳在基底数字人卡片内，不单独展示
       // 音色筛选只作用于音色；同时选中其他类型时，其他类型照常显示
-      .filter((a) => !a.base && (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) && (!kinds.length || kinds.includes(a.kind)) && (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)))
+      .filter(
+        (a) =>
+          !a.base &&
+          (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) &&
+          (!kinds.length || kinds.includes(a.kind)) &&
+          (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)) &&
+          (!tagFiltering ||
+            (a.kind !== 'folder' &&
+              (tagMatchMode === 'all'
+                ? tagFilters.every((t) => a.tags?.includes(t))
+                : !!a.tags?.some((t) => tagFilters.includes(t))))),
+      )
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters])
+  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters, tagMatchMode])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
+  // 选中项中的非文件夹资产（用于批量打标签）
+  const pickedAssets = list.filter((a) => sel.has(a.id) && a.kind !== 'folder')
   // AI 生图中的卡片不参与选择
   const selectable = list.filter((a) => !a.gen)
   const selecting = picked.length > 0
@@ -162,6 +188,7 @@ export default function AssetsPage() {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
+            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
             {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
@@ -189,7 +216,7 @@ export default function AssetsPage() {
                   上传素材
                 </ActionBtn>
               </>
-            ) : loc.root === 'motion' ? null : (
+            ) : (
               <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'text' }) : setCreating(true)))}>
                 新建{root.item}
               </ActionBtn>
@@ -226,6 +253,21 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
+          <TagFilterPanel
+            open={tagFilterOpen}
+            applied={tagFilters}
+            mode={tagMatchMode}
+            onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
+            onClose={() => setTagFilterOpen(false)}
+          />
+          <AppliedTagBar
+            tags={tagFilters}
+            mode={tagMatchMode}
+            total={list.length}
+            onModeChange={setTagMatchMode}
+            onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
+            onClear={() => setTagFilters([])}
+          />
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={list.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
@@ -236,6 +278,7 @@ export default function AssetsPage() {
                 onInvert={() => setSel(new Set(selectable.filter((a) => !sel.has(a.id)).map((a) => a.id)))}
                 onClear={() => setSel(new Set())}
                 actions={[
+                  { label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) },
                   { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1 || pickedLocked, onClick: () => (editItem(list.find((a) => a.id === picked[0])!), setSel(new Set())) },
                   { label: '移动', icon: <WxMove size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMoving(picked)) },
                   { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
@@ -262,11 +305,11 @@ export default function AssetsPage() {
                     count: dragIds(a.id).length,
                     // 拖拽同组卡片 / 已剪切待粘贴的卡片：50% 透明度
                     dimmed: dimGroup.includes(a.id) || cutIds.includes(a.id),
-                    canDrop: (id) => canDropTo(id, a.id, loc.root),
-                    onDropIn: (id) => dropTo(id, a.id, loc.root),
+                    canDrop: (id) => canDropTo(id, a.id, a.root),
+                    onDropIn: (id) => dropTo(id, a.id, a.root),
                   }}
                   ops={{
-                    open: () => (a.kind === 'folder' ? go({ root: loc.root, folder: a.id }) : a.kind === 'human' && derivedOf(items, a.id).length ? setFamily(a) : setPreview(a)),
+                    open: () => (a.kind === 'folder' ? go({ root: a.root, folder: a.id }) : a.kind === 'human' && derivedOf(items, a.id).length ? setFamily(a) : setPreview(a)),
                     edit: () => editItem(a),
                     move: interrupt(() => setMoving([a.id])),
                     copy: () => doClip('copy', [a.id]),
@@ -283,7 +326,7 @@ export default function AssetsPage() {
             </AutoGrid>
           ) : (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-              {voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
+              {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
             </div>
           )}
         </main>
@@ -293,14 +336,15 @@ export default function AssetsPage() {
       <PreviewModal a={preview} onClose={() => setPreview(null)} />
       <EditModal a={editing} onClose={() => setEditing(null)} />
       <TrashDrawer root={loc.root} open={trash} onClose={() => setTrash(false)} />
-      {loc.root === 'product' && <CreateProductModal parent={loc.folder} open={creating} onClose={() => setCreating(false)} />}
+      <CreateProductModal parent={loc.folder} open={creating} onClose={() => setCreating(false)} />
       {/* 生成卡片落在当前目录；清空搜索 / 类型筛选，确保新卡片可见 */}
       {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]), setVoiceFilters({}))} />}
       {material && <AiImageModal open={!!aiImage} from={aiImage?.from} parent={loc.folder} place={path.join(' / ')} onClose={() => setAiImage(null)} onStart={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
       {material && <RecordModal open={recording} parent={loc.folder} place={path.join(' / ')} onClose={() => setRecording(false)} onSaved={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
-      <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.root === 'human' ? loc.folder : null} onClose={() => setHuman(null)} />
+      <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.folder} onClose={() => setHuman(null)} />
       <RegenHumanModal open={!!regen} target={regen} onClose={() => setRegen(null)} />
       <HumanFamilyModal human={family} onClose={() => setFamily(null)} />
+      <BatchTagDrawer assets={batchTagging} open={!!batchTagging?.length} onClose={() => setBatchTagging(null)} onDone={() => setSel(new Set())} />
       <ConfirmModal
         open={!!deleting}
         onClose={() => setDeleting(null)}

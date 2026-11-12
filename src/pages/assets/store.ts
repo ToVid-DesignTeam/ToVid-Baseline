@@ -58,6 +58,8 @@ export type Asset = {
   deletedAt?: number
   /** 系统文件夹（如素材库「爆点切片」）：始终置顶，不可删除 / 重命名 / 移动 / 剪切；可打开、复制，可向其中添加内容 */
   locked?: boolean
+  /** 资产标签（与个人中心 · 标签管理中的公共标签 / 个人标签同步） */
+  tags?: string[]
 }
 
 export const ROOTS: { id: RootId; name: string; icon: LucideIcon; unit: string; item: string }[] = [
@@ -130,9 +132,9 @@ function seed(): Asset[] {
     folder('product', 'p-618-gift', '满赠赠品', 'p-618'),
     folder('product', 'p-beauty', '美妆个护'),
     folder('product', 'p-shoes', '运动鞋服'),
-    a({ root: 'product', parent: null, kind: 'product', name: '玫瑰果油精华', src: u('photo-1779228900994-5b055597a0ec'), w: 1, h: 1, price: 199, pics: 6, brand: '植萃研究所', category: ['美妆 / 个人护理', '面部护肤'], crowd: '干性肌、熟龄肌', photos: [ph('photo-1779228900994-5b055597a0ec', 1, 1, '正面'), ph('photo-1608571423902-eed4a5ad8108', 2, 3, '背面'), ph('photo-1741896135512-084b251887f7', 3, 2, '左侧'), ph('photo-1710410815589-dd83514104d0', 1, 1, '顶部'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感'), ph('photo-1575249142951-35b95b9bb5b7', 3, 2, '其他')] }),
-    a({ root: 'product', parent: null, kind: 'product', name: '精华滴管瓶 30ml', src: u('photo-1764694187721-a5035d777fdf'), w: 3, h: 4, price: 268, pics: 4, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '25-35 岁女性', photos: [ph('photo-1764694187721-a5035d777fdf', 3, 4, '正面'), ph('photo-1679394270597-e90694d70350', 9, 16, '背面'), ph('photo-1576426863848-c21f53c60b19', 3, 2, '右侧'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感')] }),
-    a({ root: 'product', parent: null, kind: 'product', name: '白橙缓震跑鞋', src: u('photo-1560769629-975ec94e6a86'), w: 3, h: 4, price: 599, pics: 7, brand: '疾风运动', category: ['鞋靴', '运动鞋'], crowd: '跑步爱好者', photos: [ph('photo-1560769629-975ec94e6a86', 3, 4, '正面'), ph('photo-1600185365926-3a2ce3cdb9eb', 5, 4, '背面'), ph('photo-1571008887538-b36bb32f4571', 3, 2, '左侧'), ph('photo-1542291026-7eec264c27ff', 3, 2, '右侧'), ph('photo-1491553895911-0055eca6402d', 1, 1, '顶部'), ph('photo-1606107557195-0e29a4b5b4aa', 4, 5, '细节 / 内部质感'), ph('photo-1700673698394-270378d1a70d', 3, 2, '其他')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '玫瑰果油精华', tags: ['修护屏障', '成分浓度', '显白', '痛点直击', '口播', '千川', '优质素材'], src: u('photo-1779228900994-5b055597a0ec'), w: 1, h: 1, price: 199, pics: 6, brand: '植萃研究所', category: ['美妆 / 个人护理', '面部护肤'], crowd: '干性肌、熟龄肌', photos: [ph('photo-1779228900994-5b055597a0ec', 1, 1, '正面'), ph('photo-1608571423902-eed4a5ad8108', 2, 3, '背面'), ph('photo-1741896135512-084b251887f7', 3, 2, '左侧'), ph('photo-1710410815589-dd83514104d0', 1, 1, '顶部'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感'), ph('photo-1575249142951-35b95b9bb5b7', 3, 2, '其他')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '精华滴管瓶 30ml', tags: ['成分浓度', '即刻上妆', '测评'], src: u('photo-1764694187721-a5035d777fdf'), w: 3, h: 4, price: 268, pics: 4, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '25-35 岁女性', photos: [ph('photo-1764694187721-a5035d777fdf', 3, 4, '正面'), ph('photo-1679394270597-e90694d70350', 9, 16, '背面'), ph('photo-1576426863848-c21f53c60b19', 3, 2, '右侧'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '白橙缓震跑鞋', tags: ['户外', '轻松', '抖音自然流'], src: u('photo-1560769629-975ec94e6a86'), w: 3, h: 4, price: 599, pics: 7, brand: '疾风运动', category: ['鞋靴', '运动鞋'], crowd: '跑步爱好者', photos: [ph('photo-1560769629-975ec94e6a86', 3, 4, '正面'), ph('photo-1600185365926-3a2ce3cdb9eb', 5, 4, '背面'), ph('photo-1571008887538-b36bb32f4571', 3, 2, '左侧'), ph('photo-1542291026-7eec264c27ff', 3, 2, '右侧'), ph('photo-1491553895911-0055eca6402d', 1, 1, '顶部'), ph('photo-1606107557195-0e29a4b5b4aa', 4, 5, '细节 / 内部质感'), ph('photo-1700673698394-270378d1a70d', 3, 2, '其他')] }),
     a({ root: 'product', parent: null, kind: 'product', name: '红白复古运动鞋', src: u('photo-1600185365483-26d7a4cc7519'), w: 4, h: 3, price: 459, pics: 5, brand: '疾风运动', category: ['鞋靴', '休闲鞋'], crowd: '18-30 岁潮流人群', photos: [ph('photo-1600185365483-26d7a4cc7519', 4, 3, '正面'), ph('photo-1542291026-7eec264c27ff', 3, 2, '左侧'), ph('photo-1650320079970-b4ee8f0dae33', 2, 3, '右侧'), ph('photo-1491553895911-0055eca6402d', 1, 1, '顶部'), ph('photo-1641997465126-c73cc4070337', 2, 3, '其他')] }),
     a({ root: 'product', parent: null, kind: 'product', name: '氨基酸洗护套装', src: u('photo-1766142167641-507c80e35eb9'), w: 1, h: 1, price: 129, pics: 4, brand: '净萃', category: ['美妆 / 个人护理', '洗发护发'], crowd: '油性头皮、敏感头皮', photos: [ph('photo-1766142167641-507c80e35eb9', 1, 1, '正面'), ph('photo-1636740599648-ae84f705fc2e', 3, 2, '背面'), ph('photo-1762927634516-0984b8ab90d2', 1, 1, '顶部'), ph('photo-1622866027662-14e3c5ee67e7', 8, 5, '细节 / 内部质感')] }),
     a({ root: 'product', parent: null, kind: 'product', name: '琥珀精油', src: u('photo-1617800553712-2db4ebd9d908'), w: 2, h: 3, price: 89, pics: 5, brand: '植萃研究所', category: ['美妆 / 个人护理', '沐浴 / 身体护理'], crowd: '香氛爱好者', photos: [ph('photo-1617800553712-2db4ebd9d908', 2, 3, '正面'), ph('photo-1671493235081-5842463637cd', 3, 2, '背面'), ph('photo-1608571423539-e951b9b3871e', 2, 3, '左侧'), ph('photo-1671493234279-57ef0c8f34e6', 3, 2, '细节 / 内部质感'), ph('photo-1671493229066-f36e86b35841', 3, 2, '其他')] }),
@@ -177,7 +179,7 @@ function seed(): Asset[] {
     folder('material', 'm-ref', '爆款参考'),
     folder('material', 'm-ref-618', '618 竞品', 'm-ref'),
     folder('material', 'm-bgm', 'BGM 曲库'),
-    a({ root: 'material', parent: null, kind: 'video', analyzed: true, name: '街头穿搭 · 竖屏', desc: '竖屏街拍穿搭，适合作为服饰类带货视频的开场镜头。', src: u('photo-1590886157883-2c3fafa47223'), w: 1080, h: 1920, duration: 15 }),
+    a({ root: 'material', parent: null, kind: 'video', analyzed: true, name: '街头穿搭 · 竖屏', tags: ['痛点直击', '户外', '抖音自然流', '优质素材'], desc: '竖屏街拍穿搭，适合作为服饰类带货视频的开场镜头。', src: u('photo-1590886157883-2c3fafa47223'), w: 1080, h: 1920, duration: 15 }),
     a({ root: 'material', parent: null, kind: 'video', name: '城市夜景延时', desc: '4K 城市夜景延时摄影，可用于品牌片转场。', src: u('photo-1679212839469-fb16a48919ce'), w: 3840, h: 2160, duration: 32 }),
     a({ root: 'material', parent: null, kind: 'video', name: '跑鞋 360° 展示', src: u('photo-1600185365483-26d7a4cc7519'), w: 1920, h: 1080, duration: 12 }),
     a({ root: 'material', parent: null, kind: 'image', name: '高楼夜景', src: u('photo-1535391879778-3bae11d29a24'), w: 5860, h: 3907, format: 'JPG' }),
@@ -234,7 +236,7 @@ export const derivedOf = (items: Asset[], id: string) => items.filter((a) => ali
 /** 操作基底数字人时一并带上其衍生形象 */
 const withDerived = (items: Asset[], ids: string[]) => [...new Set([...ids, ...items.filter((a) => a.base && ids.includes(a.base)).map((a) => a.id)])]
 /** 置顶排序：系统文件夹排在最前（同级其余条目保持原有顺序） */
-export const pinFirst = (a: Asset, b: Asset) => Number(!!b.locked) - Number(!!a.locked)
+export const pinFirst = (a: Asset, b: Asset) => Number(!!b.locked) - Number(!!a.locked) || (a.locked && b.locked ? b.createdAt - a.createdAt : 0)
 /** 不可删除 / 重命名 / 移动的系统文件夹 */
 const lockedIds = (items: Asset[]) => new Set(items.filter((a) => a.locked).map((a) => a.id))
 /** 祖先链（不含根目录），自上而下 */
@@ -336,7 +338,10 @@ export function purge(ids: string[]) {
   })
 }
 /** 回收站列表：随基底一起删除的衍生形象不单独列出（恢复 / 彻底删除时随基底处理） */
-export const trashOf = (items: Asset[], root: RootId) => items.filter((a) => a.root === root && a.deletedAt && !(a.base && items.find((b) => b.id === a.base)?.deletedAt === a.deletedAt)).sort((a, b) => b.deletedAt! - a.deletedAt!)
+export const trashOf = (items: Asset[], root: RootId) =>
+  items
+    .filter((a) => a.root === root && a.deletedAt && !(a.base && items.find((b) => b.id === a.base)?.deletedAt === a.deletedAt))
+    .sort((a, b) => b.deletedAt! - a.deletedAt!)
 
 /* 剪贴板：复制 / 剪切后在同一资产库内粘贴 */
 export const setClip = (mode: 'copy' | 'cut', ids: string[], root: RootId) => set((s) => ({ ...s, clip: { mode, ids: mode === 'cut' ? ids.filter((id) => !lockedIds(s.items).has(id)) : ids, root } }))
@@ -345,6 +350,20 @@ export const clearCut = () => state.clip?.mode === 'cut' && set((s) => ({ ...s, 
 /** 编辑素材：名称 + 描述 */
 /** 局部更新（如数字人重新生成后替换形象、衍生计数） */
 export const patchAsset = (id: string, p: Partial<Omit<Asset, 'id'>>) => set((s) => ({ ...s, items: s.items.map((a) => (a.id === id ? { ...a, ...p, updatedAt: Date.now() } : a)) }))
+/** 标签管理中重命名标签时，同步更新所有资产上的该标签 */
+export const renameTagAcrossAssets = (oldName: string, newName: string) =>
+  set((s) => ({
+    ...s,
+    items: s.items.map((a) => (a.tags?.includes(oldName) ? { ...a, tags: a.tags.map((t) => (t === oldName ? newName : t)) } : a)),
+  }))
+/** 标签管理中删除标签时，同步从所有资产上移除对应标签 */
+export const removeTagsAcrossAssets = (names: string[]) => {
+  const rm = new Set(names)
+  set((s) => ({
+    ...s,
+    items: s.items.map((a) => (a.tags?.some((t) => rm.has(t)) ? { ...a, tags: a.tags.filter((t) => !rm.has(t)) } : a)),
+  }))
+}
 export const editAsset = (id: string, p: { name: string; desc: string }) => set((s) => ({ ...s, items: s.items.map((a) => (a.id === id ? { ...a, ...p, updatedAt: Date.now() } : a)) }))
 export function paste(parent: string | null) {
   const c = state.clip

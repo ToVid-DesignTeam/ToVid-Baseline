@@ -6,6 +6,7 @@ import FeedbackSection from './Feedback'
 import InfoSection from './Info'
 import OrdersSection from './Orders'
 import QueueSection from './Queue'
+import TagsSection from './Tags'
 import TeamSection from './Team'
 import { useQueue } from './queueStore'
 
@@ -15,6 +16,7 @@ const MENU: { id: ProfileSection; name: string; page: () => ReactNode }[] = [
   { id: 'beans', name: '影豆记录', page: () => <BeansSection /> },
   { id: 'team', name: '团队管理', page: () => <TeamSection /> },
   { id: 'queue', name: '任务队列', page: () => <QueueSection /> },
+  { id: 'tags', name: '标签管理', page: () => <TagsSection /> },
   { id: 'feedback', name: '用户反馈', page: () => <FeedbackSection /> },
 ]
 
