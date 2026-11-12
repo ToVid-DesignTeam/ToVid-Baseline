@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, PageTitle, SearchAction, SpaceAction, TopBar, Trash2, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { AdvancedFilter, MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, matchMeta, type FilterDim, type FilterValue } from '@/components/AdvancedFilter'
+import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, matchMeta, type FilterDim, type FilterValue } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
@@ -54,12 +54,13 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
   }
 
   const kw = q.trim().toLowerCase()
-  const filtering = !folder && activeCount(filters) > 0
+  const sysCount = activeCount(filters)
+  const filtering = sysCount > 0
   const tagFiltering = tagFilters.length > 0
   const shown = useMemo(() => {
     const hitMeta = (w: Work) => !filtering || (w.kind === 'folder' ? childrenOf(list, w.id).some((c) => matchMeta(filters, metaOf(c))) : matchMeta(filters, metaOf(w)))
     const base =
-      tagFiltering && !folder
+      (tagFiltering || filtering) && !folder
         ? list.filter((w) => !w.deletedAt && w.kind !== 'folder')
         : childrenOf(list, folder?.id ?? null)
     return base
@@ -106,7 +107,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : '搜索作品'} />
-            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
+            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length + sysCount} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             <ActionBtn icon={<Trash2 size={16} />} onClick={() => setTrash(true)}>
               回收站
@@ -117,15 +118,15 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         }
       />
 
-      {/* 二级（任务文件夹内）不提供筛选 */}
-      {!folder && !missing && <AdvancedFilter dims={DIMS} value={filters} onChange={setFilters} total={shown.length} unit="作品" />}
-
       <TagFilterPanel
         open={tagFilterOpen}
         applied={tagFilters}
         mode={tagMatchMode}
         onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
         onClose={() => setTagFilterOpen(false)}
+        systemDims={DIMS}
+        systemApplied={filters}
+        onSystemApply={setFilters}
       />
       <AppliedTagBar
         tags={tagFilters}
@@ -133,7 +134,18 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         total={shown.length}
         onModeChange={setTagMatchMode}
         onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
-        onClear={() => setTagFilters([])}
+        onClear={() => {
+          setTagFilters([])
+          setFilters({})
+        }}
+        systemDims={DIMS}
+        systemValue={filters}
+        onSystemRemove={(dimKey, option) =>
+          setFilters((prev) => ({
+            ...prev,
+            [dimKey]: (prev[dimKey] ?? []).filter((x) => x !== option),
+          }))
+        }
       />
 
       {selecting && (
