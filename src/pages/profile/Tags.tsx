@@ -1319,9 +1319,15 @@ function RuleCard({
     <div className="flex flex-col justify-between rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
       {/* 卡片头部：标签 + 状态 | 启用开关 + 编辑图标 + 删除图标 */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <Tag tone={rule.tone}>{rule.name || '未命名'}</Tag>
-          <Tag tone={rule.enabled ? 'success' : 'neutral'}>{rule.enabled ? '自动打标中' : '已停用'}</Tag>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${tm.bar}`}>
+            <TagIcon size={16} />
+            <span className="truncate">{rule.name || '未命名'}</span>
+          </span>
+          <span className={`inline-flex shrink-0 items-center gap-1.5 text-[12px] ${rule.enabled ? 'text-fg-2' : 'text-fg-3'}`}>
+            <span aria-hidden className={`size-1.5 rounded-full ${rule.enabled ? 'bg-success' : 'bg-fg-3'}`} />
+            {rule.enabled ? '自动打标中' : '已停用'}
+          </span>
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <Tip label={rule.enabled ? '禁用' : '启用'}>
