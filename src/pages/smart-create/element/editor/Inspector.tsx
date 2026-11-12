@@ -1,5 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { AudioLines, Btn, Eraser, Field, Loader2, SlidersHorizontal, Slider, UnderlineTabs, WxAlignCenter, WxAlignLeft, WxAlignRight, WxBold, WxItalic, WxStrikethrough, WxUnderline, type LucideIcon } from '@/aurora-kit'
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { AudioLines, Btn, Eraser, Field, Loader2, RefreshCw, Slider, UploadIcon, WxMaterialLibrary, toast, UnderlineTabs, WxAlignCenter, WxAlignLeft, WxAlignRight, WxBold, WxItalic, WxStrikethrough, WxUnderline, type LucideIcon } from '@/aurora-kit'
+import { MaterialPickerModal } from '@/components/MaterialPicker'
+import { readMaterial } from '@/pages/assets/Modals'
 import { ColorPicker } from './ColorPicker'
 import { FONTS, SPEED_MAX, SPEED_MIN, TR_TYPES, VOL_MAX, clamp, isText, partnerOf, type Clip, type Doc, type Sel, type SubStyle, type Transform, type Transition } from './model'
 
@@ -17,7 +19,7 @@ type Props = {
 const TABS = { video: ['基础', '画面变换'], audio: ['基础'], image: ['画面变换'], subtitle: ['文本', '画面变换'], fancy: ['文本', '画面变换'], tr: ['转场'] }
 type Kind = keyof typeof TABS
 
-/** 参数设置（.ce-inspector）：未选中时提示；选中后顶部按内容显示选项卡切换设置，每行「左侧标题 + 右侧控件」 */
+/** 参数设置（.ce-inspector）：未选中时显示视频设置（视频封面）；选中后顶部按内容显示选项卡切换设置，每行「左侧标题 + 右侧控件」 */
 export function Inspector({ doc, sel, onClip, onSpeed, onStrip, onErase, onTr }: Props) {
   const clip = sel?.kind === 'clip' ? doc.tracks.flatMap((t) => t.clips).find((c) => c.id === sel.id) : undefined
   const tr = sel?.kind === 'tr' ? doc.transitions.find((t) => t.id === sel.id) : undefined
@@ -25,6 +27,8 @@ export function Inspector({ doc, sel, onClip, onSpeed, onStrip, onErase, onTr }:
   // 每种类型记住上次选中的选项卡
   const [tabs, setTabs] = useState<Partial<Record<Kind, number>>>({})
   const tab = kind ? Math.min(tabs[kind] ?? 0, TABS[kind].length - 1) : 0
+  // 视频封面：面板常驻挂载，切换选中后保留
+  const [cover, setCover] = useState<Cover | null>(null)
   return (
     <aside aria-label="参数设置" className="ce-inspector flex w-[300px] shrink-0 flex-col rounded-lg bg-surface shadow-[var(--shadow-card)]">
       {kind ? (
@@ -38,11 +42,12 @@ export function Inspector({ doc, sel, onClip, onSpeed, onStrip, onErase, onTr }:
           </div>
         </>
       ) : (
-        <div className="grid min-h-0 flex-1 place-items-center px-10 text-center">
-          <div>
-            <SlidersHorizontal size={32} className="mx-auto text-fg-3" />
-            <p className="mt-3 text-[13px] leading-relaxed text-fg-3">选择下方轨道或片段后，在此设置参数</p>
-          </div>
+        // 未选中轨道或片段：顶部显示视频设置（视频封面）
+        <div className="anim-fade-up min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pt-4 pb-4">
+          <h3 className="text-[13px] font-semibold text-fg">视频设置</h3>
+          <div className="text-[12px] text-fg-2">视频封面</div>
+          <CoverPicker value={cover} onChange={setCover} />
+          <p className="pt-2 text-[12px] leading-relaxed text-fg-3">选择下方轨道或片段后，在此设置其参数</p>
         </div>
       )}
     </aside>
@@ -291,5 +296,65 @@ function TrParams({ tr, doc, onTr }: { tr: Transition; doc: Doc; onTr: Props['on
         <Num value={tr.duration} min={0.1} max={max} digits={1} unit="秒" onChange={(duration) => onTr(tr.id, { duration })} />
       </Row>
     </>
+  )
+}
+
+/* ================= 视频封面 ================= */
+type Cover = { name: string; src: string }
+/**
+ * 视频封面选择（样式与交互同素材库 AI 生图「参考图」选择框 RefPicker）：16:9 虚线框，居中提示 + 本地上传 / 素材库选择（支持拖入图片）；
+ * 已选择：实底回显，图片 object-contain 完整居中显示；悬浮出现半透明遮罩 +「重新选择」，点击清空回到虚线框。素材库选择调用标准 MaterialPickerModal（单选图片）。
+ */
+function CoverPicker({ value, onChange }: { value: Cover | null; onChange: (c: Cover | null) => void }) {
+  const file = useRef<HTMLInputElement>(null)
+  const [over, setOver] = useState(false)
+  const [lib, setLib] = useState(false)
+  const read = async (f?: File) => {
+    if (!f) return
+    if (!f.type.startsWith('image/')) return toast.warning('请上传 JPG、PNG、WEBP 等图片文件')
+    const m = await readMaterial(f)
+    if (m?.src) onChange({ name: m.name, src: m.src })
+  }
+  const drop = (e: DragEvent) => {
+    e.preventDefault()
+    setOver(false)
+    read(e.dataTransfer.files[0])
+  }
+  return (
+    <div
+      onDragOver={(e) => (e.preventDefault(), setOver(true))}
+      onDragLeave={() => setOver(false)}
+      onDrop={drop}
+      className={`group/ref relative aspect-video overflow-hidden rounded-sm border border-dashed transition-colors duration-200 ${over ? 'border-accent bg-accent-soft' : value ? 'border-transparent bg-surface-2' : 'border-fg-3/40 bg-surface-2 hover:border-accent/70'}`}
+    >
+      {value ? (
+        <>
+          <img src={value.src} alt={value.name} draggable={false} className="anim-fade-up size-full object-contain" />
+          {/* 悬浮：半透明遮罩 + 重新选择 */}
+          <div className="absolute inset-0 grid place-items-center bg-[var(--glass)] opacity-0 backdrop-blur-[2px] transition-opacity duration-200 group-hover/ref:opacity-100 focus-within:opacity-100">
+            <Btn v="secondary" s="sm" onClick={() => onChange(null)}>
+              <RefreshCw size={16} />
+              重新选择
+            </Btn>
+          </div>
+        </>
+      ) : (
+        <div className="flex size-full flex-col items-center justify-center gap-3 px-4 text-center">
+          <span className="text-[12px] text-fg-3">{over ? '松开即可上传' : '选择视频封面'}</span>
+          <div className="flex items-center gap-2">
+            <Btn v="secondary" s="sm" onClick={() => file.current?.click()}>
+              <UploadIcon size={16} />
+              本地上传
+            </Btn>
+            <Btn v="secondary" s="sm" onClick={() => setLib(true)}>
+              <WxMaterialLibrary size={16} />
+              素材库选择
+            </Btn>
+          </div>
+        </div>
+      )}
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => (read(e.target.files?.[0]), (e.target.value = ''))} />
+      <MaterialPickerModal open={lib} onClose={() => setLib(false)} kind="image" title="从素材库选择视频封面" onPick={([a]) => (a?.src && onChange({ name: a.name, src: a.src }), setLib(false))} />
+    </div>
   )
 }

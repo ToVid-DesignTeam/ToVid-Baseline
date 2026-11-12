@@ -71,6 +71,7 @@ export function OutputSettings({
                 value={(SCRIPT_MODELS.find((m) => m.name === value.model) ?? SCRIPT_MODELS[0]).id}
                 onChange={(m) => set({ model: m.name })}
               />
+              <p className="mt-2 text-[12px] leading-5 text-fg-3">请根据画面场景选择模型；若生成后效果不满意，可切换模型重试。</p>
             </Group>
             <Group title="参数设置">
               <ParamsPanel drawer value={value} onChange={set} />

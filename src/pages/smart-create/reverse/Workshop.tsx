@@ -12,6 +12,7 @@ import { ClipPreviewModal, type PreviewTarget } from '../element/WorkshopModals'
 import { buildWorkshop, fmtRange, fmtStamp, makeClip, type ActState } from '../element/workshopData'
 import { AiAssistant } from './AiAssistant'
 import { MaterialPanel } from './MaterialPanel'
+import { ModelTip, useModelTip } from './ModelTip'
 import { ActProse, ActScript, ElementBar, type ShotPatch } from './ScriptEditor'
 import { aiRevise, buildScripts, opsOf, replaceText, voiceOf, type BindEl, type Mat, type Scripts } from './script'
 
@@ -24,7 +25,7 @@ const GEN_MS = 4500
 /**
  * 逆向工坊步骤（.rw-workshop）：左栏素材选择 · 中栏脚本编辑（全局绑定元素 → 幕标签栏 → 当前幕脚本 → 片段视频列表）· 右栏 AI 助手，三栏各自滚动。
  */
-export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, output, onOutput, renamable = true, allActs = false, settings }: { data: Analysis; step: number; onGo: (i: number) => void; onSnapshot?: (s: ActSnap[]) => void; /** 同步各片段脚本、绑定元素与素材（自主创作 v2 片段生成使用） */ onScripts?: (s: ScriptSnap) => void; output: Output; onOutput: (v: Output) => void; /** 元素卡片是否显示「重命名」（自主创作 v2 关闭） */ renamable?: boolean; /** 中栏不分幕：依次展示全部片段的小说式脚本，且不含片段视频（自主创作 v2 开启） */ allActs?: boolean; /** 自定义输出设置按钮（自主创作 v2 传入含时长 / 比例的完整输出设置）；不传时为模型 + 分辨率 */ settings?: ReactNode }) {
+export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, output, onOutput, renamable = true, allActs = false, settings, tip: tipOn = true }: { data: Analysis; step: number; onGo: (i: number) => void; onSnapshot?: (s: ActSnap[]) => void; /** 同步各片段脚本、绑定元素与素材（自主创作 v2 片段生成使用） */ onScripts?: (s: ScriptSnap) => void; output: Output; onOutput: (v: Output) => void; /** 元素卡片是否显示「重命名」（自主创作 v2 关闭） */ renamable?: boolean; /** 中栏不分幕：依次展示全部片段的小说式脚本，且不含片段视频（自主创作 v2 开启） */ allActs?: boolean; /** 自定义输出设置按钮（自主创作 v2 传入含时长 / 比例的完整输出设置）；不传时为模型 + 分辨率 */ settings?: ReactNode; /** 是否显示切换模型提示（自主创作复用本步骤作为脚本编辑时关闭，提示只在其片段生成步骤出现） */ tip?: boolean }) {
   const { acts, elements } = useMemo(() => buildWorkshop(data.video, data.segments, data.sel), [data])
   const [init] = useState(() => buildScripts(acts, elements))
   const [els, setEls] = useState<BindEl[]>(init.els)
@@ -105,11 +106,16 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
     if (el) toast.info(matId ? `已移除「${el.name}」绑定的「${mats.find((m) => m.id === matId)?.name}」` : `已解除「${el.name}」的素材绑定`)
   }
 
+  /* ---------- 切换模型提示 ---------- */
+  const tip = useModelTip('reverse', tipOn && step === STEP.workshop, output.model)
+  const next = () => (tip.next(), onGo(STEP.editor))
+
   /* ---------- 片段视频 ---------- */
   const patchAct = (id: string, f: (s: ActState) => Partial<ActState>) => setStates((all) => ({ ...all, [id]: { ...all[id], ...f(all[id]) } }))
   const generate = () => {
     if (!act || st.generating) return
     const id = act.id
+    tip.count(id)
     const voice = voiceOf(shots) || act.voice
     const ops = opsOf(id, els, mats)
     patchAct(id, () => ({ generating: true }))
@@ -221,7 +227,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
 
         <AiAssistant scope={{ id: act.id, label: `片段 ${act.no}` }} onRevise={revise} onJump={jump} />
       </div>
-      <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认脚本与效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={() => onGo(STEP.editor)} extra={settings ?? <OutputSettings value={output} onChange={onOutput} />} />
+      <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认脚本与效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={next} extra={<ModelTip open={tip.open} onClose={tip.close}>{settings ?? <OutputSettings value={output} onChange={onOutput} />}</ModelTip>} />
 
       <ClipPreviewModal target={preview} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />

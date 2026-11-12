@@ -4,6 +4,7 @@ import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
 import { download } from '@/pages/assets/Modals'
 import { ActTabs, ClipList, SectionTitle, type ClipOps } from '../element/ActEditor'
 import { FloatBar } from '../element/Chrome'
+import { ModelTip, useModelTip } from '../reverse/ModelTip'
 import type { ActSnap } from '../element/editor/model'
 import { modelOf, type Output } from '../element/OutputSettings'
 import { ClipPreviewModal, type PreviewTarget } from '../element/WorkshopModals'
@@ -72,9 +73,12 @@ export function ClipGen({ hidden, snap, script, name, output, onSnapshot, onPrev
   const act = acts.find((a) => a.id === active) ?? acts[0]
   const st = act && states[act.id]
 
+  // 切换模型提示（同逆向工坊）
+  const tip = useModelTip('free', !hidden, output.model)
   const generate = () => {
     if (!act || st.generating) return
     const id = act.id
+    tip.count(id)
     // 勾选「参与生成」的画板作为参考图
     const refs = (script?.scripts[id] ?? []).map((s) => boards[boardKey(id, s.no)] ?? EMPTY_BOARD).filter((b) => b.on && b.vers.length).map((b) => b.vers[b.cur])
     setStates((all) => ({ ...all, [id]: { ...all[id], generating: true } }))
@@ -140,7 +144,7 @@ export function ClipGen({ hidden, snap, script, name, output, onSnapshot, onPrev
         </section>
       </div>
       {/* 悬浮操作栏吸附在视口底部，不随内容高度下移 */}
-      <FloatBar step={STEP.clips} hint={`已生成 ${generated} / ${acts.length} 个片段，确认效果后进入剪辑合成`} onPrev={onPrev} onNext={onNext} extra={extra} />
+      <FloatBar step={STEP.clips} hint={`已生成 ${generated} / ${acts.length} 个片段，确认效果后进入剪辑合成`} onPrev={onPrev} onNext={() => (tip.next(), onNext())} extra={extra && <ModelTip open={tip.open} onClose={tip.close}>{extra}</ModelTip>} />
 
       <ClipPreviewModal target={preview} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />

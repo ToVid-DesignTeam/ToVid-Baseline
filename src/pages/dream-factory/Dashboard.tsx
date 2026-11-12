@@ -2,7 +2,8 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Btn, CHART_COLORS, Clapperboard, FileText, Film, Inbox, Tag, nn, type DateRange } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { ChartCard, Seg } from '@/pages/ad-compass/parts'
-import { AGENTS, VIDEO_TYPES, avatarUrl, stageOf, taskName, totals, useFactory, type AgentId, type Task, type Tone } from './store'
+import { AGENTS, VIDEO_TYPES, avatarUrl, stageOf, taskName, totals, useFactory, type Log, type Task, type Tone } from './store'
+import { CREW, CREW_OF_AGENT, type CrewId } from './Workflow'
 
 /* 语义色映射（完整类名，便于 Tailwind 扫描） */
 const TONE: Record<Tone, { text: string; bg: string; soft: string; ring: string }> = {
@@ -18,11 +19,11 @@ const hhmm = (t: number, sec = false) => new Date(t).toLocaleTimeString('zh-CN',
 export default function Dashboard({ range, onDetail }: { range: DateRange; onDetail: (id: string) => void }) {
   const s = useFactory()
   const compact = useNarrow()
-  const [agent, setAgent] = useState<AgentId | 'all'>('all')
+  const [crew, setCrew] = useState<CrewId | 'all'>('all')
   const logRef = useRef<HTMLDivElement>(null)
 
-  const pickAgent = (id: AgentId) => {
-    setAgent((a) => (a === id ? 'all' : id))
+  const pickCrew = (id: CrewId) => {
+    setCrew((c) => (c === id ? 'all' : id))
     logRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
@@ -33,10 +34,10 @@ export default function Dashboard({ range, onDetail }: { range: DateRange; onDet
         <div style={nn(16, 24, compact)}>
           <Overview />
         </div>
-        {/* 三张 Agent 卡片纵向等分，总高度跟随左侧概览卡片 */}
-        <div style={nn(8, 24, compact)} className="flex flex-col gap-4">
-          {AGENTS.map((a) => (
-            <AgentCard key={a.id} id={a.id} active={agent === a.id} onClick={() => pickAgent(a.id)} />
+        {/* 六位数字员工（与任务详情一致）纵向等分，总高度跟随左侧概览卡片；点击筛选该员工的活动日志 */}
+        <div style={nn(8, 24, compact)} className="flex flex-col gap-3">
+          {CREW.map((c) => (
+            <CrewCard key={c.id} id={c.id} active={crew === c.id} onClick={() => pickCrew(c.id)} />
           ))}
         </div>
       </div>
@@ -45,7 +46,7 @@ export default function Dashboard({ range, onDetail }: { range: DateRange; onDet
           <Running onDetail={onDetail} />
         </div>
         <div ref={logRef} style={nn(12, 24, compact)} className="scroll-mt-20">
-          <Timeline agent={agent} onAgent={setAgent} />
+          <Timeline crew={crew} onCrew={setCrew} />
         </div>
       </div>
     </>
@@ -93,13 +94,33 @@ function Kpis({ range }: { range: DateRange }) {
   )
 }
 
-/* ================= 数字员工卡 ================= */
-function AgentCard({ id, active, onClick }: { id: AgentId; active: boolean; onClick: () => void }) {
+/* ================= 数字员工卡（六位，与任务详情工作流一致） ================= */
+/**
+ * 日志归属员工：数据层按脚本 / 视频 / 剪辑三段记录，按内容细分到六位员工（与任务详情工作流一致）
+ * 脚本段：接收任务、解析 → 选题；撰写、文案、钩子、口播 → 编导；完成脚本、分镜 → 分镜
+ * 剪辑段：完成剪辑、导出、交付 → 校准；其余（接收素材、字幕、配乐、转场）→ 剪辑
+ */
+const crewOfLog = (l: Log): CrewId => {
+  if (l.agent === 'video') return CREW_OF_AGENT.video
+  if (l.agent === 'edit') return /完成剪辑|导出|交付|校/.test(l.text) ? 'calibrate' : 'clip'
+  if (/接收任务|解析|卖点|人群/.test(l.text)) return 'select'
+  if (/完成脚本|分镜/.test(l.text)) return 'storyboard'
+  return 'director'
+}
+/** 今日完成量：按阶段产出取数 */
+const TODAY: Record<CrewId, { unit: string; of: (s: ReturnType<typeof useFactory>) => number }> = {
+  select: { unit: '个选题', of: (s) => s.tasks.filter((t) => t.status !== 'config').length },
+  director: { unit: '个脚本', of: (s) => s.today.script },
+  storyboard: { unit: '份分镜', of: (s) => s.today.script },
+  generate: { unit: '条视频', of: (s) => s.today.video },
+  clip: { unit: '条粗剪', of: (s) => s.today.edit },
+  calibrate: { unit: '条成片', of: (s) => s.today.edit },
+}
+function CrewCard({ id, active, onClick }: { id: CrewId; active: boolean; onClick: () => void }) {
   const s = useFactory()
-  const a = AGENTS.find((x) => x.id === id)!
-  const idx = AGENTS.indexOf(a)
-  const t = TONE[a.tone]
-  const working = s.tasks.filter((x) => x.status === 'running' && stageOf(x.progress) === idx)
+  const c = CREW.find((x) => x.id === id)!
+  const t = TONE[c.tone]
+  const working = s.tasks.filter((x) => x.status === 'running' && x.progress >= c.from && x.progress < c.to)
   const busy = working.length > 0
   return (
     <div
@@ -108,27 +129,26 @@ function AgentCard({ id, active, onClick }: { id: AgentId; active: boolean; onCl
       aria-pressed={active}
       onClick={onClick}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onClick())}
-      className={`group flex min-h-0 flex-1 cursor-pointer items-center gap-4 rounded-lg bg-surface px-5 py-4 shadow-[var(--shadow-card)] outline-none transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-fg/15 ${active ? `ring-2 ${t.ring}` : ''}`}
+      title={c.intro}
+      className={`group flex min-h-0 flex-1 cursor-pointer items-center gap-3 rounded-lg bg-surface px-4 py-2.5 shadow-[var(--shadow-card)] outline-none transition hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-fg/15 ${active ? `ring-2 ${t.ring}` : ''}`}
     >
       <div className="relative shrink-0">
-        <img src={avatarUrl(a.avatar)} alt="" loading="lazy" className={`size-14 rounded-full object-cover ${t.soft}`} />
-        <span className={`absolute right-0 bottom-0 size-3.5 rounded-full ring-[3px] ring-surface ${busy ? 'bg-success' : 'bg-fg-3'}`}>{busy && <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />}</span>
+        <img src={avatarUrl(c.avatar)} alt="" loading="lazy" className={`size-10 rounded-full object-cover ${t.soft}`} />
+        <span className={`absolute right-0 bottom-0 size-3 rounded-full ring-2 ring-surface ${busy ? 'bg-success' : 'bg-fg-3'}`}>{busy && <span className="absolute inset-0 animate-ping rounded-full bg-success opacity-60" />}</span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
-          <span className="truncate text-[15px] font-semibold text-fg">{a.name}</span>
+          <span className="truncate text-[14px] font-semibold text-fg">{c.name} Agent</span>
+          <span className="truncate text-[12px] text-fg-3">{c.stage}</span>
           <Tag tone={busy ? 'success' : 'neutral'}>{busy ? '工作中' : '空闲'}</Tag>
         </div>
-        <div className="mt-0.5 truncate text-[12px] text-fg-3">{a.role} · 负责{a.stage}</div>
-        <div className="mt-2.5 flex items-baseline gap-5 text-[12px] text-fg-3">
-          <span className="flex items-baseline gap-1.5">
-            当前任务
-            <span className="num text-[16px] font-semibold text-fg">{working.length}</span>
+        <div className="mt-1 flex items-baseline gap-4 text-[12px] text-fg-3">
+          <span className="flex items-baseline gap-1">
+            当前任务<span className="num text-[14px] font-semibold text-fg">{working.length}</span>
           </span>
-          <span className="flex items-baseline gap-1.5">
-            今日完成
-            <span className={`num text-[16px] font-semibold ${t.text}`}>{fmtN(s.today[id])}</span>
-            {a.done}
+          <span className="flex items-baseline gap-1">
+            今日完成<span className={`num text-[14px] font-semibold ${t.text}`}>{fmtN(TODAY[id].of(s))}</span>
+            {TODAY[id].unit}
           </span>
         </div>
       </div>
@@ -296,20 +316,21 @@ function RunRow({ t, onDetail }: { t: Task; onDetail: () => void }) {
 }
 
 /* ================= 活动日志 ================= */
-const FILTERS = [{ k: 'all', name: '全部' }, ...AGENTS.map((a) => ({ k: a.id, name: a.name.replace(' Agent', '') }))] as const
-function Timeline({ agent, onAgent }: { agent: AgentId | 'all'; onAgent: (a: AgentId | 'all') => void }) {
+const FILTERS = [{ k: 'all', name: '全部' }, ...CREW.map((c) => ({ k: c.id, name: c.name }))]
+function Timeline({ crew, onCrew }: { crew: CrewId | 'all'; onCrew: (c: CrewId | 'all') => void }) {
   const s = useFactory()
-  const logs = useMemo(() => (agent === 'all' ? s.logs : s.logs.filter((l) => l.agent === agent)), [s.logs, agent])
+  const logs = useMemo(() => (crew === 'all' ? s.logs : s.logs.filter((l) => crewOfLog(l) === crew)), [s.logs, crew])
   return (
     <ChartCard
       title="Agent 活动日志"
       className="h-full"
-      tools={<Seg label="按 Agent 筛选" options={FILTERS} value={agent} onChange={(v) => onAgent(v as AgentId | 'all')} />}
+      tools={<Seg label="按 Agent 筛选" options={FILTERS} value={crew} onChange={(v) => onCrew(v as CrewId | 'all')} />}
     >
       {logs.length ? (
         <ol className="scroll-hover -mx-2 max-h-[420px] overflow-y-auto px-2">
           {logs.map((l, i) => {
-            const a = AGENTS.find((x) => x.id === l.agent)!
+            const c = CREW.find((x) => x.id === crewOfLog(l))!
+            const a = { name: `${c.name} Agent`, tone: c.tone }
             const t = TONE[a.tone]
             return (
               <li key={l.id} className="anim-fade-down relative flex gap-4 pb-5 last:pb-1">

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Box, Btn, CheckCircle2, Grid3x3, Info, Pager, Shuffle, Tag, WxBean, WxHistory, WxMaterialLibrary, toast, type LucideIcon } from '@/aurora-kit'
 import { SectionTitle } from '../element/ActEditor'
 import { FLOAT_SPACE, FloatBar } from '../element/Chrome'
+import { ModelTip, useModelTip } from '../reverse/ModelTip'
 import { OutputSettings, modelOf, type Output } from '../element/OutputSettings'
 import { TONE } from '../element/WorkshopModals'
 import type { Act } from '../element/workshopData'
@@ -63,7 +64,10 @@ export default function Config({ whole, voice, onVoice, acts, els, onEls, tasks,
     if (combos.length > MAX_BATCH) toast.info(`已勾选前 ${MAX_BATCH} 条组合（单次上限）`)
     setSel(new Set(combos.slice(0, MAX_BATCH).map((c) => c.id)))
   }
+  // 切换模型提示（同逆向工坊）：批量生成即一次抽卡，按整个生成配置计数
+  const tip = useModelTip('batch', step === BSTEP.config, output.model)
   const submit = () => {
+    tip.count('batch')
     onSubmit(combos.filter((c) => sel.has(c.id)))
     toast.success(`已提交 ${sel.size} 条复刻视频生成任务`)
     onGo(BSTEP.result)
@@ -211,7 +215,9 @@ export default function Config({ whole, voice, onVoice, acts, els, onEls, tasks,
                 <WxHistory size={16} />
               </Btn>
             )}
-            <OutputSettings value={output} onChange={onOutput} />
+            <ModelTip open={tip.open} onClose={tip.close}>
+              <OutputSettings value={output} onChange={onOutput} />
+            </ModelTip>
           </>
         }
       />

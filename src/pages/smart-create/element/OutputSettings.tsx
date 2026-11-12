@@ -33,6 +33,7 @@ export function OutputSettings({ value, onChange }: { value: Output; onChange: (
             <section aria-label="选择模型">
               <h3 className="mb-3 text-[13px] font-semibold text-fg">选择模型</h3>
               <ModelCard value={cur.id} onChange={pickModel} />
+              <p className="mt-2 text-[12px] leading-5 text-fg-3">请根据画面场景选择模型；若生成后效果不满意，可切换模型重试。</p>
             </section>
             <section aria-label="参数设置">
               <h3 className="mb-3 text-[13px] font-semibold text-fg">参数设置</h3>

@@ -270,7 +270,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number; width: number; maxHeight: number } | null>(null)
+  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number } | null>(null)
   const cur = models.find((m) => m.id === value) ?? models[0]
   // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
   useLayoutEffect(() => {
@@ -287,20 +287,20 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
     const first = list.current?.firstElementChild as HTMLElement | null
     if (first) setRowH(first.offsetHeight + 2)
   })
-  // 向上展开：浮层渲染后测量实际高度，下方放不下且上方更宽裕时改为贴在触发按钮上方
+  // 向上展开：浮层渲染后测量实际高度（maxRows 生效后再测，保证与向下展开时一次显示的数量一致），下方放不下且上方更宽裕时改为贴在触发按钮上方；
+  // 以底边锚定触发按钮（bottom），浮层高度随内容自适应，不会因测量时机出现空白或错位
   const flipped = useRef(false)
   useLayoutEffect(() => {
     if (!open) return void (flipped.current = false)
-    if (!flip || !pos || flipped.current || !menu.current) return
+    if (!flip || !pos || flipped.current || !menu.current || (maxRows && !rowH)) return
     const r = trigger.current!.getBoundingClientRect()
     const h = menu.current.scrollHeight
     const below = window.innerHeight - r.bottom - 12,
       above = r.top - 12
     if (h <= below || above <= below) return
     flipped.current = true
-    const mh = Math.min(h, above)
-    setPos({ ...pos, top: r.top - 4 - mh, maxHeight: mh })
-  }, [open, flip, pos])
+    setPos({ left: pos.left, width: pos.width, bottom: window.innerHeight - r.top + 4, maxHeight: above })
+  }, [open, flip, pos, rowH, maxRows])
   // 展开时点击外部、按 Esc、滚动或缩放窗口收起；禁用时强制收起
   useEffect(() => {
     if (!open) return

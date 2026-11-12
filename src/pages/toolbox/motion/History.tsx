@@ -1,13 +1,13 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { ArrowUp, CheckIcon, ChevronUp, Monitor, Clapperboard, WxBean, Download, FolderOpen, Loader2, Plus, RotateCcw, Tag, UploadIcon, WxDelete, WxDigitalHuman, WxMotionRef, WxSave, X, toast, type LucideIcon } from '@/aurora-kit'
 import { ClipCard, SectionTitle, type ClipOps } from '@/pages/smart-create/element/ActEditor'
-import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { CostRow, ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { type Sources } from '@/pages/smart-create/element/ElementPanel'
 import { fmtStamp, oid } from '@/pages/smart-create/element/workshopData'
 import { HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, sizeText, timeText, type Clip } from '../hd/store'
-import { REPLICATE_COST, REP_MODELS, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
+import { REP_MODELS, applyReplicateClip, patchReplicate, removeReplicateClip, removeTask, retry, runReplicate, type RefItem, type ReplicateClip, type Task } from './store'
 
 const COLS: Col[] = [
   ['任务时间', 136],
@@ -274,6 +274,7 @@ function ReplicateChildRow({
           res={res}
           onModel={setModel}
           onRes={setRes}
+          duration={t.motion.duration}
           onGenerate={() => runReplicate(t.id, model)}
         />
       </div>
@@ -571,7 +572,10 @@ function CanvasPromptBox({
   res,
   onModel,
   onRes,
+  duration,
 }: {
+  /** 生成视频时长（秒，同原视频时长），本次消耗 = 时长 × 每秒消耗 */
+  duration: number
   model: string
   res: string
   onModel: (v: string) => void
@@ -584,6 +588,8 @@ function CanvasPromptBox({
   onChangePrompt: (prompt: string) => void
   onGenerate: () => void
 }) {
+  // 本次消耗：生成视频时长 × 所选模型与分辨率的每秒消耗（向上取整）
+  const total = Math.ceil(duration * repCost(model, res))
   const api = useRef<MentionApi | null>(null)
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const mention = !!at
@@ -677,13 +683,13 @@ function CanvasPromptBox({
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签） */}
           <div className="shrink-0">
-            <ModelCard chip price models={REP_MODEL_OPTS} value={model} onChange={(m) => onModel(m.name)} />
+            <ModelCard chip flip maxRows={5.5} models={REP_MODEL_OPTS} value={modelId(model)} onChange={(m) => onModel(m.name)} footer={<CostRow price={repCost(model, res)} />} />
           </div>
-          <Chip icon={<Monitor size={15} className="text-fg-3" />} label="视频分辨率" value={res} options={REP_RES} onChange={onRes} />
+          <Chip icon={<Monitor size={15} className="text-fg-3" />} label="视频分辨率" value={res} options={REP_RES} onChange={onRes} footer={<CostRow price={repCost(model, res)} />} />
         </div>
-        <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${REPLICATE_COST} 影豆`}>
+        <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${total} 影豆（${duration} 秒 × ${repCost(model, res)}/秒）`}>
           <WxBean size={16} />
-          {REPLICATE_COST}
+          {total}
         </span>
         <button type="button" onClick={onGenerate} disabled={running} aria-label={running ? '生成中' : '视频重绘'} title="视频重绘（⌘ / Ctrl + Enter）" className="ml-2 grid size-8 shrink-0 place-items-center rounded-full bg-accent text-white transition-all duration-200 ease-[var(--ease-ui8)] hover:bg-accent-hover hover:shadow-[var(--shadow-glow)] active:scale-95 disabled:bg-surface-3 disabled:text-fg-3 disabled:shadow-none">
           {running ? <Loader2 size={16} className="animate-spin" /> : <ArrowUp size={16} />}
@@ -699,6 +705,11 @@ const REP_MODEL_OPTS: ModelOpt[] = [
   { id: REP_MODELS[2], name: REP_MODELS[2], desc: '生成速度快，适合快速试稿', price: 2 },
 ]
 const REP_RES = ['720p', '1080p']
+/** 分辨率系数（同元素工坊预计消耗：模型基础价 × 分辨率系数） */
+const RES_FACTOR: Record<string, number> = { '720p': 1, '1080p': 1.5 }
+const modelId = (name: string) => (REP_MODEL_OPTS.find((m) => m.name === name) ?? REP_MODEL_OPTS[0]).id
+/** 预计生成消耗（影豆 / 秒），随模型与分辨率选择实时计算 */
+const repCost = (model: string, res: string) => Math.round((REP_MODEL_OPTS.find((m) => m.name === model)?.price ?? 3) * (RES_FACTOR[res] ?? 1) * 10) / 10
 
 type SaveHandle = { createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }
 type SavePicker = (o: { suggestedName: string; types: { description: string; accept: Record<string, string[]> }[] }) => Promise<SaveHandle>
@@ -740,7 +751,8 @@ async function saveVideo(url: string, name: string) {
 }
 
 /** 底栏参数选择：按钮样式同自主创作生成脚本底部设置（图标 + 值），选项菜单向上展开 */
-function Chip({ icon, label, value, options, onChange }: { icon: ReactNode; label: string; value: string; options: string[]; onChange: (v: string) => void }) {
+/** 下拉选择（样式同自主创作生成脚本对话框底部「参数设置」：surface-2 浮层 + 底部固定预计消耗行）；对话框位于子级区底部，向上展开 */
+function Chip({ icon, label, value, options, onChange, footer }: { icon: ReactNode; label: string; value: string; options: string[]; onChange: (v: string) => void; footer?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
   return (
@@ -751,15 +763,18 @@ function Chip({ icon, label, value, options, onChange }: { icon: ReactNode; labe
       </button>
       {open && (
         // 对话框底栏位于子级区底部：选项菜单向上展开，避免被下方数据行 / 折叠容器遮挡
-        <Pop className="bottom-full left-0 mb-1 w-auto min-w-32">
-          <PopTitle>{label}</PopTitle>
-          {options.map((o) => (
-            <button key={o} type="button" onClick={() => (onChange(o), setOpen(false))} className={`flex w-full items-center justify-between gap-3 rounded-xs px-2.5 py-1.5 text-left text-[12.5px] font-medium whitespace-nowrap transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}>
-              {o}
-              {o === value && <CheckIcon size={14} />}
-            </button>
-          ))}
-        </Pop>
+        <div role="listbox" aria-label={label} className="anim-fade-up absolute bottom-[calc(100%+6px)] left-0 z-40 w-[220px] overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line">
+          <div className="p-1.5">
+            <div className="px-2.5 pt-1 pb-1.5 text-[12px] text-fg-3">{label}</div>
+            {options.map((o) => (
+              <button key={o} type="button" role="option" aria-selected={o === value} onClick={() => (onChange(o), setOpen(false))} className={`num flex h-9 w-full items-center justify-between gap-3 rounded-sm px-2.5 text-left text-[13px] font-medium whitespace-nowrap transition-colors hover:bg-surface-3 ${o === value ? 'bg-accent-soft text-accent' : 'text-fg'}`}>
+                {o}
+                {o === value && <CheckIcon size={16} />}
+              </button>
+            ))}
+          </div>
+          {footer && <div className="border-t border-line">{footer}</div>}
+        </div>
       )}
     </div>
   )
