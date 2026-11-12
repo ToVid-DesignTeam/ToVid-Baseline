@@ -91,7 +91,10 @@ export const toneMeta = (t: RuleTone) => RULE_TONES.find((x) => x.id === t) ?? R
 export type Condition = {
   metric: Metric
   enabled: boolean
-  value: number
+  /** 起始数值（≥ min）；为空表示不限下限 */
+  min?: number
+  /** 终止数值（≤ max）；为空表示不限上限 */
+  max?: number
 }
 
 export type DataRule = {
@@ -112,9 +115,9 @@ const INITIAL_RULES: DataRule[] = [
     enabled: true,
     logic: 'any',
     conditions: [
-      { metric: 'impressions', enabled: true, value: 1000 },
-      { metric: 'clicks', enabled: true, value: 50 },
-      { metric: 'roi', enabled: true, value: 3.5 },
+      { metric: 'impressions', enabled: true, min: 1000 },
+      { metric: 'clicks', enabled: true, min: 50 },
+      { metric: 'roi', enabled: true, min: 3.5 },
     ],
     updatedAt: '2025-06-12 14:20',
   },
@@ -125,9 +128,9 @@ const INITIAL_RULES: DataRule[] = [
     enabled: true,
     logic: 'any',
     conditions: [
-      { metric: 'impressions', enabled: true, value: 500 },
-      { metric: 'clicks', enabled: true, value: 30 },
-      { metric: 'roi', enabled: false, value: 2 },
+      { metric: 'impressions', enabled: true, min: 500, max: 5000 },
+      { metric: 'clicks', enabled: true, min: 30, max: 300 },
+      { metric: 'roi', enabled: false, min: 2 },
     ],
     updatedAt: '2025-06-12 11:05',
   },
@@ -138,9 +141,9 @@ const INITIAL_RULES: DataRule[] = [
     enabled: true,
     logic: 'all',
     conditions: [
-      { metric: 'impressions', enabled: false, value: 500 },
-      { metric: 'clicks', enabled: true, value: 40 },
-      { metric: 'roi', enabled: true, value: 4 },
+      { metric: 'impressions', enabled: false, min: 500 },
+      { metric: 'clicks', enabled: true, min: 40 },
+      { metric: 'roi', enabled: true, min: 4 },
     ],
     updatedAt: '2025-06-11 18:30',
   },
@@ -184,7 +187,12 @@ export const SAMPLE_ASSETS: SampleAsset[] = Array.from({ length: 480 }, (_, i) =
   }
 })
 
-export const meets = (c: Condition, a: SampleAsset) => a[c.metric] >= c.value
+export const meets = (c: Condition, a: SampleAsset) => {
+  const v = a[c.metric]
+  if (c.min !== undefined && v < c.min) return false
+  if (c.max !== undefined && v > c.max) return false
+  return c.min !== undefined || c.max !== undefined
+}
 
 export function evaluate(rule: Pick<DataRule, 'logic' | 'conditions'>, a: SampleAsset) {
   const active = rule.conditions.filter((c) => c.enabled)
@@ -197,6 +205,16 @@ export const hitsOf = (rule: Pick<DataRule, 'logic' | 'conditions'>) => SAMPLE_A
 export function formatMetric(metric: Metric, v: number) {
   const d = METRICS[metric].decimals
   return v.toLocaleString('zh-CN', { minimumFractionDigits: d, maximumFractionDigits: d })
+}
+
+/** 格式化条件数值范围：同时设置起始与终止时展示 `min ~ max`，仅起始时展示 `≥ min`，仅终止时展示 `≤ max` */
+export function formatConditionRange(c: Condition) {
+  const hasMin = c.min !== undefined && !Number.isNaN(c.min)
+  const hasMax = c.max !== undefined && !Number.isNaN(c.max)
+  if (hasMin && hasMax) return `${formatMetric(c.metric, c.min!)} ~ ${formatMetric(c.metric, c.max!)}`
+  if (hasMin) return `≥ ${formatMetric(c.metric, c.min!)}`
+  if (hasMax) return `≤ ${formatMetric(c.metric, c.max!)}`
+  return '—'
 }
 
 export function nowString() {

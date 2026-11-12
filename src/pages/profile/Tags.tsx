@@ -49,7 +49,7 @@ import {
   METRIC_ORDER,
   RULE_TONES,
   UNGROUPED,
-  formatMetric,
+  formatConditionRange,
   hitsOf,
   nowString,
   toneMeta,
@@ -57,6 +57,7 @@ import {
   updateRules,
   updateSpace,
   useTagState,
+  type Condition,
   type DataRule,
   type ManualScope,
   type Metric,
@@ -1367,11 +1368,11 @@ function RuleCard({
                   c.enabled ? 'border-line bg-surface-2' : 'border-dashed border-line bg-surface-2/40'
                 }`}
               >
-                <div className="truncate text-[12px] text-fg-3">{shortLabel} ≥</div>
+                <div className="truncate text-[12px] text-fg-3">{shortLabel}</div>
                 {c.enabled ? (
-                  <div className="mt-1 flex items-baseline gap-0.5">
-                    <span className="num text-[18px] font-bold text-fg">{formatMetric(m, c.value)}</span>
-                    {METRICS[m].unit && <span className="text-[11px] text-fg-3">{METRICS[m].unit}</span>}
+                  <div className="mt-1 flex items-baseline gap-0.5 truncate" title={`${ formatConditionRange(c) }${METRICS[m].unit}`}>
+                    <span className="num truncate text-[16px] font-bold text-fg">{formatConditionRange(c)}</span>
+                    {METRICS[m].unit && <span className="shrink-0 text-[11px] text-fg-3">{METRICS[m].unit}</span>}
                   </div>
                 ) : (
                   <div className="mt-1 text-[13px] leading-[27px] text-fg-3">未启用</div>
@@ -1415,31 +1416,43 @@ function RuleDrawer({
         enabled: true,
         logic: 'all',
         conditions: [
-          { metric: 'impressions', enabled: true, value: 1000 },
-          { metric: 'clicks', enabled: true, value: 50 },
-          { metric: 'roi', enabled: true, value: 2 },
+          { metric: 'impressions', enabled: true, min: 1000 },
+          { metric: 'clicks', enabled: true, min: 50 },
+          { metric: 'roi', enabled: true, min: 2 },
         ],
         updatedAt: nowString(),
       },
   )
   const name = draft.name.trim()
   const active = draft.conditions.filter((c) => c.enabled)
-  const invalidValue = active.some((c) => !(c.value > 0))
+  const emptyBound = active.some((c) => c.min === undefined && c.max === undefined)
+  const negativeBound = active.some((c) => (c.min !== undefined && c.min < 0) || (c.max !== undefined && c.max <= 0))
+  const reversedRange = active.some((c) => c.min !== undefined && c.max !== undefined && c.max < c.min)
   const error = !name
     ? '请输入标签名称'
     : nameTaken(name)
       ? '已存在同名数据标签'
       : active.length === 0
         ? '至少启用一个条件'
-        : invalidValue
-          ? '阈值需大于 0'
+        : emptyBound
+          ? '已启用的条件请至少设置起始值或终止值'
+          : negativeBound
+            ? '阈值需大于等于 0（终止值需大于 0）'
+            : reversedRange
+              ? '终止值不能小于起始值'
           : null
 
-  const setCond = (m: Metric, patch: Partial<{ enabled: boolean; value: number }>) =>
+  const setCond = (m: Metric, patch: Partial<Condition>) =>
     setDraft((d) => ({
       ...d,
       conditions: d.conditions.map((c) => (c.metric === m ? { ...c, ...patch } : c)),
     }))
+
+  const parseBound = (raw: string): number | undefined => {
+    if (raw.trim() === '') return undefined
+    const n = Number(raw)
+    return Number.isNaN(n) ? undefined : n
+  }
 
   return (
     <Modal open onClose={onClose} size="md" label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
@@ -1531,23 +1544,35 @@ function RuleDrawer({
                       <div className={`text-[13px] font-semibold ${c.enabled ? 'text-fg' : 'text-fg-3'}`}>{meta.label}</div>
                       <div className="text-[11px] text-fg-3">{meta.desc}</div>
                     </div>
-                    <div
-                      className={`flex h-9 w-36 items-center rounded-sm border bg-surface pr-2.5 transition-colors focus-within:border-accent ${
-                        c.enabled ? 'border-line-2' : 'pointer-events-none border-line opacity-40'
-                      }`}
-                    >
-                      <span className="pl-2.5 text-[13px] text-fg-3">≥</span>
-                      <input
-                        type="number"
-                        min={meta.step}
-                        step={meta.step}
-                        disabled={!c.enabled}
-                        placeholder={String(meta.step)}
-                        value={Number.isNaN(c.value) ? '' : c.value}
-                        onChange={(e) => setCond(m, { value: e.target.valueAsNumber })}
-                        className="num w-full min-w-0 bg-transparent px-1.5 text-right text-[13px] font-semibold text-fg outline-none"
-                      />
-                      {meta.unit && <span className="text-[12px] text-fg-3">{meta.unit}</span>}
+                    <div className={`flex shrink-0 items-center gap-1.5 ${c.enabled ? '' : 'pointer-events-none opacity-40'}`}>
+                      <div className="flex h-9 w-24 items-center rounded-sm border border-line-2 bg-surface px-2 transition-colors focus-within:border-accent">
+                        <input
+                          type="number"
+                          min={0}
+                          step={meta.step}
+                          disabled={!c.enabled}
+                          aria-label={`${meta.label}起始值`}
+                          placeholder="起始值"
+                          value={c.min === undefined ? '' : c.min}
+                          onChange={(e) => setCond(m, { min: parseBound(e.target.value) })}
+                          className="num w-full min-w-0 bg-transparent text-center text-[13px] font-semibold text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
+                        />
+                      </div>
+                      <span className="text-[12px] text-fg-3">~</span>
+                      <div className="flex h-9 w-24 items-center rounded-sm border border-line-2 bg-surface px-2 transition-colors focus-within:border-accent">
+                        <input
+                          type="number"
+                          min={meta.step}
+                          step={meta.step}
+                          disabled={!c.enabled}
+                          aria-label={`${meta.label}终止值`}
+                          placeholder="终止值"
+                          value={c.max === undefined ? '' : c.max}
+                          onChange={(e) => setCond(m, { max: parseBound(e.target.value) })}
+                          className="num w-full min-w-0 bg-transparent text-center text-[13px] font-semibold text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
+                        />
+                      </div>
+                      {meta.unit && <span className="w-4 text-[12px] text-fg-3">{meta.unit}</span>}
                     </div>
                     <Tip label={c.enabled ? '禁用' : '启用'}>
                       <Switch on={c.enabled} onChange={(v) => setCond(m, { enabled: v })} />
