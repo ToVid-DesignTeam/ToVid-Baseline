@@ -4,7 +4,7 @@ import { BeanCost, HistoryPanel, Op, td, type Col } from '../hd/History'
 import { Thumb } from '../hd/parts'
 import { dur, timeText } from '../hd/store'
 import { BgmFlow, SOURCE_TONE } from './Workbench'
-import { FIXED_COST, MODEL, removeTask, retry, type Task } from './store'
+import { removeTask, retry, type Task } from './store'
 
 const COLS: Col[] = [
   ['任务时间', 144],
@@ -74,9 +74,6 @@ function Row({ t, flash, onPreview, onDownload, onSave, onDelete }: { t: Task; f
       <td className={td}>
         <div className="flex min-w-0 flex-col gap-1">
           <BgmFlow />
-          <span className="truncate text-[12px] text-fg-3">
-            {MODEL} · 固定 {FIXED_COST} 影豆
-          </span>
           <span className="truncate text-[12px] text-fg-2" title={t.prompt || undefined}>
             提示词：{t.prompt || <span className="text-fg-3">未填写（模型自动匹配）</span>}
           </span>

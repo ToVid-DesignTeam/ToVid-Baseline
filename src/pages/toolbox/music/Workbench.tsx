@@ -54,7 +54,7 @@ export function Workbench({ items, setItems, balance, onPlay, onSubmit }: Props)
       onAdd={add}
       onClear={() => setItems(() => [])}
       emptyTitle="拖拽视频到这里，或选择视频来源"
-      emptyHint={`支持 MP4 / MOV / WebM，短边 ≥ ${MIN_SHORT} 且长边 ≤ ${MAX_LONG}，单个时长不超过 10 分钟；每个视频可单独填写配乐提示词，固定 ${FIXED_COST} 影豆 / 个，与时长无关`}
+      emptyHint="支持 MP4 / MOV / WebM，单个时长不超过 5分钟；每个视频可单独填写配乐提示词"
       summary={
         <>
           已选 <span className="num text-fg-2">{items.length}</span> 个 · 总时长 <span className="num text-fg-2">{dur(seconds)}</span> · {MODEL} · 固定 {FIXED_COST} 影豆 / 个
