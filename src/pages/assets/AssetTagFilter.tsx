@@ -177,7 +177,7 @@ export function TagFilterPanel({
   const ungroupedCount = counts.get(UNGROUPED) ?? 0
 
   return (
-    <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[480px] flex-col rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
+    <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[480px] flex-col rounded-lg bg-surface p-4">
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
@@ -423,7 +423,7 @@ export function AppliedTagBar({
 }) {
   if (!tags.length) return null
   return (
-    <div className="anim-fade-down flex flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2.5 shadow-[var(--shadow-card)]">
+    <div className="anim-fade-down flex flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2.5">
       <span className="shrink-0 text-[12px] text-fg-3">标签包含：</span>
       <MatchModeToggle value={mode} onChange={onModeChange} />
       <div className="flex flex-wrap items-center gap-1.5">
