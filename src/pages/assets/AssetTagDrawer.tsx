@@ -415,21 +415,23 @@ export function AssetTagDrawer({
           />
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
-            <Btn
-              v="primary"
-              className="!h-9"
-              onClick={() => {
-                if (!aiOpen) {
-                  setAiSeed((s) => s + 1)
-                  setAiOpen(true)
-                } else {
-                  regenerateAi()
-                }
-              }}
-            >
-              <Sparkles size={16} />
-              AI 打标签
-            </Btn>
+            {!controlled && (
+              <Btn
+                v="primary"
+                className="!h-9"
+                onClick={() => {
+                  if (!aiOpen) {
+                    setAiSeed((s) => s + 1)
+                    setAiOpen(true)
+                  } else {
+                    regenerateAi()
+                  }
+                }}
+              >
+                <Sparkles size={16} />
+                AI 打标签
+              </Btn>
+            )}
             <span className="mx-1 h-5 w-px bg-line-2" />
             <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
               <X size={16} />
@@ -528,12 +530,14 @@ export function AssetTagDrawer({
                   </button>
                 </>
               ) : (
-                <span className="text-[12px] text-fg-3">暂未选择标签，点击下方标签或使用「AI 打标签」快速添加</span>
+                <span className="text-[12px] text-fg-3">
+                  {controlled ? '暂未选择标签，点击下方标签快速添加' : '暂未选择标签，点击下方标签或使用「AI 打标签」快速添加'}
+                </span>
               )}
             </div>
 
             {/* AI 推荐标签面板（点击右上角「AI 打标签」展开） */}
-            {aiOpen && (
+            {!controlled && aiOpen && (
               <section aria-label="AI 推荐标签" className="anim-fade-up rounded-lg border border-accent/40 bg-accent-soft p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-accent/20 pb-3">
                   <div className="flex items-center gap-2 text-[13px] font-semibold text-accent">

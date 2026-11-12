@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ChevronDown, ConfirmModal, Field, FilterAction, Menu, MenuItem, Mic, PageTitle, Plus, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxDigitalHuman, WxEdit, WxMaterialLibrary, WxMove, WxNewFolder, WxPaste, WxProductLibrary, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
+import { useEffect, useMemo, useState } from 'react'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
@@ -24,51 +24,10 @@ const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human
  * 资产库（一级页面）：左侧资产目录树 + 右侧文件 / 文件夹列表。
  * 不套用 24 列栅格（只保留页面外边距 24）；卡片列表用 AutoGrid 自适应：1440 宽导航展开 4 列、收起 5 列。
  */
-/** 全部资产顶栏「创建」下拉菜单：创建商品 / 数字人 / 素材库 */
-function CreateAssetMenu({ onProduct, onHuman, onMaterial }: { onProduct: () => void; onHuman: () => void; onMaterial: () => void }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('pointerdown', down)
-    window.addEventListener('keydown', key)
-    return () => {
-      document.removeEventListener('pointerdown', down)
-      window.removeEventListener('keydown', key)
-    }
-  }, [open])
-  return (
-    <div ref={ref} className="relative">
-      <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => setOpen((o) => !o)}>
-        创建
-        <ChevronDown size={16} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
-      </ActionBtn>
-      {open && (
-        <Menu className="right-0">
-          <MenuItem onClick={() => (setOpen(false), onProduct())}>
-            <WxProductLibrary size={16} className={ASSET_TONE.product.text} />
-            商品
-          </MenuItem>
-          <MenuItem onClick={() => (setOpen(false), onHuman())}>
-            <WxDigitalHuman size={16} className={ASSET_TONE.human.text} />
-            数字人
-          </MenuItem>
-          <MenuItem onClick={() => (setOpen(false), onMaterial())}>
-            <WxMaterialLibrary size={16} className={ASSET_TONE.material.text} />
-            素材库
-          </MenuItem>
-        </Menu>
-      )}
-    </div>
-  )
-}
-
 export default function AssetsPage() {
   const { items, clip } = useAssets()
-  const [loc, setLoc] = useState<Loc>({ root: 'all', folder: null })
-  const [open, setOpen] = useState<Set<string>>(() => new Set(['product', 'human', 'material', 'motion']))
+  const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
+  const [open, setOpen] = useState<Set<string>>(() => new Set(['product', 'human', 'material']))
   const [q, setQ] = useState('')
   const [dirQ, setDirQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
@@ -133,10 +92,8 @@ export default function AssetsPage() {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
     const base =
-      loc.root === 'all'
-        ? items.filter((a) => !a.deletedAt && (kw || tagFiltering ? a.kind !== 'folder' || a.parent === null : a.parent === null))
-        : tagFiltering && loc.folder === null
-          ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder')
+      tagFiltering && loc.folder === null
+        ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder')
         : childrenOf(items, loc.root, loc.folder)
     return base
       // 衍生形象收纳在基底数字人卡片内，不单独展示
@@ -179,8 +136,7 @@ export default function AssetsPage() {
       return x
     })
   const doClip = (mode: 'copy' | 'cut', ids: string[]) => {
-    const targetRoot = loc.root === 'all' ? (items.find((a) => a.id === ids[0])?.root ?? 'material') : loc.root
-    setClip(mode, ids, targetRoot)
+    setClip(mode, ids, loc.root)
     toast.success(`已${mode === 'copy' ? '复制' : '剪切'} ${ids.length} 项，可在目标位置点击「粘贴」`)
     setSel(new Set())
   }
@@ -193,7 +149,6 @@ export default function AssetsPage() {
   const editItem = interrupt((a: Asset) => (a.locked ? undefined : a.root === 'material' && a.kind !== 'folder' ? setEditing(a) : setRenaming(a.id)))
   const doPaste = (parent: string | null) => toast.success(`已粘贴 ${paste(parent)} 项`)
   const newFolder = () => {
-    if (loc.root === 'all') return
     clearCut()
     setQ('')
     setTypes([])
@@ -219,14 +174,11 @@ export default function AssetsPage() {
     toast.success(`已移动 ${ids.length} 项至「${target ? items.find((a) => a.id === target)?.name : rootOf(root).name}」`)
   }
 
-  const canPaste = loc.root !== 'all' && !!clip && clip.root === loc.root && clip.ids.some((id) => items.some((a) => a.id === id && !a.deletedAt))
+  const canPaste = !!clip && clip.root === loc.root && clip.ids.some((id) => items.some((a) => a.id === id && !a.deletedAt))
   const cutIds = clip?.mode === 'cut' ? clip.ids : []
 
   const path = [root.name, ...trail.map((a) => a.name)]
   const material = loc.root === 'material'
-  const isAll = loc.root === 'all'
-  const isGen = loc.root === 'motion'
-  const moveRoot: RootId = loc.root === 'all' ? (items.find((a) => a.id === moving?.[0])?.root ?? 'material') : loc.root
 
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
@@ -248,36 +200,26 @@ export default function AssetsPage() {
             <ActionBtn icon={<Trash2 size={16} />} onClick={() => setTrash(true)}>
               回收站
             </ActionBtn>
-            {isAll ? (
-              <CreateAssetMenu
-                onProduct={interrupt(() => setCreating(true))}
-                onHuman={interrupt(() => setHuman({ mode: 'text' }))}
-                onMaterial={interrupt(() => setUploading(true))}
-              />
-            ) : isGen ? null : (
+            <ActionBtn icon={<WxNewFolder size={16} />} onClick={newFolder}>
+              新建文件夹
+            </ActionBtn>
+            {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
+            {material ? (
               <>
-                <ActionBtn icon={<WxNewFolder size={16} />} onClick={newFolder}>
-                  新建文件夹
+                <ActionBtn icon={<Mic size={16} />} onClick={interrupt(() => setRecording(true))}>
+                  在线录音
                 </ActionBtn>
-                {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
-                {material ? (
-                  <>
-                    <ActionBtn icon={<Mic size={16} />} onClick={interrupt(() => setRecording(true))}>
-                      在线录音
-                    </ActionBtn>
-                    <ActionBtn icon={<WxAiImage size={16} />} onClick={interrupt(() => setAiImage({}))}>
-                      AI生图
-                    </ActionBtn>
-                    <ActionBtn primary={ASSET_TONE.material.primary} icon={<WxUploadAsset size={16} />} onClick={() => setUploading(true)}>
-                      上传素材
-                    </ActionBtn>
-                  </>
-                ) : (
-                  <ActionBtn primary={ASSET_TONE[loc.root as RootId].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'text' }) : setCreating(true)))}>
-                    新建{root.item}
-                  </ActionBtn>
-                )}
+                <ActionBtn icon={<WxAiImage size={16} />} onClick={interrupt(() => setAiImage({}))}>
+                  AI生图
+                </ActionBtn>
+                <ActionBtn primary={ASSET_TONE.material.primary} icon={<WxUploadAsset size={16} />} onClick={() => setUploading(true)}>
+                  上传素材
+                </ActionBtn>
               </>
+            ) : (
+              <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'text' }) : setCreating(true)))}>
+                新建{root.item}
+              </ActionBtn>
             )}
             <span className="mx-1 h-5 w-px bg-line-2" />
             <SpaceAction />
@@ -384,22 +326,22 @@ export default function AssetsPage() {
             </AutoGrid>
           ) : (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-              {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : loc.root === 'motion' ? '这里还是空的，可以新建文件夹' : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
+              {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : `这里还是空的，可以新建文件夹或${material ? '上传素材' : `新建${root.item}`}`}
             </div>
           )}
         </main>
       </div>
 
-      <MoveModal root={moveRoot} ids={moving} onClose={() => (setMoving(null), setSel(new Set()))} />
+      <MoveModal root={loc.root} ids={moving} onClose={() => (setMoving(null), setSel(new Set()))} />
       <PreviewModal a={preview} onClose={() => setPreview(null)} />
       <EditModal a={editing} onClose={() => setEditing(null)} />
       <TrashDrawer root={loc.root} open={trash} onClose={() => setTrash(false)} />
-      <CreateProductModal parent={loc.root === 'product' ? loc.folder : null} open={creating} onClose={() => setCreating(false)} />
+      <CreateProductModal parent={loc.folder} open={creating} onClose={() => setCreating(false)} />
       {/* 生成卡片落在当前目录；清空搜索 / 类型筛选，确保新卡片可见 */}
-      <UploadMaterialModal open={uploading} parent={material ? loc.folder : null} place={material ? path.join(' / ') : '素材库'} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]), setVoiceFilters({}))} />
+      {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]), setVoiceFilters({}))} />}
       {material && <AiImageModal open={!!aiImage} from={aiImage?.from} parent={loc.folder} place={path.join(' / ')} onClose={() => setAiImage(null)} onStart={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
       {material && <RecordModal open={recording} parent={loc.folder} place={path.join(' / ')} onClose={() => setRecording(false)} onSaved={() => (setQ(''), setTypes([]), setVoiceFilters({}))} />}
-      <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.root === 'human' ? loc.folder : null} onClose={() => setHuman(null)} />
+      <CreateHumanModal open={!!human} mode={human?.mode} base={human?.base} parent={loc.folder} onClose={() => setHuman(null)} />
       <RegenHumanModal open={!!regen} target={regen} onClose={() => setRegen(null)} />
       <HumanFamilyModal human={family} onClose={() => setFamily(null)} />
       <BatchTagDrawer assets={batchTagging} open={!!batchTagging?.length} onClose={() => setBatchTagging(null)} onDone={() => setSel(new Set())} />

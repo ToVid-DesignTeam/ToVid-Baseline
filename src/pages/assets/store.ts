@@ -1,10 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
-import { LayoutGrid, Sparkles, WxDigitalHuman, WxMaterialLibrary, WxProductLibrary, toast, type AssetRoot, type LucideIcon } from '@/aurora-kit'
+import { WxDigitalHuman, WxMaterialLibrary, WxProductLibrary, toast, type AssetRoot, type LucideIcon } from '@/aurora-kit'
 
 /* ================= 类型 ================= */
 export type RootId = AssetRoot
-export type ViewRoot = 'all' | RootId
 export type Kind = 'folder' | 'video' | 'image' | 'audio' | 'voice' | 'human' | 'product'
 export type Asset = {
   id: string
@@ -67,16 +66,8 @@ export const ROOTS: { id: RootId; name: string; icon: LucideIcon; unit: string; 
   { id: 'product', name: '商品库', icon: WxProductLibrary, unit: '个商品', item: '商品' },
   { id: 'human', name: '数字人', icon: WxDigitalHuman, unit: '个数字人', item: '数字人' },
   { id: 'material', name: '素材库', icon: WxMaterialLibrary, unit: '个素材', item: '素材' },
-  { id: 'motion', name: '我生成的', icon: Sparkles, unit: '个视频', item: '视频' },
 ]
-export const ALL_ROOT: { id: 'all'; name: string; icon: LucideIcon; unit: string; item: string } = {
-  id: 'all',
-  name: '全部资产',
-  icon: LayoutGrid,
-  unit: '项资产',
-  item: '资产',
-}
-export const rootOf = (id: ViewRoot) => (id === 'all' ? ALL_ROOT : ROOTS.find((r) => r.id === id)!)
+export const rootOf = (id: RootId) => ROOTS.find((r) => r.id === id)!
 export const KIND_NAME: Record<Kind, string> = { folder: '文件夹', video: '视频', image: '图片', audio: '音频', voice: '音色', human: '数字人', product: '商品' }
 
 /* ================= 格式化 ================= */
@@ -167,23 +158,6 @@ function seed(): Asset[] {
       })
       return [base, ...kids]
     }),
-    /* ---------- 我生成的（两大分类：切片裂变、批量复刻） ---------- */
-    a({ id: 'g-slice', root: 'motion', parent: null, kind: 'folder', name: '切片裂变', locked: true }),
-    a({ id: 'g-batch', root: 'motion', parent: null, kind: 'folder', name: '批量复刻', locked: true }),
-    folder('motion', 'g-slice-city', '城市夜景长视频切片', 'g-slice'),
-    folder('motion', 'g-slice-street', '街拍合集切片', 'g-slice'),
-    a({ root: 'motion', parent: 'g-slice-city', kind: 'video', name: '夜景切片 01 · 开场', src: u('photo-1679212839469-fb16a48919ce'), w: 1920, h: 1080, duration: 18 }),
-    a({ root: 'motion', parent: 'g-slice-city', kind: 'video', name: '夜景切片 02 · 车流', src: u('photo-1603793510575-a8cf24361baa'), w: 1920, h: 1080, duration: 22 }),
-    a({ root: 'motion', parent: 'g-slice-city', kind: 'video', name: '夜景切片 03 · 高楼', src: u('photo-1535391879778-3bae11d29a24'), w: 1920, h: 1080, duration: 19 }),
-    a({ root: 'motion', parent: 'g-slice-street', kind: 'video', name: '街拍切片 01', src: u('photo-1590886157883-2c3fafa47223'), w: 1080, h: 1920, duration: 9 }),
-    a({ root: 'motion', parent: 'g-slice-street', kind: 'video', name: '街拍切片 02', src: u('photo-1631883958724-4aebab11b6a9'), w: 1080, h: 1920, duration: 11 }),
-    folder('motion', 'g-batch-618', '618 跑鞋爆款复刻', 'g-batch'),
-    folder('motion', 'g-batch-beauty', '美妆精华多版本复刻', 'g-batch'),
-    a({ root: 'motion', parent: 'g-batch-618', kind: 'video', name: '跑鞋复刻 · 版本 A', src: u('photo-1560769629-975ec94e6a86'), w: 1080, h: 1920, duration: 15 }),
-    a({ root: 'motion', parent: 'g-batch-618', kind: 'video', name: '跑鞋复刻 · 版本 B', src: u('photo-1600185365483-26d7a4cc7519'), w: 1080, h: 1920, duration: 15 }),
-    a({ root: 'motion', parent: 'g-batch-618', kind: 'video', name: '跑鞋复刻 · 版本 C', src: u('photo-1525966222134-fcfa99b8ae77'), w: 1080, h: 1920, duration: 16 }),
-    a({ root: 'motion', parent: 'g-batch-beauty', kind: 'video', name: '精华复刻 · 版本 A', src: u('photo-1773567844398-debd18f215b4'), w: 1080, h: 1920, duration: 12 }),
-    a({ root: 'motion', parent: 'g-batch-beauty', kind: 'video', name: '精华复刻 · 版本 B', src: u('photo-1615900119312-2acd3a71f3aa'), w: 1080, h: 1920, duration: 13 }),
     /* ---------- 素材库 ---------- */
     a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true }),
     // 系统预设音色（直接位于「系统预设」目录下）
@@ -364,9 +338,9 @@ export function purge(ids: string[]) {
   })
 }
 /** 回收站列表：随基底一起删除的衍生形象不单独列出（恢复 / 彻底删除时随基底处理） */
-export const trashOf = (items: Asset[], root: ViewRoot) =>
+export const trashOf = (items: Asset[], root: RootId) =>
   items
-    .filter((a) => (root === 'all' || a.root === root) && a.deletedAt && !(a.base && items.find((b) => b.id === a.base)?.deletedAt === a.deletedAt))
+    .filter((a) => a.root === root && a.deletedAt && !(a.base && items.find((b) => b.id === a.base)?.deletedAt === a.deletedAt))
     .sort((a, b) => b.deletedAt! - a.deletedAt!)
 
 /* 剪贴板：复制 / 剪切后在同一资产库内粘贴 */
