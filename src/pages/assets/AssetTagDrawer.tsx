@@ -6,20 +6,49 @@ import { MiniThumb } from './AssetItem'
 import { KIND_NAME, patchAsset, type Asset } from './store'
 
 /* =====================================================================
- * 1. 资产卡片标题下方的标签栏（最多显示两行，超出两行悬停气泡展示全部，统一使用主色）
+ * 1. 资产卡片标题下方的标签栏（最多显示一行，超出一行时最后一个标签显示 +N，悬停气泡展示全部，统一使用主色）
  * ===================================================================== */
 export function CardTagBar({ tags }: { tags?: string[] }) {
   const boxRef = useRef<HTMLDivElement>(null)
-  const [overflowing, setOverflowing] = useState(false)
+  const measureRef = useRef<HTMLDivElement>(null)
+  const [visibleCount, setVisibleCount] = useState(tags?.length ?? 0)
   const [tipPos, setTipPos] = useState<{ left: number; top: number; above: boolean } | null>(null)
 
   useLayoutEffect(() => {
     const el = boxRef.current
-    if (!el || !tags?.length) {
-      setOverflowing(false)
+    const measureEl = measureRef.current
+    if (!el || !measureEl || !tags?.length) {
+      setVisibleCount(tags?.length ?? 0)
       return
     }
-    const check = () => setOverflowing(el.scrollHeight > el.clientHeight + 2)
+    const GAP = 4
+    const check = () => {
+      const containerW = el.clientWidth
+      if (!containerW) {
+        setVisibleCount(tags.length)
+        return
+      }
+      const nodes = Array.from(measureEl.querySelectorAll<HTMLElement>('[data-tag-measure]'))
+      const widths = nodes.map((n) => n.offsetWidth)
+      const totalAll = widths.reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0)
+      if (totalAll <= containerW) {
+        setVisibleCount(tags.length)
+        return
+      }
+      const badge1W = measureEl.querySelector<HTMLElement>('[data-badge-1]')?.offsetWidth ?? 24
+      const badge2W = measureEl.querySelector<HTMLElement>('[data-badge-2]')?.offsetWidth ?? 30
+      let fit = 1
+      for (let k = tags.length - 1; k >= 1; k--) {
+        const hidden = tags.length - k
+        const badgeW = hidden >= 10 ? badge2W : badge1W
+        const used = widths.slice(0, k).reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0) + GAP + badgeW
+        if (used <= containerW) {
+          fit = k
+          break
+        }
+      }
+      setVisibleCount(fit)
+    }
     check()
     const ro = new ResizeObserver(check)
     ro.observe(el)
@@ -27,6 +56,11 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
   }, [tags])
 
   if (!tags?.length) return null
+
+  const clampedCount = Math.max(1, Math.min(tags.length, visibleCount))
+  const visibleTags = tags.slice(0, clampedCount)
+  const hiddenCount = tags.length - visibleTags.length
+  const overflowing = hiddenCount > 0
 
   const showTip = () => {
     if (!overflowing || !boxRef.current) return
@@ -37,24 +71,51 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
 
   return (
     <div
+      ref={boxRef}
       onClick={(e) => {
-        // 点击标签区仍冒泡打开卡片，但悬停超过两行时弹出全部标签气泡
+        // 点击标签区仍冒泡打开卡片，悬停超出一行时弹出全部标签气泡
         void e
       }}
       onMouseEnter={showTip}
       onMouseLeave={() => setTipPos(null)}
       className="relative mt-1.5"
     >
-      {/* 两行上限：单行高 20px (h-5) + 行间距 4px (gap-1) = 44px */}
-      <div ref={boxRef} className="flex max-h-[44px] flex-wrap items-center justify-center gap-1 overflow-hidden">
-        {tags.map((t) => (
+      {/* 离屏精确测量每个标签与 +N 角标宽度 */}
+      <div ref={measureRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 flex gap-1 whitespace-nowrap">
+        {tags.map((t, i) => (
           <span
-            key={t}
-            className="inline-flex h-5 max-w-full items-center truncate rounded-xs bg-accent-soft px-1.5 text-[11px] leading-none font-medium text-accent"
+            key={`${i}:${t}`}
+            data-tag-measure
+            className="inline-flex h-5 shrink-0 items-center rounded-xs px-1.5 text-[11px] leading-none font-medium"
           >
             {t}
           </span>
         ))}
+        <span data-badge-1 className="num inline-flex h-5 shrink-0 items-center rounded-xs px-1.5 text-[11px] leading-none font-medium">
+          +9
+        </span>
+        <span data-badge-2 className="num inline-flex h-5 shrink-0 items-center rounded-xs px-1.5 text-[11px] leading-none font-medium">
+          +99
+        </span>
+      </div>
+
+      {/* 单行展示：超出一行时末尾追加 +N */}
+      <div className="flex h-5 items-center justify-center gap-1 overflow-hidden">
+        {visibleTags.map((t) => (
+          <span
+            key={t}
+            className={`inline-flex h-5 items-center truncate rounded-xs bg-accent-soft px-1.5 text-[11px] leading-none font-medium text-accent ${
+              visibleTags.length === 1 ? 'max-w-full min-w-0' : 'shrink-0'
+            }`}
+          >
+            {t}
+          </span>
+        ))}
+        {hiddenCount > 0 && (
+          <span className="num inline-flex h-5 shrink-0 items-center rounded-xs bg-accent-soft px-1.5 text-[11px] leading-none font-medium text-accent">
+            +{hiddenCount}
+          </span>
+        )}
       </div>
       {tipPos &&
         overflowing &&
