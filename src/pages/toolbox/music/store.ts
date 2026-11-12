@@ -40,10 +40,10 @@ const NAMES = [
   '新品发布预热.mp4', '健身课程片段.mov', '美食制作教程.mp4', '城市夜景混剪.mp4', '亲子露营Vlog.mp4', '品牌故事_30s.mp4',
 ]
 const PROMPTS = [
-  '轻快都市感，吉他为主，适合门店探店氛围，避免低频鼓点过重',
+  '轻快都市感，吉他为主，适合门店探店氛围，避免低频鼓点过重；前 3 秒用清脆木吉他扫弦引入，中段加入轻柔电子节拍与电钢琴和弦烘托咖啡馆午后松弛感，整体音量控制在人声口播下方，结尾自然淡出。',
   '',
-  '温暖治愈的钢琴与弦乐，节奏舒缓，适合护肤种草口播，不要盖过人声',
-  '动感电子，节奏明快，开箱瞬间有鼓点重音',
+  '温暖治愈的钢琴与弦乐，节奏舒缓（约 76 BPM），适合护肤种草口播，不要盖过人声；在展示产品质地特写与上脸前后对比处加入细腻的风铃与竖琴点缀，突出通透水润感。',
+  '动感电子与 Funk 贝斯律动，节奏明快，开箱瞬间有清脆鼓点重音配合画面卡点，中后段保持轻快推进感。',
   '',
   '清新民谣，口哨与尤克里里，阳光户外感',
   '史诗感管弦，逐渐推进，结尾有高潮',
@@ -93,7 +93,7 @@ export function useTasks() {
 
 export function submit(items: Item[]) {
   const now = Date.now()
-  const next: Task[] = items.map((it, i) => ({ id: uid('mt'), at: now + i, clip: it.clip, prompt: it.prompt.trim(), cost: FIXED_COST, status: 'queued', progress: 0 }))
+  const next: Task[] = items.map((it, i) => ({ id: uid('mt'), at: now + i, clip: it.clip, prompt: it.prompt.trim().slice(0, PROMPT_MAX), cost: FIXED_COST, status: 'queued', progress: 0 }))
   set([...next.reverse(), ...tasks])
   return next.map((t) => t.id)
 }

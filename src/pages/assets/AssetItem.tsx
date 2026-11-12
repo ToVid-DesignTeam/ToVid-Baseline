@@ -1,6 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Btn, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
+import { useTagState } from '@/pages/profile/tagStore'
+import { CardTagBar } from './AssetTagDrawer'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
 /** 副标题：按类型展示对应参数 */
@@ -68,8 +70,13 @@ function badgeOf(a: Asset, items: Asset[]) {
 }
 
 export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag }) {
+  const { spaces } = useTagState()
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
+  const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
+  const cardTags = folder ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
+  const badge = badgeOf(a, items)
+  const sub = subOf(a, items)
   // 菜单分四组，组间以横向分割线分隔：查看 / 剪贴与移动 / 编辑（数字人：形象衍生、重新生成）与下载 / 删除
   // 系统文件夹（爆点切片）：只保留打开 / 复制 / 粘贴到此文件夹，不可剪切、移动、重命名、删除
   const lock = !!a.locked
@@ -94,10 +101,21 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   return (
     <AssetCard
       media={mediaOf(a)}
-      title={renaming ? <InlineName value={a.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" /> : a.name}
-      badge={badgeOf(a, items)}
+      title={
+        renaming ? (
+          <InlineName value={a.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" />
+        ) : (
+          <>
+            <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
+              {badge && <span className="flex shrink-0">{badge}</span>}
+              <span className="truncate">{a.name}</span>
+            </h4>
+            {sub && <p className="num mt-0.5 truncate text-[12px] text-fg-3">{sub}</p>}
+            {cardTags.length > 0 && <CardTagBar tags={cardTags} />}
+          </>
+        )
+      }
       moreTitle={a.name}
-      sub={subOf(a, items)}
       actions={actions}
       selected={selected}
       selecting={selecting}

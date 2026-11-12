@@ -38,7 +38,7 @@ export function updateUser(patch: Partial<User>) {
 export const daysToExpire = () => Math.max(0, Math.ceil((new Date(`${user.expire}T23:59:59`).getTime() - Date.now()) / 864e5))
 
 /** 个人中心栏目：用户卡片入口与个人中心左侧菜单共用，栏目切换不改路由（避免子路径收起主导航） */
-export type ProfileSection = 'info' | 'orders' | 'beans' | 'team' | 'queue' | 'feedback'
+export type ProfileSection = 'info' | 'orders' | 'beans' | 'team' | 'queue' | 'tags' | 'feedback'
 
 let section: ProfileSection = 'info'
 const subs = new Set<() => void>()

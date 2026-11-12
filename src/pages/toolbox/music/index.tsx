@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActionBtn, Breadcrumb, ConfirmModal, Eye, TopBar, toast } from '@/aurora-kit'
+import { Breadcrumb, ConfirmModal, TopBar, toast } from '@/aurora-kit'
 import { beansLeft, spendBeans, useBeans } from '@/app/beans'
 import { navigate } from '@/app/router'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
@@ -7,7 +7,6 @@ import { download } from '@/pages/assets/Modals'
 import { useFoldHistory } from '../hd/fold'
 import { VideoPreview } from '../hd/parts'
 import { type Clip } from '../hd/store'
-import { ExampleModal } from './Example'
 import { History } from './History'
 import { Workbench } from './Workbench'
 import { FIXED_COST, MODEL, removeTask, submit, useTasks, type Item, type Task } from './store'
@@ -23,7 +22,6 @@ export default function MusicPage() {
   const fold = useFoldHistory()
   const balance = beansLeft(useBeans())
   const [items, setItems] = useState<Item[]>([])
-  const [example, setExample] = useState(false)
   const [playing, setPlaying] = useState<Clip | null>(null)
   const [preview, setPreview] = useState<Task | null>(null)
   const [saving, setSaving] = useState<SaveItem | null>(null)
@@ -58,14 +56,7 @@ export default function MusicPage() {
 
   return (
     <div ref={fold.root} className="hd-page flex min-h-[var(--app-vh)] flex-col" style={{ gridColumn: '1 / -1' }}>
-      <TopBar
-        left={<Breadcrumb path={['百宝箱', '智能配乐']} onGo={() => navigate('toolbox')} />}
-        right={
-          <ActionBtn icon={<Eye size={16} />} onClick={() => setExample(true)}>
-            查看示例
-          </ActionBtn>
-        }
-      />
+      <TopBar left={<Breadcrumb path={['百宝箱', '智能配乐']} onGo={() => navigate('toolbox')} />} />
       <div className="flex flex-1 flex-col gap-4">
         <Workbench items={items} setItems={setItems} balance={balance} onPlay={setPlaying} onSubmit={run} />
         <History
@@ -85,7 +76,6 @@ export default function MusicPage() {
         />
       </div>
 
-      <ExampleModal open={example} onClose={() => setExample(false)} />
       <VideoPreview clip={playing} onClose={() => setPlaying(null)} />
       <VideoPreview clip={preview?.clip ?? null} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
