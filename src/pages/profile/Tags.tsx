@@ -60,7 +60,6 @@ import {
   type DataRule,
   type ManualScope,
   type Metric,
-  type RuleTone,
   type TagItem,
   type TagSpace,
   type TagTab,
@@ -1414,11 +1413,11 @@ function RuleDrawer({
         name: '',
         tone: 'warning',
         enabled: true,
-        logic: 'any',
+        logic: 'all',
         conditions: [
-          { metric: 'impressions', enabled: true, value: 500 },
-          { metric: 'clicks', enabled: true, value: 30 },
-          { metric: 'roi', enabled: false, value: 2 },
+          { metric: 'impressions', enabled: true, value: 1000 },
+          { metric: 'clicks', enabled: true, value: 50 },
+          { metric: 'roi', enabled: true, value: 2 },
         ],
         updatedAt: nowString(),
       },
@@ -1479,7 +1478,10 @@ function RuleDrawer({
             </div>
             <div className="mt-2.5 flex items-center gap-2 text-[12px] text-fg-3">
               <span>预览：</span>
-              <Tag tone={draft.tone as RuleTone}>{name || '未命名'}</Tag>
+              <span className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${toneMeta(draft.tone).bar}`}>
+                <TagIcon size={16} />
+                <span className="truncate">{name || '未命名'}</span>
+              </span>
             </div>
           </div>
 
@@ -1492,8 +1494,8 @@ function RuleDrawer({
             <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-sm bg-surface-2 p-1">
               {(
                 [
-                  ['any', '满足任意一项（或）', '任一指标达标即打标'],
                   ['all', '满足全部条件（且）', '所有启用指标均达标'],
+                  ['any', '满足任意一项（或）', '任一指标达标即打标'],
                 ] as const
               ).map(([k, label, desc]) => {
                 const on = draft.logic === k
@@ -1537,9 +1539,10 @@ function RuleDrawer({
                       <span className="pl-2.5 text-[13px] text-fg-3">≥</span>
                       <input
                         type="number"
-                        min={0}
+                        min={meta.step}
                         step={meta.step}
                         disabled={!c.enabled}
+                        placeholder={String(meta.step)}
                         value={Number.isNaN(c.value) ? '' : c.value}
                         onChange={(e) => setCond(m, { value: e.target.valueAsNumber })}
                         className="num w-full min-w-0 bg-transparent px-1.5 text-right text-[13px] font-semibold text-fg outline-none"
