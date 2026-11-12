@@ -1225,7 +1225,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
         </Btn>
       </div>
 
-      <AutoGrid min={280} max={4} gap={16}>
+      <AutoGrid min={260} max={3} gap={16}>
         {rules.map((r) => (
           <RuleCard
             key={r.id}
