@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, PageTitle, SearchAction, SpaceAction, TopBar, Trash2, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, matchMeta, type FilterDim, type FilterValue } from '@/components/AdvancedFilter'
+import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
@@ -14,6 +14,23 @@ import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } fr
 const DIMS: FilterDim[] = [{ key: 'source', label: '作品来源', options: [...SOURCES.map((s) => s.name), '画布', '一键梦工厂'] }, ...MEDIA_DIMS]
 /** 视频的筛选元数据：时长 / 分辨率 / 比例取自作品本身，视频类型暂按示例映射 */
 const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, VIDEO_TYPES) })
+
+function matchSysTag(m: MediaMeta, key: string, opt: string): boolean {
+  switch (key) {
+    case 'source':
+      return m.source === opt
+    case 'dur':
+      return m.dur !== undefined && durOf(m.dur) === opt
+    case 'res':
+      return Boolean(m.w && m.h && resOf(m.w, m.h) === opt)
+    case 'ratio':
+      return Boolean(m.w && m.h && ratioOf(m.w, m.h) === opt)
+    case 'type':
+      return m.type === opt
+    default:
+      return false
+  }
+}
 
 /**
  * 我的作品：
@@ -57,26 +74,28 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
   const sysCount = activeCount(filters)
   const filtering = sysCount > 0
   const tagFiltering = tagFilters.length > 0
+  const anyFiltering = tagFiltering || filtering
   const shown = useMemo(() => {
-    const hitMeta = (w: Work) => !filtering || (w.kind === 'folder' ? childrenOf(list, w.id).some((c) => matchMeta(filters, metaOf(c))) : matchMeta(filters, metaOf(w)))
+    const sysPairs = DIMS.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
     const base =
-      (tagFiltering || filtering) && !folder
+      anyFiltering && !folder
         ? list.filter((w) => !w.deletedAt && w.kind !== 'folder')
         : childrenOf(list, folder?.id ?? null)
     return base
-      .filter(
-        (w) =>
-          (!kw || w.name.toLowerCase().includes(kw) || w.id === renaming) &&
-          hitMeta(w) &&
-          (!tagFiltering ||
-            (w.kind !== 'folder' &&
-              (tagMatchMode === 'all'
-                ? tagFilters.every((t) => w.tags?.includes(t))
-                : !!w.tags?.some((t) => tagFilters.includes(t))))),
-      )
+      .filter((w) => {
+        if (kw && !w.name.toLowerCase().includes(kw) && w.id !== renaming) return false
+        if (!anyFiltering) return true
+        if (w.kind === 'folder') return false
+        const m = metaOf(w)
+        const results = [
+          ...tagFilters.map((t) => Boolean(w.tags?.includes(t))),
+          ...sysPairs.map(([k, opt]) => matchSysTag(m, k, opt)),
+        ]
+        return tagMatchMode === 'all' ? results.every(Boolean) : results.some(Boolean)
+      })
       // 类型：任务文件夹在前、单个视频在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, kw, filters, filtering, sort, dir, renaming, tagFiltering, tagFilters, tagMatchMode])
+  }, [list, folder, kw, filters, anyFiltering, sort, dir, renaming, tagFilters, tagMatchMode])
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -196,7 +215,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
           ))}
         </AutoGrid>
       ) : (
-        <Empty>{tagFiltering ? '没有包含所选标签的作品' : kw || filtering ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
+        <Empty>{anyFiltering ? '没有包含所选标签的作品' : kw ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
       )}
 
       <WorkDetail w={preview} onClose={() => setPreview(null)} />

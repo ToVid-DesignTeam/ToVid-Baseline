@@ -205,7 +205,7 @@ export function TagFilterPanel({
   const toggleSys = (dim: FilterDim, opt: string) => {
     setDraftSys((prev) => {
       const cur = prev[dim.key] ?? []
-      const next = cur.includes(opt) ? cur.filter((x) => x !== opt) : dim.single ? [opt] : [...cur, opt]
+      const next = cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt]
       return { ...prev, [dim.key]: next }
     })
   }
@@ -398,7 +398,7 @@ export function TagFilterPanel({
                     <button
                       key={`${dim.key}:${option}`}
                       type="button"
-                      role={dim.single ? 'radio' : 'checkbox'}
+                      role="checkbox"
                       aria-checked={on}
                       onClick={() => toggleSys(dim, option)}
                       className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
@@ -463,12 +463,8 @@ export function TagFilterPanel({
           </span>
           {totalPickedCount > 0 && (
             <>
-              {draft.length > 0 && (
-                <>
-                  <MatchModeToggle value={draftMode} onChange={setDraftMode} />
-                  <span className="mx-1 h-3 w-px bg-line-2" />
-                </>
-              )}
+              <MatchModeToggle value={draftMode} onChange={setDraftMode} />
+              <span className="mx-1 h-3 w-px bg-line-2" />
               {draft.map((t) => (
                 <span
                   key={t}
@@ -569,7 +565,7 @@ export function AppliedTagBar({
   return (
     <div className="anim-fade-down flex flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2.5">
       <span className="shrink-0 text-[12px] text-fg-3">标签包含：</span>
-      {tags.length > 0 && <MatchModeToggle value={mode} onChange={onModeChange} />}
+      <MatchModeToggle value={mode} onChange={onModeChange} />
       <div className="flex flex-wrap items-center gap-1.5">
         {tags.map((t) => (
           <span
