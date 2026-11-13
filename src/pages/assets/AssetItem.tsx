@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Btn, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
-import { CardTagBar } from './AssetTagDrawer'
+import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
 /** 副标题：按类型展示对应参数 */
@@ -100,7 +100,14 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   return (
     <AssetCard
-      media={mediaOf(a)}
+      media={
+        <>
+          {mediaOf(a)}
+          {!folder && a.root === 'material' && (
+            <PendingAiTagBadge taskKey={`asset:${a.id}`} shifted={selected || selecting} />
+          )}
+        </>
+      }
       title={
         renaming ? (
           <InlineName value={a.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" />

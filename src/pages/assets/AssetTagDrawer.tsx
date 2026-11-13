@@ -352,6 +352,8 @@ type AiTagTask = {
   recommendations: AiRecItem[]
   selected: string[]
   applied?: boolean
+  /** 用户在完成提醒中选择了「稍后处理」，卡片左上角展示「待确认标签」 */
+  pendingConfirm?: boolean
   drawerOpen: boolean
   pickedSnapshot: string[]
   subject?: AiTaskSubject
@@ -481,9 +483,13 @@ function startAiTagTask({
         cancel: '稍后处理',
       }).then((ok) => {
         if (ok) {
+          updateAiTask(key, { pendingConfirm: false })
           finished.onCloseParent?.()
           reopenedTaskKey = key
           notifyAiChange()
+        } else {
+          // 用户选择「稍后处理」：在素材库 / 我的作品卡片左上角显示「待确认标签」
+          updateAiTask(key, { pendingConfirm: true })
         }
       })
     }
@@ -531,6 +537,43 @@ const fmtRatio = (w = 0, h = 0) => {
 export function useHasAiTagReviewPage(): boolean {
   const { tasks, reopenedKey } = useAiTaskSnapshot()
   return Boolean(reopenedKey && tasks.has(reopenedKey))
+}
+
+/** 查询指定资产（`asset:${id}`）或作品（`work:${id}`）是否处于「稍后处理 · 待确认标签」状态 */
+export function useIsAiTagPending(taskKey: string): boolean {
+  const { tasks } = useAiTaskSnapshot()
+  const t = tasks.get(taskKey)
+  return Boolean(t && t.status === 'done' && t.pendingConfirm)
+}
+
+/** 点击卡片左上角「待确认标签」角标时，直接进入 AI 打标签确认二级页面 */
+export function openAiTagReviewPage(taskKey: string) {
+  const t = aiTasks.get(taskKey)
+  if (!t) return
+  t.onCloseParent?.()
+  reopenedTaskKey = taskKey
+  notifyAiChange()
+}
+
+/** 卡片左上角「待确认标签」角标（深色背景 + 白色文字；卡片悬浮出现左上角复选框时自动右移避让，点击直接进入确认页） */
+export function PendingAiTagBadge({ taskKey, shifted }: { taskKey: string; shifted?: boolean }) {
+  const pending = useIsAiTagPending(taskKey)
+  if (!pending) return null
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation()
+        openAiTagReviewPage(taskKey)
+      }}
+      title="AI 已完成打标签，点击前往确认"
+      className={`absolute top-1 left-1 z-[2] inline-flex h-6 items-center rounded-xs bg-black/75 px-2 text-[12px] font-medium text-white backdrop-blur-sm transition-transform duration-300 ease-[var(--ease-ui8)] hover:bg-black/90 ${
+        shifted ? 'translate-x-8' : 'group-hover/c:translate-x-8'
+      }`}
+    >
+      待确认标签
+    </button>
+  )
 }
 
 /**
@@ -1149,7 +1192,15 @@ export function AssetTagDrawer({
   const primary = targets[0] ?? null
   const controlled = value !== undefined && !!onChange
   const allowAi = !controlled || !!enableAi
-  const targetKey = taskKeyOverride ?? (controlled ? `draft:${title ?? ''}` : targets.map((t) => t.id).join(','))
+  const targetKey =
+    taskKeyOverride ??
+    (subject
+      ? `${subject.kind}:${subject.id}`
+      : !controlled && targets.length === 1 && primary
+        ? `asset:${primary.id}`
+        : controlled
+          ? `draft:${title ?? ''}`
+          : targets.map((t) => t.id).join(','))
   const displayTitle = controlled ? title || '新建资产' : targets.length > 1 ? `已选 ${targets.length} 个资产` : (primary?.name ?? '资产')
   const aiTask = allowAi ? tasks.get(targetKey) : undefined
   const aiRunning = aiTask?.status === 'running'

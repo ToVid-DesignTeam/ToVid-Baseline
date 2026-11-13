@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AssetCard, AssetFolder, AssetThumb, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, MediaDetail, ModalBody, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
-import { AssetTagDrawer, AssetTagSection, CardTagBar } from '@/pages/assets/AssetTagDrawer'
+import { AssetTagDrawer, AssetTagSection, CardTagBar, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
 import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
 import { fmtDur, resOf } from '@/pages/assets/store'
 import { useTagState } from '@/pages/profile/tagStore'
@@ -43,7 +43,16 @@ export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onR
   ]
   return (
     <AssetCard
-      media={folder ? <AssetFolder kind="material" /> : <AssetThumb src={w.src} alt={w.name} ratio={w.w && w.h ? w.w / w.h : 9 / 16} video corner={w.qianchuan && <QianchuanMark />} />}
+      media={
+        folder ? (
+          <AssetFolder kind="material" />
+        ) : (
+          <>
+            <AssetThumb src={w.src} alt={w.name} ratio={w.w && w.h ? w.w / w.h : 9 / 16} video corner={w.qianchuan && <QianchuanMark />} />
+            <PendingAiTagBadge taskKey={`work:${w.id}`} shifted={selected || selecting} />
+          </>
+        )
+      }
       title={
         renaming ? (
           <InlineName value={w.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" />
