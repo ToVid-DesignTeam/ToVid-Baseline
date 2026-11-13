@@ -192,7 +192,7 @@ export function AssetTagSection({
         onClick={onOpenDrawer}
         className={`inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors ${
           pendingConfirm
-            ? 'border-warning bg-warning/15 font-medium text-warning hover:bg-warning/25'
+            ? 'border-accent bg-accent font-medium text-white hover:bg-accent-hover'
             : 'border-dashed border-line-2 text-fg-3 hover:border-accent hover:bg-accent-soft hover:text-accent'
         }`}
       >
