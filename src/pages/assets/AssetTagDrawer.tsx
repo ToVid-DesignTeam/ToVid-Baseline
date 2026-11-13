@@ -828,8 +828,8 @@ export function AssetTagDrawer({
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
-                    <Btn v="secondary" s="sm" onClick={handleClose}>
-                      后台运行，先去忙别的
+                    <Btn v="primary" s="sm" onClick={handleClose}>
+                      后台运行
                     </Btn>
                   </div>
                 </div>
