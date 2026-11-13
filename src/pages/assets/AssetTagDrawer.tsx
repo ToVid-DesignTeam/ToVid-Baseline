@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
+import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
@@ -598,6 +598,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
   const [tab, setTab] = useState(0)
   const [groupFilter, setGroupFilter] = useState<string>('all')
   const [query, setQuery] = useState('')
+  const [confirmingLeave, setConfirmingLeave] = useState(false)
 
   useEffect(() => {
     setGroupFilter('all')
@@ -647,7 +648,17 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
         desc: '已切回后台继续运行，完成后将再次提醒您确认。',
         time: '后台运行中',
       })
+      reopenedTaskKey = null
+      notifyAiChange()
+      return
     }
+    // AI 已完成打标签但用户尚未确认应用，点击返回时弹出二次确认弹窗
+    setConfirmingLeave(true)
+  }
+
+  const confirmLeaveToPending = () => {
+    updateAiTask(task.key, { pendingConfirm: true, drawerOpen: false })
+    setConfirmingLeave(false)
     reopenedTaskKey = null
     notifyAiChange()
   }
@@ -1148,6 +1159,17 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
           </div>
         </section>
       </div>
+
+      <ConfirmModal
+        open={confirmingLeave}
+        onClose={() => setConfirmingLeave(false)}
+        tone="warning"
+        title="还没有确认标签，确定要返回吗？"
+        desc={`返回后「${task.title}」将进入稍后处理状态，项目卡片左上角会显示「待确认标签」，您也可以在详细信息弹窗中点击「确认标签」继续处理。`}
+        confirm="确认返回"
+        cancel="继续确认"
+        onConfirm={confirmLeaveToPending}
+      />
     </div>
   )
 }
@@ -1333,8 +1355,9 @@ export function AssetTagDrawer({
         desc: '视频素材智能分析耗时较长，正在后台持续运行，请耐心等待，完成后将提醒您去确认。',
         time: '后台运行中',
       })
-    } else if (cur) {
-      updateAiTask(targetKey, { drawerOpen: false, pickedSnapshot: picked })
+    } else if (cur && cur.status === 'done') {
+      // 尚未点击底部「确认应用」即关闭抽屉：保持稍后处理（待确认标签）状态
+      updateAiTask(targetKey, { drawerOpen: false, pickedSnapshot: picked, pendingConfirm: true })
     }
     onClose()
   }
