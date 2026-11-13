@@ -154,6 +154,7 @@ export function AssetTagSection({
   onChange,
   onOpenDrawer,
   bare,
+  taskKey,
 }: {
   asset?: Asset
   value?: string[]
@@ -161,8 +162,12 @@ export function AssetTagSection({
   onOpenDrawer: () => void
   /** 外层已由 MediaDetail ModTitle 提供标题时，仅渲染标签胶囊流 */
   bare?: boolean
+  /** 任务标识（如 `work:${id}`；传 asset 时自动取 `asset:${asset.id}`） */
+  taskKey?: string
 }) {
   const { spaces } = useTagState()
+  const resolvedKey = taskKey ?? (asset ? `asset:${asset.id}` : '')
+  const pendingConfirm = useIsAiTagPending(resolvedKey)
   // 过滤掉在标签管理中已被删除的标签，保证与标签管理实时同步
   const validNames = useMemo(() => {
     const s = new Set<string>()
@@ -185,10 +190,14 @@ export function AssetTagSection({
       <button
         type="button"
         onClick={onOpenDrawer}
-        className="inline-flex h-6 items-center gap-1 rounded-full border border-dashed border-line-2 px-2.5 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+        className={`inline-flex h-6 items-center gap-1 rounded-full border px-2.5 text-[12px] transition-colors ${
+          pendingConfirm
+            ? 'border-warning bg-warning/15 font-medium text-warning hover:bg-warning/25'
+            : 'border-dashed border-line-2 text-fg-3 hover:border-accent hover:bg-accent-soft hover:text-accent'
+        }`}
       >
-        <Plus size={16} />
-        添加标签
+        {pendingConfirm ? <Sparkles size={16} /> : <Plus size={16} />}
+        {pendingConfirm ? '确认标签' : '添加标签'}
       </button>
       {tags.map((t) => (
         <span
@@ -555,7 +564,7 @@ export function openAiTagReviewPage(taskKey: string) {
   notifyAiChange()
 }
 
-/** 卡片左上角「待确认标签」角标（深色背景 + 白色文字；卡片悬浮出现左上角复选框时自动右移避让，点击直接进入确认页） */
+/** 卡片左上角「待确认标签」角标（橙色背景 + 白色文字；卡片悬浮出现左上角复选框时自动右移避让，点击直接进入确认页） */
 export function PendingAiTagBadge({ taskKey, shifted }: { taskKey: string; shifted?: boolean }) {
   const pending = useIsAiTagPending(taskKey)
   if (!pending) return null
@@ -567,7 +576,7 @@ export function PendingAiTagBadge({ taskKey, shifted }: { taskKey: string; shift
         openAiTagReviewPage(taskKey)
       }}
       title="AI 已完成打标签，点击前往确认"
-      className={`absolute top-1 left-1 z-[2] inline-flex h-6 items-center rounded-xs bg-black/75 px-2 text-[12px] font-medium text-white backdrop-blur-sm transition-transform duration-300 ease-[var(--ease-ui8)] hover:bg-black/90 ${
+      className={`absolute top-1 left-1 z-[2] inline-flex h-6 items-center rounded-xs bg-warning px-2 text-[12px] font-medium text-white shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)] hover:opacity-90 ${
         shifted ? 'translate-x-8' : 'group-hover/c:translate-x-8'
       }`}
     >
@@ -1354,7 +1363,7 @@ export function AssetTagDrawer({
     const added = aiSelected.filter((n) => !picked.includes(n))
     const nextPicked = [...new Set([...picked, ...aiSelected])]
     setPicked(nextPicked)
-    updateAiTask(targetKey, { pickedSnapshot: nextPicked, applied: true })
+    updateAiTask(targetKey, { pickedSnapshot: nextPicked, applied: true, pendingConfirm: false })
     toast.success(added.length ? `已添加 ${added.length} 个 AI 推荐标签` : '所选 AI 推荐标签已在已选列表中')
   }
 

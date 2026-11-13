@@ -118,6 +118,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
       descLabel="标签"
       desc={
         <AssetTagSection
+          taskKey={`work:${it.id}`}
           value={it.tags}
           onChange={(tags) => patchWork(it.id, { tags })}
           onOpenDrawer={() => setTagging(true)}
