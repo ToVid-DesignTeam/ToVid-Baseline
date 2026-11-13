@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { ActionBtn, ArrowLeft, Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
+import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
@@ -655,18 +655,15 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
       <TopBar
         left={
           <Breadcrumb
-            path={[fromLabel, `AI 打标签确认 · ${task.title}`]}
+            path={[fromLabel, 'AI 打标签确认']}
             onGo={(d) => d === 0 && goBack()}
           />
         }
         right={
           <div className="flex items-center gap-2">
-            <Tag tone={aiRunning ? 'accent' : 'success'}>
-              {aiRunning ? `AI 打标签进行中 ${task.progress}%` : 'AI 已完成打标签'}
-            </Tag>
-            <ActionBtn icon={<ArrowLeft size={16} />} onClick={goBack}>
-              返回{fromLabel}
-            </ActionBtn>
+            <Btn v="primary" s="sm" disabled={aiRunning} onClick={saveAndReturn}>
+              确认应用并返回
+            </Btn>
           </div>
         }
       />
@@ -1097,21 +1094,6 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
               </div>
             </div>
           </div>
-
-          {/* 底部确认与返回栏 */}
-          <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
-            <span className="text-[12px] text-fg-3">
-              确认应用后将更新「{task.title}」的标签，并自动返回「{fromLabel}」
-            </span>
-            <div className="flex items-center gap-2">
-              <Btn v="ghost" onClick={goBack}>
-                返回{fromLabel}
-              </Btn>
-              <Btn v="primary" disabled={aiRunning} onClick={saveAndReturn}>
-                确认应用并返回
-              </Btn>
-            </div>
-          </footer>
         </section>
       </div>
     </div>
