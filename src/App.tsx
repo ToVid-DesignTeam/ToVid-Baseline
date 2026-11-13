@@ -7,7 +7,7 @@ import UserAvatar from './app/UserAvatar'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
-import { AiTagTaskHost } from './pages/assets/AssetTagDrawer'
+import { AiTagReviewPage, useHasAiTagReviewPage } from './pages/assets/AssetTagDrawer'
 
 const groups: NavGroup[] = navGroups.map((grp) => ({
   ...grp,
@@ -25,18 +25,18 @@ export default function App() {
   const { full: LogoFull, mark: LogoMark } = LOGOS[theme]
   const active = useRoute(DEFAULT_ROUTE, routes.map((r) => r.id))
   const sub = useSubPath()
+  const hasAiReview = useHasAiTagReviewPage()
   const route = routes.find((r) => r.id === active)!
   const Page = route.component
-  if (FULLSCREEN.includes(active))
+  if (FULLSCREEN.includes(active) && !hasAiReview)
     return (
       <>
         <Page />
-        <AiTagTaskHost />
         <FeedbackHost />
       </>
     )
   // 画布编辑器等全屏页面完全隐藏导航
-  const hideNav = (active === 'canvas' && sub[0] === 'edit') || active === 'cockpit'
+  const hideNav = !hasAiReview && ((active === 'canvas' && sub[0] === 'edit') || active === 'cockpit')
   return (
     <>
       {/* 新人福利横幅位于全局布局之上并占位下推；GridLayout 根节点内联 100vh，此处以 !important 改为填满剩余高度 */}
@@ -50,13 +50,15 @@ export default function App() {
             nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
-            <NavAuto depth={sub.length || route.collapseNav ? 1 : 0} />
-            <Page />
+            <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
+            <div className={hasAiReview ? 'hidden' : 'contents'}>
+              <Page />
+            </div>
+            {hasAiReview && <AiTagReviewPage fromLabel={route.label} />}
             <WelfareModal />
           </GridLayout>
         </div>
       </div>
-      <AiTagTaskHost />
       <FeedbackHost />
     </>
   )

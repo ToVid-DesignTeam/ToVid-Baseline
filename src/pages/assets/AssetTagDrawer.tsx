@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, Drawer, Folder, Inbox, LayoutGrid, Loader2, Lock, Plus, ProgressRing, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
+import { ActionBtn, ArrowLeft, Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
-import { MiniThumb } from './AssetItem'
-import { KIND_NAME, patchAsset, type Asset } from './store'
+import { MiniThumb, mediaOf } from './AssetItem'
+import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
 /* =====================================================================
  * 1. 资产卡片标题下方的标签栏（最多显示一行，超出一行时最后一个标签显示 +N，悬停气泡展示全部，统一使用主色）
@@ -318,9 +318,30 @@ export function DraftTagField({
 }
 
 /* =====================================================================
- * 2c. 后台异步 AI 打标签任务中心（支持退出抽屉后后台运行、消息通知与完成后点击「去确认」再次唤起抽屉）
+ * 2c. 后台异步 AI 打标签任务中心（支持退出后后台运行、消息通知与完成后点击「去确认」跳转至二级确认页）
  * ===================================================================== */
 type AiRecItem = { name: string; scope: ManualScope; groupName: string }
+
+/** 二级确认页所需的作品 / 素材详细信息快照 */
+export type AiTaskSubject = {
+  kind: 'asset' | 'work'
+  id: string
+  name: string
+  mediaKind: Asset['kind']
+  src?: string
+  file?: string
+  w?: number
+  h?: number
+  duration?: number
+  format?: string
+  desc?: string
+  sourceName: string
+  sourceSub: string
+  createdAt: number
+  updatedAt?: number
+  badges: string[]
+  existingTags: string[]
+}
 
 type AiTagTask = {
   key: string
@@ -333,7 +354,9 @@ type AiTagTask = {
   applied?: boolean
   drawerOpen: boolean
   pickedSnapshot: string[]
+  subject?: AiTaskSubject
   onSave: (tags: string[]) => void
+  onCloseParent?: () => void
 }
 
 const AI_TASK_MS = 5200
@@ -394,13 +417,17 @@ function startAiTagTask({
   title,
   pool,
   pickedSnapshot,
+  subject,
   onSave,
+  onCloseParent,
 }: {
   key: string
   title: string
   pool: AiRecItem[]
   pickedSnapshot: string[]
+  subject?: AiTaskSubject
   onSave: (tags: string[]) => void
+  onCloseParent?: () => void
 }) {
   const prev = aiTasks.get(key)
   const seed = (prev?.seed ?? 0) + 1
@@ -417,7 +444,9 @@ function startAiTagTask({
     selected: recommendations.map((r) => r.name),
     drawerOpen: true,
     pickedSnapshot,
+    subject: subject ?? prev?.subject,
     onSave,
+    onCloseParent: onCloseParent ?? prev?.onCloseParent,
   }
   aiTasks.set(key, task)
   window.clearInterval(aiTimers.get(key))
@@ -447,11 +476,12 @@ function startAiTagTask({
     } else {
       void remind({
         title: `AI 已完成打标签`,
-        desc: `「${finished.title}」已智能生成 ${finished.recommendations.length} 个推荐标签，请前往确认是否应用或手动调整标签。`,
+        desc: `「${finished.title}」已智能生成 ${finished.recommendations.length} 个推荐标签，点击「去确认」进入打标签确认页查看详情并挑选标签。`,
         confirm: '去确认',
         cancel: '稍后处理',
       }).then((ok) => {
         if (ok) {
+          finished.onCloseParent?.()
           reopenedTaskKey = key
           notifyAiChange()
         }
@@ -484,24 +514,607 @@ function aiStageLabel(p: number) {
   return '正在比对公共标签库与个人标签库生成推荐结果…'
 }
 
-/** 全局挂载宿主：当用户在后台收到「AI 已完成打标签」提醒并点击「去确认」时，直接唤起对应抽屉 */
-export function AiTagTaskHost() {
+const pad2 = (n: number) => String(n).padStart(2, '0')
+const fmtStamp = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+}
+const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a)
+const fmtRatio = (w = 0, h = 0) => {
+  if (!w || !h) return '—'
+  const g = gcd(w, h)
+  const [x, y] = [w / g, h / g]
+  return x <= 32 && y <= 32 ? `${x}:${y}` : (w / h).toFixed(2)
+}
+
+/** 是否有正在打开的二级 AI 打标签确认页 */
+export function useHasAiTagReviewPage(): boolean {
+  const { tasks, reopenedKey } = useAiTaskSnapshot()
+  return Boolean(reopenedKey && tasks.has(reopenedKey))
+}
+
+/**
+ * AI 打标签确认二级页面（用户从右上角「去确认」提醒进入）：
+ * - 顶部：Breadcrumb 显示「返回上一页 / AI 打标签确认 · 任务名称」及右侧返回按钮
+ * - 左侧：当前所打标签的作品或素材完整详细信息（画面预览、时间、来源、分辨率/时长/比例指标矩阵、描述、原有标签）
+ * - 右侧：AI 推荐标签确认面板（支持勾选、一键应用推荐、不满意重新 AI 打标签） + 待保存标签汇总 + 公共/个人标签轻量平铺挑选
+ */
+export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
+  const { spaces } = useTagState()
   const { tasks, reopenedKey } = useAiTaskSnapshot()
   const task = reopenedKey ? tasks.get(reopenedKey) : undefined
+  const [tab, setTab] = useState(0)
+  const [groupFilter, setGroupFilter] = useState<string>('all')
+  const [query, setQuery] = useState('')
+
+  useEffect(() => {
+    setGroupFilter('all')
+  }, [tab])
+
+  const allPool = useMemo(() => {
+    const list: AiRecItem[] = []
+    ;(['public', 'personal'] as const).forEach((sc) => {
+      const sp = spaces[sc]
+      const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
+      sp.tags.forEach((t) => {
+        list.push({ name: t.name, scope: sc, groupName: t.groupId === UNGROUPED ? '未分组' : (gMap.get(t.groupId) ?? '未分组') })
+      })
+    })
+    return list
+  }, [spaces])
+
   if (!task) return null
+
+  const aiRunning = task.status === 'running'
+  const aiDone = task.status === 'done'
+  const picked = task.pickedSnapshot
+  const aiRecommendations = task.recommendations
+  const aiSelected = task.selected
+  const allAiChecked = aiRecommendations.length > 0 && aiRecommendations.every((r) => aiSelected.includes(r.name))
+  const subj = task.subject
+
+  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  const space = spaces[scope]
+  const kw = query.trim().toLowerCase()
+
+  const counts = new Map<string, number>()
+  for (const t of space.tags) counts.set(t.groupId, (counts.get(t.groupId) ?? 0) + 1)
+  const ungroupedCount = counts.get(UNGROUPED) ?? 0
+
+  const order = groupFilter === 'all' ? [...space.groups.map((g) => g.id), UNGROUPED] : [groupFilter]
+  const visibleTags = order.flatMap((gid) =>
+    space.tags.filter((t) => t.groupId === gid && (!kw || t.name.toLowerCase().includes(kw))),
+  )
+
+  const goBack = () => {
+    if (aiRunning) {
+      updateAiTask(task.key, { drawerOpen: false })
+      notify({
+        tone: 'loading',
+        title: `AI 正在为「${task.title}」打标签`,
+        desc: '已切回后台继续运行，完成后将再次提醒您确认。',
+        time: '后台运行中',
+      })
+    }
+    reopenedTaskKey = null
+    notifyAiChange()
+  }
+
+  const setPicked = (next: string[]) => {
+    updateAiTask(task.key, { pickedSnapshot: next })
+  }
+
+  const toggleManualTag = (name: string) => {
+    if (aiRunning) return
+    const next = picked.includes(name) ? picked.filter((x) => x !== name) : [...picked, name]
+    setPicked(next)
+  }
+
+  const toggleAiRec = (name: string) => {
+    if (!aiDone) return
+    const next = aiSelected.includes(name) ? aiSelected.filter((x) => x !== name) : [...aiSelected, name]
+    updateAiTask(task.key, { selected: next })
+  }
+
+  const applyAiRecs = () => {
+    if (!aiDone) return
+    if (!aiSelected.length) return void toast.warning('请先勾选需要应用的 AI 推荐标签')
+    const added = aiSelected.filter((n) => !picked.includes(n))
+    const nextPicked = [...new Set([...picked, ...aiSelected])]
+    updateAiTask(task.key, { pickedSnapshot: nextPicked, applied: true })
+    toast.success(added.length ? `已将 ${added.length} 个 AI 推荐标签加入待保存列表` : '所选 AI 推荐标签已在待保存列表中')
+  }
+
+  const rerunAi = () => {
+    startAiTagTask({
+      key: task.key,
+      title: task.title,
+      pool: allPool,
+      pickedSnapshot: picked,
+      subject: task.subject,
+      onSave: task.onSave,
+      onCloseParent: task.onCloseParent,
+    })
+    toast.info('已重新启动 AI 打标签，请稍候…')
+  }
+
+  const saveAndReturn = () => {
+    if (aiRunning) return
+    // 若用户尚未点击「加入待保存」但勾选了 AI 推荐且未手动关闭推荐面板，自动合并或直接保存当前已选
+    const finalTags = !task.applied && aiSelected.length > 0 && picked.length === (subj?.existingTags.length ?? 0)
+      ? [...new Set([...picked, ...aiSelected])]
+      : picked
+    task.onSave(finalTags)
+    clearAiTask(task.key)
+    reopenedTaskKey = null
+    notifyAiChange()
+  }
+
   return (
-    <AssetTagDrawer
-      open
-      taskKeyOverride={task.key}
-      value={task.pickedSnapshot}
-      onChange={(tags) => task.onSave(tags)}
-      title={task.title}
-      enableAi
-      onClose={() => {
-        reopenedTaskKey = null
-        notifyAiChange()
-      }}
-    />
+    <div className="anim-fade-up flex min-w-0 flex-col gap-4 pb-8" style={{ gridColumn: '1 / -1' }}>
+      <TopBar
+        left={
+          <Breadcrumb
+            path={[fromLabel, `AI 打标签确认 · ${task.title}`]}
+            onGo={(d) => d === 0 && goBack()}
+          />
+        }
+        right={
+          <div className="flex items-center gap-2">
+            <Tag tone={aiRunning ? 'accent' : 'success'}>
+              {aiRunning ? `AI 打标签进行中 ${task.progress}%` : 'AI 已完成打标签'}
+            </Tag>
+            <ActionBtn icon={<ArrowLeft size={16} />} onClick={goBack}>
+              返回{fromLabel}
+            </ActionBtn>
+          </div>
+        }
+      />
+
+      <div className="flex min-w-0 items-start gap-5">
+        {/* 左侧：当前所打标签的作品 / 素材详细信息面板 */}
+        <aside className="flex w-96 shrink-0 flex-col gap-4 rounded-lg bg-surface p-5">
+          <div className="flex items-center justify-between">
+            <span className="text-[14px] font-bold tracking-[-0.01em] text-fg">
+              {subj?.kind === 'work' ? '作品详细信息' : '素材详细信息'}
+            </span>
+            <Tag tone="accent">{subj?.sourceName ?? '视频素材'}</Tag>
+          </div>
+
+          {/* 媒体预览区 */}
+          <div className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-md bg-surface-2">
+            {subj?.file && subj.mediaKind === 'video' ? (
+              <video
+                src={subj.file}
+                poster={subj.src}
+                controls
+                className="size-full object-contain"
+              />
+            ) : subj?.src ? (
+              <img
+                src={subj.src.replace('w=360&h=640', 'w=900&h=1600').replace('w=640', 'w=1200')}
+                alt={task.title}
+                className="size-full object-contain"
+              />
+            ) : (
+              <div className="flex size-32 items-center justify-center">
+                {subj ? (
+                  mediaOf({
+                    id: subj.id,
+                    root: 'material',
+                    parent: null,
+                    kind: subj.mediaKind,
+                    name: subj.name,
+                    createdAt: subj.createdAt,
+                  })
+                ) : (
+                  <Sparkles size={32} className="text-accent" />
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 标题与创建时间 */}
+          <div>
+            <h2 className="text-[17px] leading-snug font-bold tracking-[-0.015em] break-all text-fg">
+              {subj?.name ?? task.title}
+            </h2>
+            {subj && (
+              <ul className="mt-2 space-y-1">
+                <li className="num flex items-center gap-1.5 text-[12px] text-fg-3">
+                  <CalendarDays size={16} className="shrink-0" />
+                  <span>创建于 {fmtStamp(subj.createdAt)}</span>
+                </li>
+                {subj.updatedAt && subj.updatedAt !== subj.createdAt && (
+                  <li className="num flex items-center gap-1.5 text-[12px] text-fg-3">
+                    <History size={16} className="shrink-0" />
+                    <span>更新于 {fmtStamp(subj.updatedAt)}</span>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+
+          {/* 来源卡片 */}
+          {subj && (
+            <div className="flex items-center gap-3 rounded-md bg-surface-2 p-3">
+              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-soft text-accent">
+                <TagIcon size={16} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[13px] font-semibold text-fg">{subj.sourceName}</div>
+                <div className="mt-0.5 truncate text-[12px] text-fg-3">{subj.sourceSub}</div>
+              </div>
+            </div>
+          )}
+
+          {/* 核心参数 2×2 矩阵 */}
+          {subj && (subj.w || subj.duration !== undefined) && (
+            <div className="grid grid-cols-2 gap-2">
+              {subj.w && subj.h && (
+                <>
+                  <div className="rounded-md bg-surface-2 p-3">
+                    <div className="flex items-center gap-1.5 text-[12px] text-fg-3">
+                      <Monitor size={16} />
+                      <span>清晰度</span>
+                    </div>
+                    <div className="num mt-1 text-[16px] font-bold text-fg">{resOf(subj.w, subj.h)}</div>
+                  </div>
+                  <div className="rounded-md bg-surface-2 p-3">
+                    <div className="flex items-center gap-1.5 text-[12px] text-fg-3">
+                      <Maximize size={16} />
+                      <span>分辨率</span>
+                    </div>
+                    <div className="num mt-1 text-[16px] font-bold text-fg">
+                      {subj.w}×{subj.h}
+                    </div>
+                  </div>
+                </>
+              )}
+              {subj.duration !== undefined && (
+                <div className="rounded-md bg-surface-2 p-3">
+                  <div className="flex items-center gap-1.5 text-[12px] text-fg-3">
+                    <Clock size={16} />
+                    <span>时长</span>
+                  </div>
+                  <div className="num mt-1 text-[16px] font-bold text-fg">{fmtDur(subj.duration)}</div>
+                </div>
+              )}
+              {subj.w && subj.h && (
+                <div className="rounded-md bg-surface-2 p-3">
+                  <div className="flex items-center gap-1.5 text-[12px] text-fg-3">
+                    <RectangleHorizontal size={16} />
+                    <span>宽高比例</span>
+                  </div>
+                  <div className="num mt-1 text-[16px] font-bold text-fg">{fmtRatio(subj.w, subj.h)}</div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* 属性标识与描述 */}
+          {subj && subj.badges.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {subj.badges.map((b) => (
+                <span key={b} className="inline-flex h-6 items-center rounded-full bg-surface-2 px-2.5 text-[12px] text-fg-2">
+                  {b}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {subj?.desc && (
+            <div className="border-t border-line pt-3">
+              <div className="mb-1.5 text-[12px] font-semibold text-fg-3">描述</div>
+              <p className="text-[13px] leading-relaxed text-fg-2">{subj.desc}</p>
+            </div>
+          )}
+
+          <div className="border-t border-line pt-3">
+            <div className="mb-2 flex items-center justify-between text-[12px]">
+              <span className="font-semibold text-fg-3">当前已绑标签</span>
+              <span className="num text-fg-3">{subj?.existingTags.length ?? 0} 个</span>
+            </div>
+            {subj?.existingTags.length ? (
+              <div className="flex flex-wrap gap-1.5">
+                {subj.existingTags.map((t) => (
+                  <span key={t} className="inline-flex h-6 items-center rounded-full bg-surface-2 px-2.5 text-[12px] text-fg-2">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="text-[12px] text-fg-3">暂未绑定标签</span>
+            )}
+          </div>
+        </aside>
+
+        {/* 右侧：任务名称 + AI 推荐标签确认 + 公共/个人标签手动挑选工作台 */}
+        <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-lg bg-surface p-5">
+          {/* 任务信息头 */}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3.5">
+            <div className="flex items-center gap-2.5">
+              <span className="grid size-8 place-items-center rounded-sm bg-accent-soft text-accent">
+                <Sparkles size={16} />
+              </span>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-[15px] font-bold text-fg">AI 打标签任务：{task.title}</h3>
+                  <span className="num rounded-xs bg-surface-2 px-2 py-0.5 text-[11px] text-fg-3">
+                    第 {task.seed} 轮生成
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[12px] text-fg-3">
+                  请确认要应用的 AI 推荐标签，或从下方公共标签与个人标签中手动挑选补充；不满意可随时重新触发 AI 打标签
+                </p>
+              </div>
+            </div>
+            <Btn v="secondary" s="sm" disabled={aiRunning} onClick={rerunAi}>
+              <RefreshCw size={16} className={aiRunning ? 'animate-spin' : ''} />
+              {aiRunning ? `AI 打标签中 ${task.progress}%` : '不满意，重新 AI 打标签'}
+            </Btn>
+          </div>
+
+          {/* AI 重新打标签进行中工作面板 */}
+          {aiRunning ? (
+            <div className="anim-fade-up rounded-lg border border-accent/40 bg-accent-soft p-5">
+              <div className="flex flex-wrap items-center gap-5">
+                <div className="relative grid size-14 shrink-0 place-items-center">
+                  <ProgressRing value={task.progress} size={52} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Sparkles size={16} className="text-accent" />
+                    <h4 className="text-[15px] font-bold text-fg">
+                      AI 正在重新为「{task.title}」打标签，请稍候…
+                    </h4>
+                    <span className="num rounded-full bg-surface px-2 py-0.5 text-[12px] font-semibold text-accent">
+                      {task.progress}%
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-[13px] font-medium text-accent">{aiStageLabel(task.progress)}</p>
+                  <p className="mt-1 text-[12px] leading-relaxed text-fg-2">
+                    分析期间下方公共标签与个人标签暂不支持手动选择；您可以点击右侧「后台运行」先返回「{fromLabel}」继续之前的任务，完成后将再次提醒您确认。
+                  </p>
+                </div>
+                <Btn v="primary" s="sm" onClick={goBack}>
+                  后台运行
+                </Btn>
+              </div>
+            </div>
+          ) : (
+            /* AI 已完成推荐标签面板 */
+            <div className="anim-fade-up rounded-lg border border-accent/40 bg-accent-soft p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-accent/20 pb-3">
+                <div className="flex items-center gap-2 text-[13px] font-semibold text-accent">
+                  <Sparkles size={16} />
+                  <span>AI 推荐标签（共 {aiRecommendations.length} 个，勾选后点击「加入待保存标签」）</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Btn
+                    v="secondary"
+                    s="sm"
+                    onClick={() =>
+                      updateAiTask(task.key, {
+                        selected: allAiChecked ? [] : aiRecommendations.map((r) => r.name),
+                      })
+                    }
+                  >
+                    {allAiChecked ? '取消全选' : '全选推荐'}
+                  </Btn>
+                  <Btn v="primary" s="sm" disabled={aiSelected.length === 0} onClick={applyAiRecs}>
+                    加入待保存标签{aiSelected.length > 0 ? `（${aiSelected.length}）` : ''}
+                  </Btn>
+                </div>
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {aiRecommendations.map((r) => {
+                  const checked = aiSelected.includes(r.name)
+                  const inPicked = picked.includes(r.name)
+                  return (
+                    <button
+                      key={r.name}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={checked}
+                      onClick={() => toggleAiRec(r.name)}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors ${
+                        checked
+                          ? 'border-accent bg-surface text-accent shadow-[var(--shadow-1)]'
+                          : 'border-line bg-surface/60 text-fg-2 hover:border-accent/50 hover:text-fg'
+                      }`}
+                    >
+                      <span
+                        className={`grid size-4 place-items-center rounded-xs border transition-colors ${
+                          checked ? 'border-accent bg-accent text-white' : 'border-line-2 bg-surface-2'
+                        }`}
+                      >
+                        {checked && <CheckIcon size={16} />}
+                      </span>
+                      <span className="font-medium text-fg">{r.name}</span>
+                      <span className="text-[11px] text-fg-3">
+                        {r.scope === 'public' ? '公共' : '个人'} · {r.groupName}
+                        {inPicked ? ' · 已加入' : ''}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 待保存标签汇总条 */}
+          <div
+            inert={aiRunning}
+            className={`flex flex-wrap items-center gap-2 rounded-md bg-surface-2 px-4 py-3 transition-opacity ${
+              aiRunning ? 'pointer-events-none opacity-45 select-none' : ''
+            }`}
+          >
+            <span className="shrink-0 text-[12px] font-semibold text-fg-3">
+              待保存标签 <span className="num text-accent">{picked.length}</span>：
+            </span>
+            {picked.length > 0 ? (
+              <>
+                <div className="flex flex-1 flex-wrap items-center gap-1.5">
+                  {picked.map((t) => (
+                    <span
+                      key={t}
+                      className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1.5 pl-2.5 text-[12px] font-medium text-accent"
+                    >
+                      <span>{t}</span>
+                      <button
+                        type="button"
+                        aria-label={`移除 ${t}`}
+                        onClick={() => toggleManualTag(t)}
+                        className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
+                      >
+                        <X size={16} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPicked([])}
+                  className="shrink-0 text-[12px] text-fg-3 transition-colors hover:text-danger"
+                >
+                  清空已选
+                </button>
+              </>
+            ) : (
+              <span className="text-[12px] text-fg-3">
+                暂未选择标签，可将上方 AI 推荐标签加入，或在下方标签库中手动点击挑选
+              </span>
+            )}
+            {aiRunning && (
+              <span className="ml-auto inline-flex items-center gap-1 text-[12px] text-fg-3">
+                <Lock size={16} />
+                AI 打标签期间暂不可手动选择标签
+              </span>
+            )}
+          </div>
+
+          {/* 手动挑选标签库（公共标签 / 个人标签，轻量左右平铺结构） */}
+          <div
+            inert={aiRunning}
+            className={`flex min-h-[280px] flex-1 flex-col rounded-md border border-line p-4 transition-opacity ${
+              aiRunning ? 'pointer-events-none opacity-45 select-none' : ''
+            }`}
+          >
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
+              <UnderlineTabs
+                tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+                value={tab}
+                onChange={setTab}
+              />
+              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+            </div>
+
+            <div className="mt-3 flex min-h-0 flex-1 gap-4">
+              <aside className="flex w-48 shrink-0 flex-col border-r border-line pr-3">
+                <button
+                  type="button"
+                  onClick={() => setGroupFilter('all')}
+                  className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                    groupFilter === 'all' ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                  }`}
+                >
+                  <LayoutGrid size={16} className={groupFilter === 'all' ? 'text-accent' : 'text-fg-3'} />
+                  <span className="flex-1 truncate">全部标签</span>
+                  <span className={`num text-[12px] ${groupFilter === 'all' ? 'text-accent' : 'text-fg-3'}`}>{space.tags.length}</span>
+                </button>
+                <div className="mt-2.5 mb-1 px-2.5 text-[12px] font-semibold text-fg-3">
+                  标签组 · <span className="num">{space.groups.length}</span>
+                </div>
+                <div className="scroll-hover min-h-0 flex-1 space-y-0.5 overflow-y-auto">
+                  {space.groups.map((g) => {
+                    const on = groupFilter === g.id
+                    const n = counts.get(g.id) ?? 0
+                    return (
+                      <button
+                        key={g.id}
+                        type="button"
+                        onClick={() => setGroupFilter(g.id)}
+                        className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                          on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                        }`}
+                      >
+                        <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
+                        <span className="flex-1 truncate">{g.name}</span>
+                        <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {(ungroupedCount > 0 || groupFilter === UNGROUPED) && (
+                  <div className="mt-1.5 shrink-0 border-t border-line pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setGroupFilter(UNGROUPED)}
+                      className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                        groupFilter === UNGROUPED ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                      }`}
+                    >
+                      <Inbox size={16} className={groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'} />
+                      <span className="flex-1 truncate">未分组</span>
+                      <span className={`num text-[12px] ${groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'}`}>{ungroupedCount}</span>
+                    </button>
+                  </div>
+                )}
+              </aside>
+
+              <div className="scroll-hover min-h-0 flex-1 overflow-y-auto pr-1">
+                {visibleTags.length === 0 ? (
+                  <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 text-fg-3">
+                    <Search size={20} />
+                    <span className="text-[13px]">{kw ? `没有找到包含「${query.trim()}」的标签` : '当前分组暂无可用标签'}</span>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap content-start items-start gap-2">
+                    {visibleTags.map((t) => {
+                      const on = picked.includes(t.name)
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          role="checkbox"
+                          aria-checked={on}
+                          onClick={() => toggleManualTag(t.name)}
+                          className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
+                            on
+                              ? 'border-accent bg-accent-soft font-medium text-accent'
+                              : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
+                          }`}
+                        >
+                          {on && <CheckIcon size={16} />}
+                          <span>{t.name}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* 底部确认与返回栏 */}
+          <footer className="flex flex-wrap items-center justify-between gap-4 border-t border-line pt-4">
+            <span className="text-[12px] text-fg-3">
+              确认应用后将更新「{task.title}」的标签，并自动返回「{fromLabel}」
+            </span>
+            <div className="flex items-center gap-2">
+              <Btn v="ghost" onClick={goBack}>
+                返回{fromLabel}
+              </Btn>
+              <Btn v="primary" disabled={aiRunning} onClick={saveAndReturn}>
+                确认应用并返回
+              </Btn>
+            </div>
+          </footer>
+        </section>
+      </div>
+    </div>
   )
 }
 void useAiTasks
@@ -517,9 +1130,11 @@ export function AssetTagDrawer({
   onChange,
   title,
   enableAi,
+  subject,
   taskKeyOverride,
   open,
   onClose,
+  onCloseParent,
   onDone,
 }: {
   asset?: Asset | null
@@ -530,13 +1145,18 @@ export function AssetTagDrawer({
   title?: string
   /** 受控模式下是否允许 AI 打标签（如「我的作品」详情添加标签与素材库保持一致） */
   enableAi?: boolean
+  /** 供后台「去确认」二级页面展示的作品/素材详情快照 */
+  subject?: AiTaskSubject
   /** 从全局「去确认」通知重新唤起时复用原任务 key */
   taskKeyOverride?: string
   open: boolean
   onClose: () => void
+  /** 当用户点击后台完成提醒的「去确认」跳转二级页时，一并关闭底层详情弹窗 */
+  onCloseParent?: () => void
   onDone?: () => void
 }) {
   const { spaces } = useTagState()
+  const { items: allAssets } = useAssets()
   const { tasks } = useAiTaskSnapshot()
   const [tab, setTab] = useState(0)
   const [groupFilter, setGroupFilter] = useState<string>('all')
@@ -621,12 +1241,42 @@ export function AssetTagDrawer({
   }
 
   const triggerAiTagging = (isRetry = false) => {
+    const resolvedSubject: AiTaskSubject | undefined =
+      subject ??
+      (primary
+        ? {
+            kind: 'asset',
+            id: primary.id,
+            name: primary.name,
+            mediaKind: primary.kind,
+            src: primary.src,
+            file: primary.file,
+            w: primary.w,
+            h: primary.h,
+            duration: primary.duration,
+            format: primary.format,
+            desc: primary.desc,
+            sourceName: rootOf(primary.root).name,
+            sourceSub: ancestors(allAssets, primary.parent).map((x) => x.name).join(' / ') || '根目录',
+            createdAt: primary.createdAt,
+            updatedAt: primary.updatedAt,
+            badges: [
+              KIND_NAME[primary.kind],
+              primary.format,
+              ...(primary.kind === 'video' && primary.speech !== undefined ? [primary.speech ? '有口播' : '无口播'] : []),
+              ...(primary.kind === 'video' ? [primary.analyzed ? '已拆解' : '未拆解'] : []),
+            ].filter((x): x is string => !!x),
+            existingTags: primary.tags ?? [],
+          }
+        : undefined)
     startAiTagTask({
       key: targetKey,
       title: displayTitle,
       pool: allPool,
       pickedSnapshot: picked,
+      subject: resolvedSubject,
       onSave: commitTagsToStore,
+      onCloseParent,
     })
     if (isRetry) toast.info('已重新启动 AI 打标签，请稍候…')
   }

@@ -128,7 +128,25 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
       onChange={(tags) => patchWork(it.id, { tags })}
       title={it.name}
       enableAi
+      subject={{
+        kind: 'work',
+        id: it.id,
+        name: it.name,
+        mediaKind: 'video',
+        src: it.src,
+        w: it.w,
+        h: it.h,
+        duration: it.duration,
+        format: 'MP4',
+        sourceName: `我的作品 · ${src.name}`,
+        sourceSub: folder ? `任务文件夹 · ${folder.name}` : '一级作品列表',
+        createdAt: it.createdAt,
+        updatedAt: it.updatedAt,
+        badges: ['视频', src.name, ...(it.qianchuan ? ['已关联千川数据'] : [])],
+        existingTags: it.tags ?? [],
+      }}
       onClose={() => setTagging(false)}
+      onCloseParent={onClose}
     />
     </>
   )
