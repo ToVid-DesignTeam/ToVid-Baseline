@@ -900,7 +900,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                     {allAiChecked ? '取消全选' : '全选推荐'}
                   </Btn>
                   <Btn v="primary" s="sm" disabled={aiSelected.length === 0} onClick={applyAiRecs}>
-                    加入待保存标签{aiSelected.length > 0 ? `（${aiSelected.length}）` : ''}
+                    应用选中标签{aiSelected.length > 0 ? `（${aiSelected.length}）` : ''}
                   </Btn>
                 </div>
               </div>
