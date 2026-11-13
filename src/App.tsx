@@ -7,6 +7,7 @@ import UserAvatar from './app/UserAvatar'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
+import { AiTagTaskHost } from './pages/assets/AssetTagDrawer'
 
 const groups: NavGroup[] = navGroups.map((grp) => ({
   ...grp,
@@ -30,6 +31,7 @@ export default function App() {
     return (
       <>
         <Page />
+        <AiTagTaskHost />
         <FeedbackHost />
       </>
     )
@@ -54,6 +56,7 @@ export default function App() {
           </GridLayout>
         </div>
       </div>
+      <AiTagTaskHost />
       <FeedbackHost />
     </>
   )
