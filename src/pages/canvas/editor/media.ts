@@ -87,7 +87,9 @@ export function generate(n: CNode, ups: CNode[]): Content {
         text: [`镜头1｜特写开场：产品在柔光中缓缓旋转，字幕「${topic}」`, '镜头2｜痛点：模特对镜皱眉，画外音「换季总是踩坑？」', '镜头3｜卖点：微距展示质地与细节，叠加三条核心卖点', '镜头4｜使用：手部演示 3 秒上手，节奏加快', '镜头5｜收尾：产品居中定格，弹出「点击下方购物车」'].join('\n'),
       }
     case 'image': {
-      const [w, h] = ratioSize(p.ratio)
+      const [bw, bh] = ratioSize(p.ratio)
+      const scale = p.clarity === '4K' ? 4 : p.clarity === '2K' ? 2 : 1
+      const [w, h] = [bw * scale, bh * scale]
       const ref = ups.find((u) => u.content?.kind === 'image')?.content
       const pick = p.mode === 'i2i' && ref?.kind === 'image' ? ref.url : ASSET_IMAGES[Math.floor(Math.random() * ASSET_IMAGES.length)].url
       return { kind: 'image', url: pick, w, h, name: `${topic}.png` }

@@ -36,7 +36,34 @@ export type CEdge = { id: string; from: string; fp: string; to: string; tp: stri
 
 /** 编组：仅记录成员，容器范围按成员节点实时计算 */
 export type CGroup = { id: string; name: string; ids: string[] }
-export type CanvasDoc = { id: string; name: string; createdAt: number; /** 最近修改时间（重命名 / 移动 / 编辑内容）；未修改时取 createdAt */ updatedAt?: number; folderId: string | null; nodes: CNode[]; edges: CEdge[]; groups?: CGroup[] }
+
+/** 画布统一节点预设参数（图片 / 音频 / 视频新建节点时默认套用） */
+export type NodePresets = {
+  image: { ratio: string; clarity: string }
+  audio: { lang: string; rate: string; format: string }
+  video: { duration: string; ratio: string; clarity: string }
+}
+
+export const DEFAULT_NODE_PRESETS: NodePresets = {
+  image: { ratio: '1:1', clarity: '1K' },
+  audio: { lang: '中文', rate: '16 kHz', format: 'MP3' },
+  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p' },
+}
+
+export function presetsEqual(a: NodePresets, b: NodePresets): boolean {
+  return (
+    a.image.ratio === b.image.ratio &&
+    a.image.clarity === b.image.clarity &&
+    a.audio.lang === b.audio.lang &&
+    a.audio.rate === b.audio.rate &&
+    a.audio.format === b.audio.format &&
+    a.video.duration === b.video.duration &&
+    a.video.ratio === b.video.ratio &&
+    a.video.clarity === b.video.clarity
+  )
+}
+
+export type CanvasDoc = { id: string; name: string; createdAt: number; /** 最近修改时间（重命名 / 移动 / 编辑内容）；未修改时取 createdAt */ updatedAt?: number; folderId: string | null; nodes: CNode[]; edges: CEdge[]; groups?: CGroup[]; presets?: NodePresets }
 export type Folder = { id: string; name: string; createdAt: number; updatedAt?: number }
 
 /* ================= 节点类型 ================= */
@@ -120,12 +147,23 @@ export const TYPES: Record<NodeType, TypeDef> = {
 export const PORT_COLOR: Record<PortKind, string> = { text: 'var(--info)', image: 'var(--pink)', video: 'var(--accent)', audio: 'var(--success)', data: 'var(--success)', any: 'var(--accent)' }
 
 /** 节点默认参数 */
-export function defaultParams(type: NodeType): Record<string, string> {
+export function defaultParams(type: NodeType, presets: NodePresets = DEFAULT_NODE_PRESETS): Record<string, string> {
   const t = TYPES[type]
   const p: Record<string, string> = {}
   if (t.models[0]) p.model = t.models[0]
   t.params.forEach((x) => (p[x.key] = x.options ? x.options[0] : ''))
-  if (type === 'video') p.clarity = '1080p'
+  if (type === 'image') {
+    p.ratio = presets.image.ratio
+    p.clarity = presets.image.clarity
+  } else if (type === 'audio') {
+    p.lang = presets.audio.lang
+    p.rate = presets.audio.rate
+    p.format = presets.audio.format
+  } else if (type === 'video') {
+    p.duration = presets.video.duration
+    p.ratio = presets.video.ratio
+    p.clarity = presets.video.clarity
+  }
   if (t.modes) p.mode = t.modes[0].id
   return p
 }
@@ -141,11 +179,27 @@ export function specLabel(n: CNode): string | undefined {
   if ((n.type === 'image' || n.type === 'avatar') && c?.kind === 'image') return `${c.w} × ${c.h}`
   if (n.type === 'audio' && c?.kind === 'audio') return fmtDur(c.duration)
   if (n.type === 'video' && c?.kind === 'video') return `${c.h >= 1080 || c.w >= 1080 ? '1080p' : c.h >= 720 || c.w >= 720 ? '720p' : `${Math.min(c.w, c.h)}p`} · ${fmtDur(c.duration)}`
+  if (!c && !n.extract) {
+    if (n.type === 'image') return `${n.params.ratio ?? '1:1'} · ${n.params.clarity ?? '1K'}`
+    if (n.type === 'audio') return `${n.params.lang ?? '中文'} · ${n.params.format ?? 'MP3'}`
+    if (n.type === 'video') return `${n.params.ratio ?? '9:16'} · ${n.params.clarity ?? '1080p'} · ${n.params.duration ?? '5 秒'}`
+  }
   return undefined
 }
 
 export const uid = (p = 'n') => `${p}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-export function makeNode(type: NodeType, x: number, y: number, patch: Partial<CNode> = {}): CNode {
-  return { id: uid(), type, x, y, name: TYPES[type].label, status: 'idle', prompt: '', params: defaultParams(type), ...patch }
+export function makeNode(type: NodeType, x: number, y: number, patch: Partial<CNode> = {}, presets?: NodePresets): CNode {
+  const baseParams = defaultParams(type, presets)
+  return {
+    id: uid(),
+    type,
+    x,
+    y,
+    name: TYPES[type].label,
+    status: 'idle',
+    prompt: '',
+    ...patch,
+    params: patch.params ? { ...baseParams, ...patch.params } : baseParams,
+  }
 }

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
-import { METRICS, METRIC_ORDER, UNGROUPED, evaluate, formatConditionRange, formatMetric, meets, toneMeta, useTagState, type DataRule, type ManualScope, type Metric, type SampleAsset } from '@/pages/profile/tagStore'
+import { METRICS, UNGROUPED, activeConditionOf, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
@@ -195,11 +195,15 @@ function adaptMetricsForRule(base: PerfMetrics, rule: DataRule): PerfMetrics {
   const next = { ...base }
   for (const c of rule.conditions) {
     if (!c.enabled) continue
-    if (c.min !== undefined && next[c.metric] < c.min) {
+    if (c.min !== undefined && c.max !== undefined) {
+      if (next[c.metric] < c.min || next[c.metric] > c.max) {
+        const mid = (c.min + c.max) / 2
+        next[c.metric] = c.metric === 'roi' ? Math.round(mid * 100) / 100 : Math.round(mid)
+      }
+    } else if (c.min !== undefined && next[c.metric] < c.min) {
       next[c.metric] = c.metric === 'roi' ? Math.round((c.min + 0.35) * 100) / 100 : Math.round(c.min * 1.18)
-    }
-    if (c.max !== undefined && next[c.metric] > c.max) {
-      next[c.metric] = c.metric === 'roi' ? Math.round(Math.max(0.1, c.max - 0.2) * 100) / 100 : Math.max(1, Math.round(c.max * 0.85))
+    } else if (c.max !== undefined && next[c.metric] > c.max) {
+      next[c.metric] = c.metric === 'roi' ? Math.round(Math.min(c.max, Math.max(0, c.max * 0.85)) * 100) / 100 : Math.max(0, Math.floor(c.max * 0.85))
     }
   }
   return next
@@ -210,13 +214,12 @@ function DataTagPill({ rule, metrics }: { rule: DataRule; metrics: PerfMetrics }
   const [tip, setTip] = useState<{ left: number; top: number; above: boolean } | null>(null)
   const tm = toneMeta(rule.tone)
   const effective = adaptMetricsForRule(metrics, rule)
-  const sample: SampleAsset = { id: 'demo', name: '', channel: '千川', ...effective }
-  const activeConds = rule.conditions.filter((c) => c.enabled)
+  const cond = activeConditionOf(rule)
 
   const show = () => {
     if (!ref.current) return
     const r = ref.current.getBoundingClientRect()
-    const above = r.top > 180
+    const above = r.top > 140
     setTip({ left: r.left + r.width / 2, top: above ? r.top - 8 : r.bottom + 8, above })
   }
 
@@ -235,7 +238,7 @@ function DataTagPill({ rule, metrics }: { rule: DataRule; metrics: PerfMetrics }
           <div
             role="tooltip"
             style={{ left: tip.left, top: tip.top }}
-            className={`pointer-events-none fixed z-[1150] w-68 -translate-x-1/2 rounded-md bg-surface-3 p-3 text-left font-normal shadow-[var(--shadow-4)] ${
+            className={`pointer-events-none fixed z-[1150] w-64 -translate-x-1/2 rounded-md bg-surface-3 p-3 text-left font-normal shadow-[var(--shadow-4)] ${
               tip.above ? '-translate-y-full' : ''
             }`}
           >
@@ -244,40 +247,23 @@ function DataTagPill({ rule, metrics }: { rule: DataRule; metrics: PerfMetrics }
                 <span className={`size-2 rounded-full ${tm.dot}`} />
                 <span>数据标签 · {rule.name}</span>
               </span>
-              <span className="text-[11px] text-fg-3">
-                {rule.logic === 'any' ? '满足任意一项' : '满足全部条件'}
-              </span>
+              <span className="text-[11px] text-fg-3">达标自动打标</span>
             </div>
-            <div className="space-y-1.5">
-              {METRIC_ORDER.map((m: Metric) => {
-                const c = rule.conditions.find((x) => x.metric === m)
-                const hit = c?.enabled ? meets(c, sample) : false
-                const unit = METRICS[m].unit
-                const valStr = `${formatMetric(m, effective[m])}${unit ? ` ${unit}` : ''}`
-                return (
-                  <div
-                    key={m}
-                    className={`flex items-center justify-between gap-2 rounded-xs px-2 py-1 text-[12px] ${
-                      hit ? 'bg-accent-soft/60 text-fg' : 'bg-surface-2/60 text-fg-2'
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-medium text-fg-2">{METRICS[m].label}</div>
-                      {c?.enabled && (
-                        <div className="num text-[10px] text-fg-3">
-                          规则：{formatConditionRange(c)}
-                          {unit}
-                        </div>
-                      )}
-                    </div>
-                    <div className={`num shrink-0 text-[13px] font-bold ${hit ? tm.text : 'text-fg'}`}>
-                      {valStr}
-                    </div>
+            {cond ? (
+              <div className="flex items-center justify-between gap-2 rounded-xs bg-accent-soft/60 px-2.5 py-2 text-[12px]">
+                <div className="min-w-0">
+                  <div className="truncate font-medium text-fg">{METRICS[cond.metric].label}</div>
+                  <div className="num mt-0.5 text-[11px] text-fg-3">
+                    阈值：{formatConditionRange(cond)}
+                    {METRICS[cond.metric].unit}
                   </div>
-                )
-              })}
-            </div>
-            {activeConds.length === 0 && (
+                </div>
+                <div className={`num shrink-0 text-[15px] font-bold ${tm.text}`}>
+                  {formatMetric(cond.metric, effective[cond.metric])}
+                  {METRICS[cond.metric].unit ? ` ${METRICS[cond.metric].unit}` : ''}
+                </div>
+              </div>
+            ) : (
               <div className="mt-1.5 text-[11px] text-fg-3">该数据标签暂未启用阈值条件</div>
             )}
           </div>,
@@ -299,8 +285,8 @@ export function DataTagBadges({ name }: { name: string }) {
   const sample: SampleAsset = { id: name, name, channel: '千川', ...base }
   const matched = enabledRules.filter((r) => evaluate(r, sample))
 
-  // 主推示例项目额外关联用户在标签管理中新增的数据标签（第 4 个及之后的规则）
-  const customRules = SHOWCASE_NAMES.has(name) ? enabledRules.slice(3) : []
+  // 主推示例项目额外关联用户在标签管理中新增的数据标签（第 3 个规则）
+  const customRules = SHOWCASE_NAMES.has(name) ? enabledRules.slice(2) : []
 
   const picked: DataRule[] = []
   for (const r of customRules) {
