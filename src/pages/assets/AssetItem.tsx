@@ -114,8 +114,8 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
         ) : (
           <>
             <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
+              {!folder && <DataTagBadges name={a.name} />}
               {badge && <span className="flex shrink-0">{badge}</span>}
-              {!folder && a.root === 'material' && <DataTagBadges name={a.name} />}
               <span className="truncate">{a.name}</span>
             </h4>
             {sub && <p className="num mt-0.5 truncate text-[12px] text-fg-3">{sub}</p>}

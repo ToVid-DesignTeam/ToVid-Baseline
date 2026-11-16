@@ -59,10 +59,10 @@ export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onR
         ) : (
           <>
             <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
+              {!folder && <DataTagBadges name={w.name} />}
               <span className="flex shrink-0">
                 <SourceTag w={w} />
               </span>
-              {!folder && <DataTagBadges name={w.name} />}
               <span className="truncate">{w.name}</span>
             </h4>
             <p className="num mt-0.5 truncate text-[12px] text-fg-3">{sub}</p>

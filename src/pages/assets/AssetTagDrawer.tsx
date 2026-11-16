@@ -150,8 +150,21 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
  * ===================================================================== */
 type PerfMetrics = { impressions: number; clicks: number; roi: number; preferRuleName?: string }
 
-/** 素材库与我的作品示例项目的投放表现数据（对应命中「爆款」「潜力款」「高转化」及用户新增的数据标签） */
+/** 资产库（商品库 / 数字人 / 素材库）与我的作品示例项目的投放表现数据（对应命中「爆款」「潜力款」「高转化」及用户新增的数据标签） */
 const DEMO_METRICS: Record<string, PerfMetrics> = {
+  // 商品库示例
+  '玫瑰果油精华': { impressions: 22400, clicks: 890, roi: 4.96, preferRuleName: '爆款' },
+  '精华滴管瓶 30ml': { impressions: 860, clicks: 39, roi: 2.58, preferRuleName: '潜力款' },
+  '白橙缓震跑鞋': { impressions: 940, clicks: 47, roi: 4.42, preferRuleName: '高转化' },
+  '视黄醇修护精华': { impressions: 16800, clicks: 640, roi: 4.18, preferRuleName: '爆款' },
+  // 数字人示例
+  '言 · 知识博主': { impressions: 31200, clicks: 1280, roi: 5.38, preferRuleName: '爆款' },
+  '屿 · 品牌代言人': { impressions: 950, clicks: 48, roi: 4.66, preferRuleName: '高转化' },
+  '夜 · 二次元主播': { impressions: 830, clicks: 37, roi: 2.45, preferRuleName: '潜力款' },
+  '岚 · 生活方式主理人': { impressions: 910, clicks: 45, roi: 4.32, preferRuleName: '高转化' },
+  '峰 · 运动教练': { impressions: 18900, clicks: 750, roi: 4.74, preferRuleName: '爆款' },
+  '野 · 数码测评': { impressions: 850, clicks: 36, roi: 2.52, preferRuleName: '潜力款' },
+  '莎 · 瑜伽导师': { impressions: 930, clicks: 46, roi: 4.48, preferRuleName: '高转化' },
   // 素材库示例
   '街头穿搭 · 竖屏': { impressions: 18600, clicks: 720, roi: 4.85, preferRuleName: '爆款' },
   '城市夜景延时': { impressions: 860, clicks: 38, roi: 2.35, preferRuleName: '潜力款' },
@@ -173,7 +186,7 @@ const DEMO_METRICS: Record<string, PerfMetrics> = {
   '夜景切片 01 · 开场': { impressions: 930, clicks: 46, roi: 4.28, preferRuleName: '高转化' },
 }
 
-const SHOWCASE_NAMES = new Set(['街头穿搭 · 竖屏', '玫瑰果油 · 种草口播'])
+const SHOWCASE_NAMES = new Set(['玫瑰果油精华', '言 · 知识博主', '街头穿搭 · 竖屏', '玫瑰果油 · 种草口播'])
 
 /** 若用户在标签管理中新增了自定义阈值的数据标签，确保示例主推项目可计算出满足该规则的具体数值用于展示 */
 function adaptMetricsForRule(base: PerfMetrics, rule: DataRule): PerfMetrics {
@@ -300,9 +313,10 @@ export function DataTagBadges({ name }: { name: string }) {
 
   if (!picked.length) return null
 
+  // 固定只展示最优先命中的 1 个数据标签在标题第一行第一个，保证标题空间整洁不挤压其它标签
   return (
     <>
-      {picked.slice(0, 2).map((r) => (
+      {picked.slice(0, 1).map((r) => (
         <span key={r.id} className="flex shrink-0">
           <DataTagPill rule={r} metrics={base} />
         </span>
