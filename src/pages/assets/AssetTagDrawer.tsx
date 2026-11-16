@@ -195,11 +195,15 @@ function adaptMetricsForRule(base: PerfMetrics, rule: DataRule): PerfMetrics {
   const next = { ...base }
   for (const c of rule.conditions) {
     if (!c.enabled) continue
-    if (c.min !== undefined && next[c.metric] < c.min) {
+    if (c.min !== undefined && c.max !== undefined) {
+      if (next[c.metric] < c.min || next[c.metric] > c.max) {
+        const mid = (c.min + c.max) / 2
+        next[c.metric] = c.metric === 'roi' ? Math.round(mid * 100) / 100 : Math.round(mid)
+      }
+    } else if (c.min !== undefined && next[c.metric] < c.min) {
       next[c.metric] = c.metric === 'roi' ? Math.round((c.min + 0.35) * 100) / 100 : Math.round(c.min * 1.18)
-    }
-    if (c.max !== undefined && next[c.metric] > c.max) {
-      next[c.metric] = c.metric === 'roi' ? Math.round(Math.max(0.1, c.max - 0.2) * 100) / 100 : Math.max(1, Math.round(c.max * 0.85))
+    } else if (c.max !== undefined && next[c.metric] > c.max) {
+      next[c.metric] = c.metric === 'roi' ? Math.round(Math.min(c.max, Math.max(0, c.max * 0.85)) * 100) / 100 : Math.max(0, Math.floor(c.max * 0.85))
     }
   }
   return next

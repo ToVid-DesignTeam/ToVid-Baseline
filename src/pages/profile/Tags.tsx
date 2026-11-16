@@ -52,7 +52,6 @@ import {
   UNGROUPED,
   activeConditionOf,
   formatConditionRange,
-  formatMetric,
   hitsOf,
   nowString,
   toneMeta,
@@ -1202,12 +1201,12 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
             数据标签由系统自动打标
           </div>
           <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">
-            每个数据标签仅可单选一项未被占用的阈值指标（展示次数、点击次数或支付 ROI）并设置唯一达标值，设置后不可重复选择或叠加；素材达到该值后系统自动打标。
+            每个数据标签单选一项未被占用的阈值指标（展示次数、点击次数或支付 ROI），并设置达标起始值与终止值；素材命中设定区间后系统自动打标。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { icon: SlidersHorizontal, title: '单选唯一阈值', desc: '一标签对应一指标单值' },
+            { icon: SlidersHorizontal, title: '单选阈值指标', desc: '支持起始与终止区间' },
             { icon: Sparkles, title: '系统计算', desc: '随投放数据更新' },
             { icon: TagIcon, title: '自动打标', desc: '命中即打上标签' },
           ].map((s, i) => {
@@ -1245,7 +1244,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
           )}
         </div>
         {allMetricsUsed ? (
-          <Tip label="全部阈值指标均已设置，每个阈值只可设置一个值，不可再增加">
+          <Tip label="全部阈值指标均已设置，不可继续增加">
             <span>
               <Btn v="primary" s="sm" disabled>
                 <Plus size={16} />
@@ -1387,7 +1386,7 @@ function RuleCard({
         </div>
       </div>
 
-      {/* 卡片中部：唯一绑定阈值指标与单一达标值 */}
+      {/* 卡片中部：绑定阈值指标与达标数值区间 */}
       <div className={`my-4 ${rule.enabled ? '' : 'opacity-60'}`}>
         <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3.5">
           <div className="flex min-w-0 items-center gap-3">
@@ -1402,7 +1401,7 @@ function RuleCard({
           <div className="shrink-0 text-right">
             <div className="text-[11px] text-fg-3">达标阈值</div>
             <div className="mt-0.5 flex items-baseline justify-end gap-0.5">
-              <span className="num text-[18px] font-bold text-fg">
+              <span className={`num font-bold whitespace-nowrap text-fg ${cond?.min !== undefined && cond?.max !== undefined ? 'text-[16px]' : 'text-[18px]'}`}>
                 {cond ? formatConditionRange(cond) : '—'}
               </span>
               {meta.unit && <span className="text-[12px] text-fg-3">{meta.unit}</span>}
@@ -1460,13 +1459,36 @@ function RuleDrawer({
   const [nameInput, setNameInput] = useState(rule?.name ?? '')
   const [tone, setTone] = useState(rule?.tone ?? 'warning')
   const [metric, setMetric] = useState<Metric>(initialCond?.metric ?? firstFreeMetric)
-  const [valInput, setValInput] = useState<string>(() =>
-    String(initialCond?.min ?? DEFAULT_THRESHOLD_VAL[initialCond?.metric ?? firstFreeMetric]),
+  const [minInput, setMinInput] = useState<string>(() =>
+    rule
+      ? initialCond?.min !== undefined
+        ? String(initialCond.min)
+        : ''
+      : String(DEFAULT_THRESHOLD_VAL[firstFreeMetric]),
+  )
+  const [maxInput, setMaxInput] = useState<string>(() =>
+    initialCond?.max !== undefined ? String(initialCond.max) : '',
   )
 
+  const parseBound = (raw: string): number | undefined => {
+    const trimmed = raw.trim()
+    if (trimmed === '') return undefined
+    const n = Number(trimmed)
+    return Number.isFinite(n) ? n : Number.NaN
+  }
+
   const name = nameInput.trim()
-  const parsedVal = valInput.trim() === '' ? undefined : Number(valInput)
-  const invalidVal = parsedVal === undefined || Number.isNaN(parsedVal) || parsedVal <= 0
+  const minVal = parseBound(minInput)
+  const maxVal = parseBound(maxInput)
+  const emptyBound = minVal === undefined && maxVal === undefined
+  const invalidMin = minVal !== undefined && (Number.isNaN(minVal) || minVal < 0)
+  const invalidMax = maxVal !== undefined && (Number.isNaN(maxVal) || maxVal <= 0)
+  const reversedRange =
+    minVal !== undefined &&
+    maxVal !== undefined &&
+    !Number.isNaN(minVal) &&
+    !Number.isNaN(maxVal) &&
+    maxVal < minVal
   const metricOccupied = occupiedBy.has(metric)
 
   const error = !name
@@ -1475,16 +1497,26 @@ function RuleDrawer({
       ? '已存在同名数据标签'
       : metricOccupied
         ? '该阈值指标已被其他标签设置，不可重复选择'
-        : invalidVal
-          ? '请输入大于 0 的阈值数值'
-          : null
+        : emptyBound
+          ? '请至少设置起始值或终止值'
+          : invalidMin
+            ? '起始值需大于等于 0'
+            : invalidMax
+              ? '终止值需大于 0'
+              : reversedRange
+                ? '终止值不能小于起始值'
+                : null
 
   const meta = METRICS[metric]
   const SelectedIcon = METRIC_ICON[metric]
+  const minBad = invalidMin || emptyBound || reversedRange
+  const maxBad = invalidMax || emptyBound || reversedRange
+  const previewValid = !emptyBound && !invalidMin && !invalidMax && !reversedRange
+  const previewCond: Condition = { metric, enabled: true, min: minVal, max: maxVal }
 
   return (
     <Modal open onClose={onClose} width={560} label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
-      <TitleHead title={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'} right={<span className="text-[12px] text-fg-3">单选唯一阈值与单值，达标自动打标</span>} />
+      <TitleHead title={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'} />
       <ModalBody>
         <div className="space-y-6">
           {/* 1. 标签外观 */}
@@ -1526,14 +1558,11 @@ function RuleDrawer({
             </div>
           </div>
 
-          {/* 2. 选择阈值指标（一次只可选一个，已设置的指标不可重复选择；编辑已有规则时锁定已绑定的阈值指标） */}
+          {/* 2. 选择阈值指标 */}
           <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">2</span>
-                <h4 className="text-[14px] font-semibold text-fg">选择阈值指标</h4>
-              </div>
-              <span className="text-[12px] text-fg-3">一次仅可选一个阈值，不可重复选择</span>
+            <div className="mb-3 flex items-center gap-2">
+              <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">2</span>
+              <h4 className="text-[14px] font-semibold text-fg">选择阈值指标</h4>
             </div>
             <div role="radiogroup" aria-label="选择阈值指标" className="flex flex-col gap-2">
               {METRIC_ORDER.map((m) => {
@@ -1552,7 +1581,13 @@ function RuleDrawer({
                     onClick={() => {
                       if (disabled || m === metric) return
                       setMetric(m)
-                      setValInput(String(DEFAULT_THRESHOLD_VAL[m]))
+                      if (rule && initialCond?.metric === m) {
+                        setMinInput(initialCond.min !== undefined ? String(initialCond.min) : '')
+                        setMaxInput(initialCond.max !== undefined ? String(initialCond.max) : '')
+                      } else {
+                        setMinInput(String(DEFAULT_THRESHOLD_VAL[m]))
+                        setMaxInput('')
+                      }
                     }}
                     className={`flex w-full items-center gap-3 rounded-md border p-3 text-left transition-colors ${
                       disabled
@@ -1590,44 +1625,74 @@ function RuleDrawer({
             </div>
           </div>
 
-          {/* 3. 设置唯一阈值数值（一个阈值只可设置一个值，设置之后不可再增加） */}
+          {/* 3. 设置达标数值（支持设置起始值和终止值） */}
           <div>
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">3</span>
-                <h4 className="text-[14px] font-semibold text-fg">设置达标数值</h4>
-              </div>
-              <span className="text-[12px] text-fg-3">每个阈值仅支持设置一个值，设置后不可叠加</span>
+            <div className="mb-3 flex items-center gap-2">
+              <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">3</span>
+              <h4 className="text-[14px] font-semibold text-fg">设置达标数值</h4>
             </div>
-            <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-surface-2 p-3.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent">
-                  <SelectedIcon size={16} />
-                </span>
-                <div className="min-w-0">
+            <div className="rounded-md border border-line bg-surface-2 p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent">
+                    <SelectedIcon size={16} />
+                  </span>
                   <div className="truncate text-[13px] font-semibold text-fg">{meta.label}</div>
-                  <div className="text-[11px] text-fg-3">素材达到或超过该数值即自动打标</div>
+                </div>
+                <div className="shrink-0 text-[12px]">
+                  {previewValid ? (
+                    <span className="text-fg-3">
+                      达标范围：
+                      <span className="num font-semibold text-accent">
+                        {formatConditionRange(previewCond)}
+                        {meta.unit ? ` ${meta.unit}` : ''}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-fg-3">留空一端表示不限</span>
+                  )}
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <span className="num text-[14px] font-bold text-fg-2">≥</span>
+              <div className="mt-3 flex items-center gap-2.5">
                 <div
-                  className={`flex h-9 w-32 items-center rounded-sm border bg-surface px-3 transition-colors ${
-                    invalidVal ? 'border-danger ring-2 ring-danger/20' : 'border-line-2 focus-within:border-accent'
+                  className={`flex h-10 min-w-0 flex-1 items-center rounded-sm border bg-surface transition-colors ${
+                    minBad ? 'border-danger ring-2 ring-danger/15' : 'border-line-2 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20'
                   }`}
                 >
+                  <span className="shrink-0 pl-3 text-[13px] whitespace-nowrap text-fg-3">起始值</span>
+                  <span className="mx-2.5 h-4 w-px shrink-0 bg-fg-3/30" />
+                  <input
+                    type="number"
+                    min={0}
+                    step={meta.step}
+                    aria-label={`${meta.label}起始值`}
+                    placeholder="不限"
+                    value={minInput}
+                    onChange={(e) => setMinInput(e.target.value)}
+                    className={`num h-full min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-fg outline-none placeholder:font-normal placeholder:text-fg-3 ${meta.unit ? '' : 'pr-3'}`}
+                  />
+                  {meta.unit && <span className="shrink-0 pr-3 pl-1 text-[12px] text-fg-3">{meta.unit}</span>}
+                </div>
+                <span className="shrink-0 text-[13px] text-fg-3">~</span>
+                <div
+                  className={`flex h-10 min-w-0 flex-1 items-center rounded-sm border bg-surface transition-colors ${
+                    maxBad ? 'border-danger ring-2 ring-danger/15' : 'border-line-2 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/20'
+                  }`}
+                >
+                  <span className="shrink-0 pl-3 text-[13px] whitespace-nowrap text-fg-3">终止值</span>
+                  <span className="mx-2.5 h-4 w-px shrink-0 bg-fg-3/30" />
                   <input
                     type="number"
                     min={meta.step}
                     step={meta.step}
-                    aria-label={`${meta.label}阈值`}
-                    placeholder="请输入阈值"
-                    value={valInput}
-                    onChange={(e) => setValInput(e.target.value)}
-                    className="num w-full min-w-0 bg-transparent text-right text-[14px] font-bold text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
+                    aria-label={`${meta.label}终止值`}
+                    placeholder="不限"
+                    value={maxInput}
+                    onChange={(e) => setMaxInput(e.target.value)}
+                    className={`num h-full min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-fg outline-none placeholder:font-normal placeholder:text-fg-3 ${meta.unit ? '' : 'pr-3'}`}
                   />
+                  {meta.unit && <span className="shrink-0 pr-3 pl-1 text-[12px] text-fg-3">{meta.unit}</span>}
                 </div>
-                {meta.unit && <span className="shrink-0 text-[13px] text-fg-3">{meta.unit}</span>}
               </div>
             </div>
           </div>
@@ -1646,7 +1711,14 @@ function RuleDrawer({
               tone,
               enabled: rule?.enabled ?? true,
               logic: 'all',
-              conditions: [{ metric, enabled: true, min: parsedVal }],
+              conditions: [
+                {
+                  metric,
+                  enabled: true,
+                  ...(minVal !== undefined ? { min: minVal } : {}),
+                  ...(maxVal !== undefined ? { max: maxVal } : {}),
+                },
+              ],
               updatedAt: nowString(),
             })
           }
