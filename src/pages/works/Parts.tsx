@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { AssetCard, AssetFolder, AssetThumb, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, MediaDetail, ModalBody, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
+import { AssetTagDrawer, AssetTagSection, CardTagBar, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
 import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
 import { fmtDur, resOf } from '@/pages/assets/store'
-import { countVideos, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
+import { useTagState } from '@/pages/profile/tagStore'
+import { countVideos, patchWork, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
 
 export const SourceTag = ({ w }: { w: Work }) => {
   const s = sourceOf(w.source)
@@ -27,7 +29,11 @@ function QianchuanMark() {
 
 /** 作品卡片：与资产库视频卡片同款（AssetCard）；标题前用标签标明来源；批量复刻 / 切片裂变为文件夹 */
 export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onRenamed, ops }: { w: Work; list: Work[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (v: string | null) => void; ops: WorkOps }) {
+  const { spaces } = useTagState()
   const folder = w.kind === 'folder'
+  const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
+  const cardTags = folder ? [] : (w.tags ?? []).filter((t) => validTagNames.has(t))
+  const sub = subOf(w, list)
   const actions: CardAction[] = [
     folder ? { label: '打开', icon: ico(WxOpen), group: 'view', onSelect: ops.open } : { label: '预览', icon: ico(Eye), group: 'view', onSelect: ops.open },
     ...(!folder && w.qianchuan && ops.analyze ? [{ label: '素材分析', icon: ico(WxAnalyze), group: 'view', onSelect: ops.analyze }] : []),
@@ -37,11 +43,33 @@ export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onR
   ]
   return (
     <AssetCard
-      media={folder ? <AssetFolder kind="material" /> : <AssetThumb src={w.src} alt={w.name} ratio={w.w && w.h ? w.w / w.h : 9 / 16} video corner={w.qianchuan && <QianchuanMark />} />}
-      title={renaming ? <InlineName value={w.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" /> : w.name}
-      badge={<SourceTag w={w} />}
+      media={
+        folder ? (
+          <AssetFolder kind="material" />
+        ) : (
+          <>
+            <AssetThumb src={w.src} alt={w.name} ratio={w.w && w.h ? w.w / w.h : 9 / 16} video corner={w.qianchuan && <QianchuanMark />} />
+            <PendingAiTagBadge taskKey={`work:${w.id}`} shifted={selected || selecting} />
+          </>
+        )
+      }
+      title={
+        renaming ? (
+          <InlineName value={w.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" />
+        ) : (
+          <>
+            <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
+              <span className="flex shrink-0">
+                <SourceTag w={w} />
+              </span>
+              <span className="truncate">{w.name}</span>
+            </h4>
+            <p className="num mt-0.5 truncate text-[12px] text-fg-3">{sub}</p>
+            {cardTags.length > 0 && <CardTagBar tags={cardTags} />}
+          </>
+        )
+      }
       moreTitle={w.name}
-      sub={subOf(w, list)}
       actions={actions}
       selected={selected}
       selecting={selecting}
@@ -58,14 +86,20 @@ const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-war
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
   const [last, setLast] = useState(w)
+  const [tagging, setTagging] = useState(false)
   useEffect(() => void (w && setLast(w)), [w])
-  const it = w ?? last
+  useEffect(() => {
+    if (!w) setTagging(false)
+  }, [w])
+  const raw = w ?? last
+  const it = raw ? (list.find((x) => x.id === raw.id) ?? raw) : null
   if (!it) return null
   const folder = it.parent ? list.find((x) => x.id === it.parent) : undefined
   const src = sourceOf(it.source)
   const big = it.src?.replace('w=360&h=640', 'w=900&h=1600').replace('w=640&h=360', 'w=1600&h=900')
   const edited = it.updatedAt && it.updatedAt !== it.createdAt
   return (
+    <>
     <MediaDetail
       open={!!w}
       onClose={onClose}
@@ -81,6 +115,16 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         { icon: RectangleHorizontal, label: '宽高比例', value: ratioText(it.w, it.h) },
       ]}
       tags={['视频', src.name]}
+      descLabel="标签"
+      desc={
+        <AssetTagSection
+          taskKey={`work:${it.id}`}
+          value={it.tags}
+          onChange={(tags) => patchWork(it.id, { tags })}
+          onOpenDrawer={() => setTagging(true)}
+          bare
+        />
+      }
       primary={
         <Btn disabled={!it.src} onClick={() => it.src && download(it.src, it.name)}>
           <Download size={16} />
@@ -88,6 +132,33 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         </Btn>
       }
     />
+    <AssetTagDrawer
+      open={tagging}
+      value={it.tags ?? []}
+      onChange={(tags) => patchWork(it.id, { tags })}
+      title={it.name}
+      enableAi
+      subject={{
+        kind: 'work',
+        id: it.id,
+        name: it.name,
+        mediaKind: 'video',
+        src: it.src,
+        w: it.w,
+        h: it.h,
+        duration: it.duration,
+        format: 'MP4',
+        sourceName: `我的作品 · ${src.name}`,
+        sourceSub: folder ? `任务文件夹 · ${folder.name}` : '一级作品列表',
+        createdAt: it.createdAt,
+        updatedAt: it.updatedAt,
+        badges: ['视频', src.name, ...(it.qianchuan ? ['已关联千川数据'] : [])],
+        existingTags: it.tags ?? [],
+      }}
+      onClose={() => setTagging(false)}
+      onCloseParent={onClose}
+    />
+    </>
   )
 }
 

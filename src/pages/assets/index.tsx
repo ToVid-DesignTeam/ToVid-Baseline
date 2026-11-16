@@ -83,9 +83,10 @@ export default function AssetsPage() {
   }, [items]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const kw = q.trim().toLowerCase()
-  const tagFiltering = tagFilters.length > 0
+  const material = loc.root === 'material'
+  const tagFiltering = material && tagFilters.length > 0
   // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
-  const voiceDir = loc.root === 'material' && types.includes('音色')
+  const voiceDir = material && types.includes('音色')
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
   const voiceFiltering = voiceDir && isVoiceFiltering(voiceFilters)
   const list = useMemo(() => {
@@ -178,7 +179,6 @@ export default function AssetsPage() {
   const cutIds = clip?.mode === 'cut' ? clip.ids : []
 
   const path = [root.name, ...trail.map((a) => a.name)]
-  const material = loc.root === 'material'
 
   return (
     <div className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
@@ -188,7 +188,7 @@ export default function AssetsPage() {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
-            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
+            {material && <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />}
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
             {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
@@ -253,21 +253,25 @@ export default function AssetsPage() {
 
         {/* 右侧：文件 / 文件夹列表 */}
         <main className="flex min-w-0 flex-1 flex-col gap-3">
-          <TagFilterPanel
-            open={tagFilterOpen}
-            applied={tagFilters}
-            mode={tagMatchMode}
-            onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
-            onClose={() => setTagFilterOpen(false)}
-          />
-          <AppliedTagBar
-            tags={tagFilters}
-            mode={tagMatchMode}
-            total={list.length}
-            onModeChange={setTagMatchMode}
-            onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
-            onClear={() => setTagFilters([])}
-          />
+          {material && (
+            <>
+              <TagFilterPanel
+                open={tagFilterOpen}
+                applied={tagFilters}
+                mode={tagMatchMode}
+                onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
+                onClose={() => setTagFilterOpen(false)}
+              />
+              <AppliedTagBar
+                tags={tagFilters}
+                mode={tagMatchMode}
+                total={list.length}
+                onModeChange={setTagMatchMode}
+                onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
+                onClear={() => setTagFilters([])}
+              />
+            </>
+          )}
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={list.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
@@ -278,7 +282,7 @@ export default function AssetsPage() {
                 onInvert={() => setSel(new Set(selectable.filter((a) => !sel.has(a.id)).map((a) => a.id)))}
                 onClear={() => setSel(new Set())}
                 actions={[
-                  { label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) },
+                  ...(material ? [{ label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) }] : []),
                   { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1 || pickedLocked, onClick: () => (editItem(list.find((a) => a.id === picked[0])!), setSel(new Set())) },
                   { label: '移动', icon: <WxMove size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMoving(picked)) },
                   { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },

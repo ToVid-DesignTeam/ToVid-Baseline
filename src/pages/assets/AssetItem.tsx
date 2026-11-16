@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Btn, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
-import { CardTagBar } from './AssetTagDrawer'
+import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
 /** 副标题：按类型展示对应参数 */
@@ -74,7 +74,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
   const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
-  const cardTags = folder ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
+  const cardTags = folder || a.root !== 'material' ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
   const badge = badgeOf(a, items)
   const sub = subOf(a, items)
   // 菜单分四组，组间以横向分割线分隔：查看 / 剪贴与移动 / 编辑（数字人：形象衍生、重新生成）与下载 / 删除
@@ -100,7 +100,14 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   return (
     <AssetCard
-      media={mediaOf(a)}
+      media={
+        <>
+          {mediaOf(a)}
+          {!folder && a.root === 'material' && (
+            <PendingAiTagBadge taskKey={`asset:${a.id}`} shifted={selected || selecting} />
+          )}
+        </>
+      }
       title={
         renaming ? (
           <InlineName value={a.name} onDone={onRenamed} className="text-center text-[14px] font-semibold" />
