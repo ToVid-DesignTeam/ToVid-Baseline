@@ -271,20 +271,20 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
 
 /**
  * 空间切换（用户菜单顶部右侧，与头像信息块垂直居中）：胶囊双段式分段控制器，高 28；
- * 底座极淡半透明 + 1px 半透明描边，激活段为主题色圆角块（个人 success 绿 / 企业 accent 主色，200ms 平滑滑动），未激活为次级灰字。
+ * 底座比菜单卡片（surface-3）深一级的 surface-2 + 1px 半透明描边 + 内阴影（嵌入感），激活段为主题色圆角块（个人 success 绿 / 企业 accent 主色，200ms 平滑滑动），未激活为次级灰字。
  * 点击后菜单不关闭，全局切换空间：左下角用户卡片标识同步，页面内容骨架屏过渡后刷新并提示。
  */
-/** 选中态配色（设计令牌）：个人 success 绿 · 企业 accent 主色；未选中为次级灰 */
+/** 选中态配色（设计令牌）：个人 success 绿 · 企业 accent 主色实色滑块 + 白字（高对比）；未选中为次级灰 */
 const SPACES: { id: Space; short: string; icon: typeof User; on: string; block: string }[] = [
-  { id: 'personal', short: '个人', icon: User, on: 'text-success', block: 'bg-success/15' },
-  { id: 'enterprise', short: '企业', icon: Building2, on: 'text-accent', block: 'bg-accent-soft' },
+  { id: 'personal', short: '个人', icon: User, on: 'text-white', block: 'bg-success shadow-[var(--shadow-1)]' },
+  { id: 'enterprise', short: '企业', icon: Building2, on: 'text-white', block: 'bg-accent shadow-[var(--shadow-1)]' },
 ]
 function SpaceSwitch() {
   const space = useSpace()
   const idx = SPACES.findIndex((x) => x.id === space)
   const pick = (s: Space) => s !== space && setSpace(s, () => toast.success(`已切换到${SPACE_NAME[s]}`))
   return (
-    <div role="radiogroup" aria-label="切换空间" className="relative grid h-7 shrink-0 grid-cols-2 rounded-full bg-fg/6 p-0.5 ring-1 ring-fg/10">
+    <div role="radiogroup" aria-label="切换空间" className="relative grid h-7 shrink-0 grid-cols-2 rounded-full bg-surface-2 p-0.5 ring-1 ring-fg/10 inset-shadow-sm">
       <span aria-hidden className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full ${SPACES[idx].block} transition-[transform,background-color] duration-200 ease-[var(--ease-ui8)]`} style={{ transform: `translateX(${idx * 100}%)` }} />
       {SPACES.map(({ id, short, icon: I, on: onCls }) => {
         const on = id === space
