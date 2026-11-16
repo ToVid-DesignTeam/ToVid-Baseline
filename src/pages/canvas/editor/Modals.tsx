@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Sparkles, Square, TitleHead, X, toast } from '@/aurora-kit'
+import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, TitleHead, X, toast } from '@/aurora-kit'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, presetsEqual, type Content, type NodePresets } from '../types'
 
@@ -147,39 +147,6 @@ export function Recorder({ open, onClose, onDone }: { open: boolean; onClose: ()
 }
 
 /* ================= 节点默认参数统一配置抽屉 ================= */
-const SCENE_TEMPLATES: { id: string; title: string; sub: string; presets: NodePresets }[] = [
-  {
-    id: 'short-916',
-    title: '竖屏短视频',
-    sub: '9:16 · 1080p · 10s',
-    presets: {
-      image: { ratio: '9:16', clarity: '2K' },
-      audio: { lang: '中文', rate: '44.1 kHz', format: 'MP3' },
-      video: { duration: '10 秒', ratio: '9:16', clarity: '1080p' },
-    },
-  },
-  {
-    id: 'wide-169',
-    title: '横屏宽幅大片',
-    sub: '16:9 · 1080p · WAV',
-    presets: {
-      image: { ratio: '16:9', clarity: '2K' },
-      audio: { lang: '中文', rate: '48 kHz', format: 'WAV' },
-      video: { duration: '10 秒', ratio: '16:9', clarity: '1080p' },
-    },
-  },
-  {
-    id: 'square-11',
-    title: '电商方形主图',
-    sub: '1:1 · 2K · 5s',
-    presets: {
-      image: { ratio: '1:1', clarity: '2K' },
-      audio: { lang: '中文', rate: '24 kHz', format: 'MP3' },
-      video: { duration: '5 秒', ratio: '1:1', clarity: '1080p' },
-    },
-  },
-]
-
 const ratioBox = (r: string, m = 22) => {
   const [w, h] = r.split(':').map(Number)
   const k = w && h ? w / h : 1
@@ -350,34 +317,6 @@ export function NodePresetDrawer({
       </header>
 
       <ModalBody className="flex flex-col gap-4">
-        {/* 常用创作规格一键套用 */}
-        <div>
-          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-2">
-            <Sparkles size={16} className="text-accent" />
-            <span>常用规格一键套用</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {SCENE_TEMPLATES.map((tpl) => {
-              const active = presetsEqual(draft, tpl.presets)
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => applyPresetTemplate(tpl.presets)}
-                  className={`flex flex-col items-start gap-1 rounded-md border p-2.5 text-left transition-colors ${
-                    active
-                      ? 'border-accent bg-accent-soft text-accent'
-                      : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
-                  }`}
-                >
-                  <span className="text-[12.5px] font-semibold">{tpl.title}</span>
-                  <span className={`num text-[11px] ${active ? 'text-accent/80' : 'text-fg-3'}`}>{tpl.sub}</span>
-                </button>
-              )
-            })}
-          </div>
-        </div>
-
         {/* 1. 图片节点参数 */}
         <section aria-label="图片节点参数" className="space-y-3.5 rounded-lg bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">
