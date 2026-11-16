@@ -1359,8 +1359,7 @@ function RuleCard({
       {/* 卡片头部：标签 + 状态 | 启用开关 + 编辑图标 + 删除图标 */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${tm.bar}`}>
-            <TagIcon size={16} />
+          <span className={`inline-flex h-7 items-center rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${tm.bar}`}>
             <span className="truncate">{rule.name || '未命名'}</span>
           </span>
           <span className={`inline-flex shrink-0 items-center gap-1.5 text-[12px] ${rule.enabled ? 'text-fg-2' : 'text-fg-3'}`}>
@@ -1551,8 +1550,7 @@ function RuleDrawer({
             </div>
             <div className="mt-2.5 flex items-center gap-2 text-[12px] text-fg-3">
               <span>预览：</span>
-              <span className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${toneMeta(tone).bar}`}>
-                <TagIcon size={16} />
+              <span className={`inline-flex h-7 items-center rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${toneMeta(tone).bar}`}>
                 <span className="truncate">{name || '未命名'}</span>
               </span>
             </div>
