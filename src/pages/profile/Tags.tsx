@@ -50,7 +50,9 @@ import {
   METRIC_ORDER,
   RULE_TONES,
   UNGROUPED,
+  activeConditionOf,
   formatConditionRange,
+  formatMetric,
   hitsOf,
   nowString,
   toneMeta,
@@ -1184,6 +1186,11 @@ const METRIC_ICON: Record<Metric, typeof Eye> = {
 function DataTagPanel({ rules }: { rules: DataRule[] }) {
   const [editing, setEditing] = useState<DataRule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DataRule | null>(null)
+  const usedMetrics = useMemo(
+    () => new Set(rules.map((r) => activeConditionOf(r)?.metric).filter((m): m is Metric => !!m)),
+    [rules],
+  )
+  const allMetricsUsed = usedMetrics.size >= METRIC_ORDER.length
 
   return (
     <div className="flex flex-col gap-4">
@@ -1195,12 +1202,12 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
             数据标签由系统自动打标
           </div>
           <p className="mt-1.5 text-[13px] leading-relaxed text-fg-2">
-            为标签配置展示次数、点击次数或支付 ROI 阈值，素材的投放表现达到条件后，系统会自动为其打上对应标签，无需人工维护。
+            每个数据标签仅可单选一项未被占用的阈值指标（展示次数、点击次数或支付 ROI）并设置唯一达标值，设置后不可重复选择或叠加；素材达到该值后系统自动打标。
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { icon: SlidersHorizontal, title: '设置阈值', desc: '展示 / 点击 / ROI' },
+            { icon: SlidersHorizontal, title: '单选唯一阈值', desc: '一标签对应一指标单值' },
             { icon: Sparkles, title: '系统计算', desc: '随投放数据更新' },
             { icon: TagIcon, title: '自动打标', desc: '命中即打上标签' },
           ].map((s, i) => {
@@ -1224,13 +1231,34 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
       </div>
 
       <div className="flex items-center justify-between">
-        <h3 className="text-[14px] font-semibold text-fg">
-          打标规则 <span className="num ml-1 text-fg-3">{rules.length}</span>
-        </h3>
-        <Btn v="primary" s="sm" onClick={() => setEditing('new')}>
-          <Plus size={16} />
-          新建数据标签
-        </Btn>
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-[14px] font-semibold text-fg">
+            打标规则{' '}
+            <span className="num ml-1 text-fg-3">
+              {rules.length} / {METRIC_ORDER.length}
+            </span>
+          </h3>
+          {allMetricsUsed && (
+            <span className="rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-3">
+              全部阈值指标均已设置，不可继续增加
+            </span>
+          )}
+        </div>
+        {allMetricsUsed ? (
+          <Tip label="全部阈值指标均已设置，每个阈值只可设置一个值，不可再增加">
+            <span>
+              <Btn v="primary" s="sm" disabled>
+                <Plus size={16} />
+                新建数据标签
+              </Btn>
+            </span>
+          </Tip>
+        ) : (
+          <Btn v="primary" s="sm" onClick={() => setEditing('new')}>
+            <Plus size={16} />
+            新建数据标签
+          </Btn>
+        )}
       </div>
 
       <AutoGrid min={260} max={3} gap={16}>
@@ -1261,6 +1289,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
       {editing && (
         <RuleDrawer
           rule={editing === 'new' ? null : editing}
+          allRules={rules}
           nameTaken={(n) => rules.some((r) => r.name === n && (editing === 'new' || r.id !== editing.id))}
           onClose={() => setEditing(null)}
           onSave={(r) => {
@@ -1320,8 +1349,11 @@ function RuleCard({
   onDelete: () => void
 }) {
   const hits = useMemo(() => hitsOf(rule).length, [rule])
-  const active = rule.conditions.filter((c) => c.enabled)
+  const cond = activeConditionOf(rule)
   const tm = toneMeta(rule.tone)
+  const metric = cond?.metric ?? 'impressions'
+  const meta = METRICS[metric]
+  const MetricIcon = METRIC_ICON[metric]
 
   return (
     <div className="flex flex-col justify-between rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
@@ -1355,39 +1387,27 @@ function RuleCard({
         </div>
       </div>
 
-      {/* 卡片中部：触发逻辑 + 三个指标格 */}
+      {/* 卡片中部：唯一绑定阈值指标与单一达标值 */}
       <div className={`my-4 ${rule.enabled ? '' : 'opacity-60'}`}>
-        <div className="mb-2.5 flex items-center justify-between text-[12px] text-fg-3">
-          <span>
-            满足以下
-            <span className="mx-1 font-semibold text-fg">{rule.logic === 'any' ? '任意一项（或）' : '全部条件（且）'}</span>
-            自动打标
-          </span>
-          {active.length === 0 && <span className="text-danger">未启用条件</span>}
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          {METRIC_ORDER.map((m) => {
-            const c = rule.conditions.find((x) => x.metric === m)!
-            const shortLabel = METRICS[m].label.replace('整体', '')
-            return (
-              <div
-                key={m}
-                className={`rounded-md border px-3 py-2.5 ${
-                  c.enabled ? 'border-line bg-surface-2' : 'border-dashed border-line bg-surface-2/40'
-                }`}
-              >
-                <div className="truncate text-[12px] text-fg-3">{shortLabel}</div>
-                {c.enabled ? (
-                  <div className="mt-1 flex items-baseline gap-0.5 truncate" title={`${ formatConditionRange(c) }${METRICS[m].unit}`}>
-                    <span className="num truncate text-[16px] font-bold text-fg">{formatConditionRange(c)}</span>
-                    {METRICS[m].unit && <span className="shrink-0 text-[11px] text-fg-3">{METRICS[m].unit}</span>}
-                  </div>
-                ) : (
-                  <div className="mt-1 text-[13px] leading-[27px] text-fg-3">未启用</div>
-                )}
-              </div>
-            )
-          })}
+        <div className="flex items-center justify-between gap-3 rounded-md border border-line bg-surface-2 px-4 py-3.5">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid size-9 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent">
+              <MetricIcon size={16} />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-[13px] font-semibold text-fg">{meta.label}</div>
+              <div className="mt-0.5 truncate text-[11px] text-fg-3">{meta.desc}</div>
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            <div className="text-[11px] text-fg-3">达标阈值</div>
+            <div className="mt-0.5 flex items-baseline justify-end gap-0.5">
+              <span className="num text-[18px] font-bold text-fg">
+                {cond ? formatConditionRange(cond) : '—'}
+              </span>
+              {meta.unit && <span className="text-[12px] text-fg-3">{meta.unit}</span>}
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1404,67 +1424,67 @@ function RuleCard({
   )
 }
 
+const DEFAULT_THRESHOLD_VAL: Record<Metric, number> = {
+  impressions: 1000,
+  clicks: 50,
+  roi: 3.5,
+}
+
 function RuleDrawer({
   rule,
+  allRules,
   nameTaken,
   onClose,
   onSave,
 }: {
   rule: DataRule | null
+  allRules: DataRule[]
   nameTaken: (n: string) => boolean
   onClose: () => void
   onSave: (r: DataRule) => void
 }) {
-  const [draft, setDraft] = useState<DataRule>(
-    () =>
-      rule ?? {
-        id: uid('r'),
-        name: '',
-        tone: 'warning',
-        enabled: true,
-        logic: 'all',
-        conditions: [
-          { metric: 'impressions', enabled: true, min: 1000 },
-          { metric: 'clicks', enabled: true, min: 50 },
-          { metric: 'roi', enabled: true, min: 2 },
-        ],
-        updatedAt: nowString(),
-      },
+  // 查找已被其他规则占用的阈值指标（不可重复选择）
+  const occupiedBy = useMemo(() => {
+    const map = new Map<Metric, DataRule>()
+    for (const r of allRules) {
+      if (rule && r.id === rule.id) continue
+      const c = activeConditionOf(r)
+      if (c) map.set(c.metric, r)
+    }
+    return map
+  }, [allRules, rule])
+
+  const initialCond = rule ? activeConditionOf(rule) : undefined
+  const firstFreeMetric = METRIC_ORDER.find((m) => !occupiedBy.has(m)) ?? 'impressions'
+
+  const [nameInput, setNameInput] = useState(rule?.name ?? '')
+  const [tone, setTone] = useState(rule?.tone ?? 'warning')
+  const [metric, setMetric] = useState<Metric>(initialCond?.metric ?? firstFreeMetric)
+  const [valInput, setValInput] = useState<string>(() =>
+    String(initialCond?.min ?? DEFAULT_THRESHOLD_VAL[initialCond?.metric ?? firstFreeMetric]),
   )
-  const name = draft.name.trim()
-  const active = draft.conditions.filter((c) => c.enabled)
-  const emptyBound = active.some((c) => c.min === undefined && c.max === undefined)
-  const negativeBound = active.some((c) => (c.min !== undefined && c.min < 0) || (c.max !== undefined && c.max <= 0))
-  const reversedRange = active.some((c) => c.min !== undefined && c.max !== undefined && c.max < c.min)
+
+  const name = nameInput.trim()
+  const parsedVal = valInput.trim() === '' ? undefined : Number(valInput)
+  const invalidVal = parsedVal === undefined || Number.isNaN(parsedVal) || parsedVal <= 0
+  const metricOccupied = occupiedBy.has(metric)
+
   const error = !name
     ? '请输入标签名称'
     : nameTaken(name)
       ? '已存在同名数据标签'
-      : active.length === 0
-        ? '至少启用一个条件'
-        : emptyBound
-          ? '已启用的条件请至少设置起始值或终止值'
-          : negativeBound
-            ? '阈值需大于等于 0（终止值需大于 0）'
-            : reversedRange
-              ? '终止值不能小于起始值'
+      : metricOccupied
+        ? '该阈值指标已被其他标签设置，不可重复选择'
+        : invalidVal
+          ? '请输入大于 0 的阈值数值'
           : null
 
-  const setCond = (m: Metric, patch: Partial<Condition>) =>
-    setDraft((d) => ({
-      ...d,
-      conditions: d.conditions.map((c) => (c.metric === m ? { ...c, ...patch } : c)),
-    }))
-
-  const parseBound = (raw: string): number | undefined => {
-    if (raw.trim() === '') return undefined
-    const n = Number(raw)
-    return Number.isNaN(n) ? undefined : n
-  }
+  const meta = METRICS[metric]
+  const SelectedIcon = METRIC_ICON[metric]
 
   return (
     <Modal open onClose={onClose} width={560} label={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'}>
-      <TitleHead title={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'} right={<span className="text-[12px] text-fg-3">设置数据阈值，系统将为达标素材自动打标</span>} />
+      <TitleHead title={rule ? `编辑数据标签「${rule.name}」` : '新建数据标签'} right={<span className="text-[12px] text-fg-3">单选唯一阈值与单值，达标自动打标</span>} />
       <ModalBody>
         <div className="space-y-6">
           {/* 1. 标签外观 */}
@@ -1476,9 +1496,9 @@ function RuleDrawer({
             <div className="flex items-center gap-3">
               <Field
                 layout="none"
-                value={draft.name}
+                value={nameInput}
                 max={10}
-                onChange={(v) => setDraft((d) => ({ ...d, name: v }))}
+                onChange={setNameInput}
                 placeholder="标签名称，例如：爆款"
                 className="flex-1"
               />
@@ -1487,10 +1507,10 @@ function RuleDrawer({
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => setDraft((d) => ({ ...d, tone: t.id }))}
+                    onClick={() => setTone(t.id)}
                     title={t.label}
                     aria-label={t.label}
-                    className={`grid size-6 place-items-center rounded-full transition-transform ${draft.tone === t.id ? 'ring-2 ring-fg' : 'hover:scale-110'}`}
+                    className={`grid size-6 place-items-center rounded-full transition-transform ${tone === t.id ? 'ring-2 ring-fg' : 'hover:scale-110'}`}
                   >
                     <span className={`size-4 rounded-full ${t.dot}`} />
                   </button>
@@ -1499,95 +1519,116 @@ function RuleDrawer({
             </div>
             <div className="mt-2.5 flex items-center gap-2 text-[12px] text-fg-3">
               <span>预览：</span>
-              <span className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${toneMeta(draft.tone).bar}`}>
+              <span className={`inline-flex h-7 items-center gap-1.5 rounded-sm px-2.5 text-[14px] font-bold text-white shadow-[var(--shadow-1)] ${toneMeta(tone).bar}`}>
                 <TagIcon size={16} />
                 <span className="truncate">{name || '未命名'}</span>
               </span>
             </div>
           </div>
 
-          {/* 2. 触发条件 */}
+          {/* 2. 选择阈值指标（一次只可选一个，已设置的指标不可重复选择；编辑已有规则时锁定已绑定的阈值指标） */}
           <div>
-            <div className="mb-3 flex items-center gap-2">
-              <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">2</span>
-              <h4 className="text-[14px] font-semibold text-fg">触发条件</h4>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">2</span>
+                <h4 className="text-[14px] font-semibold text-fg">选择阈值指标</h4>
+              </div>
+              <span className="text-[12px] text-fg-3">一次仅可选一个阈值，不可重复选择</span>
             </div>
-            <div className="mb-3 grid grid-cols-2 gap-1.5 rounded-sm bg-surface-2 p-1">
-              {(
-                [
-                  ['all', '满足全部条件（且）', '所有启用指标均达标'],
-                  ['any', '满足任意一项（或）', '任一指标达标即打标'],
-                ] as const
-              ).map(([k, label, desc]) => {
-                const on = draft.logic === k
+            <div role="radiogroup" aria-label="选择阈值指标" className="flex flex-col gap-2">
+              {METRIC_ORDER.map((m) => {
+                const owner = occupiedBy.get(m)
+                const on = metric === m
+                const disabled = !!owner
+                const Icon = METRIC_ICON[m]
+                const mMeta = METRICS[m]
                 return (
                   <button
-                    key={k}
+                    key={m}
                     type="button"
-                    onClick={() => setDraft((d) => ({ ...d, logic: k }))}
-                    className={`rounded-xs px-3 py-2 text-left transition-colors ${on ? 'bg-surface text-fg shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg'}`}
+                    role="radio"
+                    aria-checked={on}
+                    disabled={disabled}
+                    onClick={() => {
+                      if (disabled || m === metric) return
+                      setMetric(m)
+                      setValInput(String(DEFAULT_THRESHOLD_VAL[m]))
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-md border p-3 text-left transition-colors ${
+                      disabled
+                        ? 'cursor-not-allowed border-dashed border-line bg-surface-2/40 opacity-55'
+                        : on
+                          ? 'border-accent bg-accent-soft/60'
+                          : 'border-line bg-surface-2 hover:border-accent/50'
+                    }`}
                   >
-                    <span className={`block text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{label}</span>
-                    <span className="block text-[11px] text-fg-3">{desc}</span>
+                    <span className={`grid size-9 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-3 text-fg-3'}`}>
+                      <Icon size={16} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className={`text-[13px] font-semibold ${on ? 'text-accent' : disabled ? 'text-fg-3' : 'text-fg'}`}>{mMeta.label}</div>
+                      <div className="text-[11px] text-fg-3">{mMeta.desc}</div>
+                    </div>
+                    {owner ? (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] text-fg-3">
+                        <Lock size={16} />
+                        已被「{owner.name}」占用
+                      </span>
+                    ) : (
+                      <span
+                        aria-hidden
+                        className={`grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors ${
+                          on ? 'border-accent bg-accent text-white' : 'border-fg-3/40 bg-surface'
+                        }`}
+                      >
+                        {on && <CheckIcon size={16} />}
+                      </span>
+                    )}
                   </button>
                 )
               })}
             </div>
-            <div className="flex flex-col gap-2">
-              {METRIC_ORDER.map((m) => {
-                const c = draft.conditions.find((x) => x.metric === m)!
-                const Icon = METRIC_ICON[m]
-                const meta = METRICS[m]
-                return (
-                  <div
-                    key={m}
-                    className={`flex items-center gap-3 rounded-md border p-3 transition-colors ${
-                      c.enabled ? 'border-line bg-surface-2' : 'border-dashed border-line bg-surface-2/40'
-                    }`}
-                  >
-                    <span className={`grid size-9 shrink-0 place-items-center rounded-sm ${c.enabled ? 'bg-accent-soft text-accent' : 'bg-surface-3 text-fg-3'}`}>
-                      <Icon size={16} />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className={`text-[13px] font-semibold ${c.enabled ? 'text-fg' : 'text-fg-3'}`}>{meta.label}</div>
-                      <div className="text-[11px] text-fg-3">{meta.desc}</div>
-                    </div>
-                    <div className={`flex shrink-0 items-center gap-1.5 ${c.enabled ? '' : 'pointer-events-none opacity-40'}`}>
-                      <div className="flex h-9 w-24 items-center rounded-sm border border-line-2 bg-surface px-2 transition-colors focus-within:border-accent">
-                        <input
-                          type="number"
-                          min={0}
-                          step={meta.step}
-                          disabled={!c.enabled}
-                          aria-label={`${meta.label}起始值`}
-                          placeholder="起始值"
-                          value={c.min === undefined ? '' : c.min}
-                          onChange={(e) => setCond(m, { min: parseBound(e.target.value) })}
-                          className="num w-full min-w-0 bg-transparent text-center text-[13px] font-semibold text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
-                        />
-                      </div>
-                      <span className="text-[12px] text-fg-3">~</span>
-                      <div className="flex h-9 w-24 items-center rounded-sm border border-line-2 bg-surface px-2 transition-colors focus-within:border-accent">
-                        <input
-                          type="number"
-                          min={meta.step}
-                          step={meta.step}
-                          disabled={!c.enabled}
-                          aria-label={`${meta.label}终止值`}
-                          placeholder="终止值"
-                          value={c.max === undefined ? '' : c.max}
-                          onChange={(e) => setCond(m, { max: parseBound(e.target.value) })}
-                          className="num w-full min-w-0 bg-transparent text-center text-[13px] font-semibold text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
-                        />
-                      </div>
-                      {meta.unit && <span className="w-4 text-[12px] text-fg-3">{meta.unit}</span>}
-                    </div>
-                    <Tip label={c.enabled ? '禁用' : '启用'}>
-                      <Switch on={c.enabled} onChange={(v) => setCond(m, { enabled: v })} />
-                    </Tip>
-                  </div>
-                )
-              })}
+          </div>
+
+          {/* 3. 设置唯一阈值数值（一个阈值只可设置一个值，设置之后不可再增加） */}
+          <div>
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="num grid size-5 place-items-center rounded-full bg-accent text-[11px] font-semibold text-white">3</span>
+                <h4 className="text-[14px] font-semibold text-fg">设置达标数值</h4>
+              </div>
+              <span className="text-[12px] text-fg-3">每个阈值仅支持设置一个值，设置后不可叠加</span>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-md border border-line bg-surface-2 p-3.5">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent">
+                  <SelectedIcon size={16} />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-semibold text-fg">{meta.label}</div>
+                  <div className="text-[11px] text-fg-3">素材达到或超过该数值即自动打标</div>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="num text-[14px] font-bold text-fg-2">≥</span>
+                <div
+                  className={`flex h-9 w-32 items-center rounded-sm border bg-surface px-3 transition-colors ${
+                    invalidVal ? 'border-danger ring-2 ring-danger/20' : 'border-line-2 focus-within:border-accent'
+                  }`}
+                >
+                  <input
+                    type="number"
+                    min={meta.step}
+                    step={meta.step}
+                    aria-label={`${meta.label}阈值`}
+                    placeholder="请输入阈值"
+                    value={valInput}
+                    onChange={(e) => setValInput(e.target.value)}
+                    className="num w-full min-w-0 bg-transparent text-right text-[14px] font-bold text-fg outline-none placeholder:font-normal placeholder:text-fg-3"
+                  />
+                </div>
+                {meta.unit && <span className="shrink-0 text-[13px] text-fg-3">{meta.unit}</span>}
+              </div>
             </div>
           </div>
         </div>
@@ -1596,7 +1637,20 @@ function RuleDrawer({
         <Btn v="ghost" onClick={onClose}>
           取消
         </Btn>
-        <Btn disabled={!!error} onClick={() => onSave({ ...draft, name, updatedAt: nowString() })}>
+        <Btn
+          disabled={!!error}
+          onClick={() =>
+            onSave({
+              id: rule?.id ?? uid('r'),
+              name,
+              tone,
+              enabled: rule?.enabled ?? true,
+              logic: 'all',
+              conditions: [{ metric, enabled: true, min: parsedVal }],
+              updatedAt: nowString(),
+            })
+          }
+        >
           {rule ? '保存规则' : '创建并启用'}
         </Btn>
       </ModalFoot>

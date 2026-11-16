@@ -113,26 +113,9 @@ const INITIAL_RULES: DataRule[] = [
     name: '爆款',
     tone: 'danger',
     enabled: true,
-    logic: 'any',
-    conditions: [
-      { metric: 'impressions', enabled: true, min: 1000 },
-      { metric: 'clicks', enabled: true, min: 50 },
-      { metric: 'roi', enabled: true, min: 3.5 },
-    ],
+    logic: 'all',
+    conditions: [{ metric: 'impressions', enabled: true, min: 1000 }],
     updatedAt: '2025-06-12 14:20',
-  },
-  {
-    id: uid('r'),
-    name: '潜力款',
-    tone: 'warning',
-    enabled: true,
-    logic: 'any',
-    conditions: [
-      { metric: 'impressions', enabled: true, min: 500, max: 5000 },
-      { metric: 'clicks', enabled: true, min: 30, max: 300 },
-      { metric: 'roi', enabled: false, min: 2 },
-    ],
-    updatedAt: '2025-06-12 11:05',
   },
   {
     id: uid('r'),
@@ -140,14 +123,14 @@ const INITIAL_RULES: DataRule[] = [
     tone: 'success',
     enabled: true,
     logic: 'all',
-    conditions: [
-      { metric: 'impressions', enabled: false, min: 500 },
-      { metric: 'clicks', enabled: true, min: 40 },
-      { metric: 'roi', enabled: true, min: 4 },
-    ],
+    conditions: [{ metric: 'roi', enabled: true, min: 3.5 }],
     updatedAt: '2025-06-11 18:30',
   },
 ]
+
+/** 获取数据标签绑定的唯一阈值条件 */
+export const activeConditionOf = (rule: Pick<DataRule, 'conditions'>): Condition | undefined =>
+  rule.conditions.find((c) => c.enabled) ?? rule.conditions[0]
 
 export type SampleAsset = {
   id: string
