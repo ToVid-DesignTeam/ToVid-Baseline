@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, Building2, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
 import TierEmblem from './TierEmblem'
-import { daysToExpire, setProfileSection, useUser, type ProfileSection } from './user'
+import { SPACE_NAME, daysToExpire, setProfileSection, setSpace, useSpace, useUser, type ProfileSection, type Space } from './user'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
 
@@ -103,6 +103,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
             <span className="grid size-3 place-items-center opacity-60 group-hover:opacity-100"><Copy size={16} className="scale-75" /></span>
           </button>
         </div>
+        <SpaceSwitch />
       </div>
 
       {/* 会员信息 */}
@@ -214,6 +215,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
 /** 导航底部用户卡片：折叠时仅头像，展开时为卡片；悬停弹出用户信息卡 */
 export default function UserAvatar({ open, active }: { open: boolean; tip: (label: string) => object; active?: boolean }) {
   const USER = useUser()
+  const space = useSpace()
   const left = beansLeft(useBeans())
   const ref = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>(undefined)
@@ -262,6 +264,10 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
               <span className="flex items-center gap-1">
                 <WxBean size={16} />
                 <span className="num text-[12px] text-fg-2">{left.toLocaleString()}</span>
+                {/* 空间标识：随用户菜单中的空间切换同步 */}
+                <span className="ml-auto">
+                  <Tag tone={space === 'enterprise' ? 'blue' : 'neutral'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
+                </span>
               </span>
             </span>
           </>
@@ -269,5 +275,34 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
       </button>
       {pos && <UserPopover pos={pos} onEnter={show} onLeave={hide} onClose={() => setPos(null)} />}
     </>
+  )
+}
+
+/**
+ * 空间切换（用户菜单顶部右侧，与头像信息块垂直居中）：胶囊双段式分段控制器，高 28；
+ * 底座极淡半透明 + 1px 半透明描边，激活段为提亮圆角块（200ms 平滑滑动）+ 纯白文字，未激活为次级灰字。
+ * 点击后菜单不关闭，全局切换空间：左下角用户卡片标识同步，页面内容骨架屏过渡后刷新并提示。
+ */
+const SPACES: { id: Space; icon: typeof User }[] = [
+  { id: 'personal', icon: User },
+  { id: 'enterprise', icon: Building2 },
+]
+function SpaceSwitch() {
+  const space = useSpace()
+  const idx = SPACES.findIndex((x) => x.id === space)
+  const pick = (s: Space) => s !== space && setSpace(s, () => toast.success(`已切换到${SPACE_NAME[s]}`))
+  return (
+    <div role="radiogroup" aria-label="切换空间" className="relative grid h-7 shrink-0 grid-cols-2 rounded-full bg-fg/6 p-0.5 ring-1 ring-fg/10">
+      <span aria-hidden className="absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full bg-fg/12 transition-transform duration-200 ease-[var(--ease-ui8)]" style={{ transform: `translateX(${idx * 100}%)` }} />
+      {SPACES.map(({ id, icon: I }) => {
+        const on = id === space
+        return (
+          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => pick(id)} className={`relative z-[1] flex items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-200 ${on ? 'text-fg' : 'text-fg-3 hover:text-fg-2'}`}>
+            <I size={16} className="scale-[0.85]" />
+            {SPACE_NAME[id]}
+          </button>
+        )
+      })}
+    </div>
   )
 }

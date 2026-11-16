@@ -55,3 +55,25 @@ export function setProfileSection(s: ProfileSection) {
   section = s
   subs.forEach((f) => f())
 }
+
+/* ================= 空间：个人 / 企业（用户菜单切换，左下角用户卡片标识与页面内容随之刷新） ================= */
+export type Space = 'personal' | 'enterprise'
+export const SPACE_NAME: Record<Space, string> = { personal: '个人空间', enterprise: '企业空间' }
+let space: Space = 'personal'
+/** 切换中：页面内容显示骨架屏 */
+let switching = false
+const spaceSubs = new Set<() => void>()
+const emitSpace = () => spaceSubs.forEach((f) => f())
+const subSpace = (f: () => void) => (spaceSubs.add(f), () => void spaceSubs.delete(f))
+export const useSpace = () => useSyncExternalStore(subSpace, () => space)
+export const useSpaceSwitching = () => useSyncExternalStore(subSpace, () => switching)
+let timer = 0
+/** 切换空间：立即更新标识，页面内容骨架屏过渡后按新空间重新挂载 */
+export function setSpace(s: Space, onDone?: () => void) {
+  if (s === space) return
+  space = s
+  switching = true
+  emitSpace()
+  clearTimeout(timer)
+  timer = window.setTimeout(() => ((switching = false), emitSpace(), onDone?.()), 700)
+}
