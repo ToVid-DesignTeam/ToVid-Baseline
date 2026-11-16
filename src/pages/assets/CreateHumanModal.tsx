@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { AudioWaveform, Btn, CheckIcon, CloudUpload, ConfirmModal, CreditBtn, Drawer, FIELD_GAP, Field, FieldLayout, IconBtn, ImageIcon, Lock, Plus, ProgressRing, RefreshCw, Sparkles, Tag, UnderlineTabs, User, X, toast } from '@/aurora-kit'
 import { useLibraryBrowser, type PickerFilter } from '@/components/MaterialPicker'
 import { mediaOf } from './AssetItem'
-import { AssetTagDrawer, DraftTagField } from './AssetTagDrawer'
 import { useVoiceBrowse, voiceOf, type Voice } from './voiceBrowse'
 import { HUMAN_IMAGES, pickHumanImage } from './humans'
 import { readMaterial } from './Modals'
@@ -38,14 +37,14 @@ const MAX_REFS = 3
 const GEN_MS = 2400
 
 type Ref = { id: string; name: string; src: string }
-type Form = { name: string; desc: string; gender: string; age: string; look: string; voice: Voice | null; tags: string[]; refs: Ref[]; base: Asset | null; result: string | null; tries: number }
+type Form = { name: string; desc: string; gender: string; age: string; look: string; voice: Voice | null; refs: Ref[]; base: Asset | null; result: string | null; tries: number }
 
 const VOICE_KINDS: Exclude<Kind, 'folder'>[] = ['voice']
 const HUMAN_KINDS: Exclude<Kind, 'folder'>[] = ['human']
 const REF_KINDS: Exclude<Kind, 'folder'>[] = ['image', 'video']
 const REF_FILTER: PickerFilter = { groups: { 类型: ['图片', '视频'] }, test: (a, v) => v.includes(KIND_NAME[a.kind]) }
 
-const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '写实', voice: null, tags: [], refs: [], base: null, result: null, tries: 0 })
+const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '写实', voice: null, refs: [], base: null, result: null, tries: 0 })
 /** 衍生形象名称：「基底数字人名称 · 衍生数字人名称」 */
 export const derivedName = (base: string, name: string) => `${base} · ${name}`
 /** 选择基底形象时排除衍生形象（衍生只基于基底数字人） */
@@ -66,7 +65,6 @@ function backfill(t: Asset, voices: Asset[]): Form {
     age: p?.age ?? '青年',
     look: p?.look ?? '写实',
     voice: hit ? voiceOf(hit) : voiceName ? { id: `v:${t.id}`, name: voiceName, sub: t.lang } : null,
-    tags: t.tags ?? [],
   }
 }
 
@@ -118,7 +116,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
     regen: target ? backfill(target, voices) : blank(),
   }))
   const [busy, setBusy] = useState<Partial<Record<HumanMode, number>>>({})
-  const [drawer, setDrawer] = useState<'voice' | 'base' | 'refs' | 'tags' | null>(null)
+  const [drawer, setDrawer] = useState<'voice' | 'base' | 'refs' | null>(null)
   const [leaving, setLeaving] = useState(false)
   const timers = useRef<number[]>([])
   const panel = useRef<HTMLDivElement>(null)
@@ -177,7 +175,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
     const persona = { gender: f.gender, age: f.age, look: f.look, voice: f.voice!.name }
     const { w, h } = sizeOf(f.result)
     const name = derive && f.base ? derivedName(f.base.name, f.name.trim()) : f.name.trim()
-    const fields = { name, src: f.result, w, h, desc: f.desc.trim(), style: f.voice!.name, persona, tags: f.tags.length ? f.tags : undefined }
+    const fields = { name, src: f.result, w, h, desc: f.desc.trim(), style: f.voice!.name, persona }
     let made: Asset
     if (mode === 'regen' && target) {
       patchAsset(target.id, fields)
@@ -283,8 +281,6 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
                 action={f.voice ? '更换' : '选择'}
                 filled={!!f.voice}
               />
-
-              <DraftTagField label="标签" value={f.tags} onChange={(tags) => patch({ tags })} onOpenDrawer={() => setDrawer('tags')} />
             </div>
           </div>
           <footer className="flex shrink-0 items-center justify-between gap-4 px-8 py-5">
@@ -337,7 +333,6 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
         onPick={(a) => patch({ base: a, ...(a.persona && { gender: a.persona.gender, age: a.persona.age, look: a.persona.look }), voice: f.voice ?? (voices.find((v) => v.name === a.style) ? voiceOf(voices.find((v) => v.name === a.style)!) : null), result: null }, 'derive')}
       />
       <RefDrawer open={drawer === 'refs'} onClose={() => setDrawer(null)} value={forms.image.refs} onConfirm={(refs) => patch({ refs }, 'image')} />
-      <AssetTagDrawer open={drawer === 'tags'} value={f.tags} onChange={(tags) => patch({ tags })} title={f.name.trim() || title} onClose={() => setDrawer(null)} />
       <ConfirmModal open={leaving} onClose={() => setLeaving(false)} onConfirm={() => (setLeaving(false), onClose())} tone="warning" title={regenOnly ? '放弃本次重新生成？' : '放弃本次创建？'} desc={regenOnly ? '生成结果不会保存，原形象保持不变。' : '已填写的内容和生成结果不会保存。'} confirm="放弃" cancel="继续编辑" />
     </div>
   )
