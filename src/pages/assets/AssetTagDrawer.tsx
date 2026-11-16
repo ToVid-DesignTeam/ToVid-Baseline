@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
+import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
 import { METRICS, METRIC_ORDER, UNGROUPED, evaluate, formatConditionRange, formatMetric, meets, toneMeta, useTagState, type DataRule, type ManualScope, type Metric, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
@@ -1077,7 +1077,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
             </div>
             <Btn v="secondary" s="sm" disabled={aiRunning} onClick={rerunAi}>
               <RefreshCw size={16} className={aiRunning ? 'animate-spin' : ''} />
-              {aiRunning ? `AI 打标签中 ${task.progress}%` : '不满意，重新 AI 打标签'}
+              {aiRunning ? 'AI 打标签中…' : '不满意，重新 AI 打标签'}
             </Btn>
           </div>
 
@@ -1086,7 +1086,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
             <div className="anim-fade-up rounded-lg border border-accent/40 bg-accent-soft p-5">
               <div className="flex flex-wrap items-center gap-5">
                 <div className="relative grid size-14 shrink-0 place-items-center">
-                  <ProgressRing value={task.progress} size={52} />
+                  <Ring size={44} stroke={3.5} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1094,9 +1094,6 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                     <h4 className="text-[15px] font-bold text-fg">
                       AI 正在重新为「{task.title}」打标签，请稍候…
                     </h4>
-                    <span className="num rounded-full bg-surface px-2 py-0.5 text-[12px] font-semibold text-accent">
-                      {task.progress}%
-                    </span>
                   </div>
                   <p className="mt-1.5 text-[13px] font-medium text-accent">{aiStageLabel(task.progress)}</p>
                   <p className="mt-1 text-[12px] leading-relaxed text-fg-2">
@@ -1609,7 +1606,7 @@ export function AssetTagDrawer({
                 onClick={() => triggerAiTagging(!!aiDone)}
               >
                 {aiRunning ? <Loader2 size={16} className="animate-spin" /> : aiDone ? <RefreshCw size={16} /> : <Sparkles size={16} />}
-                {aiRunning ? `AI 打标签中 ${aiTask.progress}%` : aiDone ? '重新 AI 打标签' : 'AI 打标签'}
+                {aiRunning ? 'AI 打标签中…' : aiDone ? '重新 AI 打标签' : 'AI 打标签'}
               </Btn>
             )}
             <span className="mx-1 h-5 w-px bg-line-2" />
@@ -1689,7 +1686,7 @@ export function AssetTagDrawer({
               >
                 <div className="flex flex-wrap items-center gap-5">
                   <div className="relative grid size-14 shrink-0 place-items-center">
-                    <ProgressRing value={aiTask.progress} size={52} />
+                    <Ring size={44} stroke={3.5} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -1697,9 +1694,6 @@ export function AssetTagDrawer({
                       <h4 className="text-[15px] font-bold text-fg">
                         AI 正在为「{displayTitle}」智能打标签，请稍候…
                       </h4>
-                      <span className="num rounded-full bg-surface px-2 py-0.5 text-[12px] font-semibold text-accent">
-                        {aiTask.progress}%
-                      </span>
                     </div>
                     <p className="mt-1.5 text-[13px] font-medium text-accent">
                       {aiStageLabel(aiTask.progress)}
