@@ -63,7 +63,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi
  * 操作菜单浮层（portal 渲染，不受列表裁切 / 遮罩影响）：渲染后实测尺寸再定位，空间不足时翻转方向，并始终限制在视口内（四周留 8px）。
  * keep：点击该元素不视为“点击外部”（如触发按钮自身，由其负责切换）。
  */
-export function ActionMenu({ anchor, title, actions, onClose, keep }: { anchor: MenuAnchor; title: string; actions: (string | CardAction)[]; onClose: () => void; keep?: RefObject<HTMLElement | null> }) {
+export function ActionMenu({ anchor, title, actions, onClose, keep, width = 144 }: { anchor: MenuAnchor; title: string; actions: (string | CardAction)[]; onClose: () => void; keep?: RefObject<HTMLElement | null>; /** 菜单宽度（默认 144） */ width?: number }) {
   const menu = useRef<HTMLDivElement>(null)
   const [xy, setXY] = useState<{ left: number; top: number } | null>(null)
   const list: CardAction[] = actions.map((a, i) => (typeof a === 'string' ? { label: a, danger: i === actions.length - 1 } : a))
@@ -106,7 +106,7 @@ export function ActionMenu({ anchor, title, actions, onClose, keep }: { anchor: 
   }, [onClose, keep])
   // 定位用 left / top（不用 transform，避免与入场动画的 transform 冲突）；测量完成前不可见
   return createPortal(
-    <div ref={menu} role="menu" onClick={(e) => e.stopPropagation()} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation())} className={`fixed z-[80] w-36 rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${xy ? 'anim-fade-up' : 'invisible'}`} style={xy ?? { left: 0, top: 0 }}>
+    <div ref={menu} role="menu" onClick={(e) => e.stopPropagation()} onContextMenu={(e) => (e.preventDefault(), e.stopPropagation())} className={`fixed z-[80] rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${xy ? 'anim-fade-up' : 'invisible'}`} style={{ width, ...(xy ?? { left: 0, top: 0 }) }}>
       {list.map((a, i) => (
         <Fragment key={a.label}>
         {i > 0 && a.group !== undefined && a.group !== list[i - 1].group && <div role="separator" className="mx-1 my-1 h-px bg-line" />}
@@ -130,7 +130,7 @@ export function ActionMenu({ anchor, title, actions, onClose, keep }: { anchor: 
 
 /** 更多操作：位于卡片标题行右侧并垂直居中；自带 surface-2 底色；鼠标移入卡片时自右向左线性滑入，点击展开菜单 */
 /** place：below 在按钮下方右对齐（默认）；left 菜单右上角对齐按钮左上角的左侧、覆盖在卡片上方（资产卡片使用）；两者都会自动翻转并限制在视口内 */
-export function MoreMenu({ title, actions, place = 'below' }: { title: string; actions: (string | CardAction)[]; place?: 'below' | 'left' }) {
+export function MoreMenu({ title, actions, place = 'below', width }: { title: string; actions: (string | CardAction)[]; place?: 'below' | 'left'; width?: number }) {
   const [anchor, setAnchor] = useState<MenuAnchor | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const open = !!anchor
@@ -142,7 +142,7 @@ export function MoreMenu({ title, actions, place = 'below' }: { title: string; a
       <button onClick={toggle} aria-label="更多操作" aria-expanded={open} className={`grid size-7 place-items-center rounded-xs transition-colors ${open ? 'bg-surface-3 text-fg' : 'bg-surface-2 text-fg-2 hover:bg-surface-3 hover:text-fg'}`}>
         <G n="more" size={15} />
       </button>
-      {anchor && <ActionMenu anchor={anchor} title={title} actions={actions} onClose={close} keep={ref} />}
+      {anchor && <ActionMenu anchor={anchor} title={title} actions={actions} onClose={close} keep={ref} width={width} />}
     </div>
   )
 }

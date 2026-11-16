@@ -4,6 +4,7 @@ import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
 import NavAuto from './app/NavAuto'
 import UserAvatar from './app/UserAvatar'
+import { useSpace, useSpaceSwitching } from './app/user'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
@@ -28,6 +29,8 @@ export default function App() {
   const hasAiReview = useHasAiTagReviewPage()
   const route = routes.find((r) => r.id === active)!
   const Page = route.component
+  const space = useSpace()
+  const switching = useSpaceSwitching()
   if (FULLSCREEN.includes(active) && !hasAiReview)
     return (
       <>
@@ -51,9 +54,8 @@ export default function App() {
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
             <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
-            <div className={hasAiReview ? 'hidden' : 'contents'}>
-              <Page />
-            </div>
+            {/* 切换空间：内容区骨架屏过渡后按新空间重新挂载页面 */}
+            <div className={hasAiReview ? 'hidden' : 'contents'}>{switching ? <SpaceSkeleton /> : <Page key={space} />}</div>
             {hasAiReview && <AiTagReviewPage fromLabel={route.label} />}
             <WelfareModal />
           </GridLayout>
@@ -61,5 +63,23 @@ export default function App() {
       </div>
       <FeedbackHost />
     </>
+  )
+}
+
+/** 切换空间时的页面骨架屏：顶栏 + 指标行 + 卡片网格 */
+function SpaceSkeleton() {
+  return (
+    <div aria-busy className="g-sec content-start pt-6">
+      <div className="flex h-9 items-center justify-between" style={{ gridColumn: '1 / -1' }}>
+        <span className="skeleton h-6 w-40 rounded-sm" />
+        <span className="skeleton h-9 w-56 rounded-sm" />
+      </div>
+      <div className="grid grid-cols-3 gap-4" style={{ gridColumn: '1 / -1' }}>
+        {[0, 1, 2].map((i) => <span key={i} className="skeleton h-28 rounded-lg" />)}
+      </div>
+      <div className="grid grid-cols-4 gap-4" style={{ gridColumn: '1 / -1' }}>
+        {Array.from({ length: 8 }, (_, i) => <span key={i} className="skeleton aspect-video rounded-lg" />)}
+      </div>
+    </div>
   )
 }
