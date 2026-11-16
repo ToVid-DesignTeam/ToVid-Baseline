@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Btn, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
-import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
+import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
 /** 副标题：按类型展示对应参数 */
@@ -114,6 +114,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
         ) : (
           <>
             <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
+              {!folder && <DataTagBadges name={a.name} />}
               {badge && <span className="flex shrink-0">{badge}</span>}
               <span className="truncate">{a.name}</span>
             </h4>

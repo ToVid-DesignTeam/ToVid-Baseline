@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, UnderlineTabs, X } from '@/aurora-kit'
-import { type FilterDim, type FilterValue } from '@/components/AdvancedFilter'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 
 export type TagMatchMode = 'any' | 'all'
@@ -125,19 +124,12 @@ export function TagFilterPanel({
   mode,
   onApply,
   onClose,
-  systemDims,
-  systemApplied,
-  onSystemApply,
 }: {
   open: boolean
   applied: string[]
   mode: TagMatchMode
   onApply: (tags: string[], mode: TagMatchMode) => void
   onClose: () => void
-  /** 可选系统标签维度（如「我的作品」中的作品来源 / 时长 / 分辨率 / 视频比例 / 视频类型） */
-  systemDims?: FilterDim[]
-  systemApplied?: FilterValue
-  onSystemApply?: (val: FilterValue) => void
 }) {
   const { spaces } = useTagState()
   const history = useTagHistory()
@@ -146,21 +138,18 @@ export function TagFilterPanel({
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<string[]>(applied)
   const [draftMode, setDraftMode] = useState<TagMatchMode>(mode)
-  const [draftSys, setDraftSys] = useState<FilterValue>(systemApplied ?? {})
 
   // 每次展开或外部已生效标签变化时同步草稿状态
   useEffect(() => {
     setDraft(applied)
     setDraftMode(mode)
-    setDraftSys(systemApplied ?? {})
-  }, [applied, mode, systemApplied, open])
+  }, [applied, mode, open])
 
-  // 切换公共标签 / 个人标签 / 系统标签时重置左侧菜单选中到「全部标签」
+  // 切换公共标签 / 个人标签时重置左侧菜单选中到「全部标签」
   useEffect(() => {
     setGroupFilter('all')
   }, [tab])
 
-  const isSystemTab = !!systemDims?.length && tab === 2
   const scope: ManualScope = tab === 0 ? 'public' : 'personal'
   const space = spaces[scope]
   const kw = q.trim().toLowerCase()
@@ -173,28 +162,11 @@ export function TagFilterPanel({
 
   // 右侧平铺标签列表：按标签组顺序排列，不显示标签组标题
   const visibleTags = useMemo(() => {
-    if (isSystemTab) return []
     const order = groupFilter === 'all' ? [...space.groups.map((g) => g.id), UNGROUPED] : [groupFilter]
     return order.flatMap((gid) =>
       space.tags.filter((t) => t.groupId === gid && (!kw || t.name.toLowerCase().includes(kw))),
     )
-  }, [isSystemTab, space, groupFilter, kw])
-
-  const totalSystemTags = useMemo(
-    () => (systemDims ?? []).reduce((sum, d) => sum + d.options.length, 0),
-    [systemDims],
-  )
-
-  // 系统标签右侧平铺列表
-  const visibleSystemTags = useMemo(() => {
-    if (!isSystemTab || !systemDims) return []
-    const dims = groupFilter === 'all' ? systemDims : systemDims.filter((d) => d.key === groupFilter)
-    return dims.flatMap((d) =>
-      d.options
-        .filter((opt) => !kw || opt.toLowerCase().includes(kw) || d.label.toLowerCase().includes(kw))
-        .map((opt) => ({ dim: d, option: opt })),
-    )
-  }, [isSystemTab, systemDims, groupFilter, kw])
+  }, [space, groupFilter, kw])
 
   if (!open) return null
 
@@ -202,32 +174,15 @@ export function TagFilterPanel({
     setDraft((prev) => (prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]))
   }
 
-  const toggleSys = (dim: FilterDim, opt: string) => {
-    setDraftSys((prev) => {
-      const cur = prev[dim.key] ?? []
-      const next = cur.includes(opt) ? cur.filter((x) => x !== opt) : [...cur, opt]
-      return { ...prev, [dim.key]: next }
-    })
-  }
-
-  const draftSysEntries = (systemDims ?? []).flatMap((d) =>
-    (draftSys[d.key] ?? []).map((opt) => ({ dim: d, option: opt })),
-  )
-  const totalPickedCount = draft.length + draftSysEntries.length
   const ungroupedCount = counts.get(UNGROUPED) ?? 0
-  const tabLabels = [
-    `公共标签 ${spaces.public.tags.length}`,
-    `个人标签 ${spaces.personal.tags.length}`,
-    ...(systemDims?.length ? [`系统标签 ${totalSystemTags}`] : []),
-  ]
 
   return (
     <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[480px] flex-col rounded-lg bg-surface p-4">
-      {/* 面板头部：公共标签 / 个人标签 / 系统标签切换 + 搜索 */}
+      {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
           <UnderlineTabs
-            tabs={tabLabels}
+            tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
             value={tab}
             onChange={setTab}
           />
@@ -303,60 +258,36 @@ export function TagFilterPanel({
             <LayoutGrid size={16} className={groupFilter === 'all' ? 'text-accent' : 'text-fg-3'} />
             <span className="flex-1 truncate">全部标签</span>
             <span className={`num text-[12px] ${groupFilter === 'all' ? 'text-accent' : 'text-fg-3'}`}>
-              {isSystemTab ? totalSystemTags : space.tags.length}
+              {space.tags.length}
             </span>
           </button>
 
           <div className="mt-2.5 mb-1 px-2.5 text-[12px] font-semibold text-fg-3">
-            标签组 · <span className="num">{isSystemTab ? (systemDims?.length ?? 0) : space.groups.length}</span>
+            标签组 · <span className="num">{space.groups.length}</span>
           </div>
 
           <div className="scroll-hover min-h-0 flex-1 space-y-0.5 overflow-y-auto">
-            {isSystemTab
-              ? (systemDims ?? []).map((d) => {
-                  const on = groupFilter === d.key
-                  const pickedN = (draftSys[d.key] ?? []).length
-                  return (
-                    <button
-                      key={d.key}
-                      type="button"
-                      onClick={() => setGroupFilter(d.key)}
-                      className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
-                        on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
-                      }`}
-                    >
-                      <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
-                      <span className="flex-1 truncate">{d.label}</span>
-                      {pickedN > 0 && (
-                        <span className="num inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] leading-none font-bold text-white">
-                          {pickedN}
-                        </span>
-                      )}
-                      <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{d.options.length}</span>
-                    </button>
-                  )
-                })
-              : space.groups.map((g) => {
-                  const on = groupFilter === g.id
-                  const n = counts.get(g.id) ?? 0
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => setGroupFilter(g.id)}
-                      className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
-                        on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
-                      }`}
-                    >
-                      <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
-                      <span className="flex-1 truncate">{g.name}</span>
-                      <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
-                    </button>
-                  )
-                })}
+            {space.groups.map((g) => {
+              const on = groupFilter === g.id
+              const n = counts.get(g.id) ?? 0
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setGroupFilter(g.id)}
+                  className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
+                    on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+                  }`}
+                >
+                  <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
+                  <span className="flex-1 truncate">{g.name}</span>
+                  <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
+                </button>
+              )
+            })}
           </div>
 
-          {!isSystemTab && (ungroupedCount > 0 || groupFilter === UNGROUPED) && (
+          {(ungroupedCount > 0 || groupFilter === UNGROUPED) && (
             <div className="mt-1.5 shrink-0 border-t border-line pt-1.5">
               <button
                 type="button"
@@ -375,46 +306,7 @@ export function TagFilterPanel({
 
         {/* 右侧：所有标签直接平铺展示（不展示标签组名称，采用与标签管理一致的轻量胶囊样式） */}
         <div className="scroll-hover min-h-0 flex-1 overflow-y-auto pr-1">
-          {isSystemTab ? (
-            visibleSystemTags.length === 0 ? (
-              <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 text-fg-3">
-                <Search size={20} />
-                <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的系统标签` : '当前分组暂无可用标签'}</span>
-                {kw && groupFilter !== 'all' && (
-                  <button
-                    type="button"
-                    onClick={() => setGroupFilter('all')}
-                    className="text-[12px] font-medium text-accent hover:underline"
-                  >
-                    在全部系统标签中查看匹配结果
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="flex flex-wrap content-start items-start gap-2">
-                {visibleSystemTags.map(({ dim, option }) => {
-                  const on = (draftSys[dim.key] ?? []).includes(option)
-                  return (
-                    <button
-                      key={`${dim.key}:${option}`}
-                      type="button"
-                      role="checkbox"
-                      aria-checked={on}
-                      onClick={() => toggleSys(dim, option)}
-                      className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
-                        on
-                          ? 'border-accent bg-accent-soft font-medium text-accent'
-                          : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
-                      }`}
-                    >
-                      {on && <CheckIcon size={16} />}
-                      <span>{option}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            )
-          ) : visibleTags.length === 0 ? (
+          {visibleTags.length === 0 ? (
             <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 text-fg-3">
               <Search size={20} />
               <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的标签` : '当前分组暂无可用标签'}</span>
@@ -459,9 +351,9 @@ export function TagFilterPanel({
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
           <span className="shrink-0 text-[12px] text-fg-3">
-            已选 <span className="num font-semibold text-fg">{totalPickedCount}</span> 个标签
+            已选 <span className="num font-semibold text-fg">{draft.length}</span> 个标签
           </span>
-          {totalPickedCount > 0 && (
+          {draft.length > 0 && (
             <>
               <MatchModeToggle value={draftMode} onChange={setDraftMode} />
               <span className="mx-1 h-3 w-px bg-line-2" />
@@ -481,29 +373,9 @@ export function TagFilterPanel({
                   </button>
                 </span>
               ))}
-              {draftSysEntries.map(({ dim, option }) => (
-                <span
-                  key={`sys:${dim.key}:${option}`}
-                  className="inline-flex h-6 items-center gap-1 rounded-full bg-accent-soft pr-1 pl-2 text-[12px] font-medium text-accent"
-                >
-                  <span className="text-accent/70">{dim.label}：</span>
-                  <span>{option}</span>
-                  <button
-                    type="button"
-                    aria-label={`取消选择 ${dim.label} ${option}`}
-                    onClick={() => toggleSys(dim, option)}
-                    className="grid size-4 place-items-center rounded-full text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
-                  >
-                    <X size={16} />
-                  </button>
-                </span>
-              ))}
               <button
                 type="button"
-                onClick={() => {
-                  setDraft([])
-                  setDraftSys({})
-                }}
+                onClick={() => setDraft([])}
                 className="ml-1 text-[12px] text-fg-3 transition-colors hover:text-accent"
               >
                 重置
@@ -521,7 +393,6 @@ export function TagFilterPanel({
             onClick={() => {
               if (draft.length > 0) pushTagHistory(draft, draftMode)
               onApply(draft, draftMode)
-              onSystemApply?.(draftSys)
               onClose()
             }}
           >
@@ -544,9 +415,6 @@ export function AppliedTagBar({
   onModeChange,
   onRemove,
   onClear,
-  systemDims,
-  systemValue,
-  onSystemRemove,
 }: {
   tags: string[]
   mode: TagMatchMode
@@ -554,14 +422,8 @@ export function AppliedTagBar({
   onModeChange: (m: TagMatchMode) => void
   onRemove: (name: string) => void
   onClear: () => void
-  systemDims?: FilterDim[]
-  systemValue?: FilterValue
-  onSystemRemove?: (dimKey: string, option: string) => void
 }) {
-  const sysEntries = (systemDims ?? []).flatMap((d) =>
-    (systemValue?.[d.key] ?? []).map((opt) => ({ dim: d, option: opt })),
-  )
-  if (!tags.length && !sysEntries.length) return null
+  if (!tags.length) return null
   return (
     <div className="anim-fade-down flex flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2.5">
       <span className="shrink-0 text-[12px] text-fg-3">标签包含：</span>
@@ -577,23 +439,6 @@ export function AppliedTagBar({
               type="button"
               aria-label={`移除过滤标签 ${t}`}
               onClick={() => onRemove(t)}
-              className="grid size-4 place-items-center rounded-xs text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
-            >
-              <X size={16} />
-            </button>
-          </span>
-        ))}
-        {sysEntries.map(({ dim, option }) => (
-          <span
-            key={`sys:${dim.key}:${option}`}
-            className="inline-flex h-6 items-center gap-1 rounded-xs bg-accent-soft pr-1 pl-2 text-[12px] font-medium text-accent"
-          >
-            <span className="text-accent/70">{dim.label}：</span>
-            <span>{option}</span>
-            <button
-              type="button"
-              aria-label={`移除系统标签 ${dim.label} ${option}`}
-              onClick={() => onSystemRemove?.(dim.key, option)}
               className="grid size-4 place-items-center rounded-xs text-accent/70 transition-colors hover:bg-accent/20 hover:text-accent"
             >
               <X size={16} />
