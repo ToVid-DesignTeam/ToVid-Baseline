@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Btn, ConfirmModal, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, Tag, TitleHead, toast } from '@/aurora-kit'
+import { Btn, ConfirmModal, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TitleHead, toast } from '@/aurora-kit'
 import TierEmblem from '@/app/TierEmblem'
 import { Ledger, buildLedger, type Entry } from './Beans'
 import { BeansCard, DataTable, GlassBtn, LinkBtn, fmtTime, type Col } from './parts'
@@ -43,7 +43,7 @@ const ago = (t: number) => {
 }
 
 /**
- * 团队管理：套餐席位卡（旗舰版 · 已用 / 总席位，右上「添加」创建成员）+ 团队剩余影豆卡，按 3.5 : 6.5 并排；
+ * 团队管理：套餐席位卡（旗舰版 · 已用 / 总席位，右上「添加成员」邀请 / 创建成员）+ 团队剩余影豆卡，按 3.5 : 6.5 并排；
  * 下方依次为团队成员表格（编辑 / 删除，主账号不可删除）与团队影豆消耗 / 获取明细（与影豆记录同一套表格）。
  */
 export default function TeamSection() {
@@ -98,7 +98,7 @@ export default function TeamSection() {
         cols={cols}
         rows={members}
         min={760}
-        empty="还没有团队成员，点击上方「添加」创建"
+        empty="还没有团队成员，点击上方「添加成员」邀请或创建"
         action={{
           title: '操作',
           w: 'w-[120px]',
@@ -155,7 +155,7 @@ function SeatCard({ used, onAdd }: { used: number; onAdd: () => void }) {
             </span>
           </div>
         </div>
-        <GlassBtn onClick={onAdd}>添加</GlassBtn>
+        <GlassBtn onClick={onAdd}>添加成员</GlassBtn>
       </div>
       <div className="h-8" />
       <div className="relative mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -175,7 +175,8 @@ function SeatCard({ used, onAdd }: { used: number; onAdd: () => void }) {
 }
 
 /**
- * 创建 / 编辑成员（同一表单弹窗）：成员名称、用户名、密码。
+ * 添加成员（标题选项卡：手机号邀请 / 创建新账号）与编辑成员共用弹窗；创建 / 编辑表单为成员名称、用户名、密码。
+ * 手机号邀请：仅手机号输入框，邀请已注册用户加入企业空间（对方同意后加入，个人空间保留）。
  * 创建时密码必填（8–20 位）；编辑时密码留空表示不修改。用户名为 4–20 位字母、数字或下划线，团队内唯一。
  */
 function MemberModal({ open, edit, taken, onClose, onSave }: { open: boolean; edit: Member | null; taken: string[]; onClose: () => void; onSave: (v: Pick<Member, 'name' | 'username' | 'password'>) => void }) {
@@ -184,6 +185,9 @@ function MemberModal({ open, edit, taken, onClose, onSave }: { open: boolean; ed
   const [password, setPassword] = useState('')
   const [show, setShow] = useState(false)
   const [tried, setTried] = useState(false)
+  // 添加成员：0 手机号邀请 · 1 创建新账号（编辑时只显示表单）
+  const [tab, setTab] = useState(0)
+  const [phone, setPhone] = useState('')
   // 每次打开时按创建 / 编辑对象重置表单（关闭时保留内容，避免退场动画中清空）
   useEffect(() => {
     if (!open) return
@@ -192,14 +196,23 @@ function MemberModal({ open, edit, taken, onClose, onSave }: { open: boolean; ed
     setPassword('')
     setShow(false)
     setTried(false)
+    setTab(0)
+    setPhone('')
   }, [open, edit])
   const err = {
     name: !name.trim() ? '请输入成员名称' : undefined,
     username: !/^[A-Za-z0-9_]{4,20}$/.test(username) ? '用户名为 4–20 位字母、数字或下划线' : taken.includes(username) ? '该用户名已被使用' : undefined,
     password: (edit ? password && (password.length < 8 || password.length > 20) : password.length < 8 || password.length > 20) ? '密码为 8–20 位' : undefined,
   }
+  const inviting = !edit && tab === 0
+  const phoneErr = !/^1\d{10}$/.test(phone) ? '请输入 11 位手机号' : undefined
   const submit = () => {
     setTried(true)
+    if (inviting) {
+      if (phoneErr) return
+      toast.success(`已向 ${phone.replace(/^(\d{3})\d{4}/, '$1****')} 发送邀请，对方同意后加入企业空间`)
+      return onClose()
+    }
     if (err.name || err.username || err.password) return
     onSave({ name: name.trim(), username, password })
     onClose()
@@ -208,9 +221,18 @@ function MemberModal({ open, edit, taken, onClose, onSave }: { open: boolean; ed
   const title = edit ? '编辑成员' : '添加团队成员'
   return (
     <Modal open={open} onClose={onClose} size="md" label={title}>
-      <TitleHead title={title} />
+      {edit ? <TitleHead title={title} /> : <TabHead tabs={['手机号邀请', '创建新账号']} value={tab} onChange={(i) => (setTab(i), setTried(false))} />}
       <ModalBody>
-        <div className="grid" style={{ rowGap: FIELD_GAP }}>
+        {inviting ? (
+          <div key="invite" className="anim-fade-up grid" style={{ rowGap: FIELD_GAP }}>
+            <Field label="手机号" required value={phone} onChange={setPhone} format={(v) => v.replace(/\D/g, '').slice(0, 11)} inputMode="numeric" placeholder="输入对方注册时使用的手机号" state={st(phoneErr)} error={phoneErr} />
+            <p className="flex items-start gap-1.5 text-[12px] leading-5 text-fg-3">
+              <Info size={16} className="mt-0.5 shrink-0 scale-[0.85]" />
+              通过手机号邀请已注册用户。对方同意后加入企业空间，个人空间保留。
+            </p>
+          </div>
+        ) : (
+        <div key="form" className="anim-fade-up grid" style={{ rowGap: FIELD_GAP }}>
           <Field label="成员名称" required value={name} onChange={setName} placeholder="输入成员名称" max={20} state={st(err.name)} error={err.name} />
           <Field label="用户名" required value={username} onChange={setUsername} format={(v) => v.replace(/\s/g, '')} placeholder="字母、数字或下划线，用于登录" max={20} autoComplete="off" state={st(err.username)} error={err.username} />
           <Field
@@ -230,12 +252,13 @@ function MemberModal({ open, edit, taken, onClose, onSave }: { open: boolean; ed
             }
           />
         </div>
+        )}
       </ModalBody>
       <ModalFoot>
         <Btn v="ghost" onClick={onClose}>
           取消
         </Btn>
-        <Btn onClick={submit}>{edit ? '保存' : '创建'}</Btn>
+        <Btn onClick={submit}>{edit ? '保存' : inviting ? '发送邀请' : '创建'}</Btn>
       </ModalFoot>
     </Modal>
   )
