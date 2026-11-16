@@ -254,7 +254,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[14px] font-bold text-fg">{USER.name}</span>
                 {/* 空间标识：随用户菜单中的空间切换同步 */}
-                <Tag tone={space === 'enterprise' ? 'blue' : 'neutral'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
+                <Tag tone={space === 'enterprise' ? 'accent' : 'success'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
               </span>
               <span className="flex items-center gap-1">
                 <WxBean size={16} />
