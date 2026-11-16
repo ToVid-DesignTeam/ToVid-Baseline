@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Btn, Check, Drawer, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Sparkles, Square, TitleHead, X, toast } from '@/aurora-kit'
+import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Sparkles, Square, TitleHead, X, toast } from '@/aurora-kit'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, presetsEqual, type Content, type NodePresets } from '../types'
 
@@ -314,31 +314,42 @@ export function NodePresetDrawer({
 
   return (
     <Drawer open={open} onClose={onClose} side="right" label="节点默认参数">
-      <TitleHead
-        title="节点默认参数"
-        right={
-          <div className="flex items-center gap-1">
-            <Btn
-              v="ghost"
-              s="sm"
-              disabled={isDefault}
-              onClick={() => applyPresetTemplate(DEFAULT_NODE_PRESETS)}
+      <header className="flex shrink-0 items-center justify-between gap-4 px-6 pt-6">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h3 className="truncate text-[16px] font-bold tracking-[-0.015em] text-fg">节点默认参数</h3>
+          <span className="group/info relative inline-flex shrink-0">
+            <button
+              type="button"
+              aria-label="参数预设说明"
+              className="grid size-6 place-items-center rounded-full text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg focus-visible:text-fg"
             >
-              <RotateCcw size={16} />
-              恢复默认
-            </Btn>
-            <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
-              <X size={16} />
-            </Btn>
-          </div>
-        }
-      />
+              <Info size={16} />
+            </button>
+            <span
+              role="tooltip"
+              className="pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-72 translate-y-1 rounded-md bg-surface-3 px-3 py-2.5 text-[12px] leading-relaxed font-normal text-fg-2 opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/info:visible group-hover/info:translate-y-0 group-hover/info:opacity-100 group-focus-within/info:visible group-focus-within/info:translate-y-0 group-focus-within/info:opacity-100"
+            >
+              统一预设画布中新建节点的初始参数，后续添加的图片、视频、音频节点将自动按此配置初始化；单个节点仍可在节点对话框内独立微调。
+            </span>
+          </span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Btn
+            v="ghost"
+            s="sm"
+            disabled={isDefault}
+            onClick={() => applyPresetTemplate(DEFAULT_NODE_PRESETS)}
+          >
+            <RotateCcw size={16} />
+            恢复默认
+          </Btn>
+          <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
+            <X size={16} />
+          </Btn>
+        </div>
+      </header>
 
       <ModalBody className="flex flex-col gap-4">
-        <p className="text-[12px] leading-relaxed text-fg-3">
-          统一预设画布中新建节点的初始参数，后续添加的图片、视频、音频节点将自动按此配置初始化；单个节点仍可在节点对话框内独立微调。
-        </p>
-
         {/* 常用创作规格一键套用 */}
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-2">
