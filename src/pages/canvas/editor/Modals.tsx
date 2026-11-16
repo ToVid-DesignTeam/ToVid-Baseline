@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Btn, Mic, Modal, ModalBody, ModalFoot, Pause, Play, Square, TitleHead, toast } from '@/aurora-kit'
-import { fmtDur, type Content } from '../types'
+import { Btn, Check, Drawer, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Sparkles, Square, TitleHead, X, toast } from '@/aurora-kit'
+import { DURATION_RANGE } from '@/pages/smart-create/free/data'
+import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, presetsEqual, type Content, type NodePresets } from '../types'
 
 type RecState = 'idle' | 'recording' | 'paused'
 const BARS = 40
@@ -142,5 +143,438 @@ export function Recorder({ open, onClose, onDone }: { open: boolean; onClose: ()
         )}
       </ModalFoot>
     </Modal>
+  )
+}
+
+/* ================= 节点默认参数统一配置抽屉 ================= */
+const SCENE_TEMPLATES: { id: string; title: string; sub: string; presets: NodePresets }[] = [
+  {
+    id: 'short-916',
+    title: '竖屏短视频',
+    sub: '9:16 · 1080p · 10s',
+    presets: {
+      image: { ratio: '9:16', clarity: '2K' },
+      audio: { lang: '中文', rate: '44.1 kHz', format: 'MP3' },
+      video: { duration: '10 秒', ratio: '9:16', clarity: '1080p' },
+    },
+  },
+  {
+    id: 'wide-169',
+    title: '横屏宽幅大片',
+    sub: '16:9 · 1080p · WAV',
+    presets: {
+      image: { ratio: '16:9', clarity: '2K' },
+      audio: { lang: '中文', rate: '48 kHz', format: 'WAV' },
+      video: { duration: '10 秒', ratio: '16:9', clarity: '1080p' },
+    },
+  },
+  {
+    id: 'square-11',
+    title: '电商方形主图',
+    sub: '1:1 · 2K · 5s',
+    presets: {
+      image: { ratio: '1:1', clarity: '2K' },
+      audio: { lang: '中文', rate: '24 kHz', format: 'MP3' },
+      video: { duration: '5 秒', ratio: '1:1', clarity: '1080p' },
+    },
+  },
+]
+
+const ratioBox = (r: string, m = 22) => {
+  const [w, h] = r.split(':').map(Number)
+  const k = w && h ? w / h : 1
+  return k >= 1 ? { width: m, height: Math.max(10, Math.round(m / k)) } : { width: Math.max(10, Math.round(m * k)), height: m }
+}
+
+/** 抽屉内紧凑分段滑块控制器（适配 2~4 个选项不拥挤折行） */
+function PresetSeg({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
+  const idx = Math.max(0, options.indexOf(value))
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="relative grid rounded-sm bg-surface p-1"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      <span
+        aria-hidden
+        className=" absolute top-1 bottom-1 left-1 rounded-xs bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)]"
+        style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${idx * 100}%)` }}
+      />
+      {options.map((opt) => {
+        const on = opt === value
+        return (
+          <button
+            key={opt}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(opt)}
+            className={`num relative z-10 flex h-7 items-center justify-center rounded-xs px-1.5 text-[12px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+              on ? 'text-fg' : 'text-fg-3 hover:text-fg-2'
+            }`}
+          >
+            {opt}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** 可视化宽高比选择网格 */
+function RatioGrid({ label, options, value, onChange }: { label: string; options: string[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div
+      role="radiogroup"
+      aria-label={label}
+      className="grid gap-1.5"
+      style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
+    >
+      {options.map((r) => {
+        const on = r === value
+        return (
+          <button
+            key={r}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(r)}
+            className={`flex h-15 flex-col items-center justify-center gap-1.5 rounded-sm border text-[12px] font-semibold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+              on ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface text-fg-2 hover:border-line-2 hover:text-fg'
+            }`}
+          >
+            <span aria-hidden className="rounded-xs border-[1.5px] border-dashed border-current" style={ratioBox(r)} />
+            <span className="num leading-none">{r}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+const QUICK_DURS = ['5 秒', '10 秒', '15 秒']
+
+export function NodePresetDrawer({
+  open,
+  value,
+  idleMediaCount,
+  onClose,
+  onSave,
+}: {
+  open: boolean
+  value: NodePresets
+  /** 当前画布中尚未生成内容的图片/音频/视频空节点数量 */
+  idleMediaCount: number
+  onClose: () => void
+  onSave: (next: NodePresets, syncExisting: boolean) => void
+}) {
+  const [draft, setDraft] = useState<NodePresets>(value)
+  const [durInput, setDurInput] = useState(() => String(parseInt(value.video.duration) || 5))
+  const [syncExisting, setSyncExisting] = useState(true)
+  const [lo, hi] = DURATION_RANGE
+
+  useEffect(() => {
+    if (!open) return
+    setDraft(value)
+    setDurInput(String(parseInt(value.video.duration) || 5))
+    setSyncExisting(true)
+  }, [open, value])
+
+  const imgOpts = {
+    ratio: TYPES.image.params.find((p) => p.key === 'ratio')?.options ?? ['1:1', '3:4', '4:3', '9:16', '16:9'],
+    clarity: TYPES.image.params.find((p) => p.key === 'clarity')?.options ?? ['1K', '2K', '4K'],
+  }
+  const vidOpts = {
+    ratio: TYPES.video.params.find((p) => p.key === 'ratio')?.options ?? ['9:16', '16:9', '1:1'],
+    clarity: TYPES.video.params.find((p) => p.key === 'clarity')?.options ?? ['720p', '1080p'],
+  }
+  const audOpts = {
+    lang: TYPES.audio.params.find((p) => p.key === 'lang')?.options ?? ['中文', '英语', '粤语', '日语'],
+    rate: TYPES.audio.params.find((p) => p.key === 'rate')?.options ?? ['16 kHz', '24 kHz', '44.1 kHz', '48 kHz'],
+    format: TYPES.audio.params.find((p) => p.key === 'format')?.options ?? ['MP3', 'WAV', 'AAC'],
+  }
+
+  const durNum = Number(durInput)
+  const durInvalid = !durInput || durNum < lo || durNum > hi
+  const isDefault = presetsEqual(draft, DEFAULT_NODE_PRESETS)
+
+  const applyPresetTemplate = (p: NodePresets) => {
+    setDraft({
+      image: { ...p.image },
+      audio: { ...p.audio },
+      video: { ...p.video },
+    })
+    setDurInput(String(parseInt(p.video.duration) || 5))
+  }
+
+  const ImageIcon = TYPES.image.icon
+  const VideoIcon = TYPES.video.icon
+  const AudioIcon = TYPES.audio.icon
+
+  return (
+    <Drawer open={open} onClose={onClose} side="right" label="节点默认参数">
+      <TitleHead
+        title="节点默认参数"
+        right={
+          <div className="flex items-center gap-1">
+            <Btn
+              v="ghost"
+              s="sm"
+              disabled={isDefault}
+              onClick={() => applyPresetTemplate(DEFAULT_NODE_PRESETS)}
+            >
+              <RotateCcw size={16} />
+              恢复默认
+            </Btn>
+            <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
+              <X size={16} />
+            </Btn>
+          </div>
+        }
+      />
+
+      <ModalBody className="flex flex-col gap-4">
+        <p className="text-[12px] leading-relaxed text-fg-3">
+          统一预设画布中新建节点的初始参数，后续添加的图片、视频、音频节点将自动按此配置初始化；单个节点仍可在节点对话框内独立微调。
+        </p>
+
+        {/* 常用创作规格一键套用 */}
+        <div>
+          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-2">
+            <Sparkles size={16} className="text-accent" />
+            <span>常用规格一键套用</span>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {SCENE_TEMPLATES.map((tpl) => {
+              const active = presetsEqual(draft, tpl.presets)
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => applyPresetTemplate(tpl.presets)}
+                  className={`flex flex-col items-start gap-1 rounded-md border p-2.5 text-left transition-colors ${
+                    active
+                      ? 'border-accent bg-accent-soft text-accent'
+                      : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
+                  }`}
+                >
+                  <span className="text-[12.5px] font-semibold">{tpl.title}</span>
+                  <span className={`num text-[11px] ${active ? 'text-accent/80' : 'text-fg-3'}`}>{tpl.sub}</span>
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* 1. 图片节点参数 */}
+        <section aria-label="图片节点参数" className="space-y-3.5 rounded-lg bg-surface-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="grid size-7 place-items-center rounded-xs"
+                style={{ background: `color-mix(in srgb, ${TYPES.image.color} 15%, var(--surface))` }}
+              >
+                <ImageIcon size={16} style={{ color: TYPES.image.color }} />
+              </span>
+              <h4 className="text-[14px] font-bold text-fg">图片节点</h4>
+            </div>
+            <span className="num rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
+              {draft.image.ratio} · {draft.image.clarity}
+            </span>
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">宽高比例</div>
+            <RatioGrid
+              label="图片宽高比例"
+              options={imgOpts.ratio}
+              value={draft.image.ratio}
+              onChange={(ratio) => setDraft((d) => ({ ...d, image: { ...d.image, ratio } }))}
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">清晰度</div>
+            <PresetSeg
+              label="图片清晰度"
+              options={imgOpts.clarity}
+              value={draft.image.clarity}
+              onChange={(clarity) => setDraft((d) => ({ ...d, image: { ...d.image, clarity } }))}
+            />
+          </div>
+        </section>
+
+        {/* 2. 视频节点参数 */}
+        <section aria-label="视频节点参数" className="space-y-3.5 rounded-lg bg-surface-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="grid size-7 place-items-center rounded-xs"
+                style={{ background: `color-mix(in srgb, ${TYPES.video.color} 15%, var(--surface))` }}
+              >
+                <VideoIcon size={16} style={{ color: TYPES.video.color }} />
+              </span>
+              <h4 className="text-[14px] font-bold text-fg">视频节点</h4>
+            </div>
+            <span className="num rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
+              {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity}
+            </span>
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex items-center justify-between text-[12px]">
+              <span className="text-fg-2">时长</span>
+              <span className="num text-[11px] text-fg-3">支持 {lo}–{hi} 秒整数</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="grid flex-1 grid-cols-3 gap-1.5">
+                {QUICK_DURS.map((qd) => {
+                  const on = draft.video.duration === qd && !durInvalid
+                  return (
+                    <button
+                      key={qd}
+                      type="button"
+                      onClick={() => {
+                        setDurInput(String(parseInt(qd)))
+                        setDraft((d) => ({ ...d, video: { ...d.video, duration: qd } }))
+                      }}
+                      className={`num h-8 rounded-sm border text-[12px] font-semibold transition-colors ${
+                        on
+                          ? 'border-accent bg-accent-soft text-accent'
+                          : 'border-line bg-surface text-fg-2 hover:border-line-2 hover:text-fg'
+                      }`}
+                    >
+                      {qd}
+                    </button>
+                  )
+                })}
+              </div>
+              <label
+                className={`flex h-8 w-24 shrink-0 items-center rounded-sm border bg-surface px-2.5 text-[12px] transition-colors ${
+                  durInvalid ? 'border-danger ring-2 ring-danger/20' : 'border-line focus-within:border-accent'
+                }`}
+              >
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  aria-label="自定义视频时长秒数"
+                  value={durInput}
+                  onChange={(e) => {
+                    const raw = e.target.value.replace(/\D/g, '').slice(0, 2)
+                    setDurInput(raw)
+                    const n = Number(raw)
+                    if (raw && n >= lo && n <= hi) {
+                      setDraft((d) => ({ ...d, video: { ...d.video, duration: `${n} 秒` } }))
+                    }
+                  }}
+                  className="num min-w-0 flex-1 bg-transparent font-semibold text-fg outline-none"
+                />
+                <span className="ml-1 shrink-0 text-fg-3">秒</span>
+              </label>
+            </div>
+            {durInvalid && (
+              <p className="mt-1 text-[11px] text-danger">请输入 {lo}–{hi} 之间的整数秒</p>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">宽高比例</div>
+            <RatioGrid
+              label="视频宽高比例"
+              options={vidOpts.ratio}
+              value={draft.video.ratio}
+              onChange={(ratio) => setDraft((d) => ({ ...d, video: { ...d.video, ratio } }))}
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">清晰度</div>
+            <PresetSeg
+              label="视频清晰度"
+              options={vidOpts.clarity}
+              value={draft.video.clarity}
+              onChange={(clarity) => setDraft((d) => ({ ...d, video: { ...d.video, clarity } }))}
+            />
+          </div>
+        </section>
+
+        {/* 3. 音频节点参数 */}
+        <section aria-label="音频节点参数" className="space-y-3.5 rounded-lg bg-surface-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="grid size-7 place-items-center rounded-xs"
+                style={{ background: `color-mix(in srgb, ${TYPES.audio.color} 15%, var(--surface))` }}
+              >
+                <AudioIcon size={16} style={{ color: TYPES.audio.color }} />
+              </span>
+              <h4 className="text-[14px] font-bold text-fg">音频节点</h4>
+            </div>
+            <span className="num rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
+              {draft.audio.lang} · {draft.audio.rate} · {draft.audio.format}
+            </span>
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">语种</div>
+            <PresetSeg
+              label="音频语种"
+              options={audOpts.lang}
+              value={draft.audio.lang}
+              onChange={(lang) => setDraft((d) => ({ ...d, audio: { ...d.audio, lang } }))}
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">采样率</div>
+            <PresetSeg
+              label="音频采样率"
+              options={audOpts.rate}
+              value={draft.audio.rate}
+              onChange={(rate) => setDraft((d) => ({ ...d, audio: { ...d.audio, rate } }))}
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">输出格式</div>
+            <PresetSeg
+              label="音频输出格式"
+              options={audOpts.format}
+              value={draft.audio.format}
+              onChange={(format) => setDraft((d) => ({ ...d, audio: { ...d.audio, format } }))}
+            />
+          </div>
+        </section>
+      </ModalBody>
+
+      <ModalFoot
+        note={
+          idleMediaCount > 0 ? (
+            <Check
+              on={syncExisting}
+              onChange={() => setSyncExisting((v) => !v)}
+              label={`同步应用至画布内 ${idleMediaCount} 个待生成节点`}
+            />
+          ) : (
+            '保存后新建节点将自动套用'
+          )
+        }
+      >
+        <Btn v="ghost" onClick={onClose}>
+          取消
+        </Btn>
+        <Btn
+          v="primary"
+          disabled={durInvalid}
+          onClick={() => {
+            onSave(draft, idleMediaCount > 0 && syncExisting)
+            onClose()
+          }}
+        >
+          保存设置
+        </Btn>
+      </ModalFoot>
+    </Drawer>
   )
 }

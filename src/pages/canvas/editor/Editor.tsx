@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as RPE, type ReactNode } from 'react'
 import {
   BoxSelect, Breadcrumb, Modal, Group, Pencil, Cable, ModalBody, TitleHead, Zap, Drawer, ClipboardPaste, Copy, CopyPlus, FolderOpen, Hand, LayoutGrid, Lock, MapIcon, Maximize, Minus, MousePointer2,
-  Plus, Redo2, Scissors, Trash2, TopBar, Undo2, Unlock, UploadIcon, toast, useGrid, type LucideIcon,
+  Plus, Redo2, Scissors, SlidersHorizontal, Trash2, TopBar, Undo2, Unlock, UploadIcon, toast, useGrid, type LucideIcon,
 } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
@@ -12,10 +12,11 @@ import type { Asset } from '@/pages/assets/store'
 import { VideoPreview } from '@/pages/toolbox/hd/parts'
 import { CLIPS, type Clip } from '@/pages/toolbox/hd/store'
 import { costOf } from '@/pages/toolbox/motion/store'
-import { renameCanvas, saveCanvas, wave } from '../store'
+import { renameCanvas, saveCanvas, saveNodePresets, useCanvasStore, wave } from '../store'
 import { EST_H, GRID, HEAD_H, NODE_W, bezier, bezierMid, nodeW, portPos, snap } from '../geometry'
-import { TYPES, makeNode, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodeType, type VideoContent } from '../types'
-import NodeCard, { type NodeAction, type Pick } from './NodeCard'
+import { DEFAULT_NODE_PRESETS, TYPES, makeNode, presetsEqual, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodePresets, type NodeType, type VideoContent } from '../types'
+import { NodePresetDrawer } from './Modals'
+import NodeCard, { hasContent, type NodeAction, type Pick } from './NodeCard'
 import { accepts, canLink, type LinkCheck } from '../rules'
 import { createPortal } from 'react-dom'
 import { ACCEPT, generate, ASSET_KINDS_ALL, kindOf, pickFile, readFile, type MediaKind } from './media'
@@ -59,7 +60,7 @@ function ToolBtn({ icon: I, label, active, onClick, disabled }: { icon: LucideIc
 }
 const Sep = () => <span className="mx-1 h-5 w-px bg-[var(--border)]" />
 /** 左侧快捷栏按钮：仅图标，悬停在右侧显示名称；color 为节点类型主色（添加节点按钮图标与节点同色） */
-function RailBtn({ icon: I, label, onClick, disabled, color }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; color?: string }) {
+function RailBtn({ icon: I, label, onClick, disabled, color, dot }: { icon: LucideIcon; label: string; onClick: () => void; disabled?: boolean; color?: string; dot?: boolean }) {
   return (
     <button
       aria-label={label}
@@ -68,6 +69,7 @@ function RailBtn({ icon: I, label, onClick, disabled, color }: { icon: LucideIco
       className="group/i relative grid size-9 place-items-center rounded-sm text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--surface-hover)] disabled:pointer-events-none disabled:opacity-[var(--disabled-opacity)]"
     >
       <I size={18} style={color ? { color } : undefined} />
+      {dot && <span aria-hidden className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-accent" />}
       <span className="pointer-events-none absolute left-full ml-2 rounded-xs bg-surface-3 px-2 py-1 text-[12px] whitespace-nowrap text-[var(--text-primary)] opacity-0 shadow-[var(--shadow-lg)] transition-opacity duration-150 group-hover/i:opacity-100">{label}</span>
     </button>
   )
@@ -276,10 +278,13 @@ const ADDABLE: NodeType[] = ['text', 'image', 'audio', 'video', 'script', 'avata
 /* ================= 画布 ================= */
 export default function Editor({ doc }: { doc: CanvasDoc }) {
   const { PAD } = useGrid()
+  const { presets: storePresets } = useCanvasStore()
   const wrap = useRef<HTMLDivElement>(null)
   const [nodes, setNodes] = useState<CNode[]>(doc.nodes)
   const [edges, setEdges] = useState<CEdge[]>(doc.edges)
   const [groups, setGroups] = useState<CGroup[]>(doc.groups ?? [])
+  const [presets, setPresets] = useState<NodePresets>(() => doc.presets ?? storePresets ?? DEFAULT_NODE_PRESETS)
+  const [presetOpen, setPresetOpen] = useState(false)
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const [sel, setSel] = useState<string[]>([])
   const [selEdge, setSelEdge] = useState<string | null>(null)
@@ -795,11 +800,45 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
     if (locked) return
     commit()
     const c = at ?? toWorld(wrap.current!.getBoundingClientRect().left + size.w / 2 - NODE_W / 2, wrap.current!.getBoundingClientRect().top + size.h / 2 - 100)
-    const n = makeNode(type, snap(c.x), snap(c.y), p)
+    const n = makeNode(type, snap(c.x), snap(c.y), p, presets)
     setNodes((ns) => [...ns, n])
     setSel([n.id])
     setMenu(null)
     return n.id
+  }
+
+  const idleMediaNodes = useMemo(
+    () =>
+      nodes.filter(
+        (n) =>
+          (n.type === 'image' || n.type === 'audio' || n.type === 'video') &&
+          n.status === 'idle' &&
+          !hasContent(n) &&
+          !n.extract,
+      ),
+    [nodes],
+  )
+
+  const customizedPresets = !presetsEqual(presets, DEFAULT_NODE_PRESETS)
+
+  const handleSavePresets = (next: NodePresets, syncExisting: boolean) => {
+    setPresets(next)
+    saveNodePresets(doc.id, next)
+    if (syncExisting && idleMediaNodes.length > 0) {
+      commit()
+      setNodes((ns) =>
+        ns.map((n) => {
+          if (n.status !== 'idle' || hasContent(n) || n.extract) return n
+          if (n.type === 'image') return { ...n, params: { ...n.params, ...next.image } }
+          if (n.type === 'audio') return { ...n, params: { ...n.params, ...next.audio } }
+          if (n.type === 'video') return { ...n, params: { ...n.params, ...next.video } }
+          return n
+        }),
+      )
+      toast.success(`已保存节点默认参数，并同步更新 ${idleMediaNodes.length} 个待生成节点`)
+    } else {
+      toast.success('已保存节点默认参数，后续新建节点将自动套用')
+    }
   }
 
   const autoLayout = () => {
@@ -1314,6 +1353,23 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                   )
                 })}
               </div>
+              {/* 空白画布快捷预设概览条：创建画布后第一时间查看并调整图片 / 视频 / 音频默认参数 */}
+              <div className="pointer-events-auto mt-3 flex justify-center" data-overlay onPointerDown={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  onClick={() => setPresetOpen(true)}
+                  className="group/p inline-flex h-8 items-center gap-2.5 rounded-full bg-surface/90 px-3.5 text-[12px] text-fg-3 shadow-[var(--shadow-1)] backdrop-blur-sm transition-colors hover:bg-surface hover:text-fg"
+                >
+                  <SlidersHorizontal size={16} className="text-accent" />
+                  <span>默认参数：</span>
+                  <span className="num text-fg-2">图片 {presets.image.ratio}·{presets.image.clarity}</span>
+                  <span aria-hidden className="text-line-2">|</span>
+                  <span className="num text-fg-2">视频 {presets.video.duration}·{presets.video.ratio}·{presets.video.clarity}</span>
+                  <span aria-hidden className="text-line-2">|</span>
+                  <span className="num text-fg-2">音频 {presets.audio.lang}·{presets.audio.rate}·{presets.audio.format}</span>
+                  <span className="ml-0.5 font-semibold text-accent group-hover/p:underline">设置预设</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -1355,6 +1411,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                 <MenuItem icon={UploadIcon} label="上传" disabled={locked} onClick={() => (upload(undefined, { x: menu.wx, y: menu.wy }), setMenu(null))} />
                 <MenuItem icon={FolderOpen} label="素材库选择" disabled={locked} onClick={() => (setPicker({ at: { x: menu.wx, y: menu.wy } }), setMenu(null))} />
                 <MenuSep />
+                <MenuItem icon={SlidersHorizontal} label="节点默认参数…" color="var(--accent)" onClick={() => (setPresetOpen(true), setMenu(null))} />
                 <MenuItem icon={ClipboardPaste} label="粘贴" hint={key('V')} disabled={!clip.current.nodes.length || locked} onClick={() => (paste({ x: menu.wx, y: menu.wy }), setMenu(null))} />
                 <MenuItem icon={Undo2} label="撤销" hint={key('Z')} disabled={!past.current.length} onClick={() => (undo(), setMenu(null))} />
               </>
@@ -1370,6 +1427,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
           <span aria-hidden className="my-1 h-px w-5 bg-[var(--border)]" />
           <RailBtn icon={UploadIcon} label="上传" disabled={locked} onClick={() => upload()} />
           <RailBtn icon={FolderOpen} label="素材库选择" disabled={locked} onClick={() => setPicker({})} />
+          <span aria-hidden className="my-1 h-px w-5 bg-[var(--border)]" />
+          <RailBtn icon={SlidersHorizontal} label="节点默认参数" color={customizedPresets ? 'var(--accent)' : undefined} dot={customizedPresets} onClick={() => setPresetOpen(true)} />
         </div>
 
         {/* 底部浮动工具栏 */}
@@ -1402,7 +1461,56 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
             </span>
           }
           right={
-            <div className="pointer-events-auto flex shrink-0 items-center gap-0.5 p-[var(--space-1)]">
+            <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+              {/* 常驻主入口：统一设置新建图片 / 音频 / 视频节点的默认参数，悬停可快速预览当前配置 */}
+              <div className="group/preset relative">
+                <button
+                  type="button"
+                  onClick={() => setPresetOpen(true)}
+                  className={`flex h-9 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors ${
+                    presetOpen || customizedPresets
+                      ? 'bg-accent-soft text-accent shadow-[var(--shadow-card)]'
+                      : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-fg'
+                  }`}
+                >
+                  <SlidersHorizontal size={16} />
+                  <span>节点参数</span>
+                  {customizedPresets && <span aria-hidden className="size-1.5 rounded-full bg-accent" />}
+                </button>
+                <div
+                  role="tooltip"
+                  className="pointer-events-none invisible absolute top-full right-0 z-40 mt-2 w-68 translate-y-1 rounded-md bg-surface-3 p-3 text-[12px] opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/preset:visible group-hover/preset:translate-y-0 group-hover/preset:opacity-100"
+                >
+                  <div className="mb-2 flex items-center justify-between font-semibold text-fg">
+                    <span>当前新建节点默认参数</span>
+                    <span className="text-[11px] font-normal text-accent">点击调整</span>
+                  </div>
+                  <div className="space-y-1.5 text-[12px]">
+                    <div className="flex items-center justify-between text-fg-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full" style={{ background: TYPES.image.color }} />
+                        图片
+                      </span>
+                      <span className="num font-medium text-fg">{presets.image.ratio} · {presets.image.clarity}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-fg-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full" style={{ background: TYPES.video.color }} />
+                        视频
+                      </span>
+                      <span className="num font-medium text-fg">{presets.video.duration} · {presets.video.ratio} · {presets.video.clarity}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-fg-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full" style={{ background: TYPES.audio.color }} />
+                        音频
+                      </span>
+                      <span className="num font-medium text-fg">{presets.audio.lang} · {presets.audio.rate} · {presets.audio.format}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-surface p-1 shadow-[var(--shadow-card)]">
               <ToolBtn icon={Minus} label="缩小" onClick={() => zoomAt(view.k / 1.2)} />
               <button onClick={() => zoomAt(1)} title="重置为 100%" className="mono h-8 w-12 rounded-sm text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)]">
                 {Math.round(view.k * 100)}%
@@ -1414,6 +1522,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
               <span data-qa className="contents">
                 <ToolBtn icon={Zap} label="快捷操作" active={qa} onClick={() => setQa((v) => !v)} />
               </span>
+              </div>
             </div>
           }
         />
@@ -1444,6 +1553,13 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
         title={picker?.human ? '从数字人库选择' : picker?.link ? '从素材库选择参考' : `从素材库选择${picker?.kind ? TYPES[picker.kind].label : '素材'}`}
       />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
+      <NodePresetDrawer
+        open={presetOpen}
+        value={presets}
+        idleMediaCount={idleMediaNodes.length}
+        onClose={() => setPresetOpen(false)}
+        onSave={handleSavePresets}
+      />
       {/* 规则限制提示：鼠标松开位置上方的悬浮气泡 */}
       {tip &&
         createPortal(
