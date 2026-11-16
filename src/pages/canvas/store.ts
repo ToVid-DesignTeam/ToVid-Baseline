@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { makeNode, uid, type CEdge, type CNode, type CanvasDoc, type Content, type Folder, type CGroup } from './types'
+import { DEFAULT_NODE_PRESETS, makeNode, uid, type CEdge, type CNode, type CanvasDoc, type Content, type Folder, type CGroup, type NodePresets } from './types'
 
 /* ================= 示例素材（生成结果 / 素材库） ================= */
 const u = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=720&q=75`
@@ -28,40 +28,40 @@ export const ASSET_VIDEOS = [
 export type TemplateId = 't2i' | 'i2i' | 'video' | 'script' | 'audio' | 'avatar' | 'img2video' | 'script2film' | 'voiceover' | 'poster'
 const img = (i: number): Content => ({ kind: 'image', ...ASSET_IMAGES[i] })
 
-function build(id: TemplateId | 'blank'): { nodes: CNode[]; edges: CEdge[] } {
+function build(id: TemplateId | 'blank', presets: NodePresets = DEFAULT_NODE_PRESETS): { nodes: CNode[]; edges: CEdge[] } {
   const e = (a: CNode, fp: string, b: CNode, tp: string, label?: string): CEdge => ({ id: uid('e'), from: a.id, fp: fp && 'out', to: b.id, tp: tp && 'in', label })
-  if (id === 't2i') return { nodes: [makeNode('image', 0, 0, { name: '文生图', params: { ...makeNode('image', 0, 0).params, mode: 't2i' } })], edges: [] }
+  if (id === 't2i') return { nodes: [makeNode('image', 0, 0, { name: '文生图', params: { mode: 't2i' } }, presets)], edges: [] }
   if (id === 'i2i') {
-    const r = makeNode('image', 0, 0, { name: '参考图' })
-    const g = makeNode('image', 420, 0, { name: '图生图' })
+    const r = makeNode('image', 0, 0, { name: '参考图' }, presets)
+    const g = makeNode('image', 420, 0, { name: '图生图' }, presets)
     g.params.mode = 'i2i'
     return { nodes: [r, g], edges: [e(r, 'image', g, 'ref')] }
   }
-  if (id === 'video') return { nodes: [makeNode('video', 0, 0, { name: '视频生成' })], edges: [] }
-  if (id === 'script') return { nodes: [makeNode('script', 0, 0, { name: '脚本生成' })], edges: [] }
-  if (id === 'audio') return { nodes: [makeNode('audio', 0, 0, { name: '音频生成' })], edges: [] }
-  if (id === 'avatar') return { nodes: [makeNode('avatar', 0, 0, { name: '数字人生成' })], edges: [] }
+  if (id === 'video') return { nodes: [makeNode('video', 0, 0, { name: '视频生成' }, presets)], edges: [] }
+  if (id === 'script') return { nodes: [makeNode('script', 0, 0, { name: '脚本生成' }, presets)], edges: [] }
+  if (id === 'audio') return { nodes: [makeNode('audio', 0, 0, { name: '音频生成' }, presets)], edges: [] }
+  if (id === 'avatar') return { nodes: [makeNode('avatar', 0, 0, { name: '数字人生成' }, presets)], edges: [] }
   if (id === 'img2video') {
-    const a = makeNode('image', 0, 40, { name: '商品主图' })
-    const s = makeNode('text', 0, 360, { name: '卖点文案' })
-    const v = makeNode('video', 420, 120, { name: '带货短视频' })
+    const a = makeNode('image', 0, 40, { name: '商品主图' }, presets)
+    const s = makeNode('text', 0, 360, { name: '卖点文案' }, presets)
+    const v = makeNode('video', 420, 120, { name: '带货短视频' }, presets)
     return { nodes: [a, s, v], edges: [e(a, 'image', v, 'image', '首帧'), e(s, 'text', v, 'prompt')] }
   }
   if (id === 'script2film') {
-    const s = makeNode('script', 0, 80, { name: '分镜脚本' })
-    const i = makeNode('image', 420, 0, { name: '分镜画面' })
-    const a = makeNode('audio', 420, 420, { name: '旁白配音' })
-    const v = makeNode('video', 840, 160, { name: '成片' })
+    const s = makeNode('script', 0, 80, { name: '分镜脚本' }, presets)
+    const i = makeNode('image', 420, 0, { name: '分镜画面' }, presets)
+    const a = makeNode('audio', 420, 420, { name: '旁白配音' }, presets)
+    const v = makeNode('video', 840, 160, { name: '成片' }, presets)
     return { nodes: [s, i, a, v], edges: [e(s, 'script', i, 'prompt'), e(s, 'script', a, 'text'), e(i, 'image', v, 'image'), e(a, 'audio', v, 'audio', '配音')] }
   }
   if (id === 'voiceover') {
-    const t = makeNode('text', 0, 60, { name: '口播文案' })
-    const a = makeNode('audio', 420, 60, { name: '数字人配音' })
+    const t = makeNode('text', 0, 60, { name: '口播文案' }, presets)
+    const a = makeNode('audio', 420, 60, { name: '数字人配音' }, presets)
     return { nodes: [t, a], edges: [e(t, 'text', a, 'text')] }
   }
   if (id === 'poster') {
-    const t = makeNode('text', 0, 60, { name: '主图卖点' })
-    const i = makeNode('image', 420, 0, { name: '爆款主图' })
+    const t = makeNode('text', 0, 60, { name: '主图卖点' }, presets)
+    const i = makeNode('image', 420, 0, { name: '爆款主图' }, presets)
     return { nodes: [t, i], edges: [e(t, 'text', i, 'prompt')] }
   }
   return { nodes: [], edges: [] }
@@ -69,7 +69,7 @@ function build(id: TemplateId | 'blank'): { nodes: CNode[]; edges: CEdge[] } {
 export const TEMPLATE_NAMES: Record<TemplateId, string> = { t2i: '文生图', i2i: '图生图', video: '视频生成', script: '脚本生成', audio: '音频生成', avatar: '数字人生成', img2video: '商品图生视频', script2film: '脚本一键成片', voiceover: '口播配音', poster: '爆款主图' }
 
 /* ================= 状态 ================= */
-type State = { canvases: CanvasDoc[]; folders: Folder[] }
+type State = { canvases: CanvasDoc[]; folders: Folder[]; presets?: NodePresets }
 const KEY = 'tovid.canvas.v1'
 const H = 3600_000
 
@@ -140,14 +140,22 @@ export const getCanvas = (id: string) => state.canvases.find((c) => c.id === id)
 
 /* ================= 操作 ================= */
 export function createCanvas({ folderId = null, template }: { folderId?: string | null; template?: TemplateId } = {}) {
+  const presets = state.presets ?? DEFAULT_NODE_PRESETS
   const n = state.canvases.filter((c) => c.name.startsWith('未命名画布')).length
-  const doc: CanvasDoc = { id: uid('c'), name: template ? TEMPLATE_NAMES[template] : `未命名画布 ${n + 1}`, createdAt: Date.now(), folderId, ...build(template ?? 'blank') }
+  const doc: CanvasDoc = { id: uid('c'), name: template ? TEMPLATE_NAMES[template] : `未命名画布 ${n + 1}`, createdAt: Date.now(), folderId, presets, ...build(template ?? 'blank', presets) }
   set({ ...state, canvases: [doc, ...state.canvases] })
   return doc.id
 }
 const patchCanvas = (id: string, p: Partial<CanvasDoc>) => set({ ...state, canvases: state.canvases.map((c) => (c.id === id ? { ...c, ...p, updatedAt: Date.now() } : c)) })
 export const renameCanvas = (id: string, name: string) => patchCanvas(id, { name })
 export const moveCanvas = (id: string, folderId: string | null) => patchCanvas(id, { folderId })
+/** 保存画布统一节点默认参数（同步写入当前画布与全局偏好，后续新建节点与新建画布自动沿用） */
+export const saveNodePresets = (id: string, presets: NodePresets) =>
+  set({
+    ...state,
+    presets,
+    canvases: state.canvases.map((c) => (c.id === id ? { ...c, presets, updatedAt: Date.now() } : c)),
+  })
 /** 编辑器自动保存：内容未变化时（如仅打开画布）不更新修改时间 */
 export const saveCanvas = (id: string, nodes: CNode[], edges: CEdge[], groups: CGroup[] = []) => {
   const c = getCanvas(id)
