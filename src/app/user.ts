@@ -58,6 +58,8 @@ export function setProfileSection(s: ProfileSection) {
 
 /* ================= 空间：个人 / 企业（用户菜单切换，左下角用户卡片标识与页面内容随之刷新） ================= */
 export type Space = 'personal' | 'enterprise'
+/** 当前用户已加入企业（拥有企业空间）：演示数据，接入账户体系后替换 */
+export const HAS_ENTERPRISE = true
 export const SPACE_NAME: Record<Space, string> = { personal: '个人空间', enterprise: '企业空间' }
 let space: Space = 'personal'
 /** 切换中：页面内容显示骨架屏 */
