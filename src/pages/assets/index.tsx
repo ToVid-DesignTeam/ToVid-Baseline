@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, Field, FilterAction, Mic, PageTitle, Plus, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
@@ -11,7 +11,8 @@ import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import FolderTree, { type Loc } from './FolderTree'
 import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
-import { EditModal, MoveModal, PreviewModal, TrashDrawer, downloadAsset } from './Modals'
+import { HAS_ENTERPRISE, useSpace } from '@/app/user'
+import { EditModal, MigrateModal, MoveModal, PreviewModal, TrashDrawer, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
 import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 
@@ -41,6 +42,9 @@ export default function AssetsPage() {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
+  // 迁移到企业空间：仅个人空间下、且已加入企业时可用
+  const [migrating, setMigrating] = useState<string[] | null>(null)
+  const canMigrate = useSpace() === 'personal' && HAS_ENTERPRISE
   const [deleting, setDeleting] = useState<string[] | null>(null)
   const [preview, setPreview] = useState<Asset | null>(null)
   const [editing, setEditing] = useState<Asset | null>(null)
@@ -285,6 +289,7 @@ export default function AssetsPage() {
                   ...(material ? [{ label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) }] : []),
                   { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1 || pickedLocked, onClick: () => (editItem(list.find((a) => a.id === picked[0])!), setSel(new Set())) },
                   { label: '移动', icon: <WxMove size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMoving(picked)) },
+                  ...(canMigrate ? [{ label: '迁移到企业空间', icon: <Building2 size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMigrating(picked)) }] : []),
                   { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
                   { label: '剪切', icon: <WxCut size={16} />, disabled: pickedLocked, onClick: () => doClip('cut', picked) },
                   { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: interrupt(() => setDeleting(picked)) },
@@ -316,6 +321,7 @@ export default function AssetsPage() {
                     open: () => (a.kind === 'folder' ? go({ root: a.root, folder: a.id }) : a.kind === 'human' && derivedOf(items, a.id).length ? setFamily(a) : setPreview(a)),
                     edit: () => editItem(a),
                     move: interrupt(() => setMoving([a.id])),
+                    migrate: canMigrate ? interrupt(() => setMigrating([a.id])) : undefined,
                     copy: () => doClip('copy', [a.id]),
                     cut: () => doClip('cut', [a.id]),
                     // 文件夹：粘贴到该文件夹内；文件：粘贴到当前目录
@@ -337,6 +343,7 @@ export default function AssetsPage() {
       </div>
 
       <MoveModal root={loc.root} ids={moving} onClose={() => (setMoving(null), setSel(new Set()))} />
+      <MigrateModal root={loc.root} ids={migrating} onClose={() => (setMigrating(null), setSel(new Set()))} />
       <PreviewModal a={preview} onClose={() => setPreview(null)} />
       <EditModal a={editing} onClose={() => setEditing(null)} />
       <TrashDrawer root={loc.root} open={trash} onClose={() => setTrash(false)} />

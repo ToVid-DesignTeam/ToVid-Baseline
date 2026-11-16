@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AssetCard, AssetFolder, Btn, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { AssetCard, AssetFolder, Btn, Building2, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
 import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
@@ -57,7 +57,7 @@ export function mediaOf(a: Asset): ReactNode {
 const ico = (I: typeof WxOpen) => <I size={16} className="text-fg-3" />
 
 /** 卡片操作：paste 仅在剪贴板可粘贴时传入；download 仅素材库文件；derive 仅数字人；regen 数字人 / 素材库图片 */
-export type ItemOps = { open: () => void; edit: () => void; move: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; remove: () => void }
+export type ItemOps = { open: () => void; edit: () => void; move: () => void; /** 迁移到企业空间（个人空间且已加入企业时提供） */ migrate?: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; remove: () => void }
 export type ItemDrag = { count: number; dimmed: boolean; canDrop: (dragId: string) => boolean; onDropIn: (dragId: string) => void }
 
 /** 标题前状态标签：系统文件夹「置顶」· 视频「已拆解」（accent）· 数字人「N衍生」（数字人主题色 blue） */
@@ -89,6 +89,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     { label: '剪切', icon: ico(WxCut), group: 'clip', onSelect: ops.cut },
     ...(ops.paste ? [{ label: folder ? '粘贴到此文件夹' : '粘贴', icon: ico(WxPaste), group: 'clip', onSelect: ops.paste }] : []),
     { label: '移动', icon: ico(WxMove), group: 'clip', onSelect: ops.move },
+    ...(ops.migrate ? [{ label: '迁移到企业空间', icon: ico(Building2), group: 'clip', onSelect: ops.migrate }] : []),
     ...(image ? regen : []),
     // 文件夹保留「重命名」（行内）；文件为「编辑」
     folder ? { label: '重命名', icon: ico(WxRename), group: 'edit', onSelect: ops.edit } : { label: '编辑', icon: ico(WxEdit), group: 'edit', onSelect: ops.edit },

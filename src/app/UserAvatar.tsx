@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, Building2, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
 import TierEmblem from './TierEmblem'
-import { daysToExpire, setProfileSection, useUser, type ProfileSection } from './user'
+import { SPACE_NAME, daysToExpire, setProfileSection, setSpace, useSpace, useUser, type ProfileSection, type Space } from './user'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
 
@@ -103,6 +103,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
             <span className="grid size-3 place-items-center opacity-60 group-hover:opacity-100"><Copy size={16} className="scale-75" /></span>
           </button>
         </div>
+        <SpaceSwitch />
       </div>
 
       {/* 会员信息 */}
@@ -214,6 +215,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
 /** 导航底部用户卡片：折叠时仅头像，展开时为卡片；悬停弹出用户信息卡 */
 export default function UserAvatar({ open, active }: { open: boolean; tip: (label: string) => object; active?: boolean }) {
   const USER = useUser()
+  const space = useSpace()
   const left = beansLeft(useBeans())
   const ref = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>(undefined)
@@ -251,13 +253,8 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
             <span className="min-w-0 flex-1 space-y-0.5">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[14px] font-bold text-fg">{USER.name}</span>
-                <Tag tone="warning">
-                  {/* 32 档徽章：可见星体约 19px，与 20px 标签等高；图片框用负边距上下溢出，不撑高标签，文字行高收紧按同一中线对齐 */}
-                  <span className="flex items-center gap-0.5 leading-none">
-                    <TierEmblem tier={USER.tier} size={32} className="-my-1.5 -mr-1 -ml-1.5" />
-                    {USER.tier}
-                  </span>
-                </Tag>
+                {/* 空间标识：随用户菜单中的空间切换同步 */}
+                <Tag tone={space === 'enterprise' ? 'accent' : 'success'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
               </span>
               <span className="flex items-center gap-1">
                 <WxBean size={16} />
@@ -269,5 +266,35 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
       </button>
       {pos && <UserPopover pos={pos} onEnter={show} onLeave={hide} onClose={() => setPos(null)} />}
     </>
+  )
+}
+
+/**
+ * 空间切换（用户菜单顶部右侧，与头像信息块垂直居中）：胶囊双段式分段控制器，高 28；
+ * 底座比菜单卡片（surface-3）深一级的 surface-2 + 1px 半透明描边 + 内阴影（嵌入感），激活段为主题色圆角块（个人 success 绿 / 企业 accent 主色，200ms 平滑滑动），未激活为次级灰字。
+ * 点击后菜单不关闭，全局切换空间：左下角用户卡片标识同步，页面内容骨架屏过渡后刷新并提示。
+ */
+/** 选中态配色（设计令牌）：个人 success 绿 · 企业 accent 主色实色滑块 + 白字（高对比）；未选中为次级灰 */
+const SPACES: { id: Space; short: string; icon: typeof User; on: string; block: string }[] = [
+  { id: 'personal', short: '个人', icon: User, on: 'text-white', block: 'bg-success shadow-[var(--shadow-1)]' },
+  { id: 'enterprise', short: '企业', icon: Building2, on: 'text-white', block: 'bg-accent shadow-[var(--shadow-1)]' },
+]
+function SpaceSwitch() {
+  const space = useSpace()
+  const idx = SPACES.findIndex((x) => x.id === space)
+  const pick = (s: Space) => s !== space && setSpace(s, () => toast.success(`已切换到${SPACE_NAME[s]}`))
+  return (
+    <div role="radiogroup" aria-label="切换空间" className="relative grid h-7 shrink-0 grid-cols-2 rounded-full bg-surface-2 p-0.5 ring-1 ring-fg/10 inset-shadow-sm">
+      <span aria-hidden className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full ${SPACES[idx].block} transition-[transform,background-color] duration-200 ease-[var(--ease-ui8)]`} style={{ transform: `translateX(${idx * 100}%)` }} />
+      {SPACES.map(({ id, short, icon: I, on: onCls }) => {
+        const on = id === space
+        return (
+          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => pick(id)} className={`relative z-[1] flex items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-200 ${on ? onCls : 'text-fg-3 hover:text-fg-2'}`}>
+            <I size={16} className="scale-[0.85]" />
+            {short}
+          </button>
+        )
+      })}
+    </div>
   )
 }

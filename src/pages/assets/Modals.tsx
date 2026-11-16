@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
+import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, WxNewFolder, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
 import { MiniThumb, mediaOf } from './AssetItem'
+import { entChildren, entCreate, entPath, entReceive, useEntFolders } from './enterprise'
 import { AssetTagDrawer, AssetTagSection } from './AssetTagDrawer'
 import { KIND_NAME, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
 
@@ -499,4 +500,105 @@ export async function readMaterial(file: File): Promise<Omit<Asset, 'id' | 'crea
     return { kind: 'audio', name, file: url, duration, format, wave: Array.from({ length: 20 }, (_, i) => 0.3 + 0.7 * Math.abs(Math.sin(i * 0.9 + name.length))) }
   }
   return null
+}
+
+/* ================= 迁移到企业空间 ================= */
+/**
+ * 迁移到企业空间（弹窗样式同「移动至」MoveModal）：展示企业空间中与当前根目录（商品 / 数字人 / 素材库）对应的目录树，
+ * 选择目标目录（可在其中新建文件夹）后确认；迁移完成后素材从个人空间移出，全局提示结果。
+ */
+export function MigrateModal({ root, ids, onClose }: { root: RootId; ids: string[] | null; onClose: () => void }) {
+  const { items } = useAssets()
+  const folders = useEntFolders()
+  const [to, setTo] = useState<string | null>(null)
+  const [naming, setNaming] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const open = !!ids
+  const list = items.filter((a) => ids?.includes(a.id))
+  useEffect(() => {
+    if (open) (setTo(null), setNaming(null), setBusy(false))
+  }, [open])
+  const r = rootOf(root)
+  const where = (id: string | null) => ['企业空间', r.name, ...entPath(folders, id).map((f) => f.name)].join(' / ')
+  const addFolder = () => {
+    if (naming === null) return
+    setTo(entCreate(root, to, naming))
+    setNaming(null)
+  }
+  const branch = (parent: string | null, depth: number): ReactNode => {
+    const kids = entChildren(folders, root, parent)
+    const input =
+      naming !== null && to === parent ? (
+        <div className="py-1" style={{ paddingLeft: depth * 18 + 8 }}>
+          {/* 行内命名（同目录树行内重命名）：回车确认，Esc 取消，失焦时有内容即创建 */}
+          <input autoFocus value={naming} maxLength={30} onChange={(e) => setNaming(e.target.value)} placeholder="输入文件夹名称，回车确认" onKeyDown={(e) => (e.key === 'Enter' ? addFolder() : e.key === 'Escape' && setNaming(null))} onBlur={() => (naming.trim() ? addFolder() : setNaming(null))} className="h-8 w-full rounded-xs bg-surface-3 px-2.5 text-[13px] text-fg outline-none ring-1 ring-accent placeholder:text-fg-3" />
+        </div>
+      ) : null
+    return (
+      <>
+        {kids.map((f) => {
+          const sub = entChildren(folders, root, f.id).length > 0 || (naming !== null && to === f.id)
+          const Icon = sub ? FolderOpen : Folder
+          return (
+            <div key={f.id}>
+              <TreeRow depth={depth} open={sub} expandable={sub} selected={to === f.id} icon={<Icon size={16} className={ASSET_TONE[root].text} />} onClick={() => setTo(f.id)} tail={<span className="num text-[12px] text-fg-3">{f.count}</span>}>
+                {f.name}
+              </TreeRow>
+              {sub && <TreeGroup depth={depth}>{branch(f.id, depth + 1)}</TreeGroup>}
+            </div>
+          )
+        })}
+        {input}
+      </>
+    )
+  }
+  const submit = () => {
+    if (!list.length || busy) return
+    setBusy(true)
+    const t = toast.loading(`正在迁移 ${list.length} 项到企业空间…`)
+    window.setTimeout(() => {
+      // 演示：网络异常时失败（约 5%）
+      if (Math.random() < 0.05) {
+        setBusy(false)
+        return t.update('迁移失败，请检查网络后重试', 'error')
+      }
+      const n = list.length
+      purge(list.map((a) => a.id))
+      entReceive(to, n)
+      t.update(`已迁移 ${n} 项至「${where(to)}」`, 'success')
+      onClose()
+    }, 1200)
+  }
+  return (
+    <Modal open={open} onClose={busy ? () => {} : onClose} size="md" label="迁移到企业空间">
+      <TitleHead title={`迁移 ${list.length} 项至企业空间`} />
+      <ModalBody>
+        {/* 样式同保存至素材库：小标题行（左侧说明 · 右侧新建文件夹）+ 固定高度目录区 + 目标位置 */}
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[12px] text-fg-2">迁移至企业空间</span>
+          <Btn v="ghost" s="sm" disabled={busy || naming !== null} onClick={() => setNaming('')}>
+            <WxNewFolder size={16} />
+            新建文件夹
+          </Btn>
+        </div>
+        <div role="tree" className="h-[360px] overflow-y-auto rounded-md bg-surface-2 p-1.5">
+          <TreeRow depth={0} open expandable selected={to === null} icon={<r.icon size={16} className={ASSET_TONE[root].text} />} onClick={() => setTo(null)}>
+            <span className="font-semibold text-fg">{r.name}</span>
+          </TreeRow>
+          <TreeGroup depth={0}>{branch(null, 1)}</TreeGroup>
+        </div>
+        <p className="mt-2 truncate text-[12px] text-fg-3" title={where(to)}>
+          目标位置：<span className="text-fg-2">{where(to)}</span>
+        </p>
+      </ModalBody>
+      <ModalFoot>
+        <Btn v="ghost" disabled={busy} onClick={onClose}>
+          取消
+        </Btn>
+        <Btn disabled={busy} onClick={submit}>
+          {busy ? '迁移中…' : '确认迁移'}
+        </Btn>
+      </ModalFoot>
+    </Modal>
+  )
 }

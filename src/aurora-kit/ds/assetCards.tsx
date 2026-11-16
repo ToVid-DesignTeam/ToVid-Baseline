@@ -216,6 +216,8 @@ function useCardDrag(dragId: string | undefined, measure: () => HTMLElement | nu
  * badge：标题前的状态标签（如「已拆解」「3衍生」），与标题同行居中。
  * 拖拽：传 dragId 即可拖拽（dragCount > 1 时跟随卡片显示数量角标；dimmed 用于多选拖拽时同组其他卡片同步半透明）；文件夹传 dropId + onDropIn 成为放置目标（canDrop 过滤非法目标）。
  */
+/** 资产卡片操作菜单宽度：比通用菜单（144）宽 24，容纳「迁移到企业空间」等较长操作名 */
+const ASSET_MENU_W = 168
 export function AssetCard({ media, title, badge, sub, actions, moreTitle, selected = false, selecting = false, onSelect, onOpen, ratio = '4 / 3', dragId, dragCount = 1, dimmed = false, dropId, canDrop, onDropIn }: { media: ReactNode; title: ReactNode; badge?: ReactNode; sub?: ReactNode; actions?: (string | CardAction)[]; moreTitle?: string; selected?: boolean; selecting?: boolean; onSelect?: (on: boolean) => void; onOpen?: () => void; ratio?: string; dragId?: string; dragCount?: number; dimmed?: boolean; dropId?: string; canDrop?: (dragId: string) => boolean; onDropIn?: (dragId: string) => void }) {
   const [ctx, setCtx] = useState<{ x: number; y: number } | null>(null)
   const closeCtx = useCallback(() => setCtx(null), [])
@@ -266,10 +268,10 @@ export function AssetCard({ media, title, badge, sub, actions, moreTitle, select
       )}
       {actions && (
         <div data-no-drag className="absolute top-3 right-3 z-[1]">
-          <MoreMenu place="left" title={name} actions={actions} />
+          <MoreMenu place="left" title={name} actions={actions} width={ASSET_MENU_W} />
         </div>
       )}
-      {ctx && actions && <ActionMenu anchor={{ kind: 'point', ...ctx }} title={name} actions={actions} onClose={closeCtx} />}
+      {ctx && actions && <ActionMenu anchor={{ kind: 'point', ...ctx }} title={name} actions={actions} onClose={closeCtx} width={ASSET_MENU_W} />}
       {/* 跟随光标的卡片：50% 透明度、缩小 50%；多选拖拽时显示数量 */}
       {ghost &&
         createPortal(
