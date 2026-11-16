@@ -570,27 +570,28 @@ export function MigrateModal({ root, ids, onClose }: { root: RootId; ids: string
     }, 1200)
   }
   return (
-    <Modal open={open} onClose={busy ? () => {} : onClose} size="sm" label="迁移到企业空间">
+    <Modal open={open} onClose={busy ? () => {} : onClose} size="md" label="迁移到企业空间">
       <TitleHead title={`迁移 ${list.length} 项至企业空间`} />
       <ModalBody>
-        <div role="tree" className="max-h-[360px] overflow-y-auto rounded-md bg-surface-2 p-1.5">
+        {/* 样式同保存至素材库：小标题行（左侧说明 · 右侧新建文件夹）+ 固定高度目录区 + 目标位置 */}
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[12px] text-fg-2">迁移至企业空间</span>
+          <Btn v="ghost" s="sm" disabled={busy || naming !== null} onClick={() => setNaming('')}>
+            <WxNewFolder size={16} />
+            新建文件夹
+          </Btn>
+        </div>
+        <div role="tree" className="h-[360px] overflow-y-auto rounded-md bg-surface-2 p-1.5">
           <TreeRow depth={0} open expandable selected={to === null} icon={<r.icon size={16} className={ASSET_TONE[root].text} />} onClick={() => setTo(null)}>
             <span className="font-semibold text-fg">{r.name}</span>
           </TreeRow>
           <TreeGroup depth={0}>{branch(null, 1)}</TreeGroup>
         </div>
-        <p className="mt-3 truncate text-[12px] text-fg-3" title={where(to)}>
+        <p className="mt-2 truncate text-[12px] text-fg-3" title={where(to)}>
           目标位置：<span className="text-fg-2">{where(to)}</span>
         </p>
       </ModalBody>
-      <ModalFoot
-        note={
-          <Btn v="ghost" s="sm" disabled={busy || naming !== null} onClick={() => setNaming('')}>
-            <WxNewFolder size={16} />
-            新建文件夹
-          </Btn>
-        }
-      >
+      <ModalFoot>
         <Btn v="ghost" disabled={busy} onClick={onClose}>
           取消
         </Btn>
