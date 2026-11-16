@@ -253,21 +253,12 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
             <span className="min-w-0 flex-1 space-y-0.5">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[14px] font-bold text-fg">{USER.name}</span>
-                <Tag tone="warning">
-                  {/* 32 档徽章：可见星体约 19px，与 20px 标签等高；图片框用负边距上下溢出，不撑高标签，文字行高收紧按同一中线对齐 */}
-                  <span className="flex items-center gap-0.5 leading-none">
-                    <TierEmblem tier={USER.tier} size={32} className="-my-1.5 -mr-1 -ml-1.5" />
-                    {USER.tier}
-                  </span>
-                </Tag>
+                {/* 空间标识：随用户菜单中的空间切换同步 */}
+                <Tag tone={space === 'enterprise' ? 'blue' : 'neutral'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
               </span>
               <span className="flex items-center gap-1">
                 <WxBean size={16} />
                 <span className="num text-[12px] text-fg-2">{left.toLocaleString()}</span>
-                {/* 空间标识：随用户菜单中的空间切换同步 */}
-                <span className="ml-auto">
-                  <Tag tone={space === 'enterprise' ? 'blue' : 'neutral'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
-                </span>
               </span>
             </span>
           </>
