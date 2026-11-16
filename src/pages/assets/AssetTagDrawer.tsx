@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, ProgressRing, RectangleHorizontal, RefreshCw, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
-import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
+import { METRICS, METRIC_ORDER, UNGROUPED, evaluate, formatConditionRange, formatMetric, meets, toneMeta, useTagState, type DataRule, type ManualScope, type Metric, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
@@ -142,6 +142,172 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
           document.body,
         )}
     </div>
+  )
+}
+
+/* =====================================================================
+ * 1b. 项目标题前的「数据标签」组件（与「个人中心 · 标签管理 · 数据标签」实时联动，悬停展示当前项目的具体指标值）
+ * ===================================================================== */
+type PerfMetrics = { impressions: number; clicks: number; roi: number; preferRuleName?: string }
+
+/** 素材库与我的作品示例项目的投放表现数据（对应命中「爆款」「潜力款」「高转化」及用户新增的数据标签） */
+const DEMO_METRICS: Record<string, PerfMetrics> = {
+  // 素材库示例
+  '街头穿搭 · 竖屏': { impressions: 18600, clicks: 720, roi: 4.85, preferRuleName: '爆款' },
+  '城市夜景延时': { impressions: 860, clicks: 38, roi: 2.35, preferRuleName: '潜力款' },
+  '跑鞋 360° 展示': { impressions: 920, clicks: 46, roi: 4.38, preferRuleName: '高转化' },
+  '高楼夜景': { impressions: 780, clicks: 35, roi: 2.15, preferRuleName: '潜力款' },
+  '香氛静物': { impressions: 880, clicks: 44, roi: 4.62, preferRuleName: '高转化' },
+  '夜行街拍': { impressions: 24500, clicks: 980, roi: 5.12, preferRuleName: '爆款' },
+  '黄金时刻城市': { impressions: 950, clicks: 48, roi: 4.45, preferRuleName: '高转化' },
+  // 我的作品示例
+  '玫瑰果油 · 种草口播': { impressions: 26800, clicks: 1120, roi: 5.26, preferRuleName: '爆款' },
+  '精华滴管 · 元素合成': { impressions: 840, clicks: 36, roi: 2.48, preferRuleName: '潜力款' },
+  '街头穿搭 · 逆向复刻': { impressions: 910, clicks: 45, roi: 4.52, preferRuleName: '高转化' },
+  '城市黄金时刻 · 品牌片': { impressions: 790, clicks: 34, roi: 2.65, preferRuleName: '潜力款' },
+  '洗护套装 · 场景替换': { impressions: 14200, clicks: 530, roi: 3.76, preferRuleName: '爆款' },
+  '涂鸦墙穿搭 · 逆向复刻': { impressions: 820, clicks: 39, roi: 2.42, preferRuleName: '潜力款' },
+  '琥珀精油 · 氛围短片': { impressions: 940, clicks: 47, roi: 4.65, preferRuleName: '高转化' },
+  '跑鞋复刻 · 版本 A': { impressions: 19300, clicks: 760, roi: 4.92, preferRuleName: '爆款' },
+  '跑鞋复刻 · 版本 C': { impressions: 870, clicks: 37, roi: 2.55, preferRuleName: '潜力款' },
+  '夜景切片 01 · 开场': { impressions: 930, clicks: 46, roi: 4.28, preferRuleName: '高转化' },
+}
+
+const SHOWCASE_NAMES = new Set(['街头穿搭 · 竖屏', '玫瑰果油 · 种草口播'])
+
+/** 若用户在标签管理中新增了自定义阈值的数据标签，确保示例主推项目可计算出满足该规则的具体数值用于展示 */
+function adaptMetricsForRule(base: PerfMetrics, rule: DataRule): PerfMetrics {
+  const sample: SampleAsset = { id: 'demo', name: '', channel: '千川', ...base }
+  if (evaluate(rule, sample)) return base
+  const next = { ...base }
+  for (const c of rule.conditions) {
+    if (!c.enabled) continue
+    if (c.min !== undefined && next[c.metric] < c.min) {
+      next[c.metric] = c.metric === 'roi' ? Math.round((c.min + 0.35) * 100) / 100 : Math.round(c.min * 1.18)
+    }
+    if (c.max !== undefined && next[c.metric] > c.max) {
+      next[c.metric] = c.metric === 'roi' ? Math.round(Math.max(0.1, c.max - 0.2) * 100) / 100 : Math.max(1, Math.round(c.max * 0.85))
+    }
+  }
+  return next
+}
+
+function DataTagPill({ rule, metrics }: { rule: DataRule; metrics: PerfMetrics }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [tip, setTip] = useState<{ left: number; top: number; above: boolean } | null>(null)
+  const tm = toneMeta(rule.tone)
+  const effective = adaptMetricsForRule(metrics, rule)
+  const sample: SampleAsset = { id: 'demo', name: '', channel: '千川', ...effective }
+  const activeConds = rule.conditions.filter((c) => c.enabled)
+
+  const show = () => {
+    if (!ref.current) return
+    const r = ref.current.getBoundingClientRect()
+    const above = r.top > 180
+    setTip({ left: r.left + r.width / 2, top: above ? r.top - 8 : r.bottom + 8, above })
+  }
+
+  return (
+    <>
+      <span
+        ref={ref}
+        onMouseEnter={show}
+        onMouseLeave={() => setTip(null)}
+        className={`inline-flex h-5 shrink-0 cursor-default items-center gap-1 rounded-xs px-1.5 text-[11px] leading-none font-bold text-white shadow-[var(--shadow-1)] ${tm.bar}`}
+      >
+        <span>{rule.name || '未命名'}</span>
+      </span>
+      {tip &&
+        createPortal(
+          <div
+            role="tooltip"
+            style={{ left: tip.left, top: tip.top }}
+            className={`pointer-events-none fixed z-[1150] w-68 -translate-x-1/2 rounded-md bg-surface-3 p-3 text-left font-normal shadow-[var(--shadow-4)] ${
+              tip.above ? '-translate-y-full' : ''
+            }`}
+          >
+            <div className="mb-2 flex items-center justify-between gap-2 border-b border-line pb-2">
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-fg">
+                <span className={`size-2 rounded-full ${tm.dot}`} />
+                <span>数据标签 · {rule.name}</span>
+              </span>
+              <span className="text-[11px] text-fg-3">
+                {rule.logic === 'any' ? '满足任意一项' : '满足全部条件'}
+              </span>
+            </div>
+            <div className="space-y-1.5">
+              {METRIC_ORDER.map((m: Metric) => {
+                const c = rule.conditions.find((x) => x.metric === m)
+                const hit = c?.enabled ? meets(c, sample) : false
+                const unit = METRICS[m].unit
+                const valStr = `${formatMetric(m, effective[m])}${unit ? ` ${unit}` : ''}`
+                return (
+                  <div
+                    key={m}
+                    className={`flex items-center justify-between gap-2 rounded-xs px-2 py-1 text-[12px] ${
+                      hit ? 'bg-accent-soft/60 text-fg' : 'bg-surface-2/60 text-fg-2'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="truncate font-medium text-fg-2">{METRICS[m].label}</div>
+                      {c?.enabled && (
+                        <div className="num text-[10px] text-fg-3">
+                          规则：{formatConditionRange(c)}
+                          {unit}
+                        </div>
+                      )}
+                    </div>
+                    <div className={`num shrink-0 text-[13px] font-bold ${hit ? tm.text : 'text-fg'}`}>
+                      {valStr}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+            {activeConds.length === 0 && (
+              <div className="mt-1.5 text-[11px] text-fg-3">该数据标签暂未启用阈值条件</div>
+            )}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+/** 根据项目名称匹配「标签管理 · 数据标签」中已启用的数据标签，渲染在标题最前方 */
+export function DataTagBadges({ name }: { name: string }) {
+  const { rules } = useTagState()
+  const base = DEMO_METRICS[name]
+  if (!base) return null
+
+  const enabledRules = rules.filter((r) => r.enabled)
+  if (!enabledRules.length) return null
+
+  const sample: SampleAsset = { id: name, name, channel: '千川', ...base }
+  const matched = enabledRules.filter((r) => evaluate(r, sample))
+
+  // 主推示例项目额外关联用户在标签管理中新增的数据标签（第 4 个及之后的规则）
+  const customRules = SHOWCASE_NAMES.has(name) ? enabledRules.slice(3) : []
+
+  const picked: DataRule[] = []
+  for (const r of customRules) {
+    if (!picked.some((x) => x.id === r.id)) picked.push(r)
+  }
+  const preferred = matched.find((r) => r.name === base.preferRuleName) ?? matched[0]
+  if (preferred && !picked.some((x) => x.id === preferred.id)) {
+    picked.push(preferred)
+  }
+
+  if (!picked.length) return null
+
+  return (
+    <>
+      {picked.slice(0, 2).map((r) => (
+        <span key={r.id} className="flex shrink-0">
+          <DataTagPill rule={r} metrics={base} />
+        </span>
+      ))}
+    </>
   )
 }
 

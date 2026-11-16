@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AssetCard, AssetFolder, AssetThumb, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, MediaDetail, ModalBody, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
-import { AssetTagDrawer, AssetTagSection, CardTagBar, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
+import { AssetTagDrawer, AssetTagSection, CardTagBar, DataTagBadges, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
 import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
 import { fmtDur, resOf } from '@/pages/assets/store'
 import { useTagState } from '@/pages/profile/tagStore'
@@ -62,6 +62,7 @@ export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onR
               <span className="flex shrink-0">
                 <SourceTag w={w} />
               </span>
+              {!folder && <DataTagBadges name={w.name} />}
               <span className="truncate">{w.name}</span>
             </h4>
             <p className="num mt-0.5 truncate text-[12px] text-fg-3">{sub}</p>
