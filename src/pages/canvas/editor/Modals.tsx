@@ -327,7 +327,7 @@ export function NodePresetDrawer({
             </button>
             <span
               role="tooltip"
-              className="pointer-events-none invisible absolute top-full left-0 z-30 mt-1.5 w-72 translate-y-1 rounded-md bg-surface-3 px-3 py-2.5 text-[12px] leading-relaxed font-normal text-fg-2 opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/info:visible group-hover/info:translate-y-0 group-hover/info:opacity-100 group-focus-within/info:visible group-focus-within/info:translate-y-0 group-focus-within/info:opacity-100"
+              className="pointer-events-none invisible absolute top-full right-0 z-30 mt-1.5 w-72 translate-y-1 rounded-md bg-surface-3 px-3 py-2.5 text-[12px] leading-relaxed font-normal text-fg-2 opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/info:visible group-hover/info:translate-y-0 group-hover/info:opacity-100 group-focus-within/info:visible group-focus-within/info:translate-y-0 group-focus-within/info:opacity-100"
             >
               统一预设画布中新建节点的初始参数，后续添加的图片、视频、音频节点将自动按此配置初始化；单个节点仍可在节点对话框内独立微调。
             </span>
