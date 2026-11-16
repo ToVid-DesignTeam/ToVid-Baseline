@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ActionBtn, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, PageTitle, SearchAction, SpaceAction, TopBar, Trash2, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ActionBtn, AutoGrid, BatchBar, Breadcrumb, ChevronDown, ConfirmModal, Menu, MenuItem, PageTitle, SearchAction, SpaceAction, TopBar, Trash2, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
@@ -76,26 +76,35 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
   const tagFiltering = tagFilters.length > 0
   const anyFiltering = tagFiltering || filtering
   const shown = useMemo(() => {
+    // 页面顶部下拉字段筛选：无「同时满足」，所选下拉条件按「任意满足」生效
     const sysPairs = DIMS.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
+    const hitDropdown = (w: Work) => {
+      if (!filtering) return true
+      if (w.kind === 'folder') {
+        const selfSource = sourceOf(w.source).name
+        if (sysPairs.some(([k, opt]) => k === 'source' && opt === selfSource)) return true
+        return childrenOf(list, w.id).some((c) => sysPairs.some(([k, opt]) => matchSysTag(metaOf(c), k, opt)))
+      }
+      const m = metaOf(w)
+      return sysPairs.some(([k, opt]) => matchSysTag(m, k, opt))
+    }
     const base =
-      anyFiltering && !folder
+      tagFiltering && !folder
         ? list.filter((w) => !w.deletedAt && w.kind !== 'folder')
         : childrenOf(list, folder?.id ?? null)
     return base
       .filter((w) => {
         if (kw && !w.name.toLowerCase().includes(kw) && w.id !== renaming) return false
-        if (!anyFiltering) return true
+        if (!hitDropdown(w)) return false
+        if (!tagFiltering) return true
         if (w.kind === 'folder') return false
-        const m = metaOf(w)
-        const results = [
-          ...tagFilters.map((t) => Boolean(w.tags?.includes(t))),
-          ...sysPairs.map(([k, opt]) => matchSysTag(m, k, opt)),
-        ]
-        return tagMatchMode === 'all' ? results.every(Boolean) : results.some(Boolean)
+        return tagMatchMode === 'all'
+          ? tagFilters.every((t) => w.tags?.includes(t))
+          : Boolean(w.tags?.some((t) => tagFilters.includes(t)))
       })
       // 类型：任务文件夹在前、单个视频在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, kw, filters, anyFiltering, sort, dir, renaming, tagFilters, tagMatchMode])
+  }, [list, folder, kw, filters, filtering, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode])
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -126,7 +135,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : '搜索作品'} />
-            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length + sysCount} onClick={() => setTagFilterOpen((o) => !o)} />
+            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             <ActionBtn icon={<Trash2 size={16} />} onClick={() => setTrash(true)}>
               回收站
@@ -137,15 +146,17 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         }
       />
 
+      {/* 一级列表顶部下拉筛选栏（无「同时满足」，所选条件统一按「任意满足」筛选） */}
+      {!folder && !missing && (
+        <WorkFilterBar dims={DIMS} value={filters} onChange={setFilters} total={shown.length} />
+      )}
+
       <TagFilterPanel
         open={tagFilterOpen}
         applied={tagFilters}
         mode={tagMatchMode}
         onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
         onClose={() => setTagFilterOpen(false)}
-        systemDims={DIMS}
-        systemApplied={filters}
-        onSystemApply={setFilters}
       />
       <AppliedTagBar
         tags={tagFilters}
@@ -153,18 +164,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         total={shown.length}
         onModeChange={setTagMatchMode}
         onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
-        onClear={() => {
-          setTagFilters([])
-          setFilters({})
-        }}
-        systemDims={DIMS}
-        systemValue={filters}
-        onSystemRemove={(dimKey, option) =>
-          setFilters((prev) => ({
-            ...prev,
-            [dimKey]: (prev[dimKey] ?? []).filter((x) => x !== option),
-          }))
-        }
+        onClear={() => setTagFilters([])}
       />
 
       {selecting && (
@@ -215,7 +215,7 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
           ))}
         </AutoGrid>
       ) : (
-        <Empty>{anyFiltering ? '没有包含所选标签的作品' : kw ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
+        <Empty>{tagFiltering ? '没有包含所选标签的作品' : anyFiltering || kw ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
       )}
 
       <WorkDetail w={preview} onClose={() => setPreview(null)} />
@@ -239,4 +239,121 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
 
 function Empty({ children }: { children: ReactNode }) {
   return <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">{children}</div>
+}
+
+/** 页面顶部下拉字段筛选栏：作品来源 / 时长 / 分辨率 / 视频比例 / 视频类型（任意满足） */
+function WorkFilterBar({
+  dims,
+  value,
+  onChange,
+  total,
+}: {
+  dims: FilterDim[]
+  value: FilterValue
+  onChange: (v: FilterValue) => void
+  total: number
+}) {
+  const active = activeCount(value) > 0
+  return (
+    <section aria-label="作品筛选" className="flex min-h-12 min-w-0 flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2">
+      <span className="mr-1 shrink-0 text-[13px] text-fg-3">筛选：</span>
+      {dims.map((d) => (
+        <WorkDimPicker
+          key={d.key}
+          d={d}
+          sel={value[d.key] ?? []}
+          onChange={(xs) => onChange({ ...value, [d.key]: xs })}
+        />
+      ))}
+      <span className="ml-auto shrink-0 text-[13px] text-fg-3">
+        {active ? (
+          <>
+            已筛选出 <span className="num font-semibold text-fg">{total}</span> 个作品
+          </>
+        ) : (
+          <>
+            共 <span className="num text-fg">{total}</span> 个作品
+          </>
+        )}
+      </span>
+      <span className="mx-2 h-3 w-px shrink-0 bg-line-2" />
+      <button
+        type="button"
+        onClick={() => onChange({})}
+        disabled={!active}
+        className="shrink-0 text-[13px] text-fg-2 transition-colors hover:text-accent disabled:cursor-not-allowed disabled:text-fg-3 disabled:hover:text-fg-3"
+      >
+        清除筛选
+      </button>
+    </section>
+  )
+}
+
+function WorkDimPicker({
+  d,
+  sel,
+  onChange,
+}: {
+  d: FilterDim
+  sel: string[]
+  onChange: (xs: string[]) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const on = sel.length > 0
+
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('pointerdown', down)
+    window.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('pointerdown', down)
+      window.removeEventListener('keydown', key)
+    }
+  }, [open])
+
+  const pick = (o: string) => {
+    // 按选项顺序保存，多选时保持下拉展开，任意满足
+    onChange(d.options.filter((x) => (x === o ? !sel.includes(o) : sel.includes(x))))
+  }
+  const clear = () => {
+    onChange([])
+    setOpen(false)
+  }
+
+  return (
+    <div ref={ref} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        className={`flex h-8 max-w-56 items-center gap-1 rounded-sm border px-3 text-[13px] transition-colors ${
+          on
+            ? 'border-accent bg-accent-soft text-accent'
+            : `border-transparent text-fg-2 hover:text-fg ${open ? 'bg-surface-3 text-fg' : 'bg-surface-2 hover:bg-surface-3'}`
+        }`}
+      >
+        <span className={on ? '' : 'text-fg-3'}>{d.label}：</span>
+        <span className="min-w-0 truncate">{on ? sel.join('、') : '全部'}</span>
+        <ChevronDown size={16} className={`shrink-0 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <Menu className="scroll-hover left-0 max-h-72 min-w-40 overflow-y-auto">
+          <div role="listbox" aria-label={d.label} aria-multiselectable>
+            <MenuItem on={!on} onClick={clear}>
+              全部
+            </MenuItem>
+            {d.options.map((o) => (
+              <MenuItem key={o} on={sel.includes(o)} onClick={() => pick(o)}>
+                {o}
+              </MenuItem>
+            ))}
+          </div>
+        </Menu>
+      )}
+    </div>
+  )
 }
