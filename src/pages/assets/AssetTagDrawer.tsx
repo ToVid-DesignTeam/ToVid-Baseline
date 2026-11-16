@@ -213,7 +213,7 @@ function DataTagPill({ rule, metrics }: { rule: DataRule; metrics: PerfMetrics }
         ref={ref}
         onMouseEnter={show}
         onMouseLeave={() => setTip(null)}
-        className={`inline-flex h-5 shrink-0 cursor-default items-center gap-1 rounded-xs px-1.5 text-[11px] leading-none font-bold text-white shadow-[var(--shadow-1)] ${tm.bar}`}
+        className={`inline-flex h-5 shrink-0 cursor-default items-center gap-1 rounded-xs px-1.5 text-[10px] leading-none font-bold text-white shadow-[var(--shadow-1)] ${tm.bar}`}
       >
         <span>{rule.name || '未命名'}</span>
       </span>
