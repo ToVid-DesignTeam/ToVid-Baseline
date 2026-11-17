@@ -1479,28 +1479,30 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                 </button>
                 <div
                   role="tooltip"
-                  className="pointer-events-none invisible absolute top-full right-0 z-40 mt-2 w-68 translate-y-1 rounded-md bg-surface-3 p-3 text-[12px] opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/preset:visible group-hover/preset:translate-y-0 group-hover/preset:opacity-100"
+                  className="pointer-events-none invisible absolute top-full right-0 z-40 mt-2 min-w-76 translate-y-1 rounded-md bg-surface-3 p-3 text-[12px] whitespace-nowrap opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/preset:visible group-hover/preset:translate-y-0 group-hover/preset:opacity-100"
                 >
                   <div className="mb-2 flex items-center justify-between font-semibold text-fg">
                     <span>当前新建节点默认参数</span>
                     <span className="text-[11px] font-normal text-accent">点击调整</span>
                   </div>
                   <div className="space-y-1.5 text-[12px]">
-                    <div className="flex items-center justify-between text-fg-2">
+                    <div className="flex items-center justify-between gap-4 text-fg-2">
                       <span className="flex items-center gap-1.5">
                         <span className="size-1.5 rounded-full" style={{ background: TYPES.image.color }} />
                         图片
                       </span>
                       <span className="num font-medium text-fg">{presets.image.ratio} · {presets.image.clarity}</span>
                     </div>
-                    <div className="flex items-center justify-between text-fg-2">
+                    <div className="flex items-center justify-between gap-4 text-fg-2">
                       <span className="flex items-center gap-1.5">
                         <span className="size-1.5 rounded-full" style={{ background: TYPES.video.color }} />
                         视频
                       </span>
-                      <span className="num font-medium text-fg">{presets.video.duration} · {presets.video.ratio} · {presets.video.clarity}</span>
+                      <span className="num font-medium text-fg">
+                        {presets.video.model || DEFAULT_NODE_PRESETS.video.model} · {presets.video.duration} · {presets.video.ratio} · {presets.video.clarity}
+                      </span>
                     </div>
-                    <div className="flex items-center justify-between text-fg-2">
+                    <div className="flex items-center justify-between gap-4 text-fg-2">
                       <span className="flex items-center gap-1.5">
                         <span className="size-1.5 rounded-full" style={{ background: TYPES.audio.color }} />
                         音频

@@ -647,7 +647,7 @@ const MODEL_INFO: Record<string, [string, number]> = {
   '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
-const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1 }))
+export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1 }))
 
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 

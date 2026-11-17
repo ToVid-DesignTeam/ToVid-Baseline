@@ -41,13 +41,13 @@ export type CGroup = { id: string; name: string; ids: string[] }
 export type NodePresets = {
   image: { ratio: string; clarity: string }
   audio: { lang: string; rate: string; format: string }
-  video: { duration: string; ratio: string; clarity: string }
+  video: { duration: string; ratio: string; clarity: string; model: string }
 }
 
 export const DEFAULT_NODE_PRESETS: NodePresets = {
   image: { ratio: '1:1', clarity: '1K' },
   audio: { lang: '中文', rate: '16 kHz', format: 'MP3' },
-  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p' },
+  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: '万象影动 1.5' },
 }
 
 export function presetsEqual(a: NodePresets, b: NodePresets): boolean {
@@ -59,7 +59,8 @@ export function presetsEqual(a: NodePresets, b: NodePresets): boolean {
     a.audio.format === b.audio.format &&
     a.video.duration === b.video.duration &&
     a.video.ratio === b.video.ratio &&
-    a.video.clarity === b.video.clarity
+    a.video.clarity === b.video.clarity &&
+    (a.video.model || DEFAULT_NODE_PRESETS.video.model) === (b.video.model || DEFAULT_NODE_PRESETS.video.model)
   )
 }
 
@@ -163,6 +164,7 @@ export function defaultParams(type: NodeType, presets: NodePresets = DEFAULT_NOD
     p.duration = presets.video.duration
     p.ratio = presets.video.ratio
     p.clarity = presets.video.clarity
+    p.model = presets.video.model || TYPES.video.models[0]
   }
   if (t.modes) p.mode = t.modes[0].id
   return p
