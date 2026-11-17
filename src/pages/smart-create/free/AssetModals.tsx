@@ -161,7 +161,7 @@ function DigitalHumanEditForm({ asset, onClose, onSave }: { asset: BindAsset; on
             <span className="text-[14px] font-semibold text-fg">音色</span>
             <Tag tone={voice ? 'success' : 'danger'}>{voice ? '已绑定' : '未绑定'}</Tag>
             {!voice && (
-              <Btn s="sm" onClick={() => setVoiceOpen(true)} className="ml-auto">
+              <Btn v="outline" s="sm" onClick={() => setVoiceOpen(true)} className="ml-auto !border-accent !text-accent hover:!border-accent">
                 <Plus size={16} />
                 绑定音色
               </Btn>
