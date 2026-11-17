@@ -372,8 +372,21 @@ export function NodePresetDrawer({
               <h4 className="text-[14px] font-bold text-fg">视频节点</h4>
             </div>
             <span className="num truncate rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
-              {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity} · {draft.video.model}
+              {draft.video.model} · {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity}
             </span>
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">模型选择</div>
+            <div className="[&>div>button]:bg-surface [&>div>button:enabled:hover]:bg-surface-3">
+              <ModelCard
+                price
+                flip
+                models={vidOpts.models}
+                value={draft.video.model}
+                onChange={(m) => setDraft((d) => ({ ...d, video: { ...d.video, model: m.name } }))}
+              />
+            </div>
           </div>
 
           <div>
@@ -450,19 +463,6 @@ export function NodePresetDrawer({
               value={draft.video.clarity}
               onChange={(clarity) => setDraft((d) => ({ ...d, video: { ...d.video, clarity } }))}
             />
-          </div>
-
-          <div>
-            <div className="mb-1.5 text-[12px] text-fg-2">模型选择</div>
-            <div className="[&>div>button]:bg-surface [&>div>button:enabled:hover]:bg-surface-3">
-              <ModelCard
-                price
-                flip
-                models={vidOpts.models}
-                value={draft.video.model}
-                onChange={(m) => setDraft((d) => ({ ...d, video: { ...d.video, model: m.name } }))}
-              />
-            </div>
           </div>
         </section>
 
