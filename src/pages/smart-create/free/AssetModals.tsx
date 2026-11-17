@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Btn, CreditBtn, FIELD_GAP, Field, Modal, ModalBody, ModalFoot, TitleHead, X } from '@/aurora-kit'
+import { Btn, CreditBtn, FIELD_GAP, Field, Modal, ModalBody, ModalFoot, Play, Plus, RefreshCw, Tag, TitleHead, X, toast } from '@/aurora-kit'
 import { AI_IMAGE_COST } from '@/pages/assets/AiImageModal'
+import { VoiceDrawer, type Voice } from '@/pages/assets/CreateHumanModal'
 import type { Asset } from '@/pages/assets/store'
 import { ASSET_TYPES, TYPE_NAME, type AssetType, type BindAsset, type Binding } from './assets'
 
@@ -84,6 +85,123 @@ function CloseBtn({ onClose }: { onClose: () => void }) {
     <Btn v="ghost" s="sm" aria-label="关闭" title="关闭" onClick={onClose} className="-mr-2 !w-8 !px-0 !text-fg-3 hover:!text-fg">
       <X size={16} />
     </Btn>
+  )
+}
+
+/* ================= 编辑数字人 ================= */
+
+export function DigitalHumanEditModal({ asset, onClose, onSave }: { asset: BindAsset | null; onClose: () => void; onSave: (binding: Binding) => void }) {
+  return (
+    <Modal open={!!asset} onClose={onClose} size="md" label="编辑数字人">
+      {asset?.bind && <DigitalHumanEditForm key={asset.id} asset={asset} onClose={onClose} onSave={onSave} />}
+    </Modal>
+  )
+}
+
+function DigitalHumanEditForm({ asset, onClose, onSave }: { asset: BindAsset; onClose: () => void; onSave: (binding: Binding) => void }) {
+  const original = asset.bind!
+  const [name, setName] = useState(original.name)
+  const [desc, setDesc] = useState(original.desc ?? '暂无形象描述')
+  const [voice, setVoice] = useState<Voice | null>(original.voice ? { id: original.voiceId ?? `voice:${asset.id}`, name: original.voice, file: original.voiceFile } : null)
+  const [voiceOpen, setVoiceOpen] = useState(false)
+  const preview = () => {
+    if (!voice) return
+    if (voice.file) {
+      const audio = new Audio(voice.file)
+      void audio.play().catch(() => toast.warning('当前音色暂时无法试听'))
+      return
+    }
+    if (!window.speechSynthesis) return toast.info(`当前音色：${voice.name}`)
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(`你好，我是${name.trim() || original.name}，很高兴为你介绍今天的内容。`)
+    utterance.lang = 'zh-CN'
+    window.speechSynthesis.speak(utterance)
+  }
+  return (
+    <>
+      <TitleHead title="编辑数字人" right={<CloseBtn onClose={onClose} />} />
+      <ModalBody className="flex flex-col" style={{ gap: FIELD_GAP }}>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-md bg-surface-2 p-4">
+          <div>
+            <dt className="text-[12px] text-fg-3">形象风格</dt>
+            <dd className="mt-1 text-[14px] text-fg">{original.look ?? '写实'}</dd>
+          </div>
+          <div>
+            <dt className="text-[12px] text-fg-3">年龄段</dt>
+            <dd className="mt-1 flex items-center gap-2 text-[14px] text-fg">
+              {original.age ?? '青年'}
+              <Tag tone="blue">{original.gender ?? '未知'}</Tag>
+            </dd>
+          </div>
+          <div className="col-span-2 border-t border-line pt-3">
+            <dt className="text-[12px] text-fg-3">形象描述</dt>
+            <dd
+              role="textbox"
+              aria-label="形象描述"
+              contentEditable
+              suppressContentEditableWarning
+              onInput={(e) => setDesc(e.currentTarget.innerText.slice(0, 300))}
+              className="mt-1 min-h-12 rounded-sm py-1 text-[14px] leading-relaxed text-fg outline-none transition-colors hover:bg-surface-3 focus:bg-surface-3 focus:ring-2 focus:ring-accent/30"
+            >
+              {desc}
+            </dd>
+          </div>
+        </dl>
+        <Field label="名称" required max={40} value={name} onChange={setName} placeholder="请输入数字人名称" />
+        <section aria-label="音色" className="rounded-md bg-surface-2 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="text-[14px] font-semibold text-fg">音色</span>
+            <Tag tone={voice ? 'success' : 'danger'}>{voice ? '已绑定' : '未绑定'}</Tag>
+          </div>
+          {voice ? (
+            <div className="flex items-center gap-3 rounded-sm bg-surface-3 px-3 py-3">
+              <span className="size-2 shrink-0 rounded-full bg-success" />
+              <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2">{voice.name}</span>
+              <Btn v="ghost" s="sm" onClick={preview}>
+                <Play size={16} />
+                试听
+              </Btn>
+              <Btn v="ghost" s="sm" onClick={() => setVoiceOpen(true)}>
+                <RefreshCw size={16} />
+                更换
+              </Btn>
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <span className="flex flex-1 items-center gap-2 text-[13px] text-danger">
+                <span className="size-2 rounded-full bg-danger" />
+                未绑定音色
+              </span>
+              <Btn v="outline" s="sm" onClick={() => setVoiceOpen(true)}>
+                <Plus size={16} />
+                绑定音色
+              </Btn>
+            </div>
+          )}
+        </section>
+      </ModalBody>
+      <ModalFoot>
+        <Btn v="ghost" onClick={onClose}>
+          取消
+        </Btn>
+        <Btn
+          disabled={!name.trim()}
+          onClick={() =>
+            onSave({
+              ...original,
+              name: name.trim(),
+              desc: desc.trim(),
+              voice: voice?.name,
+              voiceId: voice?.id,
+              voiceFile: voice?.file,
+            })
+          }
+        >
+          保存
+        </Btn>
+      </ModalFoot>
+      <VoiceDrawer open={voiceOpen} onClose={() => setVoiceOpen(false)} current={voice} onPick={setVoice} />
+    </>
   )
 }
 
