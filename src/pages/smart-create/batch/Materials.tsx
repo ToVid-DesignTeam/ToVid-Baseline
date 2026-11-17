@@ -1,11 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Btn, PanelLeft, Repeat, Tag, WxMaterialLibrary, X, toast } from '@/aurora-kit'
+import { Btn, PanelLeft, Repeat, Tag, WxElementLab, WxMaterialLibrary, X, toast } from '@/aurora-kit'
 import { PreviewModal } from '@/pages/assets/Modals'
 import type { Asset } from '@/pages/assets/store'
-import { Frame, IconBtn } from '../element/ElementPanel'
-import { TONE } from '../element/WorkshopModals'
+import { IconBtn } from '../element/ElementPanel'
 import type { Act } from '../element/workshopData'
-import { EL_NAME, MAX_MATS, type BatchEl, type MatSource } from './data'
+import { MAX_MATS, type BatchEl, type MatSource } from './data'
 import { LibraryPickerModal, type PickRoot } from './LibraryPicker'
 
 /** 选择弹窗默认打开的目录（三个目录均可浏览选择） */
@@ -81,7 +80,7 @@ export default function Materials({ acts, els, onEls }: { acts: Act[]; els: Batc
         <ul ref={list} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 pb-3">
           {els.map((el) => (
             <li key={el.id}>
-              <ElementCard el={el} frame={acts.find((a) => el.acts.includes(a.id) && (a.cover || a.clip))} onPick={() => setPicking(el)} onPreview={setPreview} onRemove={(id) => patch(el.id, (e) => ({ mats: e.mats.filter((m) => m.id !== id) }))} />
+              <ElementCard el={el} onPick={() => setPicking(el)} onPreview={setPreview} onRemove={(id) => patch(el.id, (e) => ({ mats: e.mats.filter((m) => m.id !== id) }))} />
             </li>
           ))}
           {/* 底部留白：多一个卡片高度的滚动距离，避免末尾卡片被底部悬浮操作栏遮挡 */}
@@ -95,17 +94,18 @@ export default function Materials({ acts, els, onEls }: { acts: Act[]; els: Batc
   )
 }
 
-function ElementCard({ el, frame, onPick, onPreview, onRemove }: { el: BatchEl; frame?: Act; onPick: () => void; onPreview: (a: Asset) => void; onRemove: (id: string) => void }) {
+function ElementCard({ el, onPick, onPreview, onRemove }: { el: BatchEl; onPick: () => void; onPreview: (a: Asset) => void; onRemove: (id: string) => void }) {
   const full = el.mats.length >= MAX_MATS
   return (
     <div className={`br-element rounded-md p-3 transition-colors duration-200 ${el.mats.length ? 'bg-accent-soft' : 'bg-surface-2'}`}>
-      {/* 标题行：左侧元素帧截图特写，右侧标题左对齐、类型标签右对齐 */}
+      {/* 标题行：左侧主色元素图标，右侧标题左对齐、类型标签右对齐 */}
       <div className="flex items-center gap-2.5">
-        <Frame el={{ type: el.type, original: el.name }} act={frame} />
+        <ElIcon />
         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-fg" title={el.name}>
           {el.name || '未命名元素'}
         </span>
-        {el.custom ? <Tag>手动新增</Tag> : <Tag tone={TONE[el.type]}>{EL_NAME[el.type]}</Tag>}
+        {/* 类型标签统一灰色：系统识别为「元素」，手动新增保持不变 */}
+        <Tag>{el.custom ? '手动新增' : '元素'}</Tag>
       </div>
 
       {el.mats.length > 0 && (
@@ -141,5 +141,14 @@ function ElementCard({ el, frame, onPick, onPreview, onRemove }: { el: BatchEl; 
         批量替换元素
       </Btn>
     </div>
+  )
+}
+
+/** 元素图标（批量复刻统一样式）：主色浅底 + 元素图标，不区分识别 / 手动新增与元素类型 */
+export function ElIcon() {
+  return (
+    <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-sm bg-accent-soft text-accent">
+      <WxElementLab size={20} />
+    </span>
   )
 }
