@@ -428,7 +428,7 @@ function Body({ n, locked, onPatch, onPick }: Props) {
     return (
       <div className="anim-fade-up relative overflow-hidden rounded-md bg-surface-2" style={{ width: box?.w, height: box?.h }}>
         <img src={c.url} alt={c.name ?? n.name} draggable={false} className="block size-full object-cover" />
-        {n.type === 'avatar' && !n.human?.voice && <span className="absolute top-2 left-2 rounded-xs bg-danger px-2 py-1 text-[11px] font-semibold text-white shadow-[var(--shadow-1)]">未绑定音色</span>}
+        {n.type === 'avatar' && !n.human?.voice && <span className="absolute top-2 left-2 rounded-full bg-danger px-2 py-1 text-[11px] font-semibold text-white shadow-[var(--shadow-1)]">未绑定音色</span>}
       </div>
     )
   if (c.kind === 'audio') return <AudioView wave={c.wave} duration={c.duration} url={c.url} name={c.name} />
