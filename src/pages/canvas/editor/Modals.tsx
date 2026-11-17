@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, TitleHead, X, toast } from '@/aurora-kit'
+import { ModelCard } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, presetsEqual, type Content, type NodePresets } from '../types'
+import { modelOpts } from './NodeCard'
 
 type RecState = 'idle' | 'recording' | 'paused'
 const BARS = 40
@@ -236,14 +238,19 @@ export function NodePresetDrawer({
   onClose: () => void
   onSave: (next: NodePresets, syncExisting: boolean) => void
 }) {
-  const [draft, setDraft] = useState<NodePresets>(value)
+  const normalize = (p: NodePresets): NodePresets => ({
+    image: { ...p.image },
+    audio: { ...p.audio },
+    video: { ...p.video, model: p.video.model || DEFAULT_NODE_PRESETS.video.model },
+  })
+  const [draft, setDraft] = useState<NodePresets>(() => normalize(value))
   const [durInput, setDurInput] = useState(() => String(parseInt(value.video.duration) || 5))
   const [syncExisting, setSyncExisting] = useState(true)
   const [lo, hi] = DURATION_RANGE
 
   useEffect(() => {
     if (!open) return
-    setDraft(value)
+    setDraft(normalize(value))
     setDurInput(String(parseInt(value.video.duration) || 5))
     setSyncExisting(true)
   }, [open, value])
@@ -255,6 +262,7 @@ export function NodePresetDrawer({
   const vidOpts = {
     ratio: TYPES.video.params.find((p) => p.key === 'ratio')?.options ?? ['9:16', '16:9', '1:1'],
     clarity: TYPES.video.params.find((p) => p.key === 'clarity')?.options ?? ['720p', '1080p'],
+    models: modelOpts(TYPES.video.models),
   }
   const audOpts = {
     lang: TYPES.audio.params.find((p) => p.key === 'lang')?.options ?? ['中文', '英语', '粤语', '日语'],
@@ -267,11 +275,7 @@ export function NodePresetDrawer({
   const isDefault = presetsEqual(draft, DEFAULT_NODE_PRESETS)
 
   const applyPresetTemplate = (p: NodePresets) => {
-    setDraft({
-      image: { ...p.image },
-      audio: { ...p.audio },
-      video: { ...p.video },
-    })
+    setDraft(normalize(p))
     setDurInput(String(parseInt(p.video.duration) || 5))
   }
 
@@ -358,7 +362,7 @@ export function NodePresetDrawer({
         {/* 2. 视频节点参数 */}
         <section aria-label="视频节点参数" className="space-y-3.5 rounded-lg bg-surface-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2">
               <span
                 className="grid size-7 place-items-center rounded-xs"
                 style={{ background: `color-mix(in srgb, ${TYPES.video.color} 15%, var(--surface))` }}
@@ -367,9 +371,22 @@ export function NodePresetDrawer({
               </span>
               <h4 className="text-[14px] font-bold text-fg">视频节点</h4>
             </div>
-            <span className="num rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
-              {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity}
+            <span className="num truncate rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
+              {draft.video.model} · {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity}
             </span>
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">模型选择</div>
+            <div className="[&>div>button]:bg-surface [&>div>button:enabled:hover]:bg-surface-3">
+              <ModelCard
+                price
+                flip
+                models={vidOpts.models}
+                value={draft.video.model}
+                onChange={(m) => setDraft((d) => ({ ...d, video: { ...d.video, model: m.name } }))}
+              />
+            </div>
           </div>
 
           <div>
