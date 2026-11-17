@@ -25,7 +25,7 @@ const GEN_MS = 4500
 /**
  * 逆向工坊步骤（.rw-workshop）：左栏素材选择 · 中栏脚本编辑（全局绑定元素 → 幕标签栏 → 当前幕脚本 → 片段视频列表）· 右栏 AI 助手，三栏各自滚动。
  */
-export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, output, onOutput, renamable = true, allActs = false, settings, tip: tipOn = true }: { data: Analysis; step: number; onGo: (i: number) => void; onSnapshot?: (s: ActSnap[]) => void; /** 同步各片段脚本、绑定元素与素材（自主创作 v2 片段生成使用） */ onScripts?: (s: ScriptSnap) => void; output: Output; onOutput: (v: Output) => void; /** 元素卡片是否显示「重命名」（自主创作 v2 关闭） */ renamable?: boolean; /** 中栏不分幕：依次展示全部片段的小说式脚本，且不含片段视频（自主创作 v2 开启） */ allActs?: boolean; /** 自定义输出设置按钮（自主创作 v2 传入含时长 / 比例的完整输出设置）；不传时为模型 + 分辨率 */ settings?: ReactNode; /** 是否显示切换模型提示（自主创作复用本步骤作为脚本编辑时关闭，提示只在其片段生成步骤出现） */ tip?: boolean }) {
+export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, output, onOutput, renamable = true, allActs = false, settings, tip: tipOn = true, enhancedHumans = false }: { data: Analysis; step: number; onGo: (i: number) => void; onSnapshot?: (s: ActSnap[]) => void; /** 同步各片段脚本、绑定元素与素材（自主创作 v2 片段生成使用） */ onScripts?: (s: ScriptSnap) => void; output: Output; onOutput: (v: Output) => void; /** 元素卡片是否显示「重命名」（自主创作 v2 关闭） */ renamable?: boolean; /** 中栏不分幕：依次展示全部片段的小说式脚本，且不含片段视频（自主创作 v2 开启） */ allActs?: boolean; /** 自定义输出设置按钮（自主创作 v2 传入含时长 / 比例的完整输出设置）；不传时为模型 + 分辨率 */ settings?: ReactNode; /** 是否显示切换模型提示（自主创作复用本步骤作为脚本编辑时关闭，提示只在其片段生成步骤出现） */ tip?: boolean; /** 自主创作专用数字人状态与编辑交互 */ enhancedHumans?: boolean }) {
   const { acts, elements } = useMemo(() => buildWorkshop(data.video, data.segments, data.sel), [data])
   const [init] = useState(() => buildScripts(acts, elements))
   const [els, setEls] = useState<BindEl[]>(init.els)
@@ -179,6 +179,7 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
       <div className="flex min-h-0 flex-1 gap-4">
         <MaterialPanel
           mats={mats}
+          enhancedHumans={enhancedHumans}
           onChange={setMats}
           collapsed={collapsed}
           onCollapse={setCollapsed}
