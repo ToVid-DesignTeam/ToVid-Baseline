@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Btn, CreditBtn, FIELD_GAP, Field, Modal, ModalBody, ModalFoot, Play, Plus, RefreshCw, Tag, TitleHead, X, toast } from '@/aurora-kit'
+import { useEffect, useRef, useState } from 'react'
+import { Btn, CreditBtn, FIELD_GAP, Field, Modal, ModalBody, ModalFoot, Pause, Play, Plus, RefreshCw, Tag, TitleHead, X, toast } from '@/aurora-kit'
 import { AI_IMAGE_COST } from '@/pages/assets/AiImageModal'
 import { VoiceDrawer, type Voice } from '@/pages/assets/CreateHumanModal'
 import type { Asset } from '@/pages/assets/store'
@@ -101,20 +101,37 @@ export function DigitalHumanEditModal({ asset, onClose, onSave }: { asset: BindA
 function DigitalHumanEditForm({ asset, onClose, onSave }: { asset: BindAsset; onClose: () => void; onSave: (binding: Binding) => void }) {
   const original = asset.bind!
   const [name, setName] = useState(original.name)
-  const [desc, setDesc] = useState(original.desc ?? '暂无形象描述')
+  const desc = original.desc?.trim() || '二十多岁的亚洲男性黑色蓬松短发，细框圆眼镜，米色衬衫配白色长裤，斯文温和，适合知识讲解与读书分享'
   const [voice, setVoice] = useState<Voice | null>(original.voice ? { id: original.voiceId ?? `voice:${asset.id}`, name: original.voice, file: original.voiceFile } : null)
   const [voiceOpen, setVoiceOpen] = useState(false)
-  const preview = () => {
+  const [playing, setPlaying] = useState(false)
+  const audio = useRef<HTMLAudioElement | null>(null)
+  const stopPreview = () => {
+    audio.current?.pause()
+    audio.current = null
+    window.speechSynthesis?.cancel()
+    setPlaying(false)
+  }
+  useEffect(() => stopPreview, [])
+  useEffect(() => void stopPreview(), [voice?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const togglePreview = () => {
+    if (playing) return stopPreview()
     if (!voice) return
+    setPlaying(true)
     if (voice.file) {
-      const audio = new Audio(voice.file)
-      void audio.play().catch(() => toast.warning('当前音色暂时无法试听'))
+      const player = new Audio(voice.file)
+      player.onended = stopPreview
+      player.onerror = () => (stopPreview(), toast.warning('当前音色暂时无法试听'))
+      audio.current = player
+      void player.play().catch(() => (stopPreview(), toast.warning('当前音色暂时无法试听')))
       return
     }
-    if (!window.speechSynthesis) return toast.info(`当前音色：${voice.name}`)
+    if (!window.speechSynthesis) return void (stopPreview(), toast.info(`当前音色：${voice.name}`))
     window.speechSynthesis.cancel()
     const utterance = new SpeechSynthesisUtterance(`你好，我是${name.trim() || original.name}，很高兴为你介绍今天的内容。`)
     utterance.lang = 'zh-CN'
+    utterance.onend = stopPreview
+    utterance.onerror = stopPreview
     window.speechSynthesis.speak(utterance)
   }
   return (
@@ -130,54 +147,40 @@ function DigitalHumanEditForm({ asset, onClose, onSave }: { asset: BindAsset; on
             <dt className="text-[12px] text-fg-3">年龄段</dt>
             <dd className="mt-1 flex items-center gap-2 text-[14px] text-fg">
               {original.age ?? '青年'}
-              <Tag tone="blue">{original.gender ?? '未知'}</Tag>
+              <Tag tone={original.gender?.includes('女') ? 'pink' : 'blue'}>{original.gender ?? '未知'}</Tag>
             </dd>
           </div>
-          <div className="col-span-2 border-t border-line pt-3">
-            <dt className="text-[12px] text-fg-3">形象描述</dt>
-            <dd
-              role="textbox"
-              aria-label="形象描述"
-              contentEditable
-              suppressContentEditableWarning
-              onInput={(e) => setDesc(e.currentTarget.innerText.slice(0, 300))}
-              className="mt-1 min-h-12 rounded-sm py-1 text-[14px] leading-relaxed text-fg outline-none transition-colors hover:bg-surface-3 focus:bg-surface-3 focus:ring-2 focus:ring-accent/30"
-            >
-              {desc}
-            </dd>
+          <div className="col-span-2">
+            <dt className="text-[12px] text-fg-3">描述</dt>
+            <dd className="mt-1 text-[14px] leading-relaxed text-fg">{desc}</dd>
           </div>
         </dl>
         <Field label="名称" required max={40} value={name} onChange={setName} placeholder="请输入数字人名称" />
         <section aria-label="音色" className="rounded-md bg-surface-2 p-4">
-          <div className="mb-3 flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${voice ? 'mb-3' : ''}`}>
             <span className="text-[14px] font-semibold text-fg">音色</span>
             <Tag tone={voice ? 'success' : 'danger'}>{voice ? '已绑定' : '未绑定'}</Tag>
+            {!voice && (
+              <Btn s="sm" onClick={() => setVoiceOpen(true)} className="ml-auto">
+                <Plus size={16} />
+                绑定音色
+              </Btn>
+            )}
           </div>
           {voice ? (
             <div className="flex items-center gap-3 rounded-sm bg-surface-3 px-3 py-3">
               <span className="size-2 shrink-0 rounded-full bg-success" />
               <span className="min-w-0 flex-1 truncate text-[13px] text-fg-2">{voice.name}</span>
-              <Btn v="ghost" s="sm" onClick={preview}>
-                <Play size={16} />
-                试听
+              <Btn v="ghost" s="sm" onClick={togglePreview}>
+                {playing ? <Pause size={16} /> : <Play size={16} />}
+                {playing ? '停止' : '试听'}
               </Btn>
               <Btn v="ghost" s="sm" onClick={() => setVoiceOpen(true)}>
                 <RefreshCw size={16} />
                 更换
               </Btn>
             </div>
-          ) : (
-            <div className="flex items-center gap-3">
-              <span className="flex flex-1 items-center gap-2 text-[13px] text-danger">
-                <span className="size-2 rounded-full bg-danger" />
-                未绑定音色
-              </span>
-              <Btn v="outline" s="sm" onClick={() => setVoiceOpen(true)}>
-                <Plus size={16} />
-                绑定音色
-              </Btn>
-            </div>
-          )}
+          ) : null}
         </section>
       </ModalBody>
       <ModalFoot>
@@ -190,7 +193,7 @@ function DigitalHumanEditForm({ asset, onClose, onSave }: { asset: BindAsset; on
             onSave({
               ...original,
               name: name.trim(),
-              desc: desc.trim(),
+              desc,
               voice: voice?.name,
               voiceId: voice?.id,
               voiceFile: voice?.file,
