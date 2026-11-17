@@ -1,5 +1,5 @@
 {
-  "description": "Browse and manage creative assets with a structured library that helps users find and organize system presets.",
+  "description": "帮助创作者管理数字人音色绑定、预览头像大图，并通过编辑弹窗维护数字人描述信息。",
   "robots": {
     "index": false
   },

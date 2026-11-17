@@ -26,6 +26,16 @@ export type CNode = {
   /** 文本 / 脚本节点：仅点击「手动编辑内容」（或双击内容）后进入富文本编辑，失焦后退出 */
   editing?: boolean
   content?: Content
+  /** 数字人节点：形象属性与音色绑定，供节点状态和编辑弹窗使用 */
+  human?: {
+    desc?: string
+    gender?: string
+    age?: string
+    look?: string
+    voice?: string
+    voiceId?: string
+    voiceFile?: string
+  }
   /** 「提取动作」节点（尚未提取）：原视频与截取范围；提取完成后清除，节点即为普通视频节点 */
   extract?: { src: VideoContent; range: [number, number] }
   prompt: string

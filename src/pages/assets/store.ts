@@ -150,7 +150,8 @@ function seed(): Asset[] {
     // 数字人形象图见 ./humans（目录与衍生数量按 key 分配）
     ...HUMAN_IMAGES.flatMap((h) => {
       const parent = HUMAN_PLACE[h.key] ?? null
-      const base = a({ id: `h-${h.key}`, root: 'human', parent, kind: 'human', name: h.name, desc: h.desc, src: h.src, w: h.w, h: h.h, lang: h.lang, style: h.voice, persona: { ...h.persona, voice: h.voice } })
+      const voice = h.key === 'night' ? undefined : h.voice
+      const base = a({ id: `h-${h.key}`, root: 'human', parent, kind: 'human', name: h.name, desc: h.desc, src: h.src, w: h.w, h: h.h, lang: h.lang, style: voice, persona: { ...h.persona, voice } })
       // 示例衍生形象：按基底参数从形象图中轮换（排除基底本身）
       const kids = (HUMAN_DERIVED[h.key] ?? []).map(([name, desc, voice = h.voice], i) => {
         const img = pickHumanImage(h.persona, i, h.src)

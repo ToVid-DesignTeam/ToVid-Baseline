@@ -43,8 +43,21 @@ export const TYPE_CHIP: Record<AssetType, string> = {
 export const SLOT: Record<AssetType, 'image' | 'audio'> = { product: 'image', scene: 'image', prop: 'image', human: 'image', anchor: 'image', narration: 'audio', audio: 'audio' }
 export const SLOT_MAX = { image: 9, audio: 3 }
 
-/** 绑定的元素：from 为来源（数字人 / 商品库 / 音色 / 本地上传 / 素材库 / AI 生图） */
-export type Binding = { name: string; thumb?: string; src?: string; from: 'human' | 'product' | 'voice' | 'upload' | 'library' | 'ai'; generating?: boolean }
+/** 绑定的元素：from 为来源；数字人额外保留形象与音色信息，供自主创作内预览和编辑 */
+export type Binding = {
+  name: string
+  thumb?: string
+  src?: string
+  from: 'human' | 'product' | 'voice' | 'upload' | 'library' | 'ai'
+  generating?: boolean
+  desc?: string
+  gender?: string
+  age?: string
+  look?: string
+  voice?: string
+  voiceId?: string
+  voiceFile?: string
+}
 /** words：系统识别资产在文案中的原文写法（第一项即资产名称）；手动资产只通过 @资产名称 关联 */
 export type BindAsset = { id: string; type: AssetType; name: string; sys: boolean; words: string[]; bind?: Binding }
 

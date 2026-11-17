@@ -28,6 +28,13 @@ function assetContent(a: Asset): Content {
   if (a.kind === 'audio') return { kind: 'audio', url: a.file, duration: a.duration ?? 10, wave: a.wave ?? wave(48, a.name.length), name: a.name }
   return { kind: 'image', url: a.src ?? '', w: a.w ?? 1024, h: a.h ?? 1024, name: a.name }
 }
+const humanMeta = (a: Asset): NonNullable<CNode['human']> => ({
+  desc: a.desc,
+  gender: a.persona?.gender,
+  age: a.persona?.age,
+  look: a.persona?.look,
+  voice: a.persona?.voice ?? a.style,
+})
 
 /* ================= 画布专属规格 ================= */
 const MINI = { w: 200, h: 128 }
@@ -1065,7 +1072,9 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
     if (!p) return
     if (p.link) return linkAssets(p.link, list)
     const a = list[0]
-    if (a) setContent(p.node, a.kind as MediaKind, assetContent(a), p.at, a.name)
+    if (!a) return
+    if (p.node && p.human) return patch(p.node, { content: assetContent(a), human: humanMeta(a), name: a.name.slice(0, 30), status: 'idle', error: undefined }, true)
+    setContent(p.node, a.kind as MediaKind, assetContent(a), p.at, a.name)
   }
   const onPick = (id: string) => (p: Pick) => {
     const n = nodes.find((x) => x.id === id)!
