@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
 import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { DigitalHumanEditModal } from '@/pages/smart-create/free/AssetModals'
+import type { BindAsset } from '@/pages/smart-create/free/assets'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
@@ -83,6 +85,7 @@ export default function NodeCard(props: Props) {
   const t = TYPES[n.type]
   const st = n.status
   const [naming, setNaming] = useState(false)
+  const [editingHuman, setEditingHuman] = useState(false)
   const pending = !!n.extract && !hasContent(n)
   const showPrompt = single && t.gen && !n.collapsed && st !== 'disabled' && !hasContent(n) && !pending
   const showExtract = single && pending && !n.collapsed && st !== 'disabled'
@@ -126,12 +129,24 @@ export default function NodeCard(props: Props) {
         style={{ height: HEAD_H, background: t.tint ? `color-mix(in srgb, ${t.color} 9%, var(--surface-elevated))` : 'var(--surface-elevated)' }}
       >
         <StatusIcon size={16} className={`shrink-0 ${statusCls}`} style={st === 'idle' || st === 'disabled' ? { color: t.color } : undefined} />
-        <div className="min-w-0 flex-1">
+        <div className="flex min-w-0 flex-1 items-center gap-1">
           {naming ? (
             <NameInput value={n.name} onDone={(v) => (setNaming(false), v && onPatch({ name: v }, true))} />
           ) : (
             <button onPointerUp={() => !wasDragged() && !locked && setNaming(true)} className="block max-w-full cursor-text truncate text-left text-[14px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]" title="点击重命名">
               {n.name}
+            </button>
+          )}
+          {n.type === 'avatar' && !naming && !locked && (
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onPointerUp={(e) => e.stopPropagation()}
+              onClick={(e) => (e.stopPropagation(), setEditingHuman(true))}
+              aria-label="编辑数字人"
+              title="编辑数字人"
+              className="grid size-6 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
+            >
+              <Pencil size={14} />
             </button>
           )}
         </div>
@@ -166,8 +181,51 @@ export default function NodeCard(props: Props) {
       {showExtract && <ExtractPanel {...props} />}
       {/* 已有内容：顶部悬浮操作栏，与卡片居中对齐、距卡片 BAR_GAP */}
       {showBar && <NodeToolbar bar={bar} locked={locked} zoom={props.zoom} onAction={props.onAction} />}
+      <DigitalHumanEditModal
+        asset={editingHuman ? humanAsset(n) : null}
+        onClose={() => setEditingHuman(false)}
+        onSave={(binding) => {
+          const content = n.content?.kind === 'image' ? { ...n.content, name: binding.name } : n.content
+          onPatch(
+            {
+              name: binding.name,
+              content,
+              human: {
+                desc: binding.desc,
+                gender: binding.gender,
+                age: binding.age,
+                look: binding.look,
+                voice: binding.voice,
+                voiceId: binding.voiceId,
+                voiceFile: binding.voiceFile,
+              },
+            },
+            true,
+          )
+          setEditingHuman(false)
+          toast.success(`已保存数字人「${binding.name}」`)
+        }}
+      />
     </div>
   )
+}
+
+function humanAsset(n: CNode): BindAsset {
+  const image = n.content?.kind === 'image' ? n.content : undefined
+  return {
+    id: n.id,
+    type: 'human',
+    name: n.name,
+    sys: false,
+    words: [],
+    bind: {
+      name: image?.name ?? n.name,
+      thumb: image?.url,
+      src: image?.url,
+      from: 'human',
+      ...n.human,
+    },
+  }
 }
 
 /* ---------------- 顶部悬浮操作栏 ---------------- */
@@ -366,7 +424,13 @@ function Body({ n, locked, onPatch, onPick }: Props) {
     )
   // 画面内容按 mediaBox 定宽定高：节点宽度随之变化，四边边距一致
   const box = mediaBox(n)
-  if (c.kind === 'image') return <img src={c.url} alt={c.name ?? n.name} draggable={false} className="anim-fade-up block rounded-md bg-surface-2 object-cover" style={{ width: box?.w, height: box?.h }} />
+  if (c.kind === 'image')
+    return (
+      <div className="anim-fade-up relative overflow-hidden rounded-md bg-surface-2" style={{ width: box?.w, height: box?.h }}>
+        <img src={c.url} alt={c.name ?? n.name} draggable={false} className="block size-full object-cover" />
+        {n.type === 'avatar' && !n.human?.voice && <span className="absolute top-2 left-2 rounded-xs bg-danger px-2 py-1 text-[11px] font-semibold text-white shadow-[var(--shadow-1)]">未绑定音色</span>}
+      </div>
+    )
   if (c.kind === 'audio') return <AudioView wave={c.wave} duration={c.duration} url={c.url} name={c.name} />
   return <VideoView url={c.url} poster={c.poster} duration={c.duration} box={box ?? { w: 294, h: 165 }} />
 }
