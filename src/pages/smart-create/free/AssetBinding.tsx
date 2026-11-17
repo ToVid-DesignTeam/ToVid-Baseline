@@ -282,7 +282,15 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms))
 
-  const assets = useMemo<BindAsset[]>(() => [...sys, ...manual].map((a) => ({ ...a, bind: binds[a.id] })), [sys, manual, binds])
+  const assets = useMemo<BindAsset[]>(
+    () =>
+      [...sys, ...manual].map((a) => {
+        const binding = binds[a.id]
+        const bind = binding?.name === '夜 · 二次元主播' && binding.voice === '少年音' ? { ...binding, voice: undefined, voiceId: undefined, voiceFile: undefined } : binding
+        return { ...a, bind }
+      }),
+    [sys, manual, binds],
+  )
   const byId = (id: string) => assets.find((a) => a.id === id)
   const texts = useMemo(() => new Map(frames.map((f) => [f.id, fullText(f, textOf(f, edits))])), [frames, edits])
   const nosOf = (a: BindAsset) => frames.flatMap((f, i) => (mentions(texts.get(f.id) ?? '', a) ? [{ id: f.id, no: i + 1 }] : []))
