@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Btn, CheckCircle2, Copy, FIELD_GAP, Field, G, IconBtn, Info, Modal, ModalBody, ModalFoot, TitleHead, WxBean, WxLogoMarkDark, toast, useCompact } from '@/aurora-kit'
+import { Btn, CheckCircle2, Copy, FIELD_GAP, Field, G, IconBtn, Info, Modal, ModalBody, ModalFoot, TitleHead, WxBean, WxLogoMarkDark, toast } from '@/aurora-kit'
 import { addOrder } from '@/pages/profile/Orders'
 import { copyText } from '@/pages/profile/parts'
 import { navigate } from '@/app/router'
@@ -182,11 +182,10 @@ function useCountdown(start = 29 * 60 + 23) {
 
 /** 订单详情 + 支付二维码 */
 function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onPaid: () => void }) {
-  const compact = useCompact()
   const { left, text } = useCountdown()
   const vip = d.kind === 'vip'
   return (
-    <div className={`grid gap-5 ${compact ? '' : 'grid-cols-2'}`}>
+    <div className="grid grid-cols-2 gap-5">
       <section aria-label="订单详情" className="flex flex-col rounded-md bg-surface-2 p-5">
         <div role="heading" aria-level={4} className="text-[14px] font-semibold text-fg">
           订单详情

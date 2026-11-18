@@ -282,7 +282,7 @@ function DeleteMemberModal({ member, members, onClose, onConfirm }: { member: Me
     onClose()
   }
   return (
-    <Modal open={!!member} onClose={onClose} size="sm" label="删除成员">
+    <Modal open={!!member} onClose={onClose} size="md" label="删除成员">
       <TipHead tone="danger" title="删除成员？" />
       <ModalBody>
         <div className="grid" style={{ rowGap: FIELD_GAP }}>
