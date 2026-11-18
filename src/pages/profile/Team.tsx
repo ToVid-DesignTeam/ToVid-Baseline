@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Btn, ConfirmModal, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TitleHead, toast } from '@/aurora-kit'
+import { Btn, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TipHead, TitleHead, toast } from '@/aurora-kit'
 import TierEmblem from '@/app/TierEmblem'
 import { Ledger, buildLedger, type Entry } from './Beans'
 import { BeansCard, DataTable, GlassBtn, LinkBtn, fmtTime, type Col } from './parts'
@@ -121,15 +121,14 @@ export default function TeamSection() {
       <Ledger ledger={LEDGER} />
 
       <MemberModal open={!!form} edit={form === 'new' ? null : form} taken={members.filter((m) => m !== form).map((m) => m.username)} onClose={() => setForm(null)} onSave={save} />
-      <ConfirmModal
-        open={!!deleting}
+      <DeleteMemberModal
+        member={deleting}
+        members={members}
         onClose={() => setDeleting(null)}
-        title="删除成员？"
-        desc={`「${deleting?.name ?? ''}」将被移出团队并释放 1 个席位，该成员将无法再使用团队影豆，此操作无法撤销。`}
-        onConfirm={() => {
+        onConfirm={(heir) => {
           const id = deleting?.id
           setMembers((l) => l.filter((m) => m.id !== id))
-          toast.success('已删除成员')
+          toast.success(`已删除成员，任务和作品已迁移至「${heir.name}」`)
         }}
       />
     </>
@@ -259,6 +258,49 @@ function MemberModal({ open, edit, taken, onClose, onSave }: { open: boolean; ed
           取消
         </Btn>
         <Btn onClick={submit}>{edit ? '保存' : inviting ? '发送邀请' : '创建'}</Btn>
+      </ModalFoot>
+    </Modal>
+  )
+}
+
+/** 删除成员：选择团队中的另一位成员作为交接人，被删成员的任务和作品迁移到交接人账号（企业成员只共享资产库） */
+function DeleteMemberModal({ member, members, onClose, onConfirm }: { member: Member | null; members: Member[]; onClose: () => void; onConfirm: (heir: Member) => void }) {
+  const [heir, setHeir] = useState('')
+  const [tried, setTried] = useState(false)
+  useEffect(() => {
+    if (!member) return
+    setHeir('')
+    setTried(false)
+  }, [member])
+  const others = members.filter((m) => m.id !== member?.id)
+  const label = (m: Member) => `${m.name}（${m.username}）`
+  const target = others.find((m) => label(m) === heir)
+  const submit = () => {
+    setTried(true)
+    if (!target) return
+    onConfirm(target)
+    onClose()
+  }
+  return (
+    <Modal open={!!member} onClose={onClose} size="sm" label="删除成员">
+      <TipHead tone="danger" title="删除成员？" />
+      <ModalBody>
+        <div className="grid" style={{ rowGap: FIELD_GAP }}>
+          <p className="text-[14px] leading-6 text-fg-2">「{member?.name ?? ''}」将被移出团队并释放 1 个席位。请选择交接人，删除后该成员的任务和作品将迁移到交接人账号下。</p>
+          <Field kind="select" label="交接人" required value={heir} onChange={setHeir} options={others.map(label)} placeholder="选择团队成员" state={tried && !target ? 'error' : 'default'} error="请选择交接人" />
+          <p className="flex items-start gap-1.5 text-[12px] leading-5 text-fg-3">
+            <Info size={16} className="mt-0.5 shrink-0" />
+            企业成员之间只共享资产库，任务和作品归属个人账号，因此需要交接。
+          </p>
+        </div>
+      </ModalBody>
+      <ModalFoot>
+        <Btn v="ghost" onClick={onClose}>
+          取消
+        </Btn>
+        <Btn v="danger" onClick={submit}>
+          删除并交接
+        </Btn>
       </ModalFoot>
     </Modal>
   )

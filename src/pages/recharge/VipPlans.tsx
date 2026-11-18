@@ -38,6 +38,11 @@ function PlanCard({ plan, rel, current, onBuy }: { plan: Plan; rel: number; curr
       beansNote: p.months > 1 ? `每月发放 ${plan.beans.toLocaleString()} × ${p.months} 个月` : '开通后立即到账',
       original,
       pay,
+      tier: plan.tier,
+      plan: plan.name,
+      period: p.name,
+      monthBeans: plan.beans,
+      enterprise: plan.tier === '团队' || plan.tier === '旗舰',
     })
   }
 
