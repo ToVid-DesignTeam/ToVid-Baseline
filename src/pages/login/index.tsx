@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Btn, Check, Eye, EyeOff, Field, Key, Loader2, Lock, Smartphone, User, WxLogoFullLight, WxLogoMarkLight, toast, type LucideIcon } from '@/aurora-kit'
-import { navigate } from '@/app/router'
+import { Btn, Check, Eye, EyeOff, Field, Key, Loader2, Lock, Smartphone, User, WxLogoMarkDark, toast, type LucideIcon } from '@/aurora-kit'
+import { navigate, useSubPath } from '@/app/router'
 import { useDarkOnly } from '@/app/theme'
+import BrandLogo from '@/components/BrandLogo'
 import brandPoster from '@/assets/login/brand-poster.jpg'
 import brandVideo from '@/assets/login/brand-video.mp4'
 import { NebulaBackdrop } from './NebulaBackdrop'
@@ -97,7 +98,7 @@ function BrandPane() {
       <div className="relative flex h-full flex-col justify-between p-8">
         {/* 点击 Logo 返回落地页 */}
         <button type="button" onClick={() => navigate('landing')} aria-label={`返回${BRAND}官网`} className="self-start rounded-sm transition-opacity hover:opacity-80">
-          <WxLogoFullLight size={32} />
+          <BrandLogo onDark height={32} />
         </button>
         <p className="text-[12px] text-white/55">© 2026 {BRAND}. All rights reserved.</p>
       </div>
@@ -111,6 +112,8 @@ function BrandPane() {
 /* ======================= 登录表单 ======================= */
 
 function LoginForm({ showMark }: { showMark: boolean }) {
+  const subPath = useSubPath()
+  const redirectTarget = subPath.join('/')
   const [mode, setMode] = useState<Mode>('phone')
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
@@ -163,7 +166,7 @@ function LoginForm({ showMark }: { showMark: boolean }) {
       setLoading(false)
       toast.success('登录成功，欢迎回来')
       // 登录后默认进入万象智作（空路径会回到落地页，故显式指定；直接写 id 避免与路由表循环引用）
-      navigate('smart-create')
+      navigate(redirectTarget || 'smart-create')
     }, 1200)
   }
 
@@ -180,7 +183,7 @@ function LoginForm({ showMark }: { showMark: boolean }) {
       {/* 窄屏左侧品牌区隐藏时，在表单上方补充 Logo */}
       {showMark && (
         <div className="mb-8">
-          <WxLogoMarkLight size={40} />
+          <WxLogoMarkDark size={40} />
         </div>
       )}
 

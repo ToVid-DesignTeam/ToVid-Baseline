@@ -7,7 +7,7 @@ import CreateHumanModal from '@/pages/assets/CreateHumanModal'
 import { readMaterial } from '@/pages/assets/Modals'
 import { FLOAT_SPACE, FloatBar } from '../element/Chrome'
 import { GEN_COVERS, oid } from '../element/workshopData'
-import { AiBindModal, AssetFormModal, DigitalHumanEditModal, ProductPhotoModal } from './AssetModals'
+import { AiBindModal, AssetFormModal, ProductPhotoModal } from './AssetModals'
 import { ASSET_TYPES, SLOT, SLOT_MAX, TYPE_CHIP, TYPE_NAME, TYPE_TEXT, TYPE_TONE, fullText, mentions, recognize, renameMention, textOf, tokenize, type AssetType, type BindAsset, type Binding, type FrameText } from './assets'
 import { STEP, cnNum, fmtSec, frameNo, type Frame } from './data'
 import type { Brief } from './SelectScript'
@@ -177,46 +177,11 @@ function Thumb({ a, size = 'size-8' }: { a: BindAsset; size?: string }) {
         <Loader2 size={16} className="animate-spin" />
       </span>
     )
-  if (b?.thumb) return a.type === 'human' ? <HumanThumb src={b.thumb} name={b.name} /> : <img src={b.thumb} alt="" className={`${size} shrink-0 rounded-sm object-cover`} />
+  if (b?.thumb) return <img src={b.thumb} alt="" className={`${size} shrink-0 rounded-sm object-cover`} />
   return (
     <span className={`grid ${size} shrink-0 place-items-center rounded-sm bg-surface-3 ${TYPE_TEXT[a.type]}`}>
       <I size={16} />
     </span>
-  )
-}
-
-/** 数字人缩略图悬浮预览：用 portal 避免被资产表格的滚动容器裁切 */
-function HumanThumb({ src, name }: { src: string; name: string }) {
-  const [preview, setPreview] = useState<{ left: number; top: number } | null>(null)
-  const open = (el: HTMLElement) => {
-    const r = el.getBoundingClientRect()
-    const width = 384
-    const left = r.left > width + 24 ? r.left - width - 12 : r.right + 12
-    setPreview({ left: Math.max(12, Math.min(left, window.innerWidth - width - 12)), top: Math.max(12, Math.min(r.top - 84, window.innerHeight - 260)) })
-  }
-  return (
-    <>
-      <span
-        role="img"
-        aria-label={`${name}形象，悬浮查看大图`}
-        tabIndex={0}
-        onMouseEnter={(e) => open(e.currentTarget)}
-        onMouseLeave={() => setPreview(null)}
-        onFocus={(e) => open(e.currentTarget)}
-        onBlur={() => setPreview(null)}
-        className="group/human relative size-12 shrink-0 cursor-zoom-in overflow-hidden rounded-sm outline-none ring-1 ring-line transition-shadow focus-visible:shadow-[var(--shadow-focus)]"
-      >
-        <img src={src} alt="" className="size-full object-cover transition-transform duration-200 group-hover/human:scale-105" />
-      </span>
-      {preview &&
-        createPortal(
-          <div className="pointer-events-none fixed z-[70] w-96 overflow-hidden rounded-lg bg-surface-3 p-1.5 shadow-[var(--shadow-4)]" style={preview}>
-            <img src={src} alt={`${name}形象大图`} className="max-h-64 w-full rounded-md object-contain" />
-            <div className="truncate px-2 py-1.5 text-[12px] text-fg-2">{name}</div>
-          </div>,
-          document.body,
-        )}
-    </>
   )
 }
 
@@ -267,7 +232,6 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
   // 仅记录改动过的分镜文案；未改动的分镜跟随分镜清单
   const [edits, setEdits] = useState<Record<string, FrameText>>({})
   const [form, setForm] = useState<{ edit: BindAsset | null } | null>(null)
-  const [editingHuman, setEditingHuman] = useState<BindAsset | null>(null)
   const [removing, setRemoving] = useState<BindAsset | null>(null)
   // 绑定：先弹出来源菜单（旁白直接打开素材库），选择后进入对应弹窗 / 本地上传
   const [menu, setMenu] = useState<{ asset: BindAsset; rect: DOMRect } | null>(null)
@@ -282,15 +246,7 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
   const later = (ms: number, f: () => void) => timers.current.push(window.setTimeout(f, ms))
 
-  const assets = useMemo<BindAsset[]>(
-    () =>
-      [...sys, ...manual].map((a) => {
-        const binding = binds[a.id]
-        const bind = binding?.name === '夜 · 二次元主播' && binding.voice === '少年音' ? { ...binding, voice: undefined, voiceId: undefined, voiceFile: undefined } : binding
-        return { ...a, bind }
-      }),
-    [sys, manual, binds],
-  )
+  const assets = useMemo<BindAsset[]>(() => [...sys, ...manual].map((a) => ({ ...a, bind: binds[a.id] })), [sys, manual, binds])
   const byId = (id: string) => assets.find((a) => a.id === id)
   const texts = useMemo(() => new Map(frames.map((f) => [f.id, fullText(f, textOf(f, edits))])), [frames, edits])
   const nosOf = (a: BindAsset) => frames.flatMap((f, i) => (mentions(texts.get(f.id) ?? '', a) ? [{ id: f.id, no: i + 1 }] : []))
@@ -539,16 +495,8 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
                           {a.bind ? (
                             <span className="flex min-w-0 items-center gap-2">
                               <Thumb a={a} />
-                              <span className="min-w-0">
-                                <span className="block truncate text-[12px] text-fg" title={a.bind.name}>
-                                  {a.bind.generating ? '生成中' : a.bind.name}
-                                </span>
-                                {a.type === 'human' && !a.bind.generating && (
-                                  <span className={`mt-0.5 flex items-center gap-1.5 text-[11px] ${a.bind.voice ? 'text-success' : 'text-danger'}`}>
-                                    <span className={`size-1.5 shrink-0 rounded-full ${a.bind.voice ? 'bg-success' : 'bg-danger'}`} />
-                                    <span className="truncate">{a.bind.voice ?? '未绑定音色'}</span>
-                                  </span>
-                                )}
+                              <span className="min-w-0 truncate text-[12px] text-fg" title={a.bind.name}>
+                                {a.bind.generating ? '生成中' : a.bind.name}
                               </span>
                             </span>
                           ) : (
@@ -566,11 +514,6 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
                               <Link size={16} />
                               {a.bind ? '更换' : '绑定'}
                             </Btn>
-                            {a.type === 'human' && a.bind && !a.bind.generating && (
-                              <Btn v="ghost" s="sm" aria-label={`编辑数字人「${a.bind.name}」`} title="编辑数字人" onClick={() => setEditingHuman(a)} className="!w-8 !px-0 !text-fg-3 hover:!text-fg">
-                                <Pencil size={16} />
-                              </Btn>
-                            )}
                             {!a.sys && (
                               <>
                                 <Btn v="ghost" s="sm" aria-label={`编辑「${a.name}」`} title="编辑" onClick={() => setForm({ edit: a })} className="!w-8 !px-0 !text-fg-3 hover:!text-fg">
@@ -597,37 +540,11 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
       <FloatBar overlay step={STEP.assets} hint={`已绑定 ${bound}/${assets.length} 个资产，未绑定的资产将由 AI 自动生成`} onPrev={onPrev} onNext={onNext} extra={extra} />
 
       <AssetFormModal open={!!form} edit={form?.edit ?? null} taken={taken} onClose={() => setForm(null)} onSubmit={submit} />
-      <DigitalHumanEditModal
-        asset={editingHuman}
-        onClose={() => setEditingHuman(null)}
-        onSave={(next) => {
-          if (!editingHuman) return
-          setBinds((all) => ({ ...all, [editingHuman.id]: next }))
-          setEditingHuman(null)
-          toast.success(`已保存数字人「${next.name}」`)
-        }}
-      />
       <ConfirmModal open={!!removing} title="删除资产" desc={removing ? `删除后，文案中的「@${removing.name}」将转为普通文字，且不可恢复。` : ''} confirm="删除" onClose={() => setRemoving(null)} onConfirm={() => void (removing && remove(removing))} />
       {menu && <ActionMenu anchor={{ kind: 'below', rect: menu.rect }} title={menu.asset.name} actions={actionsOf(menu.asset)} keep={trigger} onClose={() => setMenu(null)} />}
       <input ref={file} type="file" hidden aria-hidden tabIndex={-1} onChange={(e) => (onFile(e.target.files?.[0]), (e.target.value = ''))} />
-      <MaterialPickerModal
-        open={pickerOpen('lib', 'human')}
-        kind="human"
-        root="human"
-        title={binding ? `绑定数字人 · ${binding.name}` : '绑定数字人'}
-        onClose={() => setVia(null)}
-        onPick={(l) => {
-          const h = l[0]
-          if (binding && h) bind(binding, { name: h.name, thumb: h.src, src: h.src, from: 'human', desc: h.desc, gender: h.persona?.gender, age: h.persona?.age, look: h.persona?.look, voice: h.persona?.voice ?? h.style })
-        }}
-      />
-      <CreateHumanModal
-        open={pickerOpen('create', 'human')}
-        mode="text"
-        context="创建完成后将直接绑定到该资产"
-        onClose={() => setVia(null)}
-        onCreated={(h) => binding && bind(binding, { name: h.name, thumb: h.src, src: h.src, from: 'human', desc: h.desc, gender: h.persona?.gender, age: h.persona?.age, look: h.persona?.look, voice: h.persona?.voice ?? h.style })}
-      />
+      <MaterialPickerModal open={pickerOpen('lib', 'human')} kind="human" root="human" title={binding ? `绑定数字人 · ${binding.name}` : '绑定数字人'} onClose={() => setVia(null)} onPick={(l) => binding && l[0] && bind(binding, { name: l[0].name, thumb: l[0].src, src: l[0].src, from: 'human' })} />
+      <CreateHumanModal open={pickerOpen('create', 'human')} mode="text" context="创建完成后将直接绑定到该资产" onClose={() => setVia(null)} onCreated={(h) => binding && bind(binding, { name: h.name, thumb: h.src, src: h.src, from: 'human' })} />
       {product ? (
         <ProductPhotoModal open={pickerOpen('photo', 'product')} asset={binding} product={product} onClose={() => setVia(null)} onBind={(b) => binding && bind(binding, b)} />
       ) : (

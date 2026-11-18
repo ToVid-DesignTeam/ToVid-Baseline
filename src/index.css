@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 @import './aurora-kit/guidelines/styles.css';
+
+@font-face {
+  font-family: 'Inter:Bold';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('https://static.figma.com/font/Inter_1') format('woff2');
+}
 /* 应用可用视口高度：扣除顶部新人福利横幅（--banner-h 由横幅实时测量写入，随展开 / 收起动画同步）。
    规则：全局外壳（App 根容器）以 100vh 承载「横幅 + 导航 / 内容区」；内容区内任何以视口定高的容器
    （h-screen / min-h-screen / calc(100vh - N)）一律改用 var(--app-vh)，否则横幅出现时会超出视口、底部被挤出。

@@ -3,8 +3,7 @@ import { Btn, ConfirmModal, Field, Info, Layers, Modal, ModalBody, ModalFoot, Pl
 import { SectionTitle } from '../element/ActEditor'
 import { FloatBar } from '../element/Chrome'
 import { OutputSettings, type Output } from '../element/OutputSettings'
-import { IconBtn } from '../element/ElementPanel'
-import { ElIcon } from './Materials'
+import { Frame, IconBtn } from '../element/ElementPanel'
 import type { Act } from '../element/workshopData'
 import { newElement, type BatchEl } from './data'
 import { BSTEP } from './steps'
@@ -68,7 +67,7 @@ export default function Replicate({ whole, acts, voice, onVoice, els, onEls, ste
                 const invalid = tried && !el.name.trim()
                 return (
                   <li key={el.id} data-el={el.id} className="anim-fade-up flex min-w-0 items-center gap-3 rounded-md bg-surface-2 py-2.5 pr-2 pl-3">
-                    <ElIcon />
+                    <Frame el={{ type: el.type, original: el.name }} act={acts.find((a) => el.acts.includes(a.id) && (a.cover || a.clip))} />
                     <input
                       value={el.name}
                       onChange={(e) => rename(el.id, e.target.value)}

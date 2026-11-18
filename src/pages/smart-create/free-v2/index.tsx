@@ -61,7 +61,7 @@ export default function FreeCreateV2() {
         {brief && data && params && output && (
           <>
             {/* 逆向工坊步骤内部按 0 / 2 跳转上一步 / 下一步，对应本流程的生成脚本 / 片段生成 */}
-            <ReverseStep key={`edit:${rev}`} data={data} step={step} onGo={go} onSnapshot={setEdited} onScripts={setScript} output={output} onOutput={(o) => setParams((p) => p && { ...p, model: modelOf(o.model).name, resolution: o.res })} settings={extra} renamable={false} allActs tip={false} enhancedHumans />
+            <ReverseStep key={`edit:${rev}`} data={data} step={step} onGo={go} onSnapshot={setEdited} onScripts={setScript} output={output} onOutput={(o) => setParams((p) => p && { ...p, model: modelOf(o.model).name, resolution: o.res })} settings={extra} renamable={false} allActs tip={false} />
             {reached >= STEP.clips && edited.length > 0 && <ClipGen key={`clips:${rev}`} hidden={step !== STEP.clips} snap={edited} script={script} name={name} output={output} onSnapshot={setSnap} onPrev={() => setStep(STEP.edit)} onNext={() => go(STEP.compose)} extra={extra} />}
             {/* 剪辑合成：画布比例跟随输出设置中的视频比例（默认为第一步的创作参数） */}
             {reached >= STEP.compose && snap.length > 0 && <Editor key={`compose:${rev}`} acts={snap} ratio={params.ratio} step={step} onGo={setStep} at={STEP.compose} prev={STEP.clips} task={name} />}

@@ -10,24 +10,7 @@ import { EL_NAME, oid, type Act, type ElType, type Element, type ElementOp } fro
 
 export type MatKind = 'image' | 'human'
 export const MAT_NAME: Record<MatKind, string> = { image: '图片', human: '数字人' }
-export type Mat = {
-  id: string
-  kind: MatKind
-  name: string
-  desc: string
-  thumb?: string
-  /** 数字人形象与音色信息（自主创作素材面板使用） */
-  gender?: string
-  age?: string
-  look?: string
-  voice?: string
-  voiceId?: string
-  voiceFile?: string
-  /** 来源素材 id（素材库选择时去重） */
-  asset?: string
-  /** AI 生图中 */
-  generating?: boolean
-}
+export type Mat = { id: string; kind: MatKind; name: string; desc: string; thumb?: string; /** 来源素材 id（素材库选择时去重） */ asset?: string; /** AI 生图中 */ generating?: boolean }
 
 export type BindType = Exclude<ElType, 'voice'>
 export type BindEl = { id: string; type: BindType; typeName: string; /** 当前名称（可重命名） */ name: string; /** 拆解出的原名称 */ original: string; acts: string[]; /** 绑定的素材 id（可多选，按绑定顺序） */ bound?: string[] }
