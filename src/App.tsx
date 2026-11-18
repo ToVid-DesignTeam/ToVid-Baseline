@@ -1,10 +1,10 @@
-import { AppNav, FeedbackHost, WxLogoMarkDark, type NavGroup } from './aurora-kit'
+import { AppNav, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, type NavGroup } from './aurora-kit'
 import { GridLayout } from './aurora-kit/grid-kit'
 import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
-import BrandLogo from './components/BrandLogo'
 import NavAuto from './app/NavAuto'
 import UserAvatar from './app/UserAvatar'
+import { SearchEntry, SearchPalette } from './app/GlobalSearch'
 import { useSpace, useSpaceSwitching } from './app/user'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
@@ -16,8 +16,15 @@ const groups: NavGroup[] = navGroups.map((grp) => ({
   items: routes.filter((r) => r.group === grp.id).map(({ id, label, en, icon }) => ({ id, label, en, icon })),
 }))
 
+/** 深色主题用浅色 LOGO，浅色主题用深色 LOGO */
+const LOGOS = {
+  dark: { full: WxLogoFullLight, mark: WxLogoMarkLight },
+  light: { full: WxLogoFullDark, mark: WxLogoMarkDark },
+}
+
 export default function App() {
   const theme = useTheme()
+  const { full: LogoFull, mark: LogoMark } = LOGOS[theme]
   const active = useRoute(DEFAULT_ROUTE, routes.map((r) => r.id))
   const sub = useSubPath()
   const hasAiReview = useHasAiTagReviewPage()
@@ -44,7 +51,7 @@ export default function App() {
             container={hideNav ? 'fluid' : (route.container ?? 'fluid')}
             hideNav={hideNav}
             navStyle={{ background: 'var(--nav)' }}
-            nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <BrandLogo onDark={theme === 'dark'} height={28} /> : <WxLogoMarkDark size={32} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
+            nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
             <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
@@ -55,6 +62,7 @@ export default function App() {
           </GridLayout>
         </div>
       </div>
+      <SearchPalette groups={groups} onGo={navigate} />
       <FeedbackHost />
     </>
   )
