@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
-import { Btn, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TipHead, TitleHead, toast } from '@/aurora-kit'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { Btn, ChevronDown, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TipHead, TitleHead, toast } from '@/aurora-kit'
 import TierEmblem from '@/app/TierEmblem'
 import { Ledger, buildLedger, type Entry } from './Beans'
 import { BeansCard, DataTable, GlassBtn, LinkBtn, fmtTime, type Col } from './parts'
@@ -287,7 +288,7 @@ function DeleteMemberModal({ member, members, onClose, onConfirm }: { member: Me
       <ModalBody>
         <div className="grid" style={{ rowGap: FIELD_GAP }}>
           <p className="text-[14px] leading-6 text-fg-2">「{member?.name ?? ''}」将被移出团队并释放 1 个席位。请选择交接人，删除后该成员的任务和作品将迁移到交接人账号下。</p>
-          <Field kind="select" label="交接人" required value={heir} onChange={setHeir} options={others.map(label)} placeholder="选择团队成员" state={tried && !target ? 'error' : 'default'} error="请选择交接人" />
+          <HeirSelect value={heir} onChange={setHeir} options={others.map(label)} error={tried && !target} />
           <p className="flex items-start gap-1.5 text-[12px] leading-5 text-fg-3">
             <Info size={16} className="mt-0.5 shrink-0" />
             企业成员之间只共享资产库，任务和作品归属个人账号，因此需要交接。
@@ -303,5 +304,71 @@ function DeleteMemberModal({ member, members, onClose, onConfirm }: { member: Me
         </Btn>
       </ModalFoot>
     </Modal>
+  )
+}
+
+/**
+ * 交接人下拉：外观与弹窗内嵌标签的下拉框一致；选项菜单渲染到 body 并固定定位在框体下方（空间不足时向上），
+ * 不受弹窗内容区高度与滚动裁切限制。
+ */
+function HeirSelect({ value, onChange, options, error }: { value: string; onChange: (v: string) => void; options: string[]; error?: boolean }) {
+  const btn = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const [pos, setPos] = useState<{ left: number; top: number; width: number } | null>(null)
+  useLayoutEffect(() => {
+    if (!open || !btn.current) return setPos(null)
+    const r = btn.current.getBoundingClientRect()
+    const h = menu.current?.offsetHeight ?? 0
+    const top = r.bottom + 4 + h > window.innerHeight - 8 && r.top - 4 - h >= 8 ? r.top - 4 - h : r.bottom + 4
+    setPos({ left: r.left, top, width: r.width })
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const off = (e: MouseEvent) => !btn.current?.contains(e.target as Node) && !menu.current?.contains(e.target as Node) && setOpen(false)
+    const close = () => setOpen(false)
+    window.addEventListener('mousedown', off)
+    window.addEventListener('resize', close)
+    return () => {
+      window.removeEventListener('mousedown', off)
+      window.removeEventListener('resize', close)
+    }
+  }, [open])
+  return (
+    <div className="min-w-0">
+      <button
+        ref={btn}
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`flex h-10 w-full items-center rounded-sm border bg-surface-2 text-left text-[14px] text-fg transition-all duration-200 ease-[var(--ease-ui8)] ${open ? 'border-accent shadow-[var(--shadow-focus)]' : error ? 'border-danger' : 'border-line hover:border-line-2'}`}
+      >
+        <span className="shrink-0 pl-3 whitespace-nowrap text-fg-3">
+          交接人<span className="text-danger"> *</span>
+        </span>
+        <span className="ml-3 h-5 w-px shrink-0 bg-fg-3/30" />
+        <span className={`min-w-0 flex-1 truncate pl-2.5 ${value ? '' : 'text-fg-3'}`}>{value || '选择团队成员'}</span>
+        <ChevronDown size={16} className={`mr-3 shrink-0 text-fg-3 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {error && <p className="mt-1.5 text-[12px] text-danger">请选择交接人</p>}
+      {open &&
+        createPortal(
+          <div ref={menu} role="listbox" className={`fixed z-[1100] max-h-60 overflow-y-auto rounded-md bg-surface-3 p-1 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0 }}>
+            {options.map((o) => (
+              <button
+                key={o}
+                role="option"
+                aria-selected={o === value}
+                onClick={() => (onChange(o), setOpen(false))}
+                className={`flex h-9 w-full items-center rounded-xs px-3 text-left text-[14px] transition-colors hover:bg-surface-2 ${o === value ? 'text-accent' : 'text-fg'}`}
+              >
+                {o}
+              </button>
+            ))}
+          </div>,
+          document.body,
+        )}
+    </div>
   )
 }

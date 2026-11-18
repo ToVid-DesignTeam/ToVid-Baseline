@@ -71,15 +71,11 @@ export default function OrderModal({ draft, onClose, onMigrate }: { draft: Order
 
   return (
     <Modal open={!!draft} onClose={onClose} size={step === 1 ? 'lg' : 'md'} label={`${verb}${d.plan ?? ''}`} dismissible={step !== 2}>
-      <TitleHead
-        title={`${verb}${d.plan ?? ''}`}
-        right={
-          <div className="flex items-center gap-4">
-            <StepBar cur={step} labels={STEPS.map((s, i) => (i === 2 ? `${verb}完成` : s))} />
-            <IconBtn n="x" label="关闭" onClick={onClose} />
-          </div>
-        }
-      />
+      {/* 步骤流弹窗：标题位置放步骤条，不显示弹窗标题 */}
+      <header className="flex shrink-0 items-center justify-between gap-6 px-6 pt-6">
+        <StepBar cur={step} labels={STEPS.map((s, i) => (i === 2 ? `${verb}完成` : s))} />
+        <IconBtn n="x" label="关闭" onClick={onClose} />
+      </header>
       {step === 0 && (
         <>
           <ModalBody className="pt-5">
