@@ -6,7 +6,7 @@ export type Analysis = 'running' | 'done' | 'failed'
 /** 万象智作任务（项目）：cover 为最近一次生成内容的缩略图；尚未生成内容的任务没有 cover，显示缺省缩略图 */
 export type Project = { id: string; name: string; source: SourceId; createdAt: number; updatedAt: number; cover?: string; /** 所属文件夹；null 为全部项目根目录 */ folderId: string | null; /** 爆款拆解状态（仅元素工坊、逆向工坊、批量复刻） */ analysis?: Analysis }
 /** 第一步需要拆解爆款视频的来源 */
-const ANALYZED: SourceId[] = ['element', 'reverse', 'batch', 'reverse-batch']
+const ANALYZED: SourceId[] = ['element', 'reverse', 'batch']
 /** 任务是否处于「选择爆款 - 拆解中」 */
 export const isAnalyzing = (p: Project) => ANALYZED.includes(p.source) && p.analysis === 'running'
 /** 项目文件夹：规则同万象画布 —— 只有一级，文件夹内不能再建文件夹 */

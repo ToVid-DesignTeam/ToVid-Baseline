@@ -344,8 +344,9 @@ export const DATA_ASSETS: DataAssetItem[] = [
 
 export const DATA_ASSETS_TOTAL = DATA_ASSETS.reduce((sum, item) => sum + item.count, 0)
 
-/** 印尼 TidakTidur 联合落地实景图 */
-export const CASE_STUDY_PHOTO = '/assets/41117.png'
+/** 印尼 TidakTidur 联合落地实景图（Photo by Brands&People on Unsplash） */
+export const CASE_STUDY_PHOTO =
+  'https://images.unsplash.com/photo-1612544409025-e1f6a56c1152?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080'
 
 export interface FooterGroup {
   title: string

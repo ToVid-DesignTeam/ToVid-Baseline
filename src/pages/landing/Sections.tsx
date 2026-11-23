@@ -28,6 +28,7 @@ import BrandLogo from '@/components/BrandLogo'
 import AuroraCard, { type AuroraCardVariant } from './AuroraCard'
 import HeroLoopIllustration from './HeroLoopIllustration'
 import {
+  CASE_STUDY_PHOTO,
   CLOSED_LOOP_STEPS,
   CORE_METRICS,
   DATA_ASSETS,
@@ -42,8 +43,6 @@ import type { Viewport } from './hooks'
 
 const assetPathPrefix = '/assets'
 const imgTidakTidur = `${assetPathPrefix}/f33db.png`
-const imgCaseStudyPhoto = `${assetPathPrefix}/41117.png`
-const imgCaseStudyMask = `${assetPathPrefix}/55b7b.svg`
 
 interface ActionHandlers {
   onLogin: () => void
@@ -908,21 +907,22 @@ export function CaseShowcaseSection({
 function CasePhoto() {
   return (
     <div className="relative aspect-[16/10] w-full overflow-hidden rounded-lg bg-surface-2 shadow-[var(--shadow-2)]">
+      <img
+        src={CASE_STUDY_PHOTO}
+        alt="印尼 TidakTidur 与万象拓影本地化电商内容产线实景"
+        loading="lazy"
+        className="size-full object-cover transition-transform duration-500 group-hover/t:scale-[1.02]"
+      />
       <div
-        className="size-full mask-alpha mask-no-repeat"
-        style={{
-          WebkitMaskImage: `url("${imgCaseStudyMask}")`,
-          maskImage: `url("${imgCaseStudyMask}")`,
-          WebkitMaskSize: '100% 100%',
-          maskSize: '100% 100%',
-        }}
-      >
-        <img
-          src={imgCaseStudyPhoto}
-          alt="印尼 TidakTidur 与万象拓影本地化电商内容产线实景"
-          loading="lazy"
-          className="pointer-events-none size-full object-cover object-right transition-transform duration-500 group-hover/t:scale-[1.02]"
-        />
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-black/75 to-transparent"
+      />
+      <div className="absolute right-4 bottom-3 left-4 flex items-center justify-between text-[11px] font-medium text-white">
+        <span>Jakarta · 本地化内容产线协同现场</span>
+        <span className="flex items-center gap-1">
+          <BarChart3 size={16} />
+          <span>全链路已投产</span>
+        </span>
       </div>
     </div>
   )
