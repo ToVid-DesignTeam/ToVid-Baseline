@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import { WxBatchReplicate, WxElementLab, WxFreeCreate, WxReverseLab, WxSliceFission, type LucideIcon } from '@/aurora-kit'
+import { WxBatchReplicate, WxElementLab, WxFission, WxFreeCreate, WxReverseLab, WxSliceFission, type LucideIcon } from '@/aurora-kit'
 
 /* ================= 类型 ================= */
-export type SourceId = 'free' | 'element' | 'reverse' | 'batch' | 'slice'
-type Tone = 'accent' | 'pink' | 'warning' | 'violet' | 'blue'
+export type SourceId = 'free' | 'element' | 'reverse' | 'batch' | 'slice' | 'reverse-batch'
+type Tone = 'accent' | 'pink' | 'warning' | 'violet' | 'blue' | 'success'
 /** 作品来源（与万象智作入口一致）；批量复刻 / 切片裂变一次产出多个视频，以文件夹形式保存 */
 export const SOURCES: { id: SourceId; name: string; tone: Tone; icon: LucideIcon; multi: boolean }[] = [
   { id: 'free', name: '自主创作', tone: 'accent', icon: WxFreeCreate, multi: false },
@@ -11,6 +11,7 @@ export const SOURCES: { id: SourceId; name: string; tone: Tone; icon: LucideIcon
   { id: 'reverse', name: '逆向工坊', tone: 'warning', icon: WxReverseLab, multi: false },
   { id: 'batch', name: '批量复刻', tone: 'violet', icon: WxBatchReplicate, multi: true },
   { id: 'slice', name: '切片裂变', tone: 'blue', icon: WxSliceFission, multi: true },
+  { id: 'reverse-batch', name: '逆向批量生成', tone: 'success', icon: WxFission, multi: true },
 ]
 export const sourceOf = (id: SourceId) => SOURCES.find((s) => s.id === id)!
 

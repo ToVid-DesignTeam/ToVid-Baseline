@@ -55,7 +55,7 @@ export const routes: AppRoute[] = [
   // 企业驾驶舱：二级页面，进入时隐藏导航（见 App 的 hideNav）
   { id: 'cockpit', en: 'Cockpit', group: 'deliver', label: '企业驾驶舱', icon: (p) => <LayoutDashboard {...p} />, component: CockpitPage },
   // 社区：电商Agent学院 · 爆款公式（敬请期待占位）· 精选作品
-  { id: 'academy', en: 'Academy', group: 'community', label: '电商Agent学院', icon: (p) => <GraduationCap {...p} />, component: AcademyPage },
+  { id: 'academy', en: 'Academy', group: 'community', label: '电商Agent学院', icon: (p) => <GraduationCap {...p} />, component: AcademyPage, container: 'constrained' },
   { id: 'formula', en: 'Formula', group: 'community', label: '爆款公式', icon: (p) => <Flame {...p} />, component: FormulaPage },
   { id: 'featured', en: 'Featured', group: 'community', label: '精选作品', icon: (p) => <WxFeaturedWorks {...p} />, component: FeaturedPage },
   // 不属于任何导航分组：仅通过用户卡片进入

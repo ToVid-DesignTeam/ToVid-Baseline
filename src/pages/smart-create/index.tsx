@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Btn, WxBatchReplicate, WxElementLab, WxFreeCreate, WxReverseLab, WxSliceFission, toast } from '@/aurora-kit'
+import { Btn, WxBatchReplicate, WxElementLab, WxFission, WxFreeCreate, WxReverseLab, WxSliceFission, toast } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import HubHome, { type HubEntry } from '@/components/HubHome'
 import { ProjectCard } from './ProjectCard'
@@ -10,18 +10,20 @@ import ElementWorkshop from './element'
 import ReverseWorkshop from './reverse'
 import BatchReplicate from './batch'
 import SliceFission from './slice'
+import ReverseBatchCreate from './reverse-batch'
 import FreeCreate from './free'
 import FreeCreateV2 from './free-v2'
 import FeaturedWorks from './FeaturedWorks'
 
 const MAIN: HubEntry = { id: 'free', title: '自主创作', icon: WxFreeCreate, desc: '从创意到成片，AI 协同完成脚本、素材与剪辑' }
 
-// 次要入口：图标色取功能色令牌，淡渐变与图标主色一致
+// 次要入口：与万象画布同构，在主入口下方第二排横向均分排列
 const TOOLS: HubEntry[] = [
   { id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', tint: 'var(--pink)' },
   { id: 'reverse', title: '逆向工坊', icon: WxReverseLab, color: 'text-warning', tint: 'var(--warning)' },
   { id: 'batch', title: '批量复刻', icon: WxBatchReplicate, color: 'text-violet', tint: 'var(--violet)' },
   { id: 'slice', title: '切片裂变', icon: WxSliceFission, color: 'text-info', tint: 'var(--info)' },
+  { id: 'reverse-batch', title: '逆向批量生成', icon: WxFission, color: 'text-success', tint: 'var(--success)' },
 ]
 
 /**
@@ -45,6 +47,7 @@ export default function SmartCreatePage() {
   if (sub === 'reverse') return <ReverseWorkshop />
   if (sub === 'batch') return <BatchReplicate />
   if (sub === 'slice') return <SliceFission />
+  if (sub === 'reverse-batch') return <ReverseBatchCreate />
   if (sub !== 'all') return <SmartCreateHome />
   if (id && !folders.some((f) => f.id === id))
     return (
@@ -71,7 +74,8 @@ function SmartCreateHome() {
       slogan="爆款视频生产线"
       main={MAIN}
       tools={TOOLS}
-      onOpen={(e) => (['free', 'element', 'reverse', 'batch', 'slice'].includes(e.id) ? navigate(`smart-create/${e.id}`) : toast.info(`${e.title} 即将上线`))}
+      layout="stack"
+      onOpen={(e) => (['free', 'element', 'reverse', 'batch', 'slice', 'reverse-batch'].includes(e.id) ? navigate(`smart-create/${e.id}`) : toast.info(`${e.title} 即将上线`))}
       recentTitle="最近项目"
       recent={recent.map((p) => <ProjectCard key={p.id} p={p} />)}
       onViewAll={() => navigate('smart-create/all')}
