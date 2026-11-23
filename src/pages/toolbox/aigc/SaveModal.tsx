@@ -5,7 +5,7 @@ export type SaveTarget = { t: Task; img: string }
 
 /** 保存生成图片至素材库：全站共用的保存弹窗，带入名称、描述（提示词）、尺寸与模型 */
 export function SaveModal({ target, onClose }: { target: SaveTarget | null; onClose: () => void }) {
-  const size = target && sizeOf(target.t.ratio, target.t.res)
+  const size = target && sizeOf(target.t)
   return (
     <SaveToLibraryModal
       item={

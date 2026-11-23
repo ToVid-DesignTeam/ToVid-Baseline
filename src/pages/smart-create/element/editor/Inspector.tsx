@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
-import { AudioLines, Btn, Eraser, Field, Loader2, RefreshCw, Slider, UploadIcon, WxMaterialLibrary, toast, UnderlineTabs, WxAlignCenter, WxAlignLeft, WxAlignRight, WxBold, WxItalic, WxStrikethrough, WxUnderline, type LucideIcon } from '@/aurora-kit'
+import { AudioLines, Btn, Layers, Eraser, SlidersHorizontal, Field, Loader2, RefreshCw, Slider, UploadIcon, WxMaterialLibrary, toast, UnderlineTabs, WxAlignCenter, WxAlignLeft, WxAlignRight, WxBold, WxItalic, WxStrikethrough, WxUnderline, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { readMaterial } from '@/pages/assets/Modals'
 import { ColorPicker } from './ColorPicker'
@@ -16,7 +16,7 @@ type Props = {
 }
 
 /** 各类型的设置选项卡 */
-const TABS = { video: ['基础', '画面变换'], audio: ['基础'], image: ['画面变换'], subtitle: ['文本', '画面变换'], fancy: ['文本', '画面变换'], tr: ['转场'] }
+const TABS = { video: ['基础', '画面变换', '高级'], audio: ['基础'], image: ['画面变换'], subtitle: ['文本', '画面变换'], fancy: ['文本', '画面变换'], tr: ['转场'] }
 type Kind = keyof typeof TABS
 
 /** 参数设置（.ce-inspector）：未选中时显示视频设置（视频封面）；选中后顶部按内容显示选项卡切换设置，每行「左侧标题 + 右侧控件」 */
@@ -210,7 +210,21 @@ function TransformRows({ tf, onTf, size = true }: { tf: Transform; onTf: (p: Par
 function ClipParams({ doc, c, tab, onClip, onSpeed, onStrip, onErase }: { doc: Doc; c: Clip; tab: string } & Pick<Props, 'onClip' | 'onSpeed' | 'onStrip' | 'onErase'>) {
   const tf = (p: Partial<Transform>) => onClip(c.id, { tf: { ...c.tf!, ...p } })
   if (tab === '画面变换') return <TransformRows tf={c.tf!} onTf={tf} size={!isText(c.kind)} />
+  // 高级：设置项待定，先显示空状态
+  if (tab === '高级')
+    return (
+      <div className="grid place-items-center px-6 py-12 text-center">
+        <SlidersHorizontal size={32} className="text-fg-3" />
+        <p className="mt-3 text-[13px] text-fg-3">高级设置即将上线</p>
+      </div>
+    )
   const linked = !!partnerOf(doc, c)
+  // 同一轨道的其他视频片段
+  const peers = (doc.tracks.find((t) => t.clips.some((x) => x.id === c.id))?.clips ?? []).filter((x) => x.id !== c.id && x.kind === 'video')
+  const applyAll = () => {
+    peers.forEach((x) => (x.speed !== c.speed && onSpeed(x.id, c.speed), onClip(x.id, { volume: c.volume })))
+    toast.success(`已将倍速与音量应用到本轨道 ${peers.length} 个视频片段`)
+  }
   const speed = (
     <Row label="倍速">
       <ScaleSlider scale={SPEED_SCALE} value={c.speed} onChange={(v) => onSpeed(c.id, v)} />
@@ -238,6 +252,13 @@ function ClipParams({ doc, c, tab, onClip, onSpeed, onStrip, onErase }: { doc: D
             {c.busy === 'erase' ? '擦除中…' : c.erased ? '重新擦除' : '字幕擦除'}
           </Btn>
         </Row>
+        {/* 应用到全部：把当前片段的倍速、音量同步到同一轨道的其他视频片段 */}
+        <div className="border-t border-line pt-3">
+          <Btn v="secondary" s="sm" className="w-full" disabled={!peers.length} title={peers.length ? '将倍速、音量应用到同一轨道的全部视频片段' : '同一轨道没有其他视频片段'} onClick={applyAll}>
+            <Layers size={16} />
+            应用到全部
+          </Btn>
+        </div>
       </>
     )
   if (c.kind === 'audio')

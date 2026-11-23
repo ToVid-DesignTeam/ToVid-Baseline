@@ -4,6 +4,7 @@ import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
 import NavAuto from './app/NavAuto'
 import UserAvatar from './app/UserAvatar'
+import { SearchEntry, SearchPalette } from './app/GlobalSearch'
 import { useSpace, useSpaceSwitching } from './app/user'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
@@ -50,7 +51,7 @@ export default function App() {
             container={hideNav ? 'fluid' : (route.container ?? 'fluid')}
             hideNav={hideNav}
             navStyle={{ background: 'var(--nav)' }}
-            nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
+            nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
             <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
@@ -61,6 +62,7 @@ export default function App() {
           </GridLayout>
         </div>
       </div>
+      <SearchPalette groups={groups} onGo={navigate} />
       <FeedbackHost />
     </>
   )

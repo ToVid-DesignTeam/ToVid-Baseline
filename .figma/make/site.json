@@ -1,5 +1,5 @@
 {
-  "description": "帮助创作者管理数字人音色绑定、预览头像大图，并通过编辑弹窗维护数字人描述信息。",
+  "description": "Manage individual and team memberships, confirm payments, create enterprise workspaces, migrate assets, and transfer a departing member’s tasks and work.",
   "robots": {
     "index": false
   },

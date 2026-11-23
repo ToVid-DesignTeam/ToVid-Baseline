@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, CreditBtn, History, Loader2, Plus, SlidersHorizontal, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
-import { COUNTS, MAX_REFS, QUALITIES, RATIOS, RESOLUTIONS, costOf, fmtClock, ratioOf, type Draft, type Ratio, type Task } from './store'
+import { COUNTS, MAX_REFS, RATIOS, RESOLUTIONS, SIZE_MAX, SIZE_MIN, costOf, dims, fmtClock, ratioOf, type Draft, type Ratio, type Res, type Task } from './store'
 
 /** 点击外部关闭 */
 function useOutside(open: boolean, close: () => void) {
@@ -30,7 +30,7 @@ const chip = (open: boolean) => `flex h-8 items-center gap-1.5 rounded-full px-3
 const pop = 'anim-fade-up absolute bottom-full left-0 z-30 mb-2 rounded-md bg-surface-3 shadow-[var(--shadow-4)]'
 
 /** 选项按钮组（参数设置浮层内） */
-function Options<T extends string | number>({ label, value, options, onChange, cols, render = (o) => String(o) }: { label: string; value: T; options: readonly T[]; onChange: (v: T) => void; cols: number; render?: (o: T, on: boolean) => ReactNode }) {
+function Options<T extends string | number>({ label, value, options, onChange, cols, render = (o) => String(o) }: { label: string; value: T | null; options: readonly T[]; onChange: (v: T) => void; cols: number; render?: (o: T, on: boolean) => ReactNode }) {
   return (
     <div role="radiogroup" aria-label={label}>
       <div className="mb-2 text-[11px] text-fg-3">{label}</div>
@@ -59,12 +59,24 @@ function RatioGlyph({ r }: { r: Ratio }) {
   )
 }
 
-/** 参数设置：胶囊按钮显示参数摘要，向上展开为分组选项（画质 / 清晰度 / 比例 / 生成数量） */
+/** 参数设置：胶囊按钮显示参数摘要，向上展开为分组选项（比例 / 清晰度 / 分辨率 / 生成数量） */
 function ParamsPill({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => void }) {
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => onDraft({ ...draft, [k]: v })
-  const summary = `${draft.quality} · ${draft.res} · ${draft.ratio} · ${draft.count} 张`
+  const summary = [draft.ratio, draft.res, `${draft.w}×${draft.h}`, `${draft.count} 张`].filter(Boolean).join(' · ')
+  // 比例 / 清晰度：选择后按二者回显分辨率；另一项未选择时（手动修改过分辨率）取默认值
+  const pickRatio = (ratio: Ratio) => {
+    const res: Res = draft.res ?? '1K'
+    onDraft({ ...draft, ratio, res, ...dims(ratio, res) })
+  }
+  const pickRes = (res: Res) => {
+    const ratio: Ratio = draft.ratio ?? '16:9'
+    onDraft({ ...draft, ratio, res, ...dims(ratio, res) })
+  }
+  // 手动修改宽 / 高：比例与清晰度取消选择
+  const setSize = (k: 'w' | 'h', v: string) => onDraft({ ...draft, ratio: null, res: null, [k]: Number(v.replace(/\D/g, '').slice(0, 4)) || 0 })
+  const fix = (k: 'w' | 'h') => draft[k] !== Math.min(SIZE_MAX, Math.max(SIZE_MIN, draft[k])) && onDraft({ ...draft, [k]: Math.min(SIZE_MAX, Math.max(SIZE_MIN, draft[k])) })
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-haspopup="dialog" aria-expanded={open} aria-label={`参数设置：${summary}`} className={chip(open)}>
@@ -75,9 +87,24 @@ function ParamsPill({ draft, onDraft }: { draft: Draft; onDraft: (d: Draft) => v
       {open && (
         <div role="dialog" aria-label="参数设置" className={`${pop} scroll-hover max-h-[calc(100vh-200px)] w-[400px] space-y-4 overflow-y-auto p-4`}>
           <div className="text-[13px] font-semibold text-fg">参数设置</div>
-          <Options label="画质设置" value={draft.quality} options={QUALITIES.map((q) => q.v)} onChange={(v) => set('quality', v)} cols={5} />
-          <Options label="清晰度" value={draft.res} options={RESOLUTIONS.map((r) => r.v)} onChange={(v) => set('res', v)} cols={3} />
-          <Options label="比例" value={draft.ratio} options={RATIOS} onChange={(v) => set('ratio', v)} cols={5} render={(o) => (<><RatioGlyph r={o} />{o}</>)} />
+          <Options label="比例" value={draft.ratio} options={RATIOS} onChange={pickRatio} cols={5} render={(o) => (<><RatioGlyph r={o} />{o}</>)} />
+          <Options label="清晰度" value={draft.res} options={RESOLUTIONS.map((r) => r.v)} onChange={pickRes} cols={3} />
+          <div>
+            <div className="mb-2 text-[11px] text-fg-3">分辨率</div>
+            <div className="flex items-center gap-2">
+              {(['w', 'h'] as const).map((k, i) => (
+                <Fragment key={k}>
+                  {i > 0 && <X size={16} className="shrink-0 text-fg-3" />}
+                  <label className="flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-xs bg-surface-2 px-2.5 text-[12px] text-fg-3 ring-1 ring-transparent transition-shadow focus-within:ring-accent">
+                    {k === 'w' ? '宽' : '高'}
+                    <input value={draft[k] || ''} inputMode="numeric" aria-label={k === 'w' ? '图片宽度（像素）' : '图片高度（像素）'} onChange={(e) => setSize(k, e.target.value)} onBlur={() => fix(k)} className="num min-w-0 flex-1 bg-transparent text-[12px] font-medium text-fg outline-none" />
+                    px
+                  </label>
+                </Fragment>
+              ))}
+            </div>
+            <p className="mt-1.5 text-[11px] text-fg-3">{draft.ratio && draft.res ? '已按比例与清晰度自动计算，可手动修改' : `自定义尺寸，范围 ${SIZE_MIN}–${SIZE_MAX} px`}</p>
+          </div>
           <Options label="生成数量" value={draft.count} options={COUNTS} onChange={(v) => set('count', v)} cols={4} render={(o) => `${o} 张`} />
         </div>
       )}

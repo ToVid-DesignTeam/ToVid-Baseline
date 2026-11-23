@@ -10,7 +10,7 @@ export type NavGroup = { id: string; label: string; items: NavItem[] }
  * 应用左侧导航：放入 <GridLayout nav={(g) => <AppNav g={g} … />}>。
  * 展开 240 / 折叠 64（仅图标 + 悬浮提示）；覆盖式状态下点击项目后自动收起。
  */
-export function AppNav({ g, groups, active, onGo, brand = 'Aurora UI', logo, footer, empty }: { g: GridState; groups: NavGroup[]; active: string; onGo: (id: string) => void; brand?: string; logo?: ReactNode; footer?: (open: boolean, tip: (label: string) => { onMouseEnter: (e: MouseEvent<HTMLElement>) => void; onMouseLeave: () => void }) => ReactNode; empty?: ReactNode }) {
+export function AppNav({ g, groups, active, onGo, brand = 'Aurora UI', logo, header, footer, empty }: { g: GridState; groups: NavGroup[]; active: string; onGo: (id: string) => void; brand?: string; logo?: ReactNode; /** 导航列表顶部固定内容（如全局搜索入口），参数同 footer */ header?: (open: boolean, tip: (label: string) => { onMouseEnter: (e: MouseEvent<HTMLElement>) => void; onMouseLeave: () => void }) => ReactNode; footer?: (open: boolean, tip: (label: string) => { onMouseEnter: (e: MouseEvent<HTMLElement>) => void; onMouseLeave: () => void }) => ReactNode; empty?: ReactNode }) {
   const open = g.navOpen
   const [tip, setTip] = useState<{ label: string; top: number } | null>(null)
   const tipFor = (label: string) => ({
@@ -80,6 +80,7 @@ export function AppNav({ g, groups, active, onGo, brand = 'Aurora UI', logo, foo
         )}
       </div>
 
+      {header && <div className={`shrink-0 ${open ? 'px-2 pt-3' : 'flex justify-center px-3 pt-3'}`}>{header(open, tipFor)}</div>}
       <nav className={`flex-1 overflow-x-hidden overflow-y-auto ${open ? 'p-2' : 'px-3 py-2'}`}>
         {visible.map((grp, gi) => (
           <div key={grp.id} className="mb-3">

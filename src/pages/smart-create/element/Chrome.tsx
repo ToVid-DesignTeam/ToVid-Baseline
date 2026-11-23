@@ -54,12 +54,15 @@ export function FloatBar({ step, hint, disabled, nextDisabled, onPrev, onNext, n
       <div aria-disabled={disabled} className={`flex items-center gap-4 rounded-lg bg-surface-3 py-2 pr-2 pl-4 shadow-[var(--shadow-4)] ring-1 ring-line-2 ${disabled ? '' : 'pointer-events-auto'}`}>
         {/* 背景始终 100% 不透明，取 surface-3 与内容区卡片（surface）区分；禁用时仅内容置灰 */}
         <span className={`flex items-center gap-3 text-[13px] whitespace-nowrap text-fg-2 transition-opacity duration-300 ${disabled ? 'opacity-60' : ''}`}>
-          <span>
-            第 <span className="num font-bold text-fg">{step + 1}</span> / {steps.length} 步
-          </span>
+          {/* 单步骤页面（如百宝箱 · 剪辑合成）不显示步骤计数 */}
+          {steps.length > 1 && (
+            <span>
+              第 <span className="num font-bold text-fg">{step + 1}</span> / {steps.length} 步
+            </span>
+          )}
           {hint && (
             <>
-              <span aria-hidden className="h-3.5 w-px bg-line-2" />
+              {steps.length > 1 && <span aria-hidden className="h-3.5 w-px bg-line-2" />}
               <span className={disabled ? 'text-fg-3' : ''}>{hint}</span>
             </>
           )}

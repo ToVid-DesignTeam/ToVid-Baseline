@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Btn, ChevronLeft, ChevronRight, Download, FolderPlus, Images, Loader2, Modal, RotateCcw, Tag, TriangleAlert, WandSparkles, WxHistory, toast } from '@/aurora-kit'
 import { download } from '@/pages/assets/Modals'
-import { fmtClock, ratioOf, sizeOf, type Task } from './store'
+import { fmtClock, sizeOf, type Task } from './store'
 
 /** 示例提示词：点击填入控制台 */
 const EXAMPLES = ['一瓶玫瑰金香水置于白色大理石台面，晨光斜射，商业产品摄影', '雨夜霓虹街头，穿风衣的女孩回眸，电影感构图，青橙色调', '柔和马卡龙色的几何体悬浮组合，3D 渲染，干净背景']
@@ -33,8 +33,7 @@ export type ImageOps = { open: (img: string) => void; asRef: (img: string) => vo
 
 /** 一次生成任务的结果分组（.ai-batch）：标题行（提示词 + 参数 + 时间 + 操作）+ 结果网格 / 骨架 / 失败卡片 */
 export function Batch({ t, active, onCite, onAgain, onRetry, ops }: { t: Task; active: boolean; onCite: () => void; onAgain: () => void; onRetry: () => void; ops: ImageOps }) {
-  const { w, h } = ratioOf(t.ratio)
-  const aspect = `${w} / ${h}`
+  const aspect = `${t.w} / ${t.h}`
   return (
     <section id={`batch-${t.id}`} className={`ai-batch scroll-mt-4 rounded-lg p-4 transition-colors duration-300 ${active ? 'bg-surface' : ''}`} aria-label={`生成任务 ${fmtClock(t.createdAt)}`}>
       <header className="mb-3 flex items-start gap-4">
@@ -43,9 +42,9 @@ export function Batch({ t, active, onCite, onAgain, onRetry, ops }: { t: Task; a
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-3">
             {t.refs.length > 0 && <Tag tone="accent">图生图</Tag>}
             <Meta>{t.model}</Meta>
-            <Meta>{t.quality}</Meta>
-            <Meta>{t.res}</Meta>
-            <Meta>{t.ratio}</Meta>
+            {t.ratio && <Meta>{t.ratio}</Meta>}
+            {t.res && <Meta>{t.res}</Meta>}
+            <Meta>{`${t.w} × ${t.h}`}</Meta>
             <Meta>{t.count} 张</Meta>
             {t.refs.length > 0 && (
               <span className="ml-1 flex -space-x-1.5">
@@ -189,7 +188,7 @@ export function Lightbox({ list, index, onIndex, onClose, ops }: { list: { img: 
             </span>
             <span className="min-w-0 truncate text-[12px] text-white/70">{cur.t.prompt}</span>
             <span className="num shrink-0 text-[12px] text-white/70">
-              {sizeOf(cur.t.ratio, cur.t.res).w} × {sizeOf(cur.t.ratio, cur.t.res).h}
+              {sizeOf(cur.t).w} × {sizeOf(cur.t).h}
             </span>
             <div className="flex shrink-0 gap-1">
               {(

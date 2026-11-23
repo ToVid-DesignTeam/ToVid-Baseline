@@ -11,7 +11,9 @@ export type SaveItem = Pick<Asset, 'src' | 'file' | 'w' | 'h' | 'duration' | 'fo
  * 保存至素材库（全站共用）：名称 / 描述 / 保存位置（素材库目录树，同资产库目录样式）；
  * 可在当前选中的目录下新建文件夹（行内命名，Enter 确认 / Esc 取消命名）。meta 为只读信息（如分辨率、时长、模型）。
  */
-export function SaveToLibraryModal({ item, onClose }: { item: SaveItem | null; onClose: () => void }) {
+/** onConfirm：自定义确认（如剪辑合成「合成成片」：先命名与选目录，合成完成后再入库）；不传时直接保存至素材库 */
+export type SaveTarget = { name: string; desc: string; parent: string | null; path: string }
+export function SaveToLibraryModal({ item, onClose, title = '保存至素材库', ok = '保存', onConfirm, children }: { item: SaveItem | null; onClose: () => void; title?: string; ok?: ReactNode; onConfirm?: (t: SaveTarget) => void; /** 底部附加内容（如消耗提示） */ children?: ReactNode }) {
   const { items } = useAssets()
   const [name, setName] = useState('')
   const [desc, setDesc] = useState('')
@@ -43,6 +45,7 @@ export function SaveToLibraryModal({ item, onClose }: { item: SaveItem | null; o
     setNaming(id)
   }
   const save = () => {
+    if (onConfirm) return onConfirm({ name: name.trim(), desc: desc.trim(), parent: to, path }), onClose()
     const { meta: _meta, ...a } = cur
     addAssets([{ ...a, root: 'material', parent: to, name: name.trim(), desc: desc.trim() }])
     toast.success(`已保存至「${path}」`)
@@ -50,8 +53,8 @@ export function SaveToLibraryModal({ item, onClose }: { item: SaveItem | null; o
   }
 
   return (
-    <Modal open={!!item} onClose={onClose} size="lg" label="保存至素材库">
-      <TitleHead title="保存至素材库" />
+    <Modal open={!!item} onClose={onClose} size="lg" label={title}>
+      <TitleHead title={title} />
       <ModalBody className="flex flex-col" style={{ gap: FIELD_GAP }}>
         <div className="flex items-start gap-4">
           {/* 缩略图边长 = 右侧「名称 + 属性标签」总高度，二者上下对齐 */}
@@ -112,12 +115,12 @@ export function SaveToLibraryModal({ item, onClose }: { item: SaveItem | null; o
           </p>
         </div>
       </ModalBody>
-      <ModalFoot>
+      <ModalFoot note={children}>
         <Btn v="ghost" onClick={onClose}>
           取消
         </Btn>
         <Btn disabled={!name.trim() || !!naming} onClick={save}>
-          保存
+          {ok}
         </Btn>
       </ModalFoot>
     </Modal>

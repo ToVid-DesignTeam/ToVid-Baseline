@@ -78,7 +78,17 @@ export type OrderDraft = {
   beansNote?: string
   original: number
   pay: number
+  /** 会员订单：目标会员等级、购买方案（周期）、开通当月影豆 */
+  tier?: Tier
+  plan?: string
+  period?: string
+  monthBeans?: number
+  /** 团队版 / 旗舰版：需要企业空间（先填写企业名称） */
+  enterprise?: boolean
 }
+
+/** 已有企业空间名称（演示：当前为团队 / 旗舰会员时视为已有企业空间，升级或续费时自动带出） */
+export const DEFAULT_ENT_NAME = '逆向工坊的企业'
 
 /** 订单编号：OD + 年月日时分秒（与「我的订单」格式一致） */
 export function orderId(d = new Date()) {

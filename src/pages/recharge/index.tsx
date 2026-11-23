@@ -16,12 +16,14 @@ import {
 import { daysToExpire, useUser } from "@/app/user"
 import BeanPacks from "./BeanPacks"
 import OrderModal from "./OrderModal"
+import MigrateModal from "./MigrateModal"
 import VipPlans from "./VipPlans"
 import type { OrderDraft } from "./data"
 
 /** 充值中心：会员套餐购买 / 升级 + 影豆充值，购买时弹出确认订单 */
 export default function RechargePage() {
   const [draft, setDraft] = useState<OrderDraft | null>(null)
+  const [migrate, setMigrate] = useState(false)
   const vip = useRef<HTMLElement>(null)
   const beans = useRef<HTMLElement>(null)
 
@@ -67,7 +69,12 @@ export default function RechargePage() {
         </p>
       </Block>
 
-      <OrderModal draft={draft} onClose={() => setDraft(null)} />
+      <OrderModal
+        draft={draft}
+        onClose={() => setDraft(null)}
+        onMigrate={() => (setDraft(null), setMigrate(true))}
+      />
+      <MigrateModal open={migrate} onClose={() => setMigrate(false)} />
     </div>
   )
 }

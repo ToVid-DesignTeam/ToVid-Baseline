@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
-import { LayoutDashboard, WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
+import { Flame, GraduationCap, LayoutDashboard, WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
 import InspirationPage from '@/pages/inspiration'
 import FeaturedPage from '@/pages/featured'
+import { AcademyPage, FormulaPage } from '@/pages/community'
 import AssetsPage from '@/pages/assets'
 import SmartCreatePage from '@/pages/smart-create'
 import CanvasPage from '@/pages/canvas'
@@ -33,17 +34,17 @@ export type AppRoute = {
   collapseNav?: boolean
 }
 
-/** 导航分组：对应平台流程 找灵感 → 做内容 → 投出去 */
+/** 导航分组：对应平台流程 找灵感 → 做内容 → 投出去，其后为社区 */
 export const navGroups = [
   { id: 'discover', label: '找灵感' },
   { id: 'create', label: '做内容' },
   { id: 'deliver', label: '投出去' },
+  { id: 'community', label: '社区' },
 ]
 
 /** 全局路由表：新增模块只需在这里追加一项 */
 export const routes: AppRoute[] = [
   { id: 'inspiration', en: 'Inspiration', group: 'discover', label: '灵感中心', icon: (p) => <WxInspirationHub {...p} />, component: InspirationPage },
-  { id: 'featured', en: 'Featured', group: 'discover', label: '精选作品', icon: (p) => <WxFeaturedWorks {...p} />, component: FeaturedPage },
   { id: 'assets', en: 'Assets', group: 'discover', label: '资产库', icon: (p) => <WxAssetLibrary {...p} />, component: AssetsPage },
   { id: 'smart-create', en: 'Create', group: 'create', label: '万象智作', icon: (p) => <WxSmartCreate {...p} />, component: SmartCreatePage },
   { id: 'canvas', en: 'Canvas', group: 'create', label: '万象画布', icon: (p) => <WxCanvasStudio {...p} />, component: CanvasPage, container: 'constrained' },
@@ -53,6 +54,10 @@ export const routes: AppRoute[] = [
   { id: 'ad-compass', en: 'Ads', group: 'deliver', label: '投放罗盘', icon: (p) => <WxAdCompass {...p} />, component: AdCompassPage, collapseNav: true },
   // 企业驾驶舱：二级页面，进入时隐藏导航（见 App 的 hideNav）
   { id: 'cockpit', en: 'Cockpit', group: 'deliver', label: '企业驾驶舱', icon: (p) => <LayoutDashboard {...p} />, component: CockpitPage },
+  // 社区：电商Agent学院 · 电商技能商店（敬请期待占位）· 精选作品
+  { id: 'academy', en: 'Academy', group: 'community', label: '电商Agent学院', icon: (p) => <GraduationCap {...p} />, component: AcademyPage },
+  { id: 'formula', en: 'Formula', group: 'community', label: '电商技能商店', icon: (p) => <Flame {...p} />, component: FormulaPage },
+  { id: 'featured', en: 'Featured', group: 'community', label: '精选作品', icon: (p) => <WxFeaturedWorks {...p} />, component: FeaturedPage },
   // 不属于任何导航分组：仅通过用户卡片进入
   { id: 'profile', en: 'Profile', group: 'account', label: '个人中心', icon: () => null, component: ProfilePage, container: 'constrained', collapseNav: true },
   // 充值中心：用户卡片「开通 / 升级会员」「充值」进入

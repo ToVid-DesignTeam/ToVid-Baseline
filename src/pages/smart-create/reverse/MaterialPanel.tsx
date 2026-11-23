@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { Btn, ConfirmModal, CreditBtn, FIELD_GAP, Field, Loader2, Modal, ModalBody, ModalFoot, PanelLeft, Pencil, Plus, TabHead, TitleHead, Trash2, UploadIcon, WxDigitalHuman, WxMaterialLibrary, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import CreateHumanModal from '@/pages/assets/CreateHumanModal'
@@ -7,33 +6,17 @@ import { AI_IMAGE_COST, LibraryDrawer, RefPicker, type Ref } from '@/pages/asset
 import type { Asset } from '@/pages/assets/store'
 import { IconBtn } from '../element/ElementPanel'
 import { GEN_COVERS, oid } from '../element/workshopData'
-import { DigitalHumanEditModal } from '../free/AssetModals'
-import type { BindAsset, Binding } from '../free/assets'
 import { MAT_NAME, type Mat, type MatKind } from './script'
 
 const GEN_MS = 4000
-const fromAsset = (kind: MatKind) => (a: Asset): Mat => ({
-  id: oid('m'),
-  kind,
-  name: a.name,
-  desc: a.desc ?? '',
-  thumb: a.src,
-  asset: a.id,
-  ...(kind === 'human' && {
-    gender: a.persona?.gender,
-    age: a.persona?.age,
-    look: a.persona?.look,
-    voice: a.persona?.voice ?? a.style,
-  }),
-})
+const fromAsset = (kind: MatKind) => (a: Asset): Mat => ({ id: oid('m'), kind, name: a.name, desc: '', thumb: a.src, asset: a.id })
 
 /**
  * 左栏 · 素材选择（.rw-materials）：可折叠；按「图片 / 数字人」分类添加素材，供全局元素绑定与脚本 @ 引用。
  */
-export function MaterialPanel({ mats, onChange, collapsed, onCollapse, onRename, onRemove, enhancedHumans = false }: { mats: Mat[]; onChange: (f: (list: Mat[]) => Mat[]) => void; collapsed: boolean; onCollapse: (v: boolean) => void; onRename: (m: Mat, name: string) => void; onRemove: (m: Mat) => void; /** 自主创作：展示数字人音色、悬浮大图与专用编辑弹窗 */ enhancedHumans?: boolean }) {
+export function MaterialPanel({ mats, onChange, collapsed, onCollapse, onRename, onRemove }: { mats: Mat[]; onChange: (f: (list: Mat[]) => Mat[]) => void; collapsed: boolean; onCollapse: (v: boolean) => void; onRename: (m: Mat, name: string) => void; onRemove: (m: Mat) => void }) {
   const [modal, setModal] = useState<'pickImage' | 'upload' | 'pickHuman' | 'createHuman' | null>(null)
   const [editing, setEditing] = useState<Mat | null>(null)
-  const [editingHuman, setEditingHuman] = useState<Mat | null>(null)
   const [removing, setRemoving] = useState<Mat | null>(null)
   const timers = useRef<number[]>([])
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
@@ -69,18 +52,6 @@ export function MaterialPanel({ mats, onChange, collapsed, onCollapse, onRename,
         setEditing(null)
         toast.success('素材信息已更新')
       }} />
-      <DigitalHumanEditModal
-        asset={editingHuman ? humanAsset(editingHuman) : null}
-        onClose={() => setEditingHuman(null)}
-        onSave={(binding) => {
-          if (!editingHuman) return
-          const before = editingHuman
-          if (binding.name !== before.name) onRename(before, binding.name)
-          onChange((all) => all.map((m) => (m.id === before.id ? { ...m, name: binding.name, desc: binding.desc ?? '', gender: binding.gender, age: binding.age, look: binding.look, voice: binding.voice, voiceId: binding.voiceId, voiceFile: binding.voiceFile } : m)))
-          setEditingHuman(null)
-          toast.success(`已保存数字人「${binding.name}」`)
-        }}
-      />
       <ConfirmModal open={!!removing} onClose={() => setRemoving(null)} title={`删除${removing ? MAT_NAME[removing.kind] : ''}「${removing?.name ?? ''}」？`} desc="删除后将解除与全局元素的绑定，脚本中对该素材的引用会保留为普通文字。" onConfirm={() => {
         if (removing) (onRemove(removing), toast.success('已删除素材'))
         setRemoving(null)
@@ -112,7 +83,7 @@ export function MaterialPanel({ mats, onChange, collapsed, onCollapse, onRename,
           { icon: WxMaterialLibrary, label: '选择图片', onClick: () => setModal('pickImage') },
           { icon: UploadIcon, label: '上传图片', onClick: () => setModal('upload') },
         ]} />
-        <Group kind="human" mats={mats} enhancedHuman={enhancedHumans} onEdit={enhancedHumans ? setEditingHuman : setEditing} onRemove={setRemoving} actions={[
+        <Group kind="human" mats={mats} onEdit={setEditing} onRemove={setRemoving} actions={[
           { icon: WxDigitalHuman, label: '选择数字人', onClick: () => setModal('pickHuman') },
           { icon: Plus, label: '创建数字人', onClick: () => setModal('createHuman') },
         ]} />
@@ -122,7 +93,7 @@ export function MaterialPanel({ mats, onChange, collapsed, onCollapse, onRename,
   )
 }
 
-function Group({ kind, mats, actions, onEdit, onRemove, enhancedHuman = false }: { kind: MatKind; mats: Mat[]; actions: { icon: LucideIcon; label: string; onClick: () => void }[]; onEdit: (m: Mat) => void; onRemove: (m: Mat) => void; enhancedHuman?: boolean }) {
+function Group({ kind, mats, actions, onEdit, onRemove }: { kind: MatKind; mats: Mat[]; actions: { icon: LucideIcon; label: string; onClick: () => void }[]; onEdit: (m: Mat) => void; onRemove: (m: Mat) => void }) {
   const list = mats.filter((m) => m.kind === kind)
   return (
     <section aria-label={MAT_NAME[kind]}>
@@ -142,24 +113,17 @@ function Group({ kind, mats, actions, onEdit, onRemove, enhancedHuman = false }:
         <ul className="mt-2 space-y-1.5">
           {list.map((m) => (
             <li key={m.id} className="group anim-fade-up flex items-center gap-2.5 rounded-md bg-surface-2 p-2 pr-1">
-              {enhancedHuman ? <HumanMatThumb m={m} /> : <MatThumb m={m} className="size-11" />}
+              <MatThumb m={m} className="size-11" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13px] font-medium text-fg" title={m.name}>
                   {m.name}
                 </span>
-                {enhancedHuman && !m.generating ? (
-                  <span className={`mt-0.5 flex items-center gap-1.5 text-[11.5px] ${m.voice ? 'text-success' : 'text-danger'}`}>
-                    <span className={`size-1.5 shrink-0 rounded-full ${m.voice ? 'bg-success' : 'bg-danger'}`} />
-                    <span className="truncate">{m.voice ?? '未绑定音色'}</span>
-                  </span>
-                ) : (
-                  <span className="mt-0.5 block truncate text-[11.5px] text-fg-3" title={m.desc}>
-                    {m.generating ? 'AI 生成中，完成后可绑定使用' : m.desc || '暂无描述'}
-                  </span>
-                )}
+                <span className="mt-0.5 block truncate text-[11.5px] text-fg-3" title={m.desc}>
+                  {m.generating ? 'AI 生成中，完成后可绑定使用' : m.desc || '暂无描述'}
+                </span>
               </span>
               <span className="flex opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
-                <IconBtn icon={Pencil} label={enhancedHuman ? '编辑数字人' : '编辑名称与描述'} onClick={() => onEdit(m)} />
+                <IconBtn icon={Pencil} label="编辑名称与描述" onClick={() => onEdit(m)} />
                 <IconBtn icon={Trash2} label="删除" tone="danger" onClick={() => onRemove(m)} />
               </span>
             </li>
@@ -169,62 +133,6 @@ function Group({ kind, mats, actions, onEdit, onRemove, enhancedHuman = false }:
         <p className="mt-2 rounded-md border border-dashed border-line px-3 py-4 text-center text-[12px] text-fg-3">暂无{MAT_NAME[kind]}，添加后可绑定到全局元素或在脚本中 @ 引用</p>
       )}
     </section>
-  )
-}
-
-const humanAsset = (m: Mat): BindAsset => ({
-  id: m.id,
-  type: 'human',
-  name: m.name,
-  sys: false,
-  words: [],
-  bind: {
-    name: m.name,
-    thumb: m.thumb,
-    src: m.thumb,
-    from: 'human',
-    desc: m.desc,
-    gender: m.gender,
-    age: m.age,
-    look: m.look,
-    voice: m.voice,
-    voiceId: m.voiceId,
-    voiceFile: m.voiceFile,
-  } satisfies Binding,
-})
-
-function HumanMatThumb({ m }: { m: Mat }) {
-  const [preview, setPreview] = useState<{ left: number; top: number } | null>(null)
-  const open = (el: HTMLElement) => {
-    if (!m.thumb) return
-    const r = el.getBoundingClientRect()
-    const width = 384
-    const left = r.right + width + 24 < window.innerWidth ? r.right + 12 : r.left - width - 12
-    setPreview({ left: Math.max(12, Math.min(left, window.innerWidth - width - 12)), top: Math.max(12, Math.min(r.top - 84, window.innerHeight - 260)) })
-  }
-  return (
-    <>
-      <span
-        role="img"
-        aria-label={`${m.name}形象，悬浮查看大图`}
-        tabIndex={0}
-        onMouseEnter={(e) => open(e.currentTarget)}
-        onMouseLeave={() => setPreview(null)}
-        onFocus={(e) => open(e.currentTarget)}
-        onBlur={() => setPreview(null)}
-        className="group/human grid size-11 shrink-0 cursor-zoom-in place-items-center overflow-hidden rounded-sm bg-surface-3 text-fg-3 outline-none ring-1 ring-line focus-visible:shadow-[var(--shadow-focus)]"
-      >
-        {m.thumb ? <img src={m.thumb} alt="" draggable={false} className="size-full object-cover transition-transform duration-200 group-hover/human:scale-105" /> : <WxDigitalHuman size={16} />}
-      </span>
-      {preview && m.thumb &&
-        createPortal(
-          <div className="pointer-events-none fixed z-[70] w-96 overflow-hidden rounded-lg bg-surface-3 p-1.5 shadow-[var(--shadow-4)]" style={preview}>
-            <img src={m.thumb} alt={`${m.name}形象大图`} className="max-h-64 w-full rounded-md object-contain" />
-            <div className="truncate px-2 py-1.5 text-[12px] text-fg-2">{m.name}</div>
-          </div>,
-          document.body,
-        )}
-    </>
   )
 }
 

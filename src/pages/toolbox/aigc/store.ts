@@ -13,23 +13,16 @@ export const MODELS = [
   { v: 'Illustrious XL', desc: '插画与艺术风格' },
 ] as const
 export type Model = (typeof MODELS)[number]['v']
-/** 画质与单张基础消耗影豆 */
-export const QUALITIES = [
-  { v: '低画质', cost: 1 },
-  { v: '标准画质', cost: 2 },
-  { v: '高画质', cost: 4 },
-  { v: '超高画质', cost: 6 },
-  { v: '极致画质', cost: 8 },
-] as const
-export type Quality = (typeof QUALITIES)[number]['v']
-/** 清晰度：长边像素与消耗倍率 */
+/** 单张基础消耗影豆（按 1K 计） */
+const BASE_COST = 4
+/** 清晰度：短边像素与消耗倍率（16:9 · 1K = 1920 × 1080） */
 export const RESOLUTIONS = [
-  { v: '1K', long: 1024, rate: 1 },
-  { v: '2K', long: 2048, rate: 1.5 },
-  { v: '4K', long: 4096, rate: 2 },
+  { v: '1K', short: 1080, rate: 1 },
+  { v: '2K', short: 1440, rate: 1.5 },
+  { v: '4K', short: 2160, rate: 2 },
 ] as const
 export type Res = (typeof RESOLUTIONS)[number]['v']
-export const RATIOS = ['1:1', '1:2', '2:1', '9:16', '16:9', '3:4', '4:3', '3:2', '2:3', '5:4', '4:5', '21:9', '9:21'] as const
+export const RATIOS = ['1:1', '9:16', '16:9', '3:4', '4:3'] as const
 export type Ratio = (typeof RATIOS)[number]
 export const ratioOf = (r: Ratio) => {
   const [w, h] = (RATIOS.includes(r) ? r : '16:9').split(':').map(Number)
@@ -40,11 +33,24 @@ export type Count = (typeof COUNTS)[number]
 /** 参考图上限 */
 export const MAX_REFS = 4
 
-export type Draft = { prompt: string; refs: string[]; model: Model; quality: Quality; res: Res; ratio: Ratio; count: Count }
+/** 尺寸像素范围（手动输入分辨率时失焦校正） */
+export const SIZE_MIN = 256
+export const SIZE_MAX = 4096
+/** 比例 + 清晰度 → 宽高像素（短边取清晰度像素） */
+export function dims(r: Ratio, res: Res) {
+  const { w, h } = ratioOf(r)
+  const short = (RESOLUTIONS.find((x) => x.v === res) ?? RESOLUTIONS[0]).short
+  return w >= h ? { w: Math.round((short * w) / h), h: short } : { w: short, h: Math.round((short * h) / w) }
+}
+/**
+ * 参数：比例 / 清晰度 / 分辨率（宽 × 高像素）/ 生成数量。选择比例与清晰度时分辨率自动回显；
+ * 手动修改宽或高后比例与清晰度取消选择（为 null，按自定义尺寸生成）。
+ */
+export type Draft = { prompt: string; refs: string[]; model: Model; ratio: Ratio | null; res: Res | null; w: number; h: number; count: Count }
 /** 模型不在界面中选择，固定使用默认模型 */
-export const EMPTY_DRAFT: Draft = { prompt: '', refs: [], model: '万象 Image 3.0', quality: '高画质', res: '2K', ratio: '16:9', count: 1 }
+export const EMPTY_DRAFT: Draft = { prompt: '', refs: [], model: '万象 Image 3.0', ratio: '16:9', res: '1K', ...dims('16:9', '1K'), count: 1 }
 /** 从任务中取回草稿字段（引用 / 再次生成） */
-export const draftOf = (t: Draft): Draft => ({ prompt: t.prompt, refs: [...t.refs], model: t.model, quality: t.quality, res: t.res, ratio: t.ratio, count: t.count })
+export const draftOf = (t: Draft): Draft => ({ prompt: t.prompt, refs: [...t.refs], model: t.model, ratio: t.ratio, res: t.res, w: t.w, h: t.h, count: t.count })
 
 export type FailReason = 'timeout' | 'violation'
 export type Task = Draft & {
@@ -58,9 +64,13 @@ export type Task = Draft & {
 }
 
 /** 参数查找：取值不在当前选项中时（如旧版本参数、热更新保留的旧状态）回退到默认项，避免渲染崩溃 */
-const qualityOf = (v: string) => QUALITIES.find((q) => q.v === v) ?? QUALITIES[2]
-const resOf = (v: string) => RESOLUTIONS.find((r) => r.v === v) ?? RESOLUTIONS[1]
-export const costOf = (d: Pick<Draft, 'quality' | 'res' | 'count'>) => Math.ceil(qualityOf(d.quality).cost * resOf(d.res).rate) * (d.count || 1)
+/** 消耗倍率：选择清晰度时取其倍率；自定义尺寸按像素面积相对 1K（1920 × 1080）折算（1–2 倍，0.5 一档） */
+const rateOf = (d: Pick<Draft, 'res' | 'w' | 'h'>) => {
+  const r = RESOLUTIONS.find((x) => x.v === d.res)
+  if (r) return r.rate
+  return Math.min(2, Math.max(1, Math.round(Math.sqrt((d.w * d.h) / (1920 * 1080)) * 2) / 2))
+}
+export const costOf = (d: Pick<Draft, 'res' | 'w' | 'h' | 'count'>) => Math.ceil(BASE_COST * rateOf(d)) * (d.count || 1)
 
 /** 示例图片池：按模型擅长的风格 */
 const POOLS: Record<Model, string[]> = {
@@ -72,17 +82,12 @@ const POOLS: Record<Model, string[]> = {
 const BANNED = ['暴力', '血腥', '色情', '违规']
 
 /** 按比例裁切示例图片（长边 1280） */
-export function imageUrl(id: string, r: Ratio, long = 1280) {
-  const { w, h } = ratioOf(r)
+export function imageUrl(id: string, w: number, h: number, long = 1280) {
   const W = w >= h ? long : Math.round((long * w) / h)
   const H = w >= h ? Math.round((long * h) / w) : long
   return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${W}&h=${H}&q=80`
 }
-export const sizeOf = (r: Ratio, res: Res) => {
-  const { w, h } = ratioOf(r)
-  const long = resOf(res).long
-  return w >= h ? { w: long, h: Math.round((long * h) / w) } : { w: Math.round((long * w) / h), h: long }
-}
+export const sizeOf = (t: Pick<Draft, 'w' | 'h'>) => ({ w: t.w, h: t.h })
 
 /** 对话：一个独立任务，内含多轮生成（批次按时间正序）；不同对话之间内容互不相关 */
 export type Chat = { id: string; title: string; createdAt: number; updatedAt: number; /** 置顶时间，未置顶为 undefined */ pinnedAt?: number; tasks: Task[] }
@@ -105,9 +110,10 @@ function seed(): Chat[] {
   return rows.map(([title, ago, p, prompts]) => {
     const at = now - ago
     const tasks = prompts.map((prompt, i): Task => {
-      const d = { ...EMPTY_DRAFT, ...p, prompt }
+      const base = { ...EMPTY_DRAFT, ...p, prompt }
+      const d = { ...base, ...dims(base.ratio ?? '16:9', base.res ?? '1K') }
       const pool = POOLS[d.model]
-      return { ...d, id: `t${++seq}`, createdAt: at - (prompts.length - 1 - i) * 600e3, status: 'done', images: Array.from({ length: d.count }, () => imageUrl(pool[pick++ % pool.length], d.ratio)), tries: 1 }
+      return { ...d, id: `t${++seq}`, createdAt: at - (prompts.length - 1 - i) * 600e3, status: 'done', images: Array.from({ length: d.count }, () => imageUrl(pool[pick++ % pool.length], d.w, d.h)), tries: 1 }
     })
     return { id: `c${++seq}`, title, createdAt: tasks[0].createdAt, updatedAt: at, tasks }
   })
@@ -130,7 +136,7 @@ function run(t: Task) {
       if (BANNED.some((w) => t.prompt.includes(w))) return patch(t.id, { status: 'failed', error: 'violation' })
       if (t.prompt.includes('超时') && tries === 1) return patch(t.id, { status: 'failed', error: 'timeout' })
       const pool = POOLS[t.model] ?? POOLS['万象 Image 3.0']
-      const images = Array.from({ length: t.count }, () => imageUrl(pool[pick++ % pool.length], t.ratio))
+      const images = Array.from({ length: t.count }, () => imageUrl(pool[pick++ % pool.length], t.w, t.h))
       patch(t.id, { status: 'done', images })
     },
     2400 + t.count * 300,
