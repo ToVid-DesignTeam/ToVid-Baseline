@@ -180,9 +180,9 @@ function Steps({ steps, cur }: { steps: string[]; cur: number }) {
   )
 }
 
-/** 内容区：按需滚动，滚动条悬停显示 */
+/** 内容区：按需滚动，滚动条悬停显示；下方紧跟按钮区（footer）时将 24px 间距置于滚动视口外侧（mb-6），保证内容过长滚动时与底部按钮区始终保持 24px 间距 */
 export function Body({ children, className = '', style }: { children: ReactNode; className?: string; style?: React.CSSProperties }) {
-  return <div className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 ${className}`} style={style}>{children}</div>
+  return <div className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 [&:has(+footer)]:mb-6 [&:has(+footer)]:pb-0 ${className}`} style={style}>{children}</div>
 }
 
 /** 按钮区：居右排列，按钮按内容宽度，不撑满 */
@@ -946,7 +946,7 @@ const drawerCss = `
 @keyframes d-fade-out { to { opacity: 0 } }
 `
 
-export function Drawer({ open, onClose, side, label, children }: { open: boolean; onClose: () => void; side: 'right' | 'bottom'; label: string; children: ReactNode }) {
+export function Drawer({ open, onClose, side, width: widthProp, label, children }: { open: boolean; onClose: () => void; side: 'right' | 'bottom'; /** 右侧抽屉固定宽度（覆盖默认栅格计算，仍不超过视口宽度 − 48） */ width?: number; label: string; children: ReactNode }) {
   const [mounted, setMounted] = useState(open)
   const [closing, setClosing] = useState(false)
   const [drag, setDrag] = useState<number | null>(null)
@@ -1003,7 +1003,7 @@ export function Drawer({ open, onClose, side, label, children }: { open: boolean
 
   if (!mounted) return null
   const right = side === 'right'
-  const width = Math.round(Math.min(Math.max(spanPx(7, g.C), 400), 520))
+  const width = widthProp ? Math.min(widthProp, window.innerWidth - 48) : Math.round(Math.min(Math.max(spanPx(7, g.C), 400), 520))
   // 入场动画结束后改由 transition 驱动，拖拽回弹不会重播入场；收起时从松手位置继续离场
   const sheetAnim = closing ? `${right ? 'd-out-r' : 'd-out-b'} .3s ${D_OUT} both` : !entered ? `${right ? 'd-in-r' : 'd-in-b'} .46s ${D_IN} both` : 'none'
   const dragging = drag !== null && !closing

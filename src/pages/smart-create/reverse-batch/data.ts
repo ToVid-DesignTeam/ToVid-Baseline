@@ -2,14 +2,19 @@ import { ELEMENT_TONE } from '@/aurora-kit'
 import type { Asset } from '@/pages/assets/store'
 import { fmtSec, type Segment, type Shot, type VideoSource } from '../element/analyze'
 import { costPerSec, type Resolution } from '../element/Picker'
-import { GEN_CLIPS, GEN_COVERS, oid, type Act, type ElementOp, type GenClip } from '../element/workshopData'
+import { GEN_CLIPS, GEN_COVERS, oid, type Act } from '../element/workshopData'
 
-export const RB_STEPS = ['选择爆款', '批量生成', '剪辑合成'] as const
+export const RB_STEPS = ['选择爆款', '批量生成', '生成结果'] as const
+export const RB_STEP = { select: 0, config: 1, result: 2 } as const
 export const ANALYZE_COST = 50
 export const MIN_TRIM_SEC = 4
 export const MAX_TRIM_SEC = 15
 export const MAX_EL_MATS = 9
-export const MAX_BATCH_COMBOS = 50
+export const MAX_BATCH_COMBOS = 30
+export const RB_CONCURRENCY = 2
+
+export const pad2 = (n: number) => String(n).padStart(2, '0')
+export const comboNoName = (no: number) => `组合 ${pad2(no)}`
 
 /** 本会话内已拆解过的原视频 id 集合（原视频拆解过，再次截取或重选均不扣豆） */
 const analyzedVideoIds = new Set<string>()
@@ -193,6 +198,19 @@ export interface RBElement {
   mats: RBMat[]
 }
 
+export interface RBDepthVideo {
+  id: string
+  name: string
+  desc: string
+  poster?: string
+  src?: string
+  duration: number
+  w?: number
+  h?: number
+  assetId?: string
+  extracting?: boolean
+}
+
 export interface RBLine {
   id: string
   label: string
@@ -209,24 +227,71 @@ export interface RBShotScript {
   line: RBLine
 }
 
+export interface RBComboPick {
+  elId: string
+  elName: string
+  type: RBElType
+  mat: RBMat
+}
+
 export interface RBCombo {
   id: string
+  /** 组合号（1 起始，对应「组合 01」「组合 02」…） */
+  no: number
   /** 每个全局元素在该组合中选用的素材（未绑定素材的元素不在 picks 中，保留原片默认） */
-  picks: { elId: string; elName: string; type: RBElType; mat: RBMat }[]
+  picks: RBComboPick[]
   isBaseline?: boolean
 }
 
-export interface RBClipRecord extends GenClip {
-  /** 生成该视频时依据的脚本版本号，用于判断脚本编辑后是否需要按新脚本重生成 */
-  scriptVer: number
-  scriptSummary: string
+export type RBTaskStatus = 'queued' | 'running' | 'done' | 'failed'
+
+export const RB_STATUS_NAME: Record<RBTaskStatus, string> = {
+  queued: '排队中',
+  running: '生成中',
+  done: '已完成',
+  failed: '生成失败',
 }
 
-export interface RBComboGenState {
-  clips: RBClipRecord[]
-  selectedId: string
-  generating: boolean
-  queued?: boolean
+export const RB_STATUS_TONE = {
+  queued: 'neutral',
+  running: 'accent',
+  done: 'success',
+  failed: 'danger',
+} as const
+
+export interface RBTask {
+  id: string
+  /** 提交队列序号（FIFO 排序用） */
+  no: number
+  /** 组合号（生成结果卡片标题：组合 01、组合 02…） */
+  comboNo: number
+  /** 视频显示标题：首次为「组合 02」，编辑重生成按层级递增为「组合 02-1」「组合 02-2」「组合 02-1-1」等 */
+  title: string
+  /** 提交批次 */
+  batch: number
+  /** 来源组合 id（用于从结果页点击编辑视频跳回上一步对应组合与脚本详情抽屉） */
+  comboId: string
+  /** 当前任务绑定的各元素素材（可在结果页二级编辑中单独替换） */
+  picks: RBComboPick[]
+  /** 当前任务使用的分镜脚本（可在结果页二级编辑中单独修改） */
+  script: RBShotScript[]
+  modelId: string
+  model: string
+  res: Resolution
+  duration: number
+  cost: number
+  status: RBTaskStatus
+  progress: number
+  willFail: boolean
+  error?: string
+  src?: string
+  cover?: string
+  voiceSnap: string
+  scriptSummary: string
+  /** 二级编辑重新生成次数 */
+  regenCount: number
+  createdAt: number
+  finishedAt?: number
 }
 
 export interface RBTrimAnalysis {
@@ -294,12 +359,12 @@ export function buildInitialBatchData(
     const focusTarget = idx % 2 === 0 ? '出镜人物' : '主推商品'
     const baseDesc =
       idx === 0
-        ? `实景背景中，出镜人物自然入画展示状态，口播 @台词${lineNo}`
+        ? '实景背景中，出镜人物自然入画展示状态'
         : idx === 1
-          ? `手持主推商品近景展示材质与细节纹理，光线通透，口播 @台词${lineNo}`
+          ? '手持主推商品近景展示材质与细节纹理，光线通透'
           : idx === 2
-            ? `出镜人物将主推商品与搭配道具配合使用，动作流畅自然，口播 @台词${lineNo}`
-            : `实景背景虚化，出镜人物展示主推商品使用效果，口播 @台词${lineNo}`
+            ? '出镜人物将主推商品与搭配道具配合使用，动作流畅自然'
+            : '实景背景虚化，出镜人物展示主推商品使用效果'
     return {
       no: idx + 1,
       title: s.action || SHOT_ACTIONS[idx % SHOT_ACTIONS.length],
@@ -320,8 +385,8 @@ export function buildInitialBatchData(
     id: data.segment.id,
     no: 1,
     name: data.video.name,
-    start: 0,
-    end: totalDur,
+    start: data.trim[0],
+    end: Math.max(data.trim[0] + 1, data.trim[0] + totalDur),
     cover: activeShots[0]?.frame ?? data.video.thumb,
     desc: script.map((s) => s.desc).join('；'),
     scene: '实景背景',
@@ -339,7 +404,7 @@ export function buildInitialBatchData(
 export function computeRBCombos(elements: RBElement[]): RBCombo[] {
   const activeEls = elements.filter((e) => e.mats.length > 0)
   if (!activeEls.length) {
-    return [{ id: 'baseline-default', picks: [], isBaseline: true }]
+    return [{ id: 'baseline-default', no: 1, picks: [], isBaseline: true }]
   }
   let rows: RBCombo['picks'][] = [[]]
   for (const el of activeEls) {
@@ -347,78 +412,189 @@ export function computeRBCombos(elements: RBElement[]): RBCombo[] {
       el.mats.map((mat) => [...prev, { elId: el.id, elName: el.name, type: el.type, mat }]),
     )
   }
-  return rows.map((picks) => ({
+  return rows.map((picks, idx) => ({
     id: picks.map((p) => p.mat.id).join('|'),
+    no: idx + 1,
     picks,
   }))
 }
 
-export function comboTitleOf(combo: RBCombo): string {
+export function comboTitleOf(combo: { picks: RBComboPick[]; isBaseline?: boolean }): string {
   if (combo.isBaseline || !combo.picks.length) return '原视频默认元素'
-  return combo.picks.map((p) => p.mat.asset.name).join(' × ')
+  return combo.picks.map((p) => p.mat.asset.name).join(' · ')
+}
+
+export function cloneScript(script: RBShotScript[]): RBShotScript[] {
+  return script.map((s) => ({ ...s, line: { ...s.line } }))
+}
+
+export function scriptDurationOf(script: RBShotScript[]): number {
+  return Math.max(1, script.reduce((sum, s) => sum + Math.max(1, s.end - s.start), 0))
 }
 
 /** 单条视频生成消耗影豆：截取片段选中分镜总时长 × 模型每秒单价 */
 export function singleComboCost(script: RBShotScript[], modelId: string, res: string): number {
-  const totalSec = script.reduce((sum, s) => sum + Math.max(1, s.end - s.start), 0)
+  const totalSec = scriptDurationOf(script)
   return Math.max(6, Math.round(totalSec * costPerSec(modelId, res)))
 }
 
-/** 将最新编辑后的脚本与某条组合的绑定素材合成生成快照（确保脚本修改后生成严格遵循新脚本） */
-let clipCounter = 0
-export function buildGeneratedClipForCombo({
-  combo,
-  clipIndex,
-  script,
-  scriptVer,
-  modelName,
-  res,
-}: {
-  combo: RBCombo
-  clipIndex: number
-  script: RBShotScript[]
-  scriptVer: number
-  modelName: string
-  res: string
-}): RBClipRecord {
-  const idx = clipCounter++
+export function resolveTaskScriptText(
+  picks: RBComboPick[],
+  script: RBShotScript[],
+): { voiceSnap: string; scriptSummary: string } {
   const replaceWithCombo = (raw: string) => {
     let text = raw
-    for (const p of combo.picks) {
+    for (const p of picks) {
       if (p.elName) text = text.split(p.elName).join(p.mat.asset.name)
     }
     return text
   }
-
-  const resolvedVoice = script.map((s) => replaceWithCombo(s.line.text)).join('')
-  const resolvedDesc = script.map((s) => `[#${String(s.no).padStart(2, '0')} ${replaceWithCombo(s.camera)}] ${replaceWithCombo(s.desc)}`).join(' ')
-  const totalDuration = Math.max(1, script.reduce((sum, s) => sum + Math.max(1, s.end - s.start), 0))
-  const ops: ElementOp[] = combo.picks.map((p) => ({
-    id: oid('rbop'),
-    type: 'replace',
-    target: p.elName,
-    material: { name: p.mat.asset.name, thumb: p.mat.asset.src },
-    materialDesc: p.mat.asset.name,
-    source: p.elId,
-  }))
-
-  const firstCover =
-    combo.picks.find((p) => p.type === 'character' && p.mat.asset.src)?.mat.asset.src ??
-    combo.picks.find((p) => p.mat.asset.src)?.mat.asset.src ??
-    `https://images.unsplash.com/${GEN_COVERS[idx % GEN_COVERS.length]}?auto=format&fit=crop&w=480&h=640&q=75`
-
   return {
-    id: oid('rbclip'),
-    src: GEN_CLIPS[idx % GEN_CLIPS.length],
-    cover: firstCover,
-    duration: totalDuration,
-    label: `生成 ${clipIndex}`,
-    createdAt: Date.now(),
-    model: modelName,
-    res,
-    voiceSnap: resolvedVoice,
-    opsSnap: ops,
-    scriptVer,
-    scriptSummary: resolvedDesc,
+    voiceSnap: script.map((s) => replaceWithCombo(s.line.text)).join(''),
+    scriptSummary: script
+      .map((s) => `[镜${pad2(s.no)} ${replaceWithCombo(s.camera)}] ${replaceWithCombo(s.desc)}`)
+      .join(' '),
   }
+}
+
+const TASK_ERRORS = [
+  '素材画面与截取片段主体差异过大，合成失败',
+  '生成服务繁忙，请稍后重试或调整分镜脚本',
+  '素材清晰度不足，建议替换元素素材后重新生成',
+]
+
+let taskOutSeq = 0
+
+/** 创建批量生成任务（默认进入排队，由 tickRBTasks 按并发度自动拉起执行） */
+export function makeRBTask(params: {
+  no: number
+  title?: string
+  batch: number
+  combo: RBCombo
+  script: RBShotScript[]
+  modelId: string
+  modelName: string
+  res: Resolution
+  fallbackPoster?: string
+}): RBTask {
+  const scriptCopy = cloneScript(params.script)
+  const picksCopy = params.combo.picks.map((p) => ({ ...p }))
+  const duration = scriptDurationOf(scriptCopy)
+  const cost = singleComboCost(scriptCopy, params.modelId, params.res)
+  const { voiceSnap, scriptSummary } = resolveTaskScriptText(picksCopy, scriptCopy)
+  return {
+    id: oid('rbtask'),
+    no: params.no,
+    comboNo: params.combo.no,
+    title: params.title ?? comboNoName(params.combo.no),
+    batch: params.batch,
+    comboId: params.combo.id,
+    picks: picksCopy,
+    script: scriptCopy,
+    modelId: params.modelId,
+    model: params.modelName,
+    res: params.res,
+    duration,
+    cost,
+    status: 'queued',
+    progress: 0,
+    willFail: false,
+    cover: params.fallbackPoster,
+    voiceSnap,
+    scriptSummary,
+    regenCount: 0,
+    createdAt: Date.now(),
+  }
+}
+
+/** 失败任务重试 */
+export function retryRBTask(t: RBTask): RBTask {
+  return {
+    ...t,
+    status: 'queued',
+    progress: 0,
+    error: undefined,
+    willFail: false,
+    finishedAt: undefined,
+  }
+}
+
+/** 二级编辑后重新生成该任务（替换素材、修改脚本、可选调整模型/分辨率） */
+export function regenRBTask(
+  t: RBTask,
+  patch: {
+    picks: RBComboPick[]
+    script: RBShotScript[]
+    modelId: string
+    modelName: string
+    res: Resolution
+  },
+): RBTask {
+  const scriptCopy = cloneScript(patch.script)
+  const picksCopy = patch.picks.map((p) => ({ ...p }))
+  const duration = scriptDurationOf(scriptCopy)
+  const cost = singleComboCost(scriptCopy, patch.modelId, patch.res)
+  const { voiceSnap, scriptSummary } = resolveTaskScriptText(picksCopy, scriptCopy)
+  return {
+    ...t,
+    picks: picksCopy,
+    script: scriptCopy,
+    modelId: patch.modelId,
+    model: patch.modelName,
+    res: patch.res,
+    duration,
+    cost,
+    voiceSnap,
+    scriptSummary,
+    status: 'queued',
+    progress: 0,
+    error: undefined,
+    willFail: false,
+    regenCount: t.regenCount + 1,
+    finishedAt: undefined,
+  }
+}
+
+/** 推进任务队列：生成中的任务推进进度并结算封面/视频，空闲并发位按序号拉起排队中的任务 */
+export function tickRBTasks(list: RBTask[]): RBTask[] {
+  const advanced = list.map((t): RBTask => {
+    if (t.status !== 'running') return t
+    const nextP = Math.min(100, t.progress + 7 + Math.random() * 9)
+    if (t.willFail && nextP >= 62) {
+      return {
+        ...t,
+        status: 'failed',
+        progress: nextP,
+        error: TASK_ERRORS[t.no % TASK_ERRORS.length],
+        finishedAt: Date.now(),
+      }
+    }
+    if (nextP < 100) return { ...t, progress: nextP }
+    const idx = taskOutSeq++
+    const cover =
+      t.picks.find((p) => p.type === 'character' && p.mat.asset.src)?.mat.asset.src ??
+      t.picks.find((p) => p.mat.asset.src)?.mat.asset.src ??
+      t.cover ??
+      `https://images.unsplash.com/${GEN_COVERS[idx % GEN_COVERS.length]}?auto=format&fit=crop&w=640&h=360&q=75`
+    return {
+      ...t,
+      status: 'done',
+      progress: 100,
+      src: GEN_CLIPS[idx % GEN_CLIPS.length],
+      cover,
+      finishedAt: Date.now(),
+    }
+  })
+
+  let freeSlots = RB_CONCURRENCY - advanced.filter((t) => t.status === 'running').length
+  const queuedToStart = new Set<string>()
+  for (const t of [...advanced].sort((a, b) => a.no - b.no)) {
+    if (freeSlots > 0 && t.status === 'queued') {
+      queuedToStart.add(t.id)
+      freeSlots--
+    }
+  }
+  return advanced.map((t) =>
+    queuedToStart.has(t.id) ? { ...t, status: 'running', progress: 2 } : t,
+  )
 }

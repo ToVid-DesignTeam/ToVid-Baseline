@@ -19,7 +19,7 @@ import {
 import { MaterialPickerModal, type PickerFilter } from '@/components/MaterialPicker'
 import type { Asset } from '@/pages/assets/store'
 import { fmtSec, readLocalVideo, shotsOf, type Segment, type VideoSource } from '../element/analyze'
-import { FloatBar, STEP } from '../element/Chrome'
+import { FloatBar } from '../element/Chrome'
 import {
   CostRow,
   MODELS,
@@ -36,6 +36,7 @@ import {
   ANALYZE_COST,
   MAX_TRIM_SEC,
   MIN_TRIM_SEC,
+  RB_STEP,
   analyzeTrimmedClip,
   defaultTrimRange,
   isVideoAlreadyAnalyzed,
@@ -158,7 +159,7 @@ export default function SelectTrimStep({
 
   const handleBackToTrim = () => {
     runIdRef.current++
-    setPhase('picked')
+    setPhase(video ? 'picked' : 'idle')
   }
 
   const pickModel = (m: Model) => {
@@ -184,12 +185,12 @@ export default function SelectTrimStep({
       model: model.id,
       res,
     })
-    onGo(STEP.workshop)
+    onGo(RB_STEP.config)
   }
 
   return (
     <div
-      hidden={step !== STEP.select}
+      hidden={step !== RB_STEP.select}
       className="ew-select flex flex-col"
       style={{ minHeight: 'calc(var(--app-vh) - 136px)' }}
     >
@@ -375,8 +376,11 @@ export default function SelectTrimStep({
       {split && (
         <FloatBar
           className="ew-fade-in mt-6"
-          step={STEP.select}
-          disabled={!readyNext}
+          step={RB_STEP.select}
+          showPrev
+          prevLabel="返回选择视频"
+          onPrev={handleBackToTrim}
+          nextDisabled={!readyNext}
           hint={
             phase !== 'done' ? (
               '正在拆解所截取的视频片段，请稍候...'
