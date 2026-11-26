@@ -110,7 +110,7 @@ export function MyCourses({
       <TopBar
         left={
           <Breadcrumb
-            path={['电商Agent学院', '我的课程']}
+            path={['电商智能体学院', '我的课程']}
             onGo={(depth) => {
               if (depth === 0) onBackHome()
             }}

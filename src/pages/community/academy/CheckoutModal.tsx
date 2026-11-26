@@ -489,7 +489,7 @@ export function CertificateModal({
                   </p>
                 </div>
 
-                <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-[12.15px] gap-y-[7.09px]">
+                <dl className="grid shrink-0 grid-cols-[auto_auto] items-center gap-x-[12.15px] gap-y-[7.09px]">
                   <dt className="font-['Noto_Sans_SC:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/42">
                     颁发日期
                   </dt>
@@ -499,12 +499,12 @@ export function CertificateModal({
                   <dt className="font-['Noto_Sans_SC:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/42">
                     证书编号
                   </dt>
-                  <dd>
+                  <dd className="flex items-center leading-[13.163px]">
                     <button
                       type="button"
                       onClick={() => copyText(serial, '证书编号已复制')}
                       title="点击复制证书编号"
-                      className="inline-flex cursor-pointer items-center gap-1 font-['JetBrains_Mono:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/62 transition-colors hover:text-white"
+                      className="flex cursor-pointer items-center p-0 font-['JetBrains_Mono:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/62 transition-colors hover:text-white"
                     >
                       <span>{serial}</span>
                     </button>
