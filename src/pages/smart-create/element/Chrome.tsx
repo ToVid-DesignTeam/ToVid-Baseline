@@ -45,7 +45,7 @@ export function StepsBar({ step, onJump }: { step: number; onJump: (i: number) =
  * 末尾可收起为右下角圆形按钮（StepDockFab，显示步骤进度 + 描边流光），收起状态各步骤同步（kit useStepDock）。
  */
 export const FLOAT_SPACE = 96
-export function FloatBar({ step, hint, disabled, nextDisabled, onPrev, onNext, next, extra, overlay, className = '' }: { step: number; hint?: ReactNode; disabled?: boolean; nextDisabled?: boolean; onPrev?: () => void; onNext: () => void; /** 自定义主按钮内容（如末步「合成成片」）；不传时为「下一步 →」 */ next?: ReactNode; /** 主按钮右侧的副按钮（如「历史成片」） */ extra?: ReactNode; overlay?: boolean; className?: string }) {
+export function FloatBar({ step, hint, disabled, nextDisabled, showPrev, prevLabel = '上一步', onPrev, onNext, next, extra, overlay, className = '' }: { step: number; hint?: ReactNode; disabled?: boolean; nextDisabled?: boolean; /** 首步内部存在子页面（如逆向批量生成拆解后返回选视频）时强制展示返回箭头 */ showPrev?: boolean; prevLabel?: string; onPrev?: () => void; onNext: () => void; /** 自定义主按钮内容（如末步「合成成片」）；不传时为「下一步 →」 */ next?: ReactNode; /** 主按钮右侧的副按钮（如「历史成片」） */ extra?: ReactNode; overlay?: boolean; className?: string }) {
   const steps = useContext(StepsCtx)
   const [collapsed, setCollapsed] = useStepDock()
   if (collapsed) return <StepDockFab step={step} total={steps.length} onClick={() => setCollapsed(false)} />
@@ -68,8 +68,8 @@ export function FloatBar({ step, hint, disabled, nextDisabled, onPrev, onNext, n
           )}
         </span>
         <div className="flex items-center gap-2">
-          {step > 0 && onPrev && (
-            <button disabled={disabled} onClick={onPrev} aria-label="上一步" title="上一步" className="grid size-9 place-items-center rounded-sm bg-surface-2 text-fg-2 transition-colors hover:bg-surface-3 hover:text-fg disabled:opacity-40 disabled:hover:bg-surface-2">
+          {(step > 0 || showPrev) && onPrev && (
+            <button disabled={disabled} onClick={onPrev} aria-label={prevLabel} title={prevLabel} className="grid size-9 place-items-center rounded-sm bg-surface-2 text-fg-2 transition-colors hover:bg-surface-3 hover:text-fg disabled:opacity-40 disabled:hover:bg-surface-2">
               <ArrowLeft size={16} />
             </button>
           )}

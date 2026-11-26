@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight,
   Btn,
   CheckCircle2,
   Copy,
   Download,
-  GraduationCap,
   IconBtn,
   Modal,
   ModalBody,
@@ -13,14 +12,12 @@ import {
   Ring,
   TitleHead,
   WxLogoMarkDark,
-  WxLogoMarkLight,
   copyText,
   toast,
 } from '@/aurora-kit'
-import { useTheme } from '@/app/theme'
 import { useUser } from '@/app/user'
 import type { Course } from './data'
-import { makeCertId, makeOrderCode, purchaseCourse } from './store'
+import { makeCertId, makeOrderCode, purchaseCourse, useAcademy } from './store'
 
 const CHECKOUT_STEPS = ['确认订单', '扫码支付', '支付成功']
 
@@ -234,7 +231,27 @@ export function CheckoutModal({
   )
 }
 
-/** 结业证书查看弹窗（完成全部课时 100% 后可随时查看与保存） */
+const assetPathPrefix = '/assets'
+const imgCertGrain = `${assetPathPrefix}/bd996.png`
+const imgAcademyMark = `${assetPathPrefix}/00dfc.png`
+const imgLightTrail = `${assetPathPrefix}/2fd8f.svg`
+const imgCheckBadge = `${assetPathPrefix}/682c4.svg`
+const imgSealRing = `${assetPathPrefix}/0d166.svg`
+const imgCapIcon = `${assetPathPrefix}/6206d.svg`
+const imgCheckRow = `${assetPathPrefix}/2eec0.svg`
+
+const CERT_W = 607.5
+const CERT_H = 810
+
+function formatCertDate(ts: number) {
+  const d = new Date(ts)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}/${m}/${day}`
+}
+
+/** 结业证书查看弹窗（完成全部课时 100% 后可随时查看与保存，内容严格还原 Figma 45:221 成就海报） */
 export function CertificateModal({
   course,
   certId,
@@ -245,67 +262,271 @@ export function CertificateModal({
   onClose: () => void
 }) {
   const user = useUser()
-  const theme = useTheme()
+  const academy = useAcademy()
   const lastRef = useRef<Course | null>(course)
   if (course) lastRef.current = course
   const target = lastRef.current
+
+  const stageWrapRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(0.82)
+
+  useLayoutEffect(() => {
+    if (!course) return
+    const updateScale = () => {
+      const availW = stageWrapRef.current?.clientWidth || CERT_W
+      const availH = Math.max(380, window.innerHeight - 216)
+      const next = Math.min(1, availW / CERT_W, availH / CERT_H)
+      setScale(Math.round(next * 1000) / 1000)
+    }
+    updateScale()
+    const ro = new ResizeObserver(updateScale)
+    if (stageWrapRef.current) ro.observe(stageWrapRef.current)
+    window.addEventListener('resize', updateScale)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', updateScale)
+    }
+  }, [course])
+
   if (!target) return null
 
-  const serial = certId ?? makeCertId(target.id)
-  const LogoMark = theme === 'dark' ? WxLogoMarkLight : WxLogoMarkDark
+  const ownedRec = academy.owned[target.id]
+  const serial = certId ?? ownedRec?.certId ?? makeCertId(target.id)
+  const issuedDate = formatCertDate(ownedRec?.updatedAt ?? Date.now())
+  const totalLessons = target.lessons.length
+  const learnerName = user.name || '创作者'
 
   return (
-    <Modal open={!!course} onClose={onClose} size="md" label="官方结业证书">
+    <Modal open={!!course} onClose={onClose} width={656} label="官方结业证书">
       <TitleHead title="结业认证证书" right={<IconBtn n="x" label="关闭" onClick={onClose} />} />
-      <ModalBody className="pt-5">
-        <div className="anim-fade-up relative overflow-hidden rounded-lg bg-surface-2 p-6 shadow-[var(--shadow-card)]">
+      <ModalBody className="pt-4">
+        <div ref={stageWrapRef} className="flex w-full justify-center">
           <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-1.5"
-            style={{ background: 'linear-gradient(90deg, var(--accent), var(--blue))' }}
-          />
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <LogoMark size={28} />
-              <div>
-                <div className="text-[13px] font-bold text-fg">万象拓影 · 电商 Agent 学院</div>
-                <div className="text-[11px] text-fg-3">TOVID ACADEMY CERTIFICATE</div>
+            className="anim-fade-up relative overflow-hidden rounded-lg shadow-[var(--shadow-4)]"
+            style={{
+              width: Math.round(CERT_W * scale),
+              height: Math.round(CERT_H * scale),
+            }}
+          >
+            {/* 原始 607.5 × 810 结业证书海报画布（等比缩放适配不同视口高度） */}
+            <div
+              className="relative overflow-hidden select-none"
+              style={{
+                width: CERT_W,
+                height: CERT_H,
+                backgroundColor: 'var(--cert-bg)',
+                transform: `scale(${scale})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              {/* 背景光轨与星芒 */}
+              <div className="pointer-events-none absolute top-0 left-0 h-[810px] w-[607.5px]">
+                <img alt="" className="block max-w-none" src={imgLightTrail} />
+              </div>
+
+              {/* 径向与底部暗角遮罩 */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute top-0 left-0 h-[810px] w-[607.5px]"
+                style={{ backgroundImage: 'var(--cert-vignette)' }}
+              />
+
+              {/* 左上角噪点纹理层 */}
+              <div className="pointer-events-none absolute top-0 left-0 h-[810px] w-[607.5px] overflow-hidden opacity-[0.09]">
+                <img alt="" className="absolute top-0 left-0 h-[20%] w-[26.67%] max-w-none" src={imgCertGrain} />
+              </div>
+
+              {/* 顶部祝贺标题区 */}
+              <div className="absolute top-[48.5px] left-[48.6px] flex w-[510.3px] flex-col items-start">
+                <div className="relative h-[34.425px] w-full shrink-0">
+                  <div
+                    className="inline-flex h-[34.425px] items-center gap-[8.1px] rounded-full border pl-[8.1px] pr-[16.2px]"
+                    style={{
+                      backgroundColor: 'var(--cert-badge-bg)',
+                      borderColor: 'var(--cert-badge-border)',
+                      borderWidth: '1.013px',
+                    }}
+                  >
+                    <div
+                      className="grid size-[22.275px] shrink-0 place-items-center rounded-full"
+                      style={{ backgroundImage: 'var(--cert-badge-check)' }}
+                    >
+                      <img alt="" className="block max-w-none" src={imgCheckBadge} />
+                    </div>
+                    <p
+                      className="font-['Noto_Sans_SC:Medium'] text-[15.188px] leading-[22.781px] font-medium tracking-[2.1263px] whitespace-nowrap"
+                      style={{ color: 'var(--cert-badge-text)' }}
+                    >
+                      课程已完成
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex w-full flex-col items-start pt-[26.35px]">
+                  <p className="font-['Noto_Sans_SC:Black'] text-[72px] leading-[87.48px] font-black tracking-[-0.81px] whitespace-nowrap text-white">
+                    恭喜你，
+                  </p>
+                  <div className="relative h-[87.075px] w-full shrink-0">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute top-0 left-0 flex w-[510.3px] flex-col items-start blur-[26.325px]"
+                    >
+                      <p
+                        className="font-['Noto_Sans_SC:Black'] text-[81px] leading-[87.48px] font-black tracking-[-0.81px] whitespace-nowrap"
+                        style={{ color: 'var(--cert-title-glow)' }}
+                      >
+                        完成学习！
+                      </p>
+                    </div>
+                    <div className="absolute top-[-15.39px] left-0 h-[117.45px] w-[400.95px]">
+                      <p
+                        className="absolute top-[5.06px] left-0 bg-clip-text font-['Noto_Sans_SC:Black'] text-[72px] leading-[87.48px] font-black tracking-[-0.81px] whitespace-nowrap text-transparent"
+                        style={{ backgroundImage: 'var(--cert-title-grad)' }}
+                      >
+                        完成学习！
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <p className="font-['Noto_Sans_SC:Regular'] text-[20.25px] leading-[30.375px] font-normal whitespace-nowrap text-white/72">
+                  <span>从灵感到成片，你已完成全部 </span>
+                  <span className="font-['Noto_Sans_SC:Bold'] font-semibold text-white">{totalLessons}</span>
+                  <span> 节课程</span>
+                </p>
+              </div>
+
+              {/* 中部学员与完成课程成就信息区 */}
+              <div className="absolute top-[439.5px] left-[48.6px] flex w-[510.3px] flex-col items-start">
+                <div className="flex w-full items-start justify-between">
+                  <div className="flex max-w-[380px] min-w-0 flex-col items-start">
+                    <p className="font-['Noto_Sans_SC:Medium'] text-[15.188px] leading-[22.781px] font-medium tracking-[3.0375px] whitespace-nowrap text-white/50">
+                      学员
+                    </p>
+                    <div className="w-full pt-[4.05px]">
+                      <div className="h-[74.925px] w-full overflow-hidden">
+                        <p
+                          className="truncate bg-clip-text font-['Noto_Sans_SC:Black'] text-[64.8px] leading-[74.52px] font-black whitespace-nowrap text-transparent"
+                          style={{ backgroundImage: 'var(--cert-name-grad)' }}
+                        >
+                          {learnerName}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 右侧认证徽章 CompletionSeal */}
+                  <div className="relative h-[105.3px] w-[109.35px] shrink-0">
+                    <div className="absolute top-[-4.05px] left-0 size-[109.35px]">
+                      <div
+                        aria-hidden
+                        className="absolute top-[12.15px] left-[12.15px] size-[85.05px] rounded-full blur-[24.3px]"
+                        style={{ backgroundColor: 'var(--cert-seal-glow)' }}
+                      />
+                      <div className="absolute top-0 left-0 flex size-[109.35px] items-center justify-center">
+                        <div className="-rotate-90">
+                          <img alt="" className="block max-w-none" src={imgSealRing} />
+                        </div>
+                      </div>
+                      <div
+                        className="absolute top-[19.24px] left-[19.24px] grid size-[70.875px] place-items-center overflow-hidden rounded-full shadow-[var(--cert-seal-ring)]"
+                        style={{ backgroundImage: 'var(--cert-seal-bg)' }}
+                      >
+                        <img alt="" className="block max-w-none" src={imgCapIcon} />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex h-[43.25px] w-full flex-col items-start pt-[20.25px]">
+                  <p className="font-['Noto_Sans_SC:Medium'] text-[15.188px] leading-[22.781px] font-medium tracking-[3.0375px] whitespace-nowrap text-white/50">
+                    完成课程
+                  </p>
+                </div>
+
+                <div className="w-full pt-[6.075px]">
+                  <p
+                    className="truncate font-['Noto_Sans_SC:Bold'] text-[29.363px] leading-[39.639px] font-bold whitespace-nowrap text-white"
+                    title={`《${target.title}》`}
+                  >
+                    《{target.title}》
+                  </p>
+                </div>
+
+                <div className="flex h-[45.2px] w-full items-center gap-[16.2px] pt-[16.2px]">
+                  <div className="flex shrink-0 items-center gap-[10.125px]">
+                    <div
+                      className="grid size-[24.3px] shrink-0 place-items-center rounded-full"
+                      style={{ backgroundImage: 'var(--cert-done-check)' }}
+                    >
+                      <img alt="" className="block max-w-none" src={imgCheckRow} />
+                    </div>
+                    <p className="font-['Noto_Sans_SC:Medium'] text-[19.238px] leading-[28.856px] font-medium whitespace-nowrap text-white/90">
+                      <span>已完成全部 </span>
+                      <span className="font-['Noto_Sans_SC:Bold'] font-bold text-white">{totalLessons}</span>
+                      <span> 节学习</span>
+                    </p>
+                  </div>
+
+                  <div className="h-[1.013px] min-w-px flex-1 bg-gradient-to-r from-white/25 to-transparent" />
+
+                  <div className="flex shrink-0 items-baseline gap-1 font-['JetBrains_Mono:Medium'] text-[17.213px] leading-[25.819px] font-medium whitespace-nowrap">
+                    <span style={{ color: 'var(--cert-count-cyan)' }}>{totalLessons}</span>
+                    <span className="text-white/45">/</span>
+                    <span className="text-white/45">{totalLessons}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 底部学院品牌与颁发日期 / 证书编号 */}
+              <div className="absolute top-[709.76px] left-[48.6px] flex w-[510.3px] items-center justify-between border-t border-white/10 pt-[16.2px]">
+                <div className="flex shrink-0 items-center gap-[8px]">
+                  <div className="relative size-[24px] shrink-0 overflow-hidden rounded-xs">
+                    <img alt="" className="size-full max-w-none object-cover" src={imgAcademyMark} />
+                  </div>
+                  <p className="font-['Noto_Sans_SC:Bold'] text-[17.213px] leading-[25.819px] font-bold tracking-[0.6885px] whitespace-nowrap text-white/88">
+                    万象拓影 · 学院
+                  </p>
+                </div>
+
+                <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-[12.15px] gap-y-[7.09px]">
+                  <dt className="font-['Noto_Sans_SC:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/42">
+                    颁发日期
+                  </dt>
+                  <dd className="font-['JetBrains_Mono:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/62">
+                    {issuedDate}
+                  </dd>
+                  <dt className="font-['Noto_Sans_SC:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/42">
+                    证书编号
+                  </dt>
+                  <dd>
+                    <button
+                      type="button"
+                      onClick={() => copyText(serial, '证书编号已复制')}
+                      title="点击复制证书编号"
+                      className="inline-flex cursor-pointer items-center gap-1 font-['JetBrains_Mono:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/62 transition-colors hover:text-white"
+                    >
+                      <span>{serial}</span>
+                    </button>
+                  </dd>
+                </dl>
               </div>
             </div>
-            <span className="grid size-11 place-items-center rounded-full bg-success/15 text-success">
-              <GraduationCap size={24} />
-            </span>
-          </div>
-
-          <div className="mt-6 border-y border-line py-6 text-center">
-            <div className="text-[12px] text-fg-3">兹证明学员</div>
-            <div className="mt-1.5 text-[24px] font-bold tracking-[-0.02em] text-fg">{user.name}</div>
-            <p className="mt-3 text-[13px] leading-relaxed text-fg-2">
-              已完成体系实战课程全部 <span className="num font-semibold text-fg">{target.lessons.length}</span> 节课时（总计{' '}
-              <span className="num font-semibold text-fg">{target.durationText}</span>），通过课程实操考核，特颁此证。
-            </p>
-            <div className="mt-4 inline-block rounded-md bg-surface px-4 py-2 text-[16px] font-bold text-accent shadow-[var(--shadow-1)]">
-              《{target.title}》
-            </div>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-[12px] text-fg-3">
-            <div>
-              授课团队：<span className="text-fg-2">{target.instructor}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => copyText(serial, '证书编号已复制')}
-              className="inline-flex items-center gap-1 text-fg-2 transition-colors hover:text-accent"
-            >
-              <span>证书编号：</span>
-              <span className="num font-semibold">{serial}</span>
-              <Copy size={16} className="scale-75" />
-            </button>
           </div>
         </div>
       </ModalBody>
-      <ModalFoot>
+      <ModalFoot
+        note={
+          <button
+            type="button"
+            onClick={() => copyText(serial, '证书编号已复制')}
+            className="inline-flex items-center gap-1 text-fg-3 transition-colors hover:text-accent"
+          >
+            <span>证书编号：{serial}</span>
+            <Copy size={16} className="scale-75" />
+          </button>
+        }
+      >
         <Btn v="ghost" onClick={onClose}>
           关闭
         </Btn>

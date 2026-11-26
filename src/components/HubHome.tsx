@@ -14,6 +14,8 @@ type Props = {
   tools: HubEntry[]
   /** 次要入口之后的幽灵占位数（「敬请期待」，不可点击，视觉极弱） */
   placeholders?: number
+  /** 入口矩阵布局：split（默认，左 50% 主入口 + 右 2×2）；stack（第一排全宽主入口 + 第二排整行均分次要入口）；grid（全入口等大均分，每行 3 个） */
+  layout?: 'split' | 'stack' | 'grid'
   onOpen: (e: HubEntry) => void
   recentTitle?: string
   /** 最近卡片（任务卡片）；按剩余高度自动填充行数，超出时底部渐隐 */
@@ -30,7 +32,7 @@ type Props = {
 }
 
 /** 一级入口页：与万象画布一级页同构 —— 顶部特殊标题 + 按钮矩阵（主入口 + 2×2）+ 最近使用 / 最近项目 */
-export default function HubHome({ brand, slogan, main, tools, placeholders = 0, onOpen, recentTitle = '最近使用', recent, onViewAll, recentRows, empty = '还没有使用记录，从上方入口开始创作', after, footer }: Props) {
+export default function HubHome({ brand, slogan, main, tools, placeholders = 0, layout = 'split', onOpen, recentTitle = '最近使用', recent, onViewAll, recentRows, empty = '还没有使用记录，从上方入口开始创作', after, footer }: Props) {
   const compact = useCompact()
   const { PAD } = useGrid()
   const [clipped, setClipped] = useState(false)
@@ -60,34 +62,120 @@ export default function HubHome({ brand, slogan, main, tools, placeholders = 0, 
 
       {/* 主入口 50% + 次要入口 2×2，共享流光交互 */}
       <GlowGrid className="g-row relative" radius={320}>
-        <button data-glow onClick={() => onOpen(main)} className="group/t relative row-span-2 flex min-h-[288px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-7 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 12, compact)}>
-          <AuroraBg speed={6} />
-          <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
-          <GlowLayers />
-          <span className="relative mb-5 grid size-14 place-items-center rounded-md bg-fg text-bg shadow-[var(--shadow-glow)] transition-transform duration-300 ease-[var(--ease-spring)] group-hover/t:scale-110">
-            <main.icon size={32} />
-          </span>
-          <span className="relative text-[24px] font-bold tracking-[-0.02em]">{main.title}</span>
-          {main.desc && <span className="relative mt-1.5 text-[13px] text-fg-2">{main.desc}</span>}
-        </button>
-        {tools.map((t) => (
-          <button key={t.id} data-glow onClick={() => onOpen(t)} className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(6, 6, compact)}>
-            {/* 淡渐变：取图标主色自左上角向右下渐隐 */}
-            {t.tint && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)` }} />}
-            <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
-            <GlowLayers />
-            <t.icon size={32} className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`} />
-            <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{t.title}</span>
-          </button>
-        ))}
-        {/* 幽灵占位：低透明虚线框 + 极弱图标与文字，不参与流光交互，不抢正常入口的视觉焦点 */}
-        {Array.from({ length: placeholders }, (_, i) => (
-          <div key={`ph${i}`} aria-hidden className="flex min-h-[136px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-2 text-fg-3 select-none" style={nn(6, 6, compact)}>
-            {/* 透明度只作用于图标与文字，边框单独由 border-line-2 控制 */}
-            <Plus size={20} strokeWidth={1.5} className="opacity-50" />
-            <span className="text-[12px] opacity-50">敬请期待</span>
-          </div>
-        ))}
+        {layout === 'grid' ? (
+          [main, ...tools].map((t) => (
+            <button
+              key={t.id}
+              data-glow
+              onClick={() => onOpen(t)}
+              className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]"
+              style={nn(8, 8, compact)}
+            >
+              {t.tint ? (
+                <div
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)`,
+                  }}
+                />
+              ) : (
+                <AuroraBg speed={6} />
+              )}
+              <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
+              <GlowLayers />
+              <t.icon
+                size={32}
+                className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`}
+              />
+              <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">
+                {t.title}
+              </span>
+            </button>
+          ))
+        ) : layout === 'stack' ? (
+          <>
+            <button
+              data-glow
+              onClick={() => onOpen(main)}
+              className="group/t relative flex min-h-[184px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-6 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]"
+              style={nn(24, 24, compact)}
+            >
+              <AuroraBg speed={6} />
+              <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
+              <GlowLayers />
+              <span className="relative mb-5 grid size-14 place-items-center rounded-md bg-fg text-bg shadow-[var(--shadow-glow)] transition-transform duration-300 ease-[var(--ease-spring)] group-hover/t:scale-110">
+                <main.icon size={32} />
+              </span>
+              <span className="relative text-[24px] font-bold tracking-[-0.02em]">{main.title}</span>
+              {main.desc && <span className="relative mt-1.5 text-[13px] text-fg-2">{main.desc}</span>}
+            </button>
+
+            <div
+              className="grid gap-4"
+              style={{ gridColumn: '1 / -1', gridTemplateColumns: `repeat(${tools.length}, minmax(0, 1fr))` }}
+            >
+              {tools.map((t) => (
+                <button
+                  key={t.id}
+                  data-glow
+                  onClick={() => onOpen(t)}
+                  className="group/t relative flex h-16 items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface px-4 shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]"
+                >
+                  {t.tint && (
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0"
+                      style={{
+                        background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)`,
+                      }}
+                    />
+                  )}
+                  <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
+                  <GlowLayers />
+                  <t.icon
+                    size={20}
+                    className={`relative shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`}
+                  />
+                  <span className="relative truncate text-[15px] leading-none font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">
+                    {t.title}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <button data-glow onClick={() => onOpen(main)} className="group/t relative row-span-2 flex min-h-[288px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-7 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 12, compact)}>
+              <AuroraBg speed={6} />
+              <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
+              <GlowLayers />
+              <span className="relative mb-5 grid size-14 place-items-center rounded-md bg-fg text-bg shadow-[var(--shadow-glow)] transition-transform duration-300 ease-[var(--ease-spring)] group-hover/t:scale-110">
+                <main.icon size={32} />
+              </span>
+              <span className="relative text-[24px] font-bold tracking-[-0.02em]">{main.title}</span>
+              {main.desc && <span className="relative mt-1.5 text-[13px] text-fg-2">{main.desc}</span>}
+            </button>
+            {tools.map((t) => (
+              <button key={t.id} data-glow onClick={() => onOpen(t)} className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(6, 6, compact)}>
+                {/* 淡渐变：取图标主色自左上角向右下渐隐 */}
+                {t.tint && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)` }} />}
+                <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
+                <GlowLayers />
+                <t.icon size={32} className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`} />
+                <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{t.title}</span>
+              </button>
+            ))}
+            {/* 幽灵占位：低透明虚线框 + 极弱图标与文字，不参与流光交互，不抢正常入口的视觉焦点 */}
+            {Array.from({ length: placeholders }, (_, i) => (
+              <div key={`ph${i}`} aria-hidden className="flex min-h-[136px] flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line-2 text-fg-3 select-none" style={nn(6, 6, compact)}>
+                {/* 透明度只作用于图标与文字，边框单独由 border-line-2 控制 */}
+                <Plus size={20} strokeWidth={1.5} className="opacity-50" />
+                <span className="text-[12px] opacity-50">敬请期待</span>
+              </div>
+            ))}
+          </>
+        )}
       </GlowGrid>
 
       {footer ?? (
