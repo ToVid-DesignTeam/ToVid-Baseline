@@ -22,23 +22,23 @@ const CLIPS = [
 ]
 const PHOTOS = ['photo-1779228900994-5b055597a0ec', 'photo-1560769629-975ec94e6a86', 'photo-1590886157883-2c3fafa47223', 'photo-1764694187721-a5035d777fdf', 'photo-1600185365483-26d7a4cc7519', 'photo-1773567844398-debd18f215b4']
 
-const RAW: [Cat, string, string[], string, [string, string, string]?][] = [
+const RAW: ([Cat, string] | [Cat, string, string[], string, [string, string, string]])[] = [
   ['open', '3 秒反差开场', ['爆款公式', '开场'], '前 3 秒用强烈反差制造悬念，完播率平均提升 40%，适合美妆、服饰类目。', ['1.2M', '32K', '5.36']],
   ['open', '痛点直击提问', ['爆款公式', '开场'], '以用户痛点提问开头，迅速建立代入感，引导继续观看。', ['860K', '21K', '4.12']],
   ['open', '产品特写炸场', ['开场'], '微距特写 + 快节奏卡点，突出产品质感与细节。', ['2.4M', '58K', '6.08']],
-  ['open', '数字悬念开场', ['开场'], ''],
+  ['open', '数字悬念开场'],
   ['trust', '工厂溯源实拍', ['信任素材'], '实拍生产线与质检流程，打消用户对品质的顾虑。', ['640K', '18K', '3.94']],
   ['trust', '真人试用对比', ['爆款公式', '信任素材'], '使用前后同框对比，直观呈现效果，转化率显著提升。', ['1.6M', '44K', '5.71']],
-  ['trust', '权威检测报告', ['信任素材'], ''],
+  ['trust', '权威检测报告'],
   ['dialog', '主播与顾客问答', ['对话'], 'AI 生成双人问答脚本，自然穿插卖点，适合 1–3 分钟长视频。', ['420K', '9.8K', '3.20']],
   ['dialog', '闺蜜种草对谈', ['爆款公式', '对话'], '闺蜜聊天式种草，弱化推销感，提升信任与互动。', ['980K', '26K', '4.65']],
-  ['dialog', '专家访谈拆解', ['对话'], ''],
+  ['dialog', '专家访谈拆解'],
   ['talk', '数字人口播讲解', ['口播'], '一键生成数字人口播，支持多语种与多音色，批量产出长视频。', ['1.1M', '30K', '4.88']],
   ['talk', '知识型卖点口播', ['口播'], '以知识科普切入卖点，提升停留时长与专业感。', ['720K', '15K', '3.76']],
-  ['talk', '直播切片口播', ['口播'], ''],
+  ['talk', '直播切片口播'],
 ]
-const SKILLS: Skill[] = RAW.map(([cat, name, tags, desc, stats], i) =>
-  stats ? { id: `s${i}`, cat, name, tags, desc, stats, img: IMG(PHOTOS[i % PHOTOS.length]), video: CLIPS[i % CLIPS.length] } : { id: `s${i}`, cat, name, tags: [] },
+const SKILLS: Skill[] = RAW.map(([cat, name, tags = [], desc, stats], i) =>
+  stats ? { id: `s${i}`, cat, name, tags, desc, stats, img: IMG(PHOTOS[i % PHOTOS.length]), video: CLIPS[i % CLIPS.length] } : { id: `s${i}`, cat, name, tags },
 )
 
 /** 社区 · 电商技能商店：标题区 + 下划线选项卡 / 搜索；「全部」按反问式分组纵向排列，其余选项卡平铺该分类卡片 */
@@ -100,7 +100,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
       <span className="grid size-9 shrink-0 place-items-center text-fg-3 transition-colors group-focus-within/s:text-accent">
         <Search size={16} />
       </span>
-      <input ref={input} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onChange('')} aria-label="搜索技能" placeholder="搜索技能名称" className="h-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] text-fg outline-none placeholder:text-fg-3" />
+      <input ref={input} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onChange('')} aria-label="搜索技能" placeholder="搜索技能" className="h-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] text-fg outline-none placeholder:text-fg-3" />
       {value && (
         <button aria-label="清除" onClick={() => (onChange(''), input.current?.focus())} className="mr-1 grid size-7 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:text-fg">
           <X size={14} />
