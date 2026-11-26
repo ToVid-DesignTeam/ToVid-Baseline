@@ -23,12 +23,10 @@ import {
   ACADEMY_CATEGORIES,
   COURSES,
   type Course,
-  type CourseLevel,
 } from './data'
 import { getCourseProgress, type AcademyState } from './store'
 
 const SORT_OPTIONS = ['推荐排序', '价格', '课程时长', '在学人数']
-const LEVEL_FILTERS: ('全部难度' | CourseLevel)[] = ['全部难度', '零基础入门', '进阶提升', '实战专精']
 
 export function AcademyHome({
   academy,
@@ -49,8 +47,6 @@ export function AcademyHome({
 
   const [query, setQuery] = useState('')
   const [catIdx, setCatIdx] = useState(0)
-  const [levelFilter, setLevelFilter] = useState<'全部难度' | CourseLevel>('全部难度')
-  const [onlyUnowned, setOnlyUnowned] = useState(false)
   const [sortKey, setSortKey] = useState(SORT_OPTIONS[0])
   const [sortDir, setSortDir] = useState('倒序')
 
@@ -71,10 +67,8 @@ export function AcademyHome({
   const trimmedQuery = query.trim().toLowerCase()
 
   const marketItems = useMemo(() => {
-    const filtered = withProgress.filter(({ course, progress }) => {
-      if (onlyUnowned && progress.isOwned) return false
+    const filtered = withProgress.filter(({ course }) => {
       if (selectedCategory !== '全部' && course.category !== selectedCategory) return false
-      if (levelFilter !== '全部难度' && course.level !== levelFilter) return false
       if (trimmedQuery) {
         const hay = [
           course.title,
@@ -103,15 +97,13 @@ export function AcademyHome({
       if (sortKey === '在学人数') return (a.course.learners - b.course.learners) * dir
       return 0
     })
-  }, [withProgress, onlyUnowned, selectedCategory, levelFilter, trimmedQuery, sortKey, sortDir])
+  }, [withProgress, selectedCategory, trimmedQuery, sortKey, sortDir])
 
-  const hasActiveFilter = catIdx !== 0 || levelFilter !== '全部难度' || onlyUnowned || !!trimmedQuery
+  const hasActiveFilter = catIdx !== 0 || !!trimmedQuery
 
   const resetFilters = () => {
     setQuery('')
     setCatIdx(0)
-    setLevelFilter('全部难度')
-    setOnlyUnowned(false)
   }
 
   return (
@@ -134,7 +126,7 @@ export function AcademyHome({
       </div>
 
       <TopBar
-        left={<PageTitle name="电商Agent学院" />}
+        left={<PageTitle name="电商智能体学院" />}
         right={
           <div className="flex items-center gap-2">
             <AcademySearchBox value={query} onChange={setQuery} />
@@ -165,8 +157,8 @@ export function AcademyHome({
             ToVid 学院
           </span>
         </div>
-        <h1 className="mt-4 text-center text-[44px] leading-[1.2] font-bold tracking-[-0.03em] text-fg">
-          系统掌握 AI 创作，<span className="text-brand">从新手进阶创作高手</span>
+        <h1 className="mt-4 text-center text-[48px] leading-[1.2] font-bold tracking-[-0.03em] text-fg">
+          学懂智能体，<span className="text-brand">赋能电商全链路</span>
         </h1>
       </header>
 
@@ -207,7 +199,6 @@ export function AcademyHome({
       <section className="relative mt-8 space-y-4">
         <SectionTitleRow
           title="课程广场"
-          subtitle="探索体系化 AI 创作与工作流实战课"
           right={
             <span className="text-[12px] text-fg-3">
               当前展示 <span className="num font-semibold text-fg">{marketItems.length}</span> 门课程
@@ -215,37 +206,9 @@ export function AcademyHome({
           }
         />
 
-        {/* 分类下划线选项卡 + 难度与未购快捷筛选 */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface px-4 py-2.5 shadow-[var(--shadow-card)]">
+        {/* 分类下划线选项卡 */}
+        <div className="flex items-center rounded-lg bg-surface px-4 py-2.5 shadow-[var(--shadow-card)]">
           <UnderlineTabs tabs={ACADEMY_CATEGORIES} value={catIdx} onChange={setCatIdx} />
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {LEVEL_FILTERS.map((lv) => {
-              const active = levelFilter === lv
-              return (
-                <button
-                  key={lv}
-                  type="button"
-                  onClick={() => setLevelFilter(lv)}
-                  className={`h-7 rounded-full px-3 text-[12px] font-medium whitespace-nowrap transition-colors ${
-                    active ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2 hover:bg-surface-3 hover:text-fg'
-                  }`}
-                >
-                  {lv}
-                </button>
-              )
-            })}
-            <span className="mx-1 h-4 w-px bg-line-2" />
-            <button
-              type="button"
-              onClick={() => setOnlyUnowned((v) => !v)}
-              className={`h-7 rounded-full px-3 text-[12px] font-medium whitespace-nowrap transition-colors ${
-                onlyUnowned ? 'bg-accent-soft text-accent ring-1 ring-accent' : 'bg-surface-2 text-fg-2 hover:text-fg'
-              }`}
-            >
-              仅看未购
-            </button>
-          </div>
         </div>
 
         {marketItems.length > 0 ? (

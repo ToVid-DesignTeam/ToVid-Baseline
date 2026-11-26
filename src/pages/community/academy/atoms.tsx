@@ -431,7 +431,7 @@ export function OwnedCourseCard({
                   查看证书
                 </Btn>
                 <Btn v="secondary" s="sm" onClick={onLearn}>
-                  回顾课时
+                  重温课程
                 </Btn>
               </>
             ) : (
