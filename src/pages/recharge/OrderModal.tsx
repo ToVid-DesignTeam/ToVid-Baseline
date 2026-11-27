@@ -3,14 +3,14 @@ import { Btn, CheckCircle2, Copy, FIELD_GAP, Field, G, IconBtn, Info, Modal, Mod
 import { addOrder } from '@/pages/profile/Orders'
 import { copyText } from '@/pages/profile/parts'
 import { navigate } from '@/app/router'
-import { setProfileSection, setSpace, updateUser, useUser } from '@/app/user'
-import { DEFAULT_ENT_NAME, money, type OrderDraft } from './data'
+import { isEntTier, setProfileSection, setSpace, updateUser, useUser, ymd } from '@/app/user'
+import { DEFAULT_ENT_NAME, money, periodOf, type OrderDraft } from './data'
 
 const STEPS = ['企业名称', '支付订单', '开通完成']
 
 /**
  * 确认订单：
- * - 个人版 / 创作者版 / 影豆：单页（左栏订单详情 + 右栏支付二维码）
+ * - 个人版 / 创作者版 / 影豆 / 已购套餐增加席位：单页（左栏订单详情 + 右栏支付二维码）
  * - 团队版 / 旗舰版：步骤弹窗「企业名称 → 支付订单 → 开通 / 升级完成」
  */
 export default function OrderModal({ draft, onClose, onMigrate }: { draft: OrderDraft | null; onClose: () => void; onMigrate: () => void }) {
@@ -40,9 +40,23 @@ export default function OrderModal({ draft, onClose, onMigrate }: { draft: Order
 
   const paid = () => {
     addOrder({ id: d.id, type: d.type, content: d.content, amount: d.pay, beans: d.beans, at: Date.now(), status: '已完成' })
-    if (ent) return setStep(2)
-    if (d.kind === 'vip' && d.tier) updateUser({ tier: d.tier })
-    toast.success(d.kind === 'vip' ? '支付成功，会员已生效' : '支付成功，影豆已到账')
+    if (d.kind === 'seats' && d.seatAdd) {
+      updateUser({ seats: d.seatAdd.to })
+      toast.success(`支付成功，已增加 ${d.seatAdd.to - d.seatAdd.from} 个席位，团队现有 ${d.seatAdd.to} 个席位`)
+      return onClose()
+    }
+    if (ent) {
+      // 已有企业空间时续费 / 升级：同步套餐、席位与到期日（续费顺延，升级从今天起算）
+      if (hasEnt && d.tier && d.periodKey) {
+        const days = periodOf(d.periodKey).months * 30
+        const from = d.type === '续费' ? new Date(`${user.expire}T00:00:00`).getTime() : Date.now()
+        updateUser({ tier: d.tier, seats: d.seats ?? user.seats, period: d.periodKey, expire: ymd(Math.max(from, Date.now()) + days * 864e5) })
+      }
+      return setStep(2)
+    }
+    // 企业会员开通个人套餐：个人订户单独生效，不覆盖企业套餐
+    if (d.kind === 'vip' && d.tier && !(isEntTier(user.tier) && !isEntTier(d.tier))) updateUser({ tier: d.tier })
+    toast.success(d.kind === 'beans' ? '支付成功，影豆已到账' : '支付成功，会员已生效')
     onClose()
   }
 
@@ -180,6 +194,7 @@ function useCountdown(start = 29 * 60 + 23) {
 function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onPaid: () => void }) {
   const { left, text } = useCountdown()
   const vip = d.kind === 'vip'
+  const seats = d.kind === 'seats' ? d.seatAdd : undefined
   return (
     <div className="grid grid-cols-2 gap-5">
       <section aria-label="订单详情" className="flex flex-col rounded-md bg-surface-2 p-5">
@@ -195,11 +210,30 @@ function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onP
               </Btn>
             </span>
           </Row>
-          <Row k="订单类型">{vip ? `会员${d.type}` : '影豆充值'}</Row>
-          {vip ? (
+          <Row k="订单类型">{seats ? '增加席位' : vip ? `会员${d.type === '购买' ? '开通' : d.type}` : '影豆充值'}</Row>
+          {seats ? (
+            <>
+              <Row k="会员等级">{d.plan}</Row>
+              <Row k="企业空间">{DEFAULT_ENT_NAME}</Row>
+              <Row k="席位数">
+                <span className="num">{seats.from}</span> → <span className="num">{seats.to}</span> 席（加购 <span className="num">{seats.to - seats.from}</span> 席）
+              </Row>
+              <Row k="加购单价">
+                <span className="num">¥{seats.unit.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}</span> / 席 / 月
+              </Row>
+              <Row k="计费天数">
+                剩余 <span className="num">{seats.days}</span> 天
+              </Row>
+            </>
+          ) : vip ? (
             <>
               <Row k="会员等级">{d.plan}</Row>
               <Row k="购买方案">{d.period}</Row>
+              {d.seats && (
+                <Row k="席位数">
+                  <span className="num">{d.seats}</span> 席（含管理员）
+                </Row>
+              )}
               <Row k="开通当月影豆">
                 <span className="num">{(d.monthBeans ?? 0).toLocaleString()}</span>
               </Row>
@@ -211,9 +245,11 @@ function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onP
               {d.beansNote && <span className="block text-[12px] text-fg-3">{d.beansNote}</span>}
             </Row>
           )}
-          <Row k="原价">
-            <span className="num">{money(d.original)}</span>
-          </Row>
+          {!seats && (
+            <Row k="原价">
+              <span className="num">{money(d.original)}</span>
+            </Row>
+          )}
         </dl>
         <div className="mt-auto pt-6">
           <div className="flex items-end justify-between gap-4 border-t border-line pt-5">
@@ -223,10 +259,10 @@ function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onP
               {d.original > d.pay && <div className="mt-2 text-[12px] text-success">已优惠 {money(d.original - d.pay)}</div>}
             </div>
           </div>
-          {vip && (
+          {(vip || seats) && (
             <p className="mt-4 flex items-start gap-1.5 text-[12px] leading-5 text-fg-3">
               <Info size={16} className="mt-0.5 shrink-0" />
-              会员影豆按月发放，开通当月立即到账（入企业影豆池）。付款成功后创建企业空间，个人订户仍挂在个人空间。
+              {seats ? '加购席位按当前套餐剩余天数折算，付款后立即生效，到期后随套餐一并续费。' : '会员影豆按月发放，开通当月立即到账（入企业影豆池）。付款成功后创建企业空间，个人订户仍挂在个人空间。'}
             </p>
           )}
         </div>
@@ -244,7 +280,7 @@ function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onP
           ) : (
             <p className="text-danger">支付已超时，请关闭后重新下单。</p>
           )}
-          <p>付款成功后会员立即生效。</p>
+          <p>付款成功后{seats ? '席位' : '会员'}立即生效。</p>
           <p>订单已付款后，此码不能再次支付。</p>
         </div>
         <Btn v="ghost" s="sm" disabled={left === 0} onClick={onPaid} className="mt-4">

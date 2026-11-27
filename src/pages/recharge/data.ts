@@ -17,11 +17,14 @@ export const PERIODS: { k: Period; name: string; unit: string; months: number; r
 ]
 
 export type Perk = { text: string; on: boolean }
-export type Plan = { tier: Tier; name: string; desc: string; icon: LucideIcon; monthly: number; beans: number; recommended?: boolean; perks: Perk[] }
+/** 影豆额度区块：发放方式 + 单位 + 有效期说明 */
+export type Quota = { label: string; unit: string; note: string }
+/** 席位：默认内含席位（含管理员）、可自助购买的上限、加购单价（元 / 席 / 月，随周期折扣） */
+export type Seats = { base: number; max: number; price: number }
+export type Plan = { tier: Tier; name: string; desc: string; icon: LucideIcon; monthly: number; beans: number; quota: Quota; seats?: Seats; recommended?: boolean; perks: Perk[] }
 
-/** 权益矩阵：同一行在各套餐中对应同一项能力，便于横向对比 */
-const perks = (beans: string, res: string, jobs: number, flags: [boolean, boolean, boolean, boolean, boolean], seats?: string): Perk[] => [
-  { text: beans, on: true },
+/** 权益矩阵：同一行在各套餐中对应同一项能力，便于横向对比（影豆额度在卡片额度区块单独展示） */
+const perks = (res: string, jobs: number, flags: [boolean, boolean, boolean, boolean, boolean], seats?: string): Perk[] => [
   { text: `最高 ${res} 导出`, on: true },
   { text: `${jobs} 个任务并发`, on: true },
   { text: '爆款拆解与复刻', on: true },
@@ -33,20 +36,27 @@ const perks = (beans: string, res: string, jobs: number, flags: [boolean, boolea
   { text: '专属客户经理', on: flags[4] },
 ]
 
+const MONTHLY: Quota = { label: '每月发放', unit: '影豆 / 月', note: '有效期一个月，不累计' }
+
 export const PLANS: Plan[] = [
-  { tier: '免费体验', name: '免费体验', desc: '零门槛体验核心 AI 创作能力', icon: Star, monthly: 0, beans: 0, perks: perks('注册赠送 1,000 影豆', '720P', 1, [false, false, false, false, false]) },
-  { tier: '个人', name: '个人版', desc: '适合个人博主日常更新短视频', icon: User, monthly: 68, beans: 3000, perks: perks('每月 3,000 影豆', '1080P', 2, [true, true, false, false, false]) },
-  { tier: '创作者', name: '创作者版', desc: '高频创作与商业接单的最优解', icon: Zap, monthly: 199, beans: 8000, recommended: true, perks: perks('每月 8,000 影豆', '2K', 5, [true, true, true, true, false]) },
-  { tier: '团队', name: '团队版', desc: '内容团队协同生产、统一管理素材', icon: Users, monthly: 499, beans: 25000, perks: perks('每月 25,000 影豆', '4K', 10, [true, true, true, true, false], '团队协作 · 5 个席位') },
-  { tier: '旗舰', name: '旗舰版', desc: '品牌与机构规模化投放，专人服务', icon: Crown, monthly: 1299, beans: 70000, perks: perks('每月 70,000 影豆', '4K', 20, [true, true, true, true, true], '团队协作 · 20 个席位') },
+  { tier: '免费体验', name: '免费体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, perks: perks('720P', 1, [false, false, false, false, false]) },
+  { tier: '个人', name: '个人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, perks: perks('1080P', 2, [true, true, false, false, false]) },
+  { tier: '创作者', name: '创作者版', desc: '专业内容创作者', icon: Zap, monthly: 360, beans: 1900, quota: MONTHLY, recommended: true, perks: perks('2K', 5, [true, true, true, true, false]) },
+  { tier: '团队', name: '团队版', desc: 'MCN / 品牌团队', icon: Users, monthly: 1600, beans: 8000, quota: MONTHLY, seats: { base: 3, max: 5, price: 500 }, perks: perks('4K', 10, [true, true, true, true, false], '团队协作 · 最多 5 个席位') },
+  { tier: '旗舰', name: '旗舰版', desc: 'MCN / 品牌机构', icon: Crown, monthly: 3750, beans: 20000, quota: MONTHLY, seats: { base: 8, max: 15, price: 450 }, perks: perks('4K', 20, [true, true, true, true, true], '团队协作 · 最多 15 个席位') },
 ]
 
 export const periodOf = (k: Period) => PERIODS.find((p) => p.k === k)!
-/** 周期应付金额（取整到元）与原价 */
-export const planPrice = (plan: Plan, k: Period) => {
+/** 周期应付金额（取整到元）与原价；团队版 / 旗舰版按席位总数计，超出默认席位的部分按加购单价计 */
+export const planPrice = (plan: Plan, k: Period, seats = plan.seats?.base ?? 0) => {
   const p = periodOf(k)
-  return { pay: Math.round(plan.monthly * p.months * p.rate), original: plan.monthly * p.months }
+  const monthly = plan.monthly + (plan.seats ? Math.max(0, seats - plan.seats.base) * plan.seats.price : 0)
+  return { pay: Math.round(monthly * p.months * p.rate), original: monthly * p.months }
 }
+/** 加购席位折合月单价（已含周期折扣） */
+export const seatMonthly = (plan: Plan, k: Period) => (plan.seats?.price ?? 0) * periodOf(k).rate
+/** 已购套餐加购席位：按当前周期剩余天数折算（每月按 30 天计），保留两位小数 */
+export const seatAddPrice = (plan: Plan, k: Period, add: number, days: number) => Math.round(((seatMonthly(plan, k) * add * days) / 30) * 100) / 100
 
 /* ---------------- 影豆充值 ---------------- */
 
@@ -66,9 +76,9 @@ export const PACKS: Pack[] = [
 
 export type OrderDraft = {
   id: string
-  kind: 'vip' | 'beans'
+  kind: 'vip' | 'beans' | 'seats'
   /** 与「我的订单」类型一致 */
-  type: '充值' | '续费' | '升级'
+  type: '充值' | '续费' | '升级' | '购买'
   /** 订单类型展示文案，如「会员升级 · 团队版 · 年付」 */
   label: string
   /** 写入「我的订单」的内容描述 */
@@ -85,6 +95,11 @@ export type OrderDraft = {
   monthBeans?: number
   /** 团队版 / 旗舰版：需要企业空间（先填写企业名称） */
   enterprise?: boolean
+  /** 团队版 / 旗舰版：购买后的席位总数（含管理员）；periodKey 为购买周期 */
+  seats?: number
+  periodKey?: Period
+  /** 已购套餐加购席位：原席位 → 新席位、计费剩余天数、折合月单价 */
+  seatAdd?: { from: number; to: number; days: number; unit: number }
 }
 
 /** 已有企业空间名称（演示：当前为团队 / 旗舰会员时视为已有企业空间，升级或续费时自动带出） */

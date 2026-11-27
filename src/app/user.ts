@@ -4,14 +4,27 @@ import avatarImg from '@/assets/avatar.png'
 /** 会员等级 */
 export const TIERS = ['免费体验', '个人', '创作者', '团队', '旗舰'] as const
 export type Tier = (typeof TIERS)[number]
+/** 企业套餐（团队版 / 旗舰版）：开通企业空间，按席位计费 */
+export const isEntTier = (t: Tier) => t === '团队' || t === '旗舰'
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+/** 时间戳 → YYYY-MM-DD（本地日期） */
+export const ymd = (t: number) => {
+  const d = new Date(t)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
 
 /** 当前用户（临时数据，接入账户体系后替换） */
 export type User = typeof INITIAL
 const INITIAL = {
   name: '林深见鹿',
   id: 'WX20240817',
-  tier: '创作者' as Tier,
-  expire: '2025-12-31',
+  tier: '团队' as Tier,
+  /** 演示：月付已使用 15 天、剩余 15 天，用于展示加购席位按剩余天数计费 */
+  expire: ymd(Date.now() + 14 * 864e5),
+  period: 'month' as 'month' | 'quarter' | 'year',
+  /** 团队版 / 旗舰版当前席位数（含管理员） */
+  seats: 3,
   avatar: avatarImg as string | undefined,
   phone: '138****6624',
   email: 'linshen@wanxiang.studio',
