@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { AutoGrid, Btn, CheckIcon, Headphones, Plus, Sparkles, Switch, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
+import { Btn, CheckIcon, Headphones, Plus, ScrollArea, Sparkles, Switch, Tag, WxBean, X, toast } from '@/aurora-kit'
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
-import { useGrid } from '@/aurora-kit/grid-kit'
 import TierEmblem from '@/app/TierEmblem'
 import AddSeatModal from './AddSeatModal'
-import Editions from './Editions'
+import { EditionCard } from './Editions'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import SeatStepper from './SeatStepper'
-import { PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
+import { EDITIONS, PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
 /** 相对当前套餐的状态：当前 / 已包含（同类低等级）/ 升级 / 开通 / 免费领取 */
 type Status = 'current' | 'included' | 'upgrade' | 'open' | 'claim'
@@ -26,7 +25,8 @@ const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2
 
 /** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
 type Group = 'personal' | 'ent'
-/** 会员卡片最大宽度：页面过宽时个人 / 企业会员卡片均不超过 432 */
+/** 会员卡片宽度范围：最小 280（不足时整排横向滑动），页面过宽时最大 432 */
+const CARD_MIN = 280
 const CARD_MAX = 432
 
 /**
@@ -36,24 +36,20 @@ const CARD_MAX = 432
  */
 export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) {
   const { tier } = useUser()
-  const compact = useCompact()
-  const { navOpen } = useGrid()
   const [period, setPeriod] = useState<Period>('month')
   const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
   const [sales, setSales] = useState<SalesTopic | null>(null)
   const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
-  const withEditions = group === 'ent' && period === 'year'
-  const cards = (min: number) => (
-    <AutoGrid min={min} max={plans.length} gap={16} className="pt-3">
-      {plans.map((p) => (
-        <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
-      ))}
-    </AutoGrid>
-  )
+  // 团队版 · 年付：团队版 / 旗舰版后追加 3 个企业年度方案，同排展示
+  const editions = group === 'ent' && period === 'year' ? EDITIONS : []
+  const n = plans.length + editions.length
+  // 卡片 280–432 等宽自适应；整排不足最小宽度时横向滑动
+  const rowMax = n * CARD_MAX + (n - 1) * 16
+  const rowMin = n * CARD_MIN + (n - 1) * 16
   return (
     <>
-      {/* 与个人会员卡片组同宽居中：左侧「团队版」开关与体验版卡片左对齐，中间为付费周期 */}
-      <div className="mx-auto mb-5 grid w-full grid-cols-[1fr_auto_1fr] items-center gap-4" style={{ maxWidth: CARD_MAX * 3 + 32 }}>
+      {/* 与卡片排同宽居中：左侧「团队版」开关与第一张卡片左对齐，中间为付费周期 */}
+      <div className="mx-auto mb-5 grid w-fit grid-cols-[1fr_auto_1fr] items-center gap-4" style={{ maxWidth: rowMax }}>
         {/* 开启显示团队（企业）会员套餐，关闭显示个人会员套餐 */}
         <label className="flex cursor-pointer items-center gap-2 justify-self-start text-[13px] font-semibold text-fg select-none">
           <Switch on={group === 'ent'} onChange={(v) => setGroup(v ? 'ent' : 'personal')} />
@@ -62,29 +58,27 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
         <PeriodSwitch value={period} onChange={setPeriod} />
         <span aria-hidden />
       </div>
-      {withEditions ? (
-        // 团队版 · 年付：团队版 / 旗舰版与 3 个企业年度方案同排，5 张卡片等宽自适应（最宽 432）；紧凑密度下上下排列
+      {/* 卡片排：所有卡片固定一排（7 行子网格跨卡片对齐）；宽度不足时横向滑动（kit ScrollArea：悬停显示滚动条 + 两侧滚动按钮 + 拖拽）。
+          左右留 12px 内边距（外层负边距抵消）避免推荐卡片光晕被裁切，顶部留白给推荐角标；data-wheel-skip：纵向滚轮仍滚动页面 */}
+      <ScrollArea axis="x" buttons showScrollbar className="-mx-3">
         <div
-          key="ent-year"
-          className="anim-fade-up mx-auto grid items-start gap-4"
-          style={{ maxWidth: CARD_MAX * 5 + EDITION_GUTTER, gridTemplateColumns: compact ? 'minmax(0, 1fr)' : `calc((100% - ${EDITION_GUTTER}px) * 0.4 + 16px) minmax(0, 1fr)` }}
+          key={`${group}-${editions.length}`}
+          data-wheel-skip
+          className="anim-fade-up mx-auto grid gap-4 px-3 pt-3 pb-6"
+          style={{ gridTemplateColumns: `repeat(${n}, minmax(${CARD_MIN}px, 1fr))`, maxWidth: rowMax + 24, minWidth: rowMin + 24 }}
         >
-          {cards(176)}
-          <Editions onSales={(e) => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
+          {plans.map((p) => (
+            <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
+          ))}
+          {editions.map((e) => (
+            <EditionCard key={e.name} e={e} onSales={() => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
+          ))}
         </div>
-      ) : (
-        // 顶部留白给推荐卡片的悬浮角标；卡片最宽 432 并整体居中；企业版左侧菜单展开时固定按 432 计，收起时宽度 = 个人版两列 + 一个间距
-        <div key={group} className="anim-fade-up mx-auto" style={{ maxWidth: group !== 'ent' ? CARD_MAX * 3 + 32 : navOpen || compact ? CARD_MAX * 2 + 16 : `min(${CARD_MAX * 2 + 16}px, calc((100% - 32px) / 3 * 2 + 16px))` }}>
-          {cards(208)}
-        </div>
-      )}
+      </ScrollArea>
       <SalesModal topic={sales} onClose={() => setSales(null)} />
     </>
   )
 }
-
-/** 团队版 · 年付同排布局中，5 张卡片之间的 4 个间距（各 16） */
-const EDITION_GUTTER = 16 * 4
 
 /** 席位超出自助购买上限时的咨询说明 */
 const seatSales = (p: Plan): SalesTopic => ({
@@ -231,7 +225,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   return (
     <article
       aria-label={`${plan.name}${plan.recommended ? '（推荐）' : ''}${isCur ? '（当前套餐）' : ''}`}
-      className={`relative row-span-6 grid grid-rows-subgrid gap-y-0 rounded-lg border bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] ${plan.recommended ? 'border-accent/70 shadow-[var(--shadow-glow)]' : 'border-line-2 hover:border-[var(--border-strong)]'}`}
+      className={`relative row-span-7 grid grid-rows-subgrid gap-y-0 rounded-lg border bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] ${plan.recommended ? 'border-accent/70 shadow-[var(--shadow-glow)]' : 'border-line-2 hover:border-[var(--border-strong)]'}`}
     >
       {plan.recommended && (
         <span className="absolute -top-3 left-1/2 inline-flex h-6 -translate-x-1/2 items-center gap-0.5 rounded-full bg-linear-to-r from-accent to-blue pr-3 pl-2 text-[12px] font-semibold text-white shadow-[var(--shadow-glow)]">
@@ -340,6 +334,9 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
           </li>
         ))}
       </ul>
+
+      {/* ⑦ 充值权益行：会员卡片无此区块，留空以对齐企业年度方案卡片 */}
+      <div />
 
       {isCur && s && (
         <AddSeatModal

@@ -1,29 +1,18 @@
-import { AutoGrid, Btn, CheckIcon, Headphones, WxBean, X } from '@/aurora-kit'
-import { EDITIONS, type Edition, type EditionPerk } from './data'
-
-/**
- * 企业年度方案（团队版 · 年付下展示，与团队版 / 旗舰版同排）：3 张只读方案卡片，样式与会员卡片一致，
- * 名称 → 年费 → 年度影豆 → 联系销售 → 权益 → 充值权益，跨卡片对齐；每个方案单独联系销售，不支持在线购买。
- */
-export default function Editions({ onSales, min = 176 }: { onSales: (e: Edition) => void; min?: number }) {
-  return (
-    // 顶部留白与会员卡片组一致（pt-3），保证同排卡片顶对齐
-    <AutoGrid min={min} max={3} gap={16} className="pt-3">
-      {EDITIONS.map((e) => (
-        <EditionCard key={e.name} e={e} onSales={() => onSales(e)} />
-      ))}
-    </AutoGrid>
-  )
-}
+import { Btn, CheckIcon, Headphones, WxBean, X } from '@/aurora-kit'
+import type { Edition, EditionPerk } from './data'
 
 const wan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
 
-function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
+/**
+ * 企业年度方案卡片（团队版 · 年付下与团队版 / 旗舰版同排，只读，单独联系销售）：样式与会员卡片一致。
+ * 7 行子网格与会员卡片逐行对齐：名称 → 年费 →（席位行留空）→ 年度影豆 → 联系销售 → 权益 → 充值权益。
+ */
+export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
   const Icon = e.icon
   return (
     <article
       aria-label={`${e.name}（年度方案，联系销售开通）`}
-      className="relative row-span-6 grid grid-rows-subgrid gap-y-0 rounded-lg border border-line-2 bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] hover:border-[var(--border-strong)]"
+      className="relative row-span-7 grid grid-rows-subgrid gap-y-0 rounded-lg border border-line-2 bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] hover:border-[var(--border-strong)]"
     >
       {/* ① 名称 + 适用客户 */}
       <div className="flex items-center gap-2.5">
@@ -47,8 +36,11 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
         <div className="mt-2 text-[12px] leading-5 text-fg-3">年度签约 · 暂不支持在线购买</div>
       </div>
 
-      {/* ③ 年度影豆 */}
-      <div className="mt-4 rounded-md bg-surface-2/60 p-3.5">
+      {/* ③ 席位行：方案无自助席位配置，留空以对齐会员卡片 */}
+      <div />
+
+      {/* ④ 年度影豆 */}
+      <div className="mt-3 rounded-md bg-surface-2/60 p-3.5">
         <div className="text-[12px] text-fg-3">年度影豆</div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
           <WxBean size={16} />
@@ -58,7 +50,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
         <div className="mt-1.5 text-[12px] leading-5 text-fg-3">月均 {e.monthly}影豆</div>
       </div>
 
-      {/* ④ 单独联系销售 */}
+      {/* ⑤ 单独联系销售 */}
       <div className="mt-5">
         <Btn onClick={onSales} className="w-full gap-1.5">
           <Headphones size={16} />
@@ -66,7 +58,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
         </Btn>
       </div>
 
-      {/* ⑤ 权益 */}
+      {/* ⑥ 权益 */}
       <ul className="mt-5 space-y-2.5 border-t border-line pt-5">
         {e.perks.map((k) => (
           <li key={k.text} className={`flex items-start gap-2 text-[13px] leading-5 ${k.on ? 'text-fg-2' : 'text-fg-3 opacity-60'}`}>
@@ -77,7 +69,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
         ))}
       </ul>
 
-      {/* ⑥ 充值权益：充值金额 → 得影豆（窄卡片下也不折行） */}
+      {/* ⑦ 充值权益：充值金额 → 得影豆（窄卡片下也不折行） */}
       <section aria-label={`${e.name}充值权益`} className="mt-5 rounded-md bg-surface-2/60 p-3.5">
         <div className="text-[12px] text-fg-3">充值权益</div>
         <table className="mt-2 w-full text-[12px]">
