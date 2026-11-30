@@ -20,7 +20,6 @@ function statusOf(plan: Tier, cur: Tier): Status {
 }
 
 const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
-const glass = 'w-full bg-[var(--glass)] backdrop-blur-md'
 
 /** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
 type Group = 'personal' | 'ent'
@@ -165,33 +164,16 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   }
 
   const label = status === 'upgrade' ? '升级' : '开通'
-  const sales = (
-    <Btn v="outline" onClick={onSales} className={`${glass} gap-1.5`}>
-      <Headphones size={16} />
-      联系销售支持
-    </Btn>
-  )
-  // 按钮层级：当前套餐（企业套餐为加购席位 + 弱化续费）→ 已包含不可购买 → 超出席位上限联系销售 → 免费领取 / 开通 / 升级统一为紫色主按钮
+  // 按钮层级：当前套餐为紫色续费（加购席位在席位区内确认）→ 已包含不可购买 → 超出席位上限联系销售 → 免费领取 / 开通 / 升级统一为紫色主按钮
   const action = isCur ? (
     free ? (
       <Btn v="ghost" disabled className="w-full text-fg-3">
         当前套餐
       </Btn>
     ) : (
-      <div className="flex flex-col gap-2">
-        <Btn onClick={buy} className="w-full">
-          续费（当前套餐）
-        </Btn>
-        {s &&
-          (over ? (
-            sales
-          ) : (
-            <Btn onClick={addSeats} disabled={addN === 0} className="w-full gap-1.5">
-              {addN > 0 && <Plus size={16} />}
-              {addN > 0 ? `加购 ${addN} 个席位` : '请选择加购席位'}
-            </Btn>
-          ))}
-      </div>
+      <Btn onClick={buy} className="w-full">
+        续费（当前套餐）
+      </Btn>
     )
   ) : status === 'included' ? (
     <Btn v="outline" disabled className="w-full">
@@ -270,13 +252,26 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
               </p>
             ) : (
               <>
-                <SeatStepper
-                  value={seatVal}
-                  min={isCur ? owned : s.base}
-                  max={s.max}
-                  onChange={(v) => (isCur ? setAdd(v - owned) : setPick(v))}
-                  label={plan.name}
-                />
+                {isCur ? (
+                  // 当前套餐：步进器右侧为加购确认（未选择时不可点，超出上限时联系销售）
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <SeatStepper value={seatVal} min={owned} max={s.max} onChange={(v) => setAdd(v - owned)} label={plan.name} />
+                    </div>
+                    {over ? (
+                      <Btn s="sm" onClick={onSales} className="!h-9 gap-1.5 !rounded-sm">
+                        <Headphones size={16} />
+                        联系销售
+                      </Btn>
+                    ) : (
+                      <Btn s="sm" onClick={addSeats} disabled={addN === 0} className="!h-9 !rounded-sm">
+                        {addN > 0 ? `确认加购 ${addN}` : '选择席位'}
+                      </Btn>
+                    )}
+                  </div>
+                ) : (
+                  <SeatStepper value={seatVal} min={s.base} max={s.max} onChange={setPick} label={plan.name} />
+                )}
                 <p className={`mt-2.5 text-[12px] leading-5 ${over ? 'text-warning' : 'text-fg-3'}`}>
                   {over ? (
                     isCur && owned >= s.max ? (
