@@ -23,7 +23,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
   return (
     <article
       aria-label={`${e.name}（年度方案，联系销售开通）`}
-      className={`relative row-span-6 grid grid-rows-subgrid gap-y-0 rounded-lg border bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] ${e.featured ? 'border-accent/70 shadow-[var(--shadow-glow)]' : 'border-line-2 hover:border-[var(--border-strong)]'}`}
+      className="relative row-span-6 grid grid-rows-subgrid gap-y-0 rounded-lg border border-line-2 bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] hover:border-[var(--border-strong)]"
     >
       {/* ① 名称 + 适用客户 */}
       <div className="flex items-center gap-2.5">

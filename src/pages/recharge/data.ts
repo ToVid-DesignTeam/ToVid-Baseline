@@ -63,7 +63,7 @@ export const seatAddPrice = (plan: Plan, k: Period, add: number, days: number) =
 /** 权益：hi 为需要强调的片段（主题色加粗） */
 export type EditionPerk = { text: string; on: boolean; hi?: string[] }
 /** 企业年度方案：price 为万元 / 年，beans 为年度影豆（万），bonus 为充值权益 [充值（万元）, 得影豆（万）] */
-export type Edition = { name: string; desc: string; icon: LucideIcon; price: number; beans: number; monthly: string; perks: EditionPerk[]; bonus: [number, number][]; featured?: boolean }
+export type Edition = { name: string; desc: string; icon: LucideIcon; price: number; beans: number; monthly: string; perks: EditionPerk[]; bonus: [number, number][] }
 
 const ep = (text: string, hi?: string[], on = true): EditionPerk => ({ text, on, hi })
 
@@ -95,7 +95,6 @@ export const EDITIONS: Edition[] = [
     price: 50,
     beans: 340,
     monthly: '28 万+',
-    featured: true,
     perks: [ep('使用人数 60 人', ['60 人']), ep('专属独立队列', ['专属独立']), ep('全分辨率 + 定制', ['+ 定制']), ep('深度 API + 定制接口', ['深度', '定制']), ep('批量提交任务数 100', ['100']), ep('定制集成 2 个（+5 万/个）', ['定制']), ep('专属服务团队（3 人）', ['专属服务团队（3 人）']), ep('7×24h 1h 内响应', ['7×24h 1h 内响应']), ep('不限次培训 + 定制培训', ['不限次培训 + 定制培训']), ep('100 个定制模板（+1 万/个）', ['100 个'])],
     bonus: [[10, 62.5], [30, 194], [50, 340]],
   },
