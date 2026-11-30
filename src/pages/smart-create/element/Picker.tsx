@@ -265,8 +265,8 @@ export function CostRow({ price }: { price: number }) {
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
-export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N影豆/每秒」 */ price?: boolean; models?: readonly T[] }) {
+export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; /** 每次生成固定附加影豆（可选） */ extra?: number }
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N 影豆/秒」（有固定附加时追加「+ M 影豆」） */ price?: boolean; models?: readonly T[] }) {
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -387,7 +387,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
                       {price && (
                         <span className="num inline-flex h-5 shrink-0 items-center gap-0.5 rounded-xs bg-surface-2 px-1.5 text-[11px] font-medium text-fg-2">
                           <WxBean size={12} />
-                          {m.price}影豆/每秒
+                          {m.price} 影豆/秒{m.extra ? ` + ${m.extra} 影豆` : ''}
                         </span>
                       )}
                     </span>

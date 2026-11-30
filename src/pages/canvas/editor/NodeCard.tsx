@@ -630,8 +630,8 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
-/** 画布模型的介绍与每秒影豆费用（选择模型下拉使用）；id 取模型名称，与节点参数 params.model 一致 */
-const MODEL_INFO: Record<string, [string, number]> = {
+/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆（可选，如质感版H「6 影豆/秒 + 4 影豆」）；id 取模型名称，与节点参数 params.model 一致 */
+const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
   '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
   'DeepSeek-V3': ['推理与结构化输出出色，适合分镜拆解', 1],
@@ -641,13 +641,16 @@ const MODEL_INFO: Record<string, [string, number]> = {
   温柔女声: ['音色柔和亲切，适合种草讲解', 1],
   活力男声: ['语速明快富有感染力，适合促销口播', 1],
   知性播报: ['吐字清晰沉稳，适合知识类内容', 1],
-  '万象影动 1.5': ['画质与速度均衡，适合大多数视频生成', 3],
-  'Kling 2.1': ['运镜与动作还原度高，生成耗时较长', 5],
-  'Vidu Q1': ['生成速度快，适合快速试稿', 2],
+  '全能版2.0（热门）': ['成熟稳定，视频生成首选', 5],
+  '高阶版2.5': ['综合性能最强，产品还原最完美', 9],
+  '轻快版Mini': ['最快最省，快速出效果', 3],
+  '轻享版2.5flash': ['轻量跑，高阶出，质量不打折', 5],
+  '质感版H': ['全能版平替，速度快，有2K分辨率', 6, 4],
+  '均衡版W': ['性价比高，各方面性能比较平衡', 4],
   '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
-export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1 }))
+export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2] }))
 
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 

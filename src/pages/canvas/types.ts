@@ -47,7 +47,7 @@ export type NodePresets = {
 export const DEFAULT_NODE_PRESETS: NodePresets = {
   image: { ratio: '1:1', clarity: '1K' },
   audio: { lang: '中文', rate: '16 kHz', format: 'MP3' },
-  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: '万象影动 1.5' },
+  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: '全能版2.0（热门）' },
 }
 
 export function presetsEqual(a: NodePresets, b: NodePresets): boolean {
@@ -123,7 +123,7 @@ export const TYPES: Record<NodeType, TypeDef> = {
   video: {
     label: '视频', en: 'Video', icon: NodeVideo, color: 'var(--violet)', tint: true, gen: true, cost: 30, empty: '还没有视频',
     ins: IN, outs: OUT,
-    models: ['万象影动 1.5', 'Kling 2.1', 'Vidu Q1'],
+    models: ['全能版2.0（热门）', '高阶版2.5', '轻快版Mini', '轻享版2.5flash', '质感版H', '均衡版W'],
     params: [{ key: 'duration', label: '时长', options: ['5 秒', '10 秒', '15 秒'] }, { key: 'clarity', label: '清晰度', options: ['720p', '1080p'] }, { key: 'ratio', label: '宽高比例', options: ['9:16', '16:9', '1:1'] }],
   },
   avatar: {
