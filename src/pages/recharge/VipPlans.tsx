@@ -178,7 +178,10 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
         当前套餐
       </Btn>
     ) : (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
+        <Btn onClick={buy} className="w-full">
+          续费（当前套餐）
+        </Btn>
         {s &&
           (over ? (
             sales
@@ -188,9 +191,6 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
               {addN > 0 ? `加购 ${addN} 个席位` : '请选择加购席位'}
             </Btn>
           ))}
-        <Btn v="ghost" onClick={buy} className="w-full text-fg-3">
-          续费（当前套餐）
-        </Btn>
       </div>
     )
   ) : status === 'included' ? (
