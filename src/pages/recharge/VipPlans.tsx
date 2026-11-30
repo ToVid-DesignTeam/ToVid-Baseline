@@ -5,7 +5,7 @@ import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import TierEmblem from '@/app/TierEmblem'
 import AddSeatModal from './AddSeatModal'
-import Editions from './Editions'
+import Editions, { EDITION_BAND } from './Editions'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import SeatStepper from './SeatStepper'
 import { PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
@@ -42,6 +42,14 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
   const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
   const [sales, setSales] = useState<SalesTopic | null>(null)
   const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
+  const withEditions = group === 'ent' && period === 'year'
+  const cards = (min: number) => (
+    <AutoGrid min={min} max={plans.length} gap={16} className="pt-3">
+      {plans.map((p) => (
+        <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
+      ))}
+    </AutoGrid>
+  )
   return (
     <>
       {/* 与个人会员卡片组同宽居中：左侧「团队版」开关与体验版卡片左对齐，中间为付费周期 */}
@@ -54,31 +62,32 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
         <PeriodSwitch value={period} onChange={setPeriod} />
         <span aria-hidden />
       </div>
-      {/* 顶部留白给推荐卡片的悬浮角标；卡片最宽 432 并整体居中；企业版左侧菜单展开时固定按 432 计，收起时宽度 = 个人版两列 + 一个间距 */}
-      <div key={group} className="anim-fade-up mx-auto" style={{ maxWidth: group !== 'ent' ? CARD_MAX * 3 + 32 : navOpen || compact ? CARD_MAX * 2 + 16 : `min(${CARD_MAX * 2 + 16}px, calc((100% - 32px) / 3 * 2 + 16px))` }}>
-        <AutoGrid min={208} max={plans.length} gap={16} className="pt-3">
-          {plans.map((p) => (
-            <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
-          ))}
-        </AutoGrid>
-      </div>
-      {/* 团队版 · 年付：追加企业年度方案（仅展示，联系销售开通），与个人会员卡片组同宽 */}
-      {group === 'ent' && period === 'year' && (
-        <section aria-labelledby="ent-editions" className="anim-fade-up mx-auto mt-12" style={{ maxWidth: CARD_MAX * 3 + 32 }}>
-          <div id="ent-editions" role="heading" aria-level={3} className="flex items-center gap-2 text-[18px] font-bold tracking-[-0.015em] text-fg">
-            企业年度方案
-            <Tag tone="accent">仅年付</Tag>
-          </div>
-          <p className="mt-1.5 text-[13px] text-fg-3">面向规模化企业与 MCN，含专属服务与充值权益；暂不支持在线购买，请联系销售开通。</p>
-          <div className="mt-2">
+      {withEditions ? (
+        // 团队版 · 年付：团队版 / 旗舰版与「企业年度方案」大卡片同排，宽度自适应；左栏宽度按 5 张卡片等宽分配（大卡片含内边距与外框），
+        // 大卡片顶部色块条向上让出，内容与左侧卡片顶对齐；紧凑密度下上下排列
+        <div
+          key="ent-year"
+          className="anim-fade-up mx-auto grid items-start gap-4"
+          style={{ maxWidth: CARD_MAX * 5 + EDITION_GUTTER, paddingTop: compact ? 0 : EDITION_BAND - 12, gridTemplateColumns: compact ? 'minmax(0, 1fr)' : `calc((100% - ${EDITION_GUTTER}px) * 0.4 + 16px) minmax(0, 1fr)` }}
+        >
+          {cards(176)}
+          <div style={compact ? undefined : { marginTop: 12 - EDITION_BAND }}>
             <Editions onSales={(e) => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
           </div>
-        </section>
+        </div>
+      ) : (
+        // 顶部留白给推荐卡片的悬浮角标；卡片最宽 432 并整体居中；企业版左侧菜单展开时固定按 432 计，收起时宽度 = 个人版两列 + 一个间距
+        <div key={group} className="anim-fade-up mx-auto" style={{ maxWidth: group !== 'ent' ? CARD_MAX * 3 + 32 : navOpen || compact ? CARD_MAX * 2 + 16 : `min(${CARD_MAX * 2 + 16}px, calc((100% - 32px) / 3 * 2 + 16px))` }}>
+          {cards(208)}
+        </div>
       )}
       <SalesModal topic={sales} onClose={() => setSales(null)} />
     </>
   )
 }
+
+/** 团队版 · 年付同排布局中，除 5 张卡片宽度外的固定宽度：左右栏间距 16 + 左栏卡片间距 16 + 大卡片内边距 32、卡片间距 24、外框 2 */
+const EDITION_GUTTER = 16 + 16 + 32 + 24 + 2
 
 /** 席位超出自助购买上限时的咨询说明 */
 const seatSales = (p: Plan): SalesTopic => ({
