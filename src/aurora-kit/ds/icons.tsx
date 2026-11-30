@@ -213,6 +213,7 @@ export const Archive = make('archive', '通用', [["rect",{"width":"20","height"
 export const ArrowDown = make('arrow-down', '通用', [["path",{"d":"M12 5v14"}],["path",{"d":"m19 12-7 7-7-7"}]])
 export const ArrowLeft = make('arrow-left', '通用', [["path",{"d":"m12 19-7-7 7-7"}],["path",{"d":"M19 12H5"}]])
 export const ArrowRight = make('arrow-right', '通用', [["path",{"d":"M5 12h14"}],["path",{"d":"m12 5 7 7-7 7"}]])
+export const ArrowRightLeft = make('arrow-right-left', '通用', [["path",{"d":"m16 3 4 4-4 4"}],["path",{"d":"M20 7H4"}],["path",{"d":"m8 21-4-4 4-4"}],["path",{"d":"M4 17h16"}]])
 export const ArrowRightCircle = make('circle-arrow-right', '通用', [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m12 16 4-4-4-4"}],["path",{"d":"M8 12h8"}]], 0)
 export const ArrowUp = make('arrow-up', '通用', [["path",{"d":"m5 12 7-7 7 7"}],["path",{"d":"M12 19V5"}]])
 export const ArrowUpDown = make('arrow-up-down', '通用', [["path",{"d":"m21 16-4 4-4-4"}],["path",{"d":"M17 20V4"}],["path",{"d":"m3 8 4-4 4 4"}],["path",{"d":"M7 4v16"}]])
@@ -580,6 +581,7 @@ export const ICONS: { name: string; zh: string; id: string; category: string; su
   { name: 'ArrowDown', zh: '向下箭头', id: 'arrow-down', category: '通用', solid: false, C: ArrowDown },
   { name: 'ArrowLeft', zh: '向左箭头', id: 'arrow-left', category: '通用', solid: false, C: ArrowLeft },
   { name: 'ArrowRight', zh: '向右箭头', id: 'arrow-right', category: '通用', solid: false, C: ArrowRight },
+  { name: 'ArrowRightLeft', zh: '切换', id: 'arrow-right-left', category: '通用', solid: false, C: ArrowRightLeft },
   { name: 'ArrowRightCircle', zh: '圆形右箭头', id: 'circle-arrow-right', category: '通用', solid: true, C: ArrowRightCircle },
   { name: 'ArrowUp', zh: '向上箭头', id: 'arrow-up', category: '通用', solid: false, C: ArrowUp },
   { name: 'ArrowUpDown', zh: '排序', id: 'arrow-up-down', category: '通用', solid: false, C: ArrowUpDown },

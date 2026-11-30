@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AutoGrid, Btn, CheckIcon, Headphones, Minus, Plus, Sparkles, Tag, WxBean, X, toast } from '@/aurora-kit'
+import { ArrowRightLeft, AutoGrid, Btn, CheckIcon, Headphones, Minus, Plus, Sparkles, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import TierEmblem from '@/app/TierEmblem'
@@ -21,23 +21,47 @@ function statusOf(plan: Tier, cur: Tier): Status {
 const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 const glass = 'w-full bg-[var(--glass)] backdrop-blur-md'
 
+/** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
+type Group = 'personal' | 'ent'
+const GROUP_NAME: Record<Group, string> = { personal: '个人版', ent: '企业版' }
+
 /**
- * 会员套餐：顶部统一付费周期切换 + 5 张深色毛玻璃卡片横向并排（窄屏按宽度自动降列）。
+ * 会员套餐：顶部居中为付费周期切换，右侧为个人版 / 企业版切换；默认展示当前套餐所在分组。
+ * 个人版 3 张卡片铺满；企业版 2 张卡片居中，卡片宽度与个人版一致，切换时不跳变（窄屏按宽度自动降列）。
  * 卡片内容按「名称 → 价格 → 席位配置 → 影豆额度 → 操作 → 权益」分区，各区块用子网格跨卡片对齐，便于横向对比。
  */
 export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) {
   const { tier } = useUser()
+  const compact = useCompact()
   const [period, setPeriod] = useState<Period>('month')
+  const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
   const [sales, setSales] = useState<Plan | null>(null)
+  const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
+  const other: Group = group === 'ent' ? 'personal' : 'ent'
   return (
     <>
-      <PeriodSwitch value={period} onChange={setPeriod} />
-      {/* 顶部留白给推荐卡片的悬浮角标 */}
-      <AutoGrid min={208} max={5} gap={16} className="pt-3">
-        {PLANS.map((p) => (
-          <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(p)} />
-        ))}
-      </AutoGrid>
+      <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <span aria-hidden />
+        <PeriodSwitch value={period} onChange={setPeriod} />
+        {/* 分组切换：按钮显示可切换到的分组 + 互换图标；深色背景上反色高亮 */}
+        <Btn
+          v="secondary"
+          onClick={() => setGroup(other)}
+          aria-label={`切换到${GROUP_NAME[other]}套餐，当前为${GROUP_NAME[group]}`}
+          className="justify-self-end gap-1.5 !bg-fg !text-bg hover:!bg-fg/85 active:!bg-fg/75"
+        >
+          {GROUP_NAME[other]}
+          <ArrowRightLeft size={16} />
+        </Btn>
+      </div>
+      {/* 顶部留白给推荐卡片的悬浮角标；企业版宽度 = 个人版两列 + 一个间距 */}
+      <div key={group} className="anim-fade-up mx-auto" style={group === 'ent' && !compact ? { maxWidth: 'calc((100% - 32px) / 3 * 2 + 16px)' } : undefined}>
+        <AutoGrid min={208} max={plans.length} gap={16} className="pt-3">
+          {plans.map((p) => (
+            <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(p)} />
+          ))}
+        </AutoGrid>
+      </div>
       <SalesModal plan={sales} onClose={() => setSales(null)} />
     </>
   )
@@ -46,18 +70,16 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
 /** 付费周期：全部套餐共用一个切换，折扣直接标在选项上 */
 function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period) => void }) {
   return (
-    <div className="mb-5 flex justify-center">
-      <div role="radiogroup" aria-label="付费周期" className="flex h-10 items-center gap-0.5 rounded-full bg-surface-2/60 p-1 backdrop-blur-md">
-        {PERIODS.map((o) => {
-          const on = o.k === value
-          return (
-            <Btn key={o.k} role="radio" aria-checked={on} v="ghost" s="sm" onClick={() => onChange(o.k)} className={`!h-8 gap-1.5 !rounded-full !px-5 ${on ? '!bg-accent/25 !text-fg shadow-[var(--shadow-glow)]' : 'bg-transparent'}`}>
-              {o.name}
-              {o.rate < 1 && <span className="num text-[11px] font-bold text-success">{o.rate * 10} 折</span>}
-            </Btn>
-          )
-        })}
-      </div>
+    <div role="radiogroup" aria-label="付费周期" className="flex h-10 items-center gap-0.5 rounded-full bg-surface-2/60 p-1 backdrop-blur-md">
+      {PERIODS.map((o) => {
+        const on = o.k === value
+        return (
+          <Btn key={o.k} role="radio" aria-checked={on} v="ghost" s="sm" onClick={() => onChange(o.k)} className={`!h-8 gap-1.5 !rounded-full !px-5 ${on ? '!bg-accent/25 !text-fg shadow-[var(--shadow-glow)]' : 'bg-transparent'}`}>
+            {o.name}
+            {o.rate < 1 && <span className="num text-[11px] font-bold text-success">{o.rate * 10} 折</span>}
+          </Btn>
+        )
+      })}
     </div>
   )
 }
@@ -231,8 +253,8 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
         </div>
       </div>
 
-      {/* ③ 席位配置：仅团队版 / 旗舰版；个人套餐留空，保证下方区块跨卡片对齐 */}
-      <div className="mt-4">
+      {/* ③ 席位配置：仅团队版 / 旗舰版；个人套餐为空行（不占间距），保证下方区块跨卡片对齐 */}
+      <div className={s ? 'mt-4' : ''}>
         {s && (
           <section aria-label={`${plan.name}席位`} className="rounded-md bg-surface-2/60 p-3">
             {status === 'included' ? (
