@@ -286,7 +286,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
               </p>
             ) : (
               <>
-                <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} />
+                <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} className="w-[120px]" />
                 <p className={`mt-2.5 text-[12px] leading-5 ${over ? 'text-warning' : 'text-fg-3'}`}>
                   {over ? (
                     <>
