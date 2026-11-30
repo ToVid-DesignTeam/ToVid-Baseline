@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRightLeft, AutoGrid, Btn, CheckIcon, Headphones, Minus, Plus, Sparkles, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
+import { AutoGrid, Btn, CheckIcon, Headphones, Minus, Plus, Sparkles, Switch, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import { useGrid } from '@/aurora-kit/grid-kit'
@@ -25,10 +25,9 @@ const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2
 type Group = 'personal' | 'ent'
 /** 会员卡片最大宽度：页面过宽时个人 / 企业会员卡片均不超过 432 */
 const CARD_MAX = 432
-const GROUP_NAME: Record<Group, string> = { personal: '个人会员', ent: '企业会员' }
 
 /**
- * 会员套餐：顶部居中为付费周期切换，右侧为个人版 / 企业版切换；默认展示当前套餐所在分组。
+ * 会员套餐：顶部居中为付费周期切换，左侧为「团队版」开关（开启显示团队 / 旗舰，关闭显示个人套餐）；默认展示当前套餐所在分组。
  * 个人版 3 张卡片铺满；企业版 2 张卡片居中，卡片宽度与个人版一致，切换时不跳变（窄屏按宽度自动降列）。
  * 卡片内容按「名称 → 价格 → 席位配置 → 影豆额度 → 操作 → 权益」分区，各区块用子网格跨卡片对齐，便于横向对比。
  */
@@ -40,23 +39,17 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
   const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
   const [sales, setSales] = useState<Plan | null>(null)
   const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
-  const other: Group = group === 'ent' ? 'personal' : 'ent'
   return (
     <>
-      <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
-        <span aria-hidden />
+      {/* 与个人会员卡片组同宽居中：左侧「团队版」开关与体验版卡片左对齐，中间为付费周期 */}
+      <div className="mx-auto mb-5 grid w-full grid-cols-[1fr_auto_1fr] items-center gap-4" style={{ maxWidth: CARD_MAX * 3 + 32 }}>
+        {/* 开启显示团队（企业）会员套餐，关闭显示个人会员套餐 */}
+        <label className="flex cursor-pointer items-center gap-2 justify-self-start text-[13px] font-semibold text-fg select-none">
+          <Switch on={group === 'ent'} onChange={(v) => setGroup(v ? 'ent' : 'personal')} />
+          团队版
+        </label>
         <PeriodSwitch value={period} onChange={setPeriod} />
-        {/* 分组切换：按钮显示可切换到的分组 + 互换图标；紫色主按钮，高 32 */}
-        <Btn
-          v="primary"
-          s="sm"
-          onClick={() => setGroup(other)}
-          aria-label={`切换到${GROUP_NAME[other]}套餐，当前为${GROUP_NAME[group]}`}
-          className="justify-self-end gap-1.5 !rounded-sm"
-        >
-          {GROUP_NAME[other]}
-          <ArrowRightLeft size={16} />
-        </Btn>
+        <span aria-hidden />
       </div>
       {/* 顶部留白给推荐卡片的悬浮角标；卡片最宽 432 并整体居中；企业版左侧菜单展开时固定按 432 计，收起时宽度 = 个人版两列 + 一个间距 */}
       <div key={group} className="anim-fade-up mx-auto" style={{ maxWidth: group !== 'ent' ? CARD_MAX * 3 + 32 : navOpen || compact ? CARD_MAX * 2 + 16 : `min(${CARD_MAX * 2 + 16}px, calc((100% - 32px) / 3 * 2 + 16px))` }}>
