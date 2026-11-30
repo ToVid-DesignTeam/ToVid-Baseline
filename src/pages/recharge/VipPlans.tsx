@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { AutoGrid, Btn, CheckIcon, Headphones, Minus, Plus, Sparkles, Switch, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
+import { AutoGrid, Btn, CheckIcon, Headphones, Plus, Sparkles, Switch, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import TierEmblem from '@/app/TierEmblem'
+import AddSeatModal from './AddSeatModal'
 import SalesModal from './SalesModal'
+import SeatStepper from './SeatStepper'
 import { PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
 /** 相对当前套餐的状态：当前 / 已包含（同类低等级）/ 升级 / 开通 / 免费领取 */
@@ -91,13 +93,11 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   // 已购席位（当前套餐）；新购时选择席位总数，已购时选择本次加购数量
   const owned = isCur && s ? Math.max(user.seats, s.base) : 0
   const [pick, setPick] = useState(s?.base ?? 0)
-  // 已购套餐：步进器默认停在已有席位（不加购），点「+」后再加购
-  const [add, setAdd] = useState(0)
   const [claimed, setClaimed] = useState(false)
-  // 加购数量随已购席位收紧：最多加到上限，再多一档即进入「联系销售」
-  const addN = s ? Math.min(add, s.max - owned + 1) : 0
-  const seatVal = isCur ? owned + addN : pick
-  const over = !!s && seatVal > s.max
+  // 已购套餐：添加席位弹窗
+  const [adding, setAdding] = useState(false)
+  // 新购超过可自助购买的上限：引导联系销售
+  const over = !!s && !isCur && pick > s.max
 
   const base = planPrice(plan, period, isCur ? owned : undefined)
   const total = planPrice(plan, period, pick)
@@ -105,8 +105,6 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
     const y = planPrice(plan, 'year', isCur ? owned : undefined)
     return y.original - y.pay
   })()
-  const days = daysToExpire()
-  const addPay = s && isCur ? seatAddPrice(plan, user.period, addN, days) : 0
 
   const buy = () => {
     const seats = s ? (isCur ? owned : pick) : undefined
@@ -135,8 +133,11 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
     })
   }
 
-  const addSeats = () =>
-    s &&
+  const addSeats = (addN: number) => {
+    if (!s) return
+    const days = daysToExpire()
+    const addPay = seatAddPrice(plan, user.period, addN, days)
+    setAdding(false)
     onBuy({
       id: orderId(),
       kind: 'seats',
@@ -150,6 +151,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       plan: plan.name,
       seatAdd: { from: owned, to: owned + addN, days, unit: seatMonthly(plan, user.period) },
     })
+  }
 
   const claim = () => {
     grantBeans(plan.beans)
@@ -158,16 +160,24 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   }
 
   const label = status === 'upgrade' ? '升级' : '开通'
-  // 按钮层级：当前套餐为紫色续费（加购席位在席位区内确认）→ 已包含不可购买 → 超出席位上限联系销售 → 免费领取 / 开通 / 升级统一为紫色主按钮
+  // 按钮层级：当前套餐为紫色续费 + 次要「添加席位」（弹窗内选择席位）→ 已包含不可购买 → 超出席位上限联系销售 → 免费领取 / 开通 / 升级统一为紫色主按钮
   const action = isCur ? (
     free ? (
       <Btn v="ghost" disabled className="w-full text-fg-3">
         当前套餐
       </Btn>
     ) : (
-      <Btn onClick={buy} className="w-full">
-        续费（当前套餐）
-      </Btn>
+      <div className="flex flex-col gap-2">
+        <Btn onClick={buy} className="w-full">
+          续费（当前套餐）
+        </Btn>
+        {s && (
+          <Btn v="secondary" onClick={() => setAdding(true)} className="w-full gap-1.5">
+            <Plus size={16} />
+            添加席位
+          </Btn>
+        )}
+      </div>
     )
   ) : status === 'included' ? (
     <Btn v="outline" disabled className="w-full">
@@ -238,56 +248,21 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       <div className={s ? 'mt-4' : ''}>
         {s && (
           <section aria-label={`${plan.name}席位`} className="rounded-md bg-surface-2/60 p-3">
-            {status === 'included' ? (
+            {status === 'included' || isCur ? (
               <p className="text-[12px] leading-5 text-fg-3">
-                内含 {s.base} 个席位，含管理员
+                {isCur ? `当前 ${owned} 个席位，含管理员` : `内含 ${s.base} 个席位，含管理员`}
                 <br />
-                最多 {s.max} 席
+                最多 {s.max} 席{isCur && owned < s.max ? ' · 可随时添加席位' : ''}
               </p>
             ) : (
               <>
-                {isCur ? (
-                  // 当前套餐：步进器右侧为加购确认（未选择时不可点，超出上限时联系销售）
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
-                      <SeatStepper value={seatVal} min={owned} max={s.max} onChange={(v) => setAdd(v - owned)} label={plan.name} />
-                    </div>
-                    {over ? (
-                      <Btn s="sm" onClick={onSales} className="!h-9 gap-1.5 !rounded-sm">
-                        <Headphones size={16} />
-                        联系销售
-                      </Btn>
-                    ) : (
-                      <Btn s="sm" onClick={addSeats} disabled={addN === 0} className="!h-9 !rounded-sm">
-                        {addN > 0 ? `确认加购 ${addN} 位` : '选择加购席位'}
-                      </Btn>
-                    )}
-                  </div>
-                ) : (
-                  <SeatStepper value={seatVal} min={s.base} max={s.max} onChange={setPick} label={plan.name} />
-                )}
+                <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} />
                 <p className={`mt-2.5 text-[12px] leading-5 ${over ? 'text-warning' : 'text-fg-3'}`}>
                   {over ? (
-                    isCur && owned >= s.max ? (
-                      <>
-                        已达 {s.max} 席上限
-                        <br />
-                        更多席位请联系销售支持
-                      </>
-                    ) : isCur ? (
-                      <>超过 {s.max} 个席位，请联系销售支持</>
-                    ) : (
-                      <>
-                        超过 {s.max} 个席位
-                        <br />
-                        请联系销售支持
-                      </>
-                    )
-                  ) : isCur ? (
                     <>
-                      已有 {owned} 席，本次加购 {addN} 席
+                      超过 {s.max} 个席位
                       <br />
-                      按剩余 {days} 天计费 · 最多 {s.max} 席
+                      请联系销售支持
                     </>
                   ) : (
                     <>
@@ -297,17 +272,14 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                     </>
                   )}
                 </p>
-                {/* 当前套餐超出上限时不显示加购合计（右侧按钮已引导联系销售） */}
-                {!(isCur && over) && (
-                  <div className="mt-2 flex items-baseline justify-between gap-2">
-                    <span className="text-[12px] text-fg-3">{isCur ? '加购合计' : '合计'}</span>
-                    {over ? (
-                      <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
-                    ) : (
-                      <span className="num text-[16px] font-bold text-fg">¥{yuan(isCur ? addPay : total.pay)}</span>
-                    )}
-                  </div>
-                )}
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <span className="text-[12px] text-fg-3">合计</span>
+                  {over ? (
+                    <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
+                  ) : (
+                    <span className="num text-[16px] font-bold text-fg">¥{yuan(total.pay)}</span>
+                  )}
+                </div>
               </>
             )}
           </section>
@@ -338,24 +310,17 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
           </li>
         ))}
       </ul>
-    </article>
-  )
-}
 
-/** 席位步进器：min 至 max 自助选择，再点「+」一档进入超出状态（显示 max+，引导联系销售） */
-function SeatStepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
-  const over = value > max
-  return (
-    <div role="group" aria-label={`${label}席位数`} className="flex h-9 items-center justify-between rounded-sm bg-surface-3 p-0.5">
-      <Btn v="ghost" s="sm" aria-label="减少席位" disabled={value <= min} onClick={() => onChange(value - 1)} className="!size-8 !px-0">
-        <Minus size={16} />
-      </Btn>
-      <output aria-live="polite" className={`text-[13px] ${over ? 'text-warning' : 'text-fg'}`}>
-        <span className="num text-[16px] font-bold">{over ? `${max}+` : value}</span> 席位
-      </output>
-      <Btn v="ghost" s="sm" aria-label="增加席位" disabled={over} onClick={() => onChange(value + 1)} className="!size-8 !px-0">
-        <Plus size={16} />
-      </Btn>
-    </div>
+      {isCur && s && (
+        <AddSeatModal
+          open={adding}
+          plan={plan}
+          owned={owned}
+          onClose={() => setAdding(false)}
+          onConfirm={addSeats}
+          onSales={() => (setAdding(false), onSales())}
+        />
+      )}
+    </article>
   )
 }
