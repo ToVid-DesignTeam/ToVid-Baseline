@@ -94,7 +94,8 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   // 已购席位（当前套餐）；新购时选择席位总数，已购时选择本次加购数量
   const owned = isCur && s ? Math.max(user.seats, s.base) : 0
   const [pick, setPick] = useState(s?.base ?? 0)
-  const [add, setAdd] = useState(1)
+  // 已购套餐：步进器默认停在已有席位（不加购），点「+」后再加购
+  const [add, setAdd] = useState(0)
   const [claimed, setClaimed] = useState(false)
   // 加购数量随已购席位收紧：最多加到上限，再多一档即进入「联系销售」
   const addN = s ? Math.min(add, s.max - owned + 1) : 0
@@ -178,9 +179,9 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
           (over ? (
             sales
           ) : (
-            <Btn v="outline" onClick={addSeats} className={`${glass} gap-1.5`}>
-              <Plus size={16} />
-              加购 {addN} 个席位
+            <Btn onClick={addSeats} disabled={addN === 0} className="w-full gap-1.5">
+              {addN > 0 && <Plus size={16} />}
+              {addN > 0 ? `加购 ${addN} 个席位` : '请选择加购席位'}
             </Btn>
           ))}
         <Btn v="ghost" onClick={buy} className="w-full text-fg-3">
@@ -268,7 +269,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
               <>
                 <SeatStepper
                   value={seatVal}
-                  min={isCur ? owned + 1 : s.base}
+                  min={isCur ? owned : s.base}
                   max={s.max}
                   onChange={(v) => (isCur ? setAdd(v - owned) : setPick(v))}
                   label={plan.name}
