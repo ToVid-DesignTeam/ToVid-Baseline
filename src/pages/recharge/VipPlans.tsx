@@ -23,8 +23,8 @@ const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2
 
 /** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
 type Group = 'personal' | 'ent'
-/** 企业版卡片最大宽度（左侧菜单展开时） */
-const ENT_CARD_MAX = 432
+/** 会员卡片最大宽度：页面过宽时个人 / 企业会员卡片均不超过 432 */
+const CARD_MAX = 432
 const GROUP_NAME: Record<Group, string> = { personal: '个人会员', ent: '企业会员' }
 
 /**
@@ -58,8 +58,8 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
           <ArrowRightLeft size={16} />
         </Btn>
       </div>
-      {/* 顶部留白给推荐卡片的悬浮角标；企业版：左侧菜单展开时每张卡片最宽 432，收起时宽度 = 个人版两列 + 一个间距 */}
-      <div key={group} className="anim-fade-up mx-auto" style={group !== 'ent' ? undefined : navOpen ? { maxWidth: ENT_CARD_MAX * 2 + 16 } : compact ? undefined : { maxWidth: 'calc((100% - 32px) / 3 * 2 + 16px)' }}>
+      {/* 顶部留白给推荐卡片的悬浮角标；卡片最宽 432 并整体居中；企业版左侧菜单展开时固定按 432 计，收起时宽度 = 个人版两列 + 一个间距 */}
+      <div key={group} className="anim-fade-up mx-auto" style={{ maxWidth: group !== 'ent' ? CARD_MAX * 3 + 32 : navOpen || compact ? CARD_MAX * 2 + 16 : `min(${CARD_MAX * 2 + 16}px, calc((100% - 32px) / 3 * 2 + 16px))` }}>
         <AutoGrid min={208} max={plans.length} gap={16} className="pt-3">
           {plans.map((p) => (
             <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(p)} />
