@@ -49,7 +49,7 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
           s="sm"
           onClick={() => setGroup(other)}
           aria-label={`切换到${GROUP_NAME[other]}套餐，当前为${GROUP_NAME[group]}`}
-          className="justify-self-end gap-1.5"
+          className="justify-self-end gap-1.5 !rounded-sm"
         >
           {GROUP_NAME[other]}
           <ArrowRightLeft size={16} />
