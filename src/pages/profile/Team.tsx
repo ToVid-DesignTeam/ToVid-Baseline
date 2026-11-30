@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, ChevronDown, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TipHead, TitleHead, toast } from '@/aurora-kit'
+import { Btn, ChevronDown, Eye, EyeOff, FIELD_GAP, Field, Info, Modal, ModalBody, ModalFoot, TabHead, Tag, TipHead, TitleHead, UserPlus, toast } from '@/aurora-kit'
+import { goRecharge } from '@/app/recharge'
 import TierEmblem from '@/app/TierEmblem'
 import { Ledger, buildLedger, type Entry } from './Beans'
 import { BeansCard, DataTable, GlassBtn, LinkBtn, fmtTime, type Col } from './parts'
@@ -136,7 +137,7 @@ export default function TeamSection() {
   )
 }
 
-/** 套餐席位卡：结构与影豆卡一致（标题与说明 + 右上操作 → 大号数字 + 右侧说明 → 进度条），两卡等高 */
+/** 套餐席位卡：结构与影豆卡一致（标题与说明 + 右上「升级」去充值中心 → 大号数字 + 添加成员 + 右侧说明 → 进度条），两卡等高 */
 function SeatCard({ used, onAdd }: { used: number; onAdd: () => void }) {
   return (
     <section className="relative overflow-hidden rounded-lg bg-linear-135 from-info to-success px-6 py-5 text-white shadow-[var(--shadow-card)]">
@@ -155,13 +156,19 @@ function SeatCard({ used, onAdd }: { used: number; onAdd: () => void }) {
             </span>
           </div>
         </div>
-        <GlassBtn onClick={onAdd}>添加成员</GlassBtn>
+        <GlassBtn onClick={() => goRecharge('vip')}>升级</GlassBtn>
       </div>
       <div className="h-8" />
       <div className="relative mt-1 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div className="num text-[32px] leading-tight font-bold">
-          {used}
-          <span className="text-white/50"> / {PLAN.seats}</span>
+        <div className="flex items-end gap-4">
+          <div className="num text-[32px] leading-tight font-bold">
+            {used}
+            <span className="text-white/50"> / {PLAN.seats}</span>
+          </div>
+          <button type="button" onClick={onAdd} className="mb-1.5 inline-flex items-center gap-1 rounded-xs text-[13px] font-semibold text-white/90 outline-none transition-colors duration-200 hover:text-white focus-visible:ring-2 focus-visible:ring-white/60">
+            <UserPlus size={16} />
+            添加成员
+          </button>
         </div>
         <div className="mb-1 text-[13px] text-white/90">
           当前席位数 · 剩余 <span className="num">{PLAN.seats - used}</span> 个
