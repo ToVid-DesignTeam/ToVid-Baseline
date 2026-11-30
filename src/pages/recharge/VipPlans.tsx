@@ -5,7 +5,8 @@ import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import TierEmblem from '@/app/TierEmblem'
 import AddSeatModal from './AddSeatModal'
-import SalesModal from './SalesModal'
+import Editions from './Editions'
+import SalesModal, { type SalesTopic } from './SalesModal'
 import SeatStepper from './SeatStepper'
 import { PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
@@ -39,7 +40,7 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
   const { navOpen } = useGrid()
   const [period, setPeriod] = useState<Period>('month')
   const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
-  const [sales, setSales] = useState<Plan | null>(null)
+  const [sales, setSales] = useState<SalesTopic | null>(null)
   const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
   return (
     <>
@@ -57,14 +58,37 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
       <div key={group} className="anim-fade-up mx-auto" style={{ maxWidth: group !== 'ent' ? CARD_MAX * 3 + 32 : navOpen || compact ? CARD_MAX * 2 + 16 : `min(${CARD_MAX * 2 + 16}px, calc((100% - 32px) / 3 * 2 + 16px))` }}>
         <AutoGrid min={208} max={plans.length} gap={16} className="pt-3">
           {plans.map((p) => (
-            <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(p)} />
+            <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
           ))}
         </AutoGrid>
       </div>
-      <SalesModal plan={sales} onClose={() => setSales(null)} />
+      {/* 团队版 · 年付：追加企业年度方案（仅展示，联系销售开通），与个人会员卡片组同宽 */}
+      {group === 'ent' && period === 'year' && (
+        <section aria-labelledby="ent-editions" className="anim-fade-up mx-auto mt-12" style={{ maxWidth: CARD_MAX * 3 + 32 }}>
+          <div id="ent-editions" role="heading" aria-level={3} className="flex items-center gap-2 text-[18px] font-bold tracking-[-0.015em] text-fg">
+            企业年度方案
+            <Tag tone="accent">仅年付</Tag>
+          </div>
+          <p className="mt-1.5 text-[13px] text-fg-3">面向规模化企业与 MCN，含专属服务与充值权益；暂不支持在线购买，请联系销售开通。</p>
+          <div className="mt-2">
+            <Editions onSales={(e) => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
+          </div>
+        </section>
+      )}
+      <SalesModal topic={sales} onClose={() => setSales(null)} />
     </>
   )
 }
+
+/** 席位超出自助购买上限时的咨询说明 */
+const seatSales = (p: Plan): SalesTopic => ({
+  text: (
+    <>
+      {p.name}最多可自助购买 <span className="num font-semibold text-fg">{p.seats?.max}</span> 个席位。需要更多席位，请扫码添加销售顾问，为你定制企业方案与报价。
+    </>
+  ),
+  sub: '顾问将协助你开通更多席位',
+})
 
 /** 付费周期：全部套餐共用一个切换，折扣直接标在选项上 */
 function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period) => void }) {

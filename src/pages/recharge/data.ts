@@ -1,4 +1,4 @@
-import { Crown, Gift, Sparkles, Star, TrendingUp, User, Users, Zap, type LucideIcon } from '@/aurora-kit'
+import { Building2, Crown, Gift, Sparkles, Star, TrendingUp, User, Users, Zap, type LucideIcon } from '@/aurora-kit'
 import type { Tier } from '@/app/user'
 import bean199 from './assets/bean-199.webp'
 import bean599 from './assets/bean-599.webp'
@@ -57,6 +57,49 @@ export const planPrice = (plan: Plan, k: Period, seats = plan.seats?.base ?? 0) 
 export const seatMonthly = (plan: Plan, k: Period) => (plan.seats?.price ?? 0) * periodOf(k).rate
 /** 已购套餐加购席位：按当前周期剩余天数折算（每月按 30 天计），保留两位小数 */
 export const seatAddPrice = (plan: Plan, k: Period, add: number, days: number) => Math.round(((seatMonthly(plan, k) * add * days) / 30) * 100) / 100
+
+/* ---------------- 企业年度方案（团队版 · 年付下展示，仅展示，联系销售开通） ---------------- */
+
+/** 权益：hi 为需要强调的片段（主题色加粗） */
+export type EditionPerk = { text: string; on: boolean; hi?: string[] }
+/** 企业年度方案：price 为万元 / 年，beans 为年度影豆（万），bonus 为充值权益 [充值（万元）, 得影豆（万）] */
+export type Edition = { name: string; desc: string; icon: LucideIcon; price: number; beans: number; monthly: string; perks: EditionPerk[]; bonus: [number, number][]; featured?: boolean }
+
+const ep = (text: string, hi?: string[], on = true): EditionPerk => ({ text, on, hi })
+
+export const EDITIONS: Edition[] = [
+  {
+    name: '企业启航版',
+    desc: '成长型企业 / 小型 MCN',
+    icon: Users,
+    price: 9.8,
+    beans: 62,
+    monthly: '5 万+',
+    perks: [ep('使用人数 15 人', ['15 人']), ep('企业优先队列', ['优先']), ep('480P / 720P / 1080P'), ep('Open API', undefined, false), ep('批量任务', undefined, false), ep('大模型适配', undefined, false), ep('企业工单群', ['企业工单群']), ep('工作日 24h 内响应', ['工作日 24h 内']), ep('1 次线上培训', ['1 次']), ep('10 个定制模板（+1 万/个）', ['10 个'])],
+    bonus: [[10, 57.2], [30, 182], [50, 317]],
+  },
+  {
+    name: '企业领航版',
+    desc: '中大型企业 / 中型 MCN',
+    icon: Building2,
+    price: 29.8,
+    beans: 196,
+    monthly: '16 万+',
+    perks: [ep('使用人数 30 人', ['30 人']), ep('企业极速队列', ['极速']), ep('全分辨率 + 定制', ['+ 定制']), ep('标准 API'), ep('批量提交任务数 50', ['50']), ep('可选大模型（+5 万/个）'), ep('专属客户经理 1 对 1', ['专属客户经理 1 对 1']), ep('工作日 4h / 非工作日 12h', ['4h', '12h']), ep('2 次线上 + 1 次线下培训', ['2 次', '1 次']), ep('50 个定制模板（+1 万/个）', ['50 个'])],
+    bonus: [[10, 58.9], [30, 188], [50, 329]],
+  },
+  {
+    name: '企业定制版',
+    desc: '头部客户 / 战略合作',
+    icon: Crown,
+    price: 50,
+    beans: 340,
+    monthly: '28 万+',
+    featured: true,
+    perks: [ep('使用人数 60 人', ['60 人']), ep('专属独立队列', ['专属独立']), ep('全分辨率 + 定制', ['+ 定制']), ep('深度 API + 定制接口', ['深度', '定制']), ep('批量提交任务数 100', ['100']), ep('定制集成 2 个（+5 万/个）', ['定制']), ep('专属服务团队（3 人）', ['专属服务团队（3 人）']), ep('7×24h 1h 内响应', ['7×24h 1h 内响应']), ep('不限次培训 + 定制培训', ['不限次培训 + 定制培训']), ep('100 个定制模板（+1 万/个）', ['100 个'])],
+    bonus: [[10, 62.5], [30, 194], [50, 340]],
+  },
+]
 
 /* ---------------- 影豆充值 ---------------- */
 
