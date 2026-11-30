@@ -167,7 +167,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       联系销售支持
     </Btn>
   )
-  // 按钮层级：当前套餐（企业套餐为加购席位 + 弱化续费）→ 已包含不可购买 → 超出席位上限联系销售 → 推荐卡片主按钮 → 其余次级毛玻璃描边按钮
+  // 按钮层级：当前套餐（企业套餐为加购席位 + 弱化续费）→ 已包含不可购买 → 超出席位上限联系销售 → 免费领取 / 开通 / 升级统一为紫色主按钮
   const action = isCur ? (
     free ? (
       <Btn v="ghost" disabled className="w-full text-fg-3">
@@ -194,17 +194,13 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       已包含在当前套餐
     </Btn>
   ) : status === 'claim' ? (
-    <Btn v="outline" onClick={claim} disabled={claimed} className={glass}>
+    <Btn onClick={claim} disabled={claimed} className="w-full">
       {claimed ? '已领取' : '免费领取'}
     </Btn>
   ) : over ? (
     sales
-  ) : plan.recommended ? (
-    <Btn onClick={buy} className="w-full">
-      {label}
-    </Btn>
   ) : (
-    <Btn v="outline" onClick={buy} className={glass}>
+    <Btn onClick={buy} className="w-full">
       {label}
     </Btn>
   )
