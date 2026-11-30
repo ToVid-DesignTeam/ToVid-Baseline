@@ -280,6 +280,8 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                         <br />
                         更多席位请联系销售支持
                       </>
+                    ) : isCur ? (
+                      <>超过 {s.max} 个席位，请联系销售支持</>
                     ) : (
                       <>
                         超过 {s.max} 个席位
@@ -301,14 +303,17 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                     </>
                   )}
                 </p>
-                <div className="mt-2 flex items-baseline justify-between gap-2">
-                  <span className="text-[12px] text-fg-3">{isCur ? '加购合计' : '合计'}</span>
-                  {over ? (
-                    <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
-                  ) : (
-                    <span className="num text-[16px] font-bold text-fg">¥{yuan(isCur ? addPay : total.pay)}</span>
-                  )}
-                </div>
+                {/* 当前套餐超出上限时不显示加购合计（右侧按钮已引导联系销售） */}
+                {!(isCur && over) && (
+                  <div className="mt-2 flex items-baseline justify-between gap-2">
+                    <span className="text-[12px] text-fg-3">{isCur ? '加购合计' : '合计'}</span>
+                    {over ? (
+                      <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
+                    ) : (
+                      <span className="num text-[16px] font-bold text-fg">¥{yuan(isCur ? addPay : total.pay)}</span>
+                    )}
+                  </div>
+                )}
               </>
             )}
           </section>
