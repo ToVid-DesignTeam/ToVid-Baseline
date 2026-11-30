@@ -39,8 +39,8 @@ const perks = (res: string, jobs: number, flags: [boolean, boolean, boolean, boo
 const MONTHLY: Quota = { label: '每月发放', unit: '影豆 / 月', note: '有效期一个月，不累计' }
 
 export const PLANS: Plan[] = [
-  { tier: '免费体验', name: '免费体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, perks: perks('720P', 1, [false, false, false, false, false]) },
-  { tier: '个人', name: '个人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, perks: perks('1080P', 2, [true, true, false, false, false]) },
+  { tier: '免费体验', name: '体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, perks: perks('720P', 1, [false, false, false, false, false]) },
+  { tier: '个人', name: '达人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, perks: perks('1080P', 2, [true, true, false, false, false]) },
   { tier: '创作者', name: '创作者版', desc: '专业内容创作者', icon: Zap, monthly: 360, beans: 1900, quota: MONTHLY, recommended: true, perks: perks('2K', 5, [true, true, true, true, false]) },
   { tier: '团队', name: '团队版', desc: 'MCN / 品牌团队', icon: Users, monthly: 1600, beans: 8000, quota: MONTHLY, seats: { base: 3, max: 5, price: 500 }, perks: perks('4K', 10, [true, true, true, true, false], '团队协作 · 最多 5 个席位') },
   { tier: '旗舰', name: '旗舰版', desc: 'MCN / 品牌机构', icon: Crown, monthly: 3750, beans: 20000, quota: MONTHLY, seats: { base: 8, max: 15, price: 450 }, perks: perks('4K', 20, [true, true, true, true, true], '团队协作 · 最多 15 个席位') },
