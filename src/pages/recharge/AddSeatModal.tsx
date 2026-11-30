@@ -24,7 +24,7 @@ export default function AddSeatModal({ open, plan, owned, onClose, onConfirm, on
   const pay = seatAddPrice(plan, user.period, add, days)
 
   return (
-    <Modal open={open} onClose={onClose} size="sm" label="添加席位">
+    <Modal open={open} onClose={onClose} size="sm" width={540} label="添加席位">
       <TitleHead title={`添加席位 · ${plan.name}`} right={<IconBtn n="x" label="关闭" onClick={onClose} />} />
       <ModalBody className="pt-4">
         <div className="grid grid-cols-2 gap-3">
