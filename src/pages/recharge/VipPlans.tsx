@@ -23,7 +23,7 @@ const glass = 'w-full bg-[var(--glass)] backdrop-blur-md'
 
 /** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
 type Group = 'personal' | 'ent'
-const GROUP_NAME: Record<Group, string> = { personal: '个人版', ent: '企业版' }
+const GROUP_NAME: Record<Group, string> = { personal: '个人会员', ent: '企业会员' }
 
 /**
  * 会员套餐：顶部居中为付费周期切换，右侧为个人版 / 企业版切换；默认展示当前套餐所在分组。
@@ -43,12 +43,13 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
       <div className="mb-5 grid grid-cols-[1fr_auto_1fr] items-center gap-4">
         <span aria-hidden />
         <PeriodSwitch value={period} onChange={setPeriod} />
-        {/* 分组切换：按钮显示可切换到的分组 + 互换图标；深色背景上反色高亮 */}
+        {/* 分组切换：按钮显示可切换到的分组 + 互换图标；紫色主按钮，高 32 */}
         <Btn
-          v="secondary"
+          v="primary"
+          s="sm"
           onClick={() => setGroup(other)}
           aria-label={`切换到${GROUP_NAME[other]}套餐，当前为${GROUP_NAME[group]}`}
-          className="justify-self-end gap-1.5 !bg-fg !text-bg hover:!bg-fg/85 active:!bg-fg/75"
+          className="justify-self-end gap-1.5"
         >
           {GROUP_NAME[other]}
           <ArrowRightLeft size={16} />
