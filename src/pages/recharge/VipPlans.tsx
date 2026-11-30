@@ -5,7 +5,7 @@ import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import TierEmblem from '@/app/TierEmblem'
 import AddSeatModal from './AddSeatModal'
-import Editions, { EDITION_BAND } from './Editions'
+import Editions from './Editions'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import SeatStepper from './SeatStepper'
 import { PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
@@ -63,17 +63,14 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
         <span aria-hidden />
       </div>
       {withEditions ? (
-        // 团队版 · 年付：团队版 / 旗舰版与「企业年度方案」大卡片同排，宽度自适应；左栏宽度按 5 张卡片等宽分配（大卡片含内边距与外框），
-        // 大卡片顶部色块条向上让出，内容与左侧卡片顶对齐；紧凑密度下上下排列
+        // 团队版 · 年付：团队版 / 旗舰版与 3 个企业年度方案同排，5 张卡片等宽自适应（最宽 432）；紧凑密度下上下排列
         <div
           key="ent-year"
           className="anim-fade-up mx-auto grid items-start gap-4"
-          style={{ maxWidth: CARD_MAX * 5 + EDITION_GUTTER, paddingTop: compact ? 0 : EDITION_BAND - 12, gridTemplateColumns: compact ? 'minmax(0, 1fr)' : `calc((100% - ${EDITION_GUTTER}px) * 0.4 + 16px) minmax(0, 1fr)` }}
+          style={{ maxWidth: CARD_MAX * 5 + EDITION_GUTTER, gridTemplateColumns: compact ? 'minmax(0, 1fr)' : `calc((100% - ${EDITION_GUTTER}px) * 0.4 + 16px) minmax(0, 1fr)` }}
         >
           {cards(176)}
-          <div style={compact ? undefined : { marginTop: 12 - EDITION_BAND }}>
-            <Editions onSales={(e) => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
-          </div>
+          <Editions onSales={(e) => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
         </div>
       ) : (
         // 顶部留白给推荐卡片的悬浮角标；卡片最宽 432 并整体居中；企业版左侧菜单展开时固定按 432 计，收起时宽度 = 个人版两列 + 一个间距
@@ -86,8 +83,8 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
   )
 }
 
-/** 团队版 · 年付同排布局中，除 5 张卡片宽度外的固定宽度：左右栏间距 16 + 左栏卡片间距 16 + 大卡片内边距 32、卡片间距 24、外框 2 */
-const EDITION_GUTTER = 16 + 16 + 32 + 24 + 2
+/** 团队版 · 年付同排布局中，5 张卡片之间的 4 个间距（各 16） */
+const EDITION_GUTTER = 16 * 4
 
 /** 席位超出自助购买上限时的咨询说明 */
 const seatSales = (p: Plan): SalesTopic => ({

@@ -1,28 +1,18 @@
-import { AutoGrid, Btn, Building2, CheckIcon, Headphones, WxBean, X } from '@/aurora-kit'
+import { AutoGrid, Btn, CheckIcon, Headphones, WxBean, X } from '@/aurora-kit'
 import { EDITIONS, type Edition, type EditionPerk } from './data'
 
-/** 大卡片顶部色块条高度（与左侧会员卡片顶对齐时向上让出的高度，需与 VipPlans 中的偏移一致） */
-export const EDITION_BAND = 40
-
 /**
- * 企业年度方案（团队版 · 年付下展示）：品牌渐变外框的大卡片，顶部色块条说明「需单独联系销售」，
- * 内含 3 张只读方案卡片（名称 → 年费 → 年度影豆 → 联系销售 → 权益 → 充值权益，跨卡片对齐）；每个方案单独联系销售，不支持在线购买。
+ * 企业年度方案（团队版 · 年付下展示，与团队版 / 旗舰版同排）：3 张只读方案卡片，样式与会员卡片一致，
+ * 名称 → 年费 → 年度影豆 → 联系销售 → 权益 → 充值权益，跨卡片对齐；每个方案单独联系销售，不支持在线购买。
  */
 export default function Editions({ onSales, min = 176 }: { onSales: (e: Edition) => void; min?: number }) {
   return (
-    <section aria-labelledby="ent-editions" className="rounded-lg bg-linear-to-r from-accent to-blue p-px shadow-[var(--shadow-glow)]">
-      <header id="ent-editions" className="flex items-center justify-center gap-1.5 px-4 text-[13px] font-semibold text-white" style={{ height: EDITION_BAND - 1 }}>
-        <Building2 size={16} className="shrink-0" />
-        <span className="truncate">企业年度方案 · 年度签约，需单独联系销售开通</span>
-      </header>
-      <div className="rounded-lg bg-surface p-4">
-        <AutoGrid min={min} max={3} gap={12}>
-          {EDITIONS.map((e) => (
-            <EditionCard key={e.name} e={e} onSales={() => onSales(e)} />
-          ))}
-        </AutoGrid>
-      </div>
-    </section>
+    // 顶部留白与会员卡片组一致（pt-3），保证同排卡片顶对齐
+    <AutoGrid min={min} max={3} gap={16} className="pt-3">
+      {EDITIONS.map((e) => (
+        <EditionCard key={e.name} e={e} onSales={() => onSales(e)} />
+      ))}
+    </AutoGrid>
   )
 }
 
@@ -33,7 +23,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
   return (
     <article
       aria-label={`${e.name}（年度方案，联系销售开通）`}
-      className={`relative row-span-6 grid grid-rows-subgrid gap-y-0 rounded-md bg-surface-2/60 p-4 transition-[box-shadow] duration-300 ease-[var(--ease-ui8)] ${e.featured ? 'ring-1 ring-accent/70' : ''}`}
+      className={`relative row-span-6 grid grid-rows-subgrid gap-y-0 rounded-lg border bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] ${e.featured ? 'border-accent/70 shadow-[var(--shadow-glow)]' : 'border-line-2 hover:border-[var(--border-strong)]'}`}
     >
       {/* ① 名称 + 适用客户 */}
       <div className="flex items-center gap-2.5">
@@ -58,7 +48,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
       </div>
 
       {/* ③ 年度影豆 */}
-      <div className="mt-4 rounded-sm bg-surface-3/60 p-3">
+      <div className="mt-4 rounded-md bg-surface-2/60 p-3.5">
         <div className="text-[12px] text-fg-3">年度影豆</div>
         <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
           <WxBean size={16} />
@@ -69,7 +59,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
       </div>
 
       {/* ④ 单独联系销售 */}
-      <div className="mt-4">
+      <div className="mt-5">
         <Btn onClick={onSales} className="w-full gap-1.5">
           <Headphones size={16} />
           联系销售
@@ -77,7 +67,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
       </div>
 
       {/* ⑤ 权益 */}
-      <ul className="mt-4 space-y-2.5 border-t border-line pt-4">
+      <ul className="mt-5 space-y-2.5 border-t border-line pt-5">
         {e.perks.map((k) => (
           <li key={k.text} className={`flex items-start gap-2 text-[13px] leading-5 ${k.on ? 'text-fg-2' : 'text-fg-3 opacity-60'}`}>
             {k.on ? <CheckIcon size={16} className="mt-0.5 shrink-0 text-accent" /> : <X size={16} className="mt-0.5 shrink-0 opacity-60" />}
@@ -88,7 +78,7 @@ function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
       </ul>
 
       {/* ⑥ 充值权益：充值金额 → 得影豆（窄卡片下也不折行） */}
-      <section aria-label={`${e.name}充值权益`} className="mt-4 rounded-sm bg-surface-3/60 p-3">
+      <section aria-label={`${e.name}充值权益`} className="mt-5 rounded-md bg-surface-2/60 p-3.5">
         <div className="text-[12px] text-fg-3">充值权益</div>
         <table className="mt-2 w-full text-[12px]">
           <thead>
