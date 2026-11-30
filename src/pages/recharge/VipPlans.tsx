@@ -68,12 +68,13 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
 function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period) => void }) {
   return (
     <div role="radiogroup" aria-label="付费周期" className="flex h-10 items-center gap-0.5 rounded-full bg-surface-2/60 p-1 backdrop-blur-md">
-      {PERIODS.map((o) => {
+      {/* 展示顺序：年付 → 季付 → 月付 */}
+      {[...PERIODS].reverse().map((o) => {
         const on = o.k === value
         return (
           <Btn key={o.k} role="radio" aria-checked={on} v="ghost" s="sm" onClick={() => onChange(o.k)} className={`!h-8 gap-1.5 !rounded-full !px-5 ${on ? '!bg-accent/25 !text-fg shadow-[var(--shadow-glow)]' : 'bg-transparent'}`}>
             {o.name}
-            {o.rate < 1 && <span className="num text-[11px] font-bold text-success">{o.rate * 10} 折</span>}
+            {o.rate < 1 && <span className={`num text-[11px] font-bold ${o.k === 'year' ? 'text-danger' : 'text-success'}`}>{o.rate * 10} 折</span>}
           </Btn>
         )
       })}
