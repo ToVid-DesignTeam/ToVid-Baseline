@@ -280,7 +280,18 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
               </p>
             ) : (
               <>
-                <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} className="w-[120px]" />
+                {/* 步进器 + 右侧合计金额同一行 */}
+                <div className="flex items-center justify-between gap-2">
+                  <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} className="w-[120px]" numClassName="" />
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span className="text-[12px] text-fg-3">合计</span>
+                    {over ? (
+                      <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
+                    ) : (
+                      <span className="num text-[13px] font-semibold text-fg">¥{yuan(total.pay)}</span>
+                    )}
+                  </div>
+                </div>
                 <p className={`mt-2.5 text-[12px] leading-5 ${over ? 'text-warning' : 'text-fg-3'}`}>
                   {over ? (
                     <>
@@ -296,14 +307,6 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                     </>
                   )}
                 </p>
-                <div className="mt-2 flex w-fit items-baseline justify-between gap-2">
-                  <span className="text-[12px] text-fg-3">合计</span>
-                  {over ? (
-                    <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
-                  ) : (
-                    <span className="num text-[13px] font-semibold text-fg">¥{yuan(total.pay)}</span>
-                  )}
-                </div>
               </>
             )}
           </section>
