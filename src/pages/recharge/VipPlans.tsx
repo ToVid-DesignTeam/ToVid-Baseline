@@ -265,7 +265,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                       </Btn>
                     ) : (
                       <Btn s="sm" onClick={addSeats} disabled={addN === 0} className="!h-9 !rounded-sm">
-                        {addN > 0 ? `确认加购 ${addN}` : '选择加购席位'}
+                        {addN > 0 ? `确认加购 ${addN} 位` : '选择加购席位'}
                       </Btn>
                     )}
                   </div>
