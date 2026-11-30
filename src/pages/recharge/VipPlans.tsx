@@ -296,12 +296,12 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                     </>
                   )}
                 </p>
-                <div className="mt-2 flex items-baseline justify-between gap-2">
+                <div className="mt-2 flex w-fit items-baseline justify-between gap-2">
                   <span className="text-[12px] text-fg-3">合计</span>
                   {over ? (
                     <span className="text-[13px] font-semibold text-warning">联系销售报价</span>
                   ) : (
-                    <span className="num text-[16px] font-bold text-fg">¥{yuan(total.pay)}</span>
+                    <span className="num text-[13px] font-semibold text-fg">¥{yuan(total.pay)}</span>
                   )}
                 </div>
               </>
