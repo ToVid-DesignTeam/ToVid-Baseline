@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowRightLeft, AutoGrid, Btn, CheckIcon, Headphones, Minus, Plus, Sparkles, Tag, WxBean, X, toast, useCompact } from '@/aurora-kit'
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
+import { useGrid } from '@/aurora-kit/grid-kit'
 import TierEmblem from '@/app/TierEmblem'
 import SalesModal from './SalesModal'
 import { PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
@@ -23,6 +24,8 @@ const glass = 'w-full bg-[var(--glass)] backdrop-blur-md'
 
 /** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
 type Group = 'personal' | 'ent'
+/** 企业版卡片最大宽度（左侧菜单展开时） */
+const ENT_CARD_MAX = 432
 const GROUP_NAME: Record<Group, string> = { personal: '个人会员', ent: '企业会员' }
 
 /**
@@ -33,6 +36,7 @@ const GROUP_NAME: Record<Group, string> = { personal: '个人会员', ent: '企�
 export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) {
   const { tier } = useUser()
   const compact = useCompact()
+  const { navOpen } = useGrid()
   const [period, setPeriod] = useState<Period>('month')
   const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
   const [sales, setSales] = useState<Plan | null>(null)
@@ -55,8 +59,8 @@ export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) 
           <ArrowRightLeft size={16} />
         </Btn>
       </div>
-      {/* 顶部留白给推荐卡片的悬浮角标；企业版宽度 = 个人版两列 + 一个间距 */}
-      <div key={group} className="anim-fade-up mx-auto" style={group === 'ent' && !compact ? { maxWidth: 'calc((100% - 32px) / 3 * 2 + 16px)' } : undefined}>
+      {/* 顶部留白给推荐卡片的悬浮角标；企业版：左侧菜单展开时每张卡片最宽 432，收起时宽度 = 个人版两列 + 一个间距 */}
+      <div key={group} className="anim-fade-up mx-auto" style={group !== 'ent' ? undefined : navOpen ? { maxWidth: ENT_CARD_MAX * 2 + 16 } : compact ? undefined : { maxWidth: 'calc((100% - 32px) / 3 * 2 + 16px)' }}>
         <AutoGrid min={208} max={plans.length} gap={16} className="pt-3">
           {plans.map((p) => (
             <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(p)} />
