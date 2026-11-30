@@ -202,7 +202,10 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       {claimed ? '已领取' : '免费领取'}
     </Btn>
   ) : over ? (
-    sales
+    <Btn onClick={onSales} className="w-full gap-1.5">
+      <Headphones size={16} />
+      联系销售支持
+    </Btn>
   ) : (
     <Btn onClick={buy} className="w-full">
       {label}
