@@ -5,7 +5,6 @@ import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
-import TierEmblem from './TierEmblem'
 import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type Space, type SpaceInfo, type Tier } from './user'
 import { PLANS } from '@/pages/recharge/data'
 import { GiftGlyph } from './welfare/art'
@@ -48,13 +47,8 @@ function Avatar({ size = 32, space, ring = 'ring-surface-3' }: { size?: 32 | 48;
 }
 
 /** 会员版本标签（名称后）：个人 体验版 / 个人版 / 创作者版（success）· 企业 团队版 / 旗舰版（accent） */
-function VersionTag({ s, emblem }: { s: SpaceInfo; emblem?: boolean }) {
-  return (
-    <Tag tone={s.kind === 'enterprise' ? 'accent' : 'success'}>
-      {emblem && <TierEmblem tier={s.tier} size={16} className="-ml-1" />}
-      {tierName(s.tier)}
-    </Tag>
-  )
+function VersionTag({ s }: { s: SpaceInfo }) {
+  return <Tag tone={s.kind === 'enterprise' ? 'accent' : 'success'}>{tierName(s.tier)}</Tag>
 }
 
 /** 快捷入口：与个人中心栏目菜单一一对应（顺序一致），点击直达对应栏目 */
@@ -147,7 +141,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[16px] font-bold text-fg">{USER.name}</span>
-            <VersionTag s={cur} emblem />
+            <VersionTag s={cur} />
           </div>
           <button onClick={copyId} className="group flex items-center gap-1 text-[12px] text-fg-3 transition-colors hover:text-fg-2" aria-label="复制用户 ID">
             <span className="num">ID {USER.id}</span>
