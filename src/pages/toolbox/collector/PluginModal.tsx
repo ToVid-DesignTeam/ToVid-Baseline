@@ -10,7 +10,6 @@ import {
   ModalFoot,
   MousePointerClick,
   Plug,
-  Tag,
   WxHitBreakdown,
   WxMaterialLibrary,
   X,
@@ -55,7 +54,6 @@ export default function PluginModal({ open, onClose }: { open: boolean; onClose:
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[16px] font-bold tracking-[-0.015em]">拓影采集插件</h3>
-            <Tag>{PKG.version}</Tag>
           </div>
           <p className="mt-0.5 truncate text-[12px] text-fg-3">浏览视频平台时一键采集，视频自动进入拓影素材库</p>
         </div>
