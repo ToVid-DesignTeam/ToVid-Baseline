@@ -23,12 +23,11 @@ export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void })
         <p className="mt-2 text-[12px] leading-5 text-fg-3">{e.desc}</p>
       </div>
 
-      {/* ② 年费 */}
+      {/* ② 年费：完整金额展示（与会员卡片一致，不用「万」缩写） */}
       <div className="mt-4">
         <div className="flex items-baseline gap-1">
           <span className="text-[16px] font-bold text-fg">¥</span>
-          <span className="num text-[36px] leading-none font-bold text-fg">{wan(e.price)}</span>
-          <span className="text-[16px] font-bold text-fg">万</span>
+          <span className="num text-[36px] leading-none font-bold text-fg">{Math.round(e.price * 10000).toLocaleString()}</span>
           <span className="text-[12px] text-fg-3">/年</span>
         </div>
         <div className="mt-2 text-[12px] leading-5 text-fg-3">年度签约 · 暂不支持在线购买</div>
