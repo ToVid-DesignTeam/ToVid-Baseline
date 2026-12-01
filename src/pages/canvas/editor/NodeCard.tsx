@@ -1161,7 +1161,8 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
-          {t.models.length > 0 && (
+          {/* 选择模型：仅视频节点提供，其他节点使用默认模型 */}
+          {n.type === 'video' && t.models.length > 0 && (
             <div className="shrink-0">
               <ModelCard chip="sm" price flip models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
             </div>
