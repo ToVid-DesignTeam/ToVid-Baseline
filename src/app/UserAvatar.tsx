@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, Building2, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Plus, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Plus, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
-import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type Space, type SpaceInfo, type Tier } from './user'
+import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type SpaceInfo, type Tier } from './user'
 import { PLANS } from '@/pages/recharge/data'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
@@ -13,35 +13,16 @@ import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
 /** 会员版本名称（与充值中心套餐卡片一致，如「创作者版」「团队版」） */
 const tierName = (t: Tier) => PLANS.find((p) => p.tier === t)?.name ?? `${t}会员`
 
-/**
- * 用户头像：未上传时以万象拓影图形 LOGO（降低透明度）作为缺省头像。
- * 传入 space 时右下角显示当前空间角标（企业 accent 楼宇 · 个人 success 人像），ring 取头像所在底色，让角标从头像上「切」出来。
- */
-function Avatar({ size = 32, space, ring = 'ring-surface-3' }: { size?: 32 | 48; space?: Space; ring?: string }) {
+/** 用户头像：未上传时以万象拓影图形 LOGO（降低透明度）作为缺省头像 */
+function Avatar({ size = 32 }: { size?: 32 | 48 }) {
   const USER = useUser()
   const theme = useTheme()
   const Mark = theme === 'light' ? WxLogoMarkDark : WxLogoMarkLight
   const box = size === 48 ? 'size-12' : 'size-8'
-  const img = USER.avatar ? (
-    <img src={USER.avatar} alt={USER.name} className={`${box} shrink-0 rounded-full bg-surface-3 object-cover`} />
-  ) : (
+  if (USER.avatar) return <img src={USER.avatar} alt={USER.name} className={`${box} shrink-0 rounded-full bg-surface-3 object-cover`} />
+  return (
     <span className={`${box} grid shrink-0 place-items-center overflow-hidden rounded-full bg-surface-3`}>
       <Mark size={size === 48 ? 24 : 16} className="opacity-50" />
-    </span>
-  )
-  if (!space) return img
-  const ent = space === 'enterprise'
-  const Glyph = ent ? Building2 : User
-  return (
-    <span className="relative shrink-0">
-      {img}
-      <span
-        role="img"
-        aria-label={ent ? '企业空间' : '个人空间'}
-        className={`absolute -right-0.5 -bottom-0.5 grid place-items-center rounded-full text-white ring-2 transition-colors duration-200 ${ring} ${ent ? 'bg-accent' : 'bg-success'} ${size === 48 ? 'size-5' : 'size-4'}`}
-      >
-        <Glyph size={16} className={size === 48 ? 'scale-[0.7]' : 'scale-[0.56]'} />
-      </span>
     </span>
   )
 }
@@ -135,9 +116,9 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
   }
   return createPortal(
     <div onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
-      {/* 用户：账号信息在所有空间一致；头像角标 + 版本标签随当前空间变化 */}
+      {/* 用户：账号信息在所有空间一致；版本标签随当前空间变化 */}
       <div className="flex items-center gap-3 px-1 pt-1 pb-4">
-        <Avatar size={48} space={cur.kind} />
+        <Avatar size={48} />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex min-w-0 items-center gap-1.5">
             <span className="truncate text-[16px] font-bold text-fg">{USER.name}</span>
@@ -278,8 +259,6 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => setPos(null), [open])
   const on = active || !!pos
-  // 角标描边取头像所在底色（展开卡片 surface-2 / 悬停与选中 surface-3；折叠时为导航底色 / 选中 surface-2）
-  const ring = open ? (on ? 'ring-surface-3' : 'ring-surface-2 group-hover:ring-surface-3') : on ? 'ring-surface-2' : 'ring-[var(--nav)] group-hover:ring-surface-2'
 
   return (
     <>
@@ -292,9 +271,9 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
           navigate('profile')
         }}
         aria-label="个人中心"
-        className={`group flex items-center transition-colors duration-150 ${open ? `w-full gap-2.5 rounded-md p-2 text-left hover:bg-surface-3 ${on ? 'bg-surface-3' : 'bg-surface-2'}` : `size-10 justify-center rounded-full ${on ? 'bg-surface-2' : ''} hover:bg-surface-2`}`}
+        className={`flex items-center transition-colors duration-150 ${open ? `w-full gap-2.5 rounded-md p-2 text-left hover:bg-surface-3 ${on ? 'bg-surface-3' : 'bg-surface-2'}` : `size-10 justify-center rounded-full ${on ? 'bg-surface-2' : ''} hover:bg-surface-2`}`}
       >
-        <Avatar space={cur.kind} ring={ring} />
+        <Avatar />
         {open && (
           <>
             <span className="min-w-0 flex-1 space-y-0.5">
