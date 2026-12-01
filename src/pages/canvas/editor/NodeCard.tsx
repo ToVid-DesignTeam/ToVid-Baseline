@@ -631,7 +631,7 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
-/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆（可选，如质感版H「6 影豆/秒 + 4 影豆」）；id 取模型名称，与节点参数 params.model 一致 */
+/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆（可选，如质感版「6 影豆/秒 + 4 影豆」）；id 取模型名称，与节点参数 params.model 一致 */
 const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
   '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
@@ -642,12 +642,12 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
   温柔女声: ['音色柔和亲切，适合种草讲解', 1],
   活力男声: ['语速明快富有感染力，适合促销口播', 1],
   知性播报: ['吐字清晰沉稳，适合知识类内容', 1],
-  '全能版2.0（热门）': ['成熟稳定，视频生成首选', 5],
-  '高阶版2.5': ['综合性能最强，产品还原最完美', 9],
-  '轻快版Mini': ['最快最省，快速出效果', 3],
-  '轻享版2.5flash': ['轻量跑，高阶出，质量不打折', 5],
-  '质感版H': ['全能版平替，速度快，有2K分辨率', 6, 4],
-  '均衡版W': ['性价比高，各方面性能比较平衡', 4],
+  '全能版（热门）': ['成熟稳定，视频生成首选', 5],
+  '高阶版': ['综合性能最强，产品还原最完美', 9],
+  '轻快版': ['最快最省，快速出效果', 3],
+  '轻享版': ['轻量跑，高阶出，质量不打折', 5],
+  '质感版': ['全能版平替，速度快，有2K分辨率', 6, 4],
+  '均衡版': ['性价比高，各方面性能比较平衡', 4],
   '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
@@ -656,12 +656,12 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
  * 图片 / 数字人节点不可选模型，底栏左侧直接显示固定的底层模型（FIXED_BASE）。
  */
 const BASE_MODEL: Record<string, string> = {
-  '全能版2.0（热门）': 'Seedance 2.0',
-  '高阶版2.5': 'Seedance 2.5',
-  '轻快版Mini': 'Seedance 2.0 Mini',
-  '轻享版2.5flash': 'Seedance 2.5 flash',
-  '质感版H': 'Minimax H3',
-  '均衡版W': 'Wan 3.0',
+  '全能版（热门）': 'Seedance 2.0',
+  '高阶版': 'Seedance 2.5',
+  '轻快版': 'Seedance 2.0 Mini',
+  '轻享版': 'Seedance 2.5 flash',
+  '质感版': 'Minimax H3',
+  '均衡版': 'Wan 3.0',
 }
 /** 不可选模型的节点固定使用的底层模型：图片 / 数字人均为 GPT image 2.5 */
 const FIXED_BASE: Partial<Record<string, string>> = { image: 'GPT image 2.5', avatar: 'GPT image 2.5' }

@@ -103,10 +103,26 @@ function seed(): State {
   }
 }
 
+/** 视频模型改名（只保留中文名称）：读取本地画布时把旧名称换成新名称，保留用户原先的选择 */
+const RENAMED: Record<string, string> = {
+  '全能版2.0（热门）': '全能版（热门）',
+  '高阶版2.5': '高阶版',
+  '轻快版Mini': '轻快版',
+  '轻享版2.5flash': '轻享版',
+  '质感版H': '质感版',
+  '均衡版W': '均衡版',
+}
+const migrate = (n: CNode): CNode => {
+  const m = n.params?.model
+  return m && RENAMED[m] ? { ...n, params: { ...n.params, model: RENAMED[m] } } : n
+}
+
 function load(): State | null {
   try {
     const raw = localStorage.getItem(KEY)
-    return raw ? (JSON.parse(raw) as State) : null
+    if (!raw) return null
+    const s = JSON.parse(raw) as State
+    return { ...s, canvases: s.canvases.map((c) => ({ ...c, nodes: c.nodes.map(migrate) })) }
   } catch {
     return null
   }
