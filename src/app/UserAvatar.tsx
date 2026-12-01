@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Plus, Receipt, Sun, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
@@ -101,11 +101,6 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
     if (s.id === cur.id) return
     setSpace(s.id, () => toast.success(`已切换到${s.name}`))
   }
-  const create = () => {
-    onClose()
-    goRecharge('vip')
-    toast.info('开通团队版或旗舰版即可创建企业；加入企业请联系企业管理员邀请')
-  }
   return createPortal(
     <div onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
       {/* 用户：账号信息在所有空间一致；版本标签随当前空间变化 */}
@@ -139,7 +134,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
       <SpaceRow s={cur} open={list} onToggle={() => setList((v) => !v)} />
 
       {list ? (
-        <SpaceList cur={cur} onPick={pick} onCreate={create} />
+        <SpaceList cur={cur} onPick={pick} />
       ) : (
       <>
       {/* 影豆信息 */}
@@ -332,7 +327,7 @@ function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle
 }
 
 /** 空间列表（原地展开）：个人空间 / 我的企业 / 已过期（默认收起）；选择即切换，不做二次确认 */
-function SpaceList({ cur, onPick, onCreate }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void; onCreate: () => void }) {
+function SpaceList({ cur, onPick }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void }) {
   const all = useSpaces()
   const [showExpired, setShowExpired] = useState(false)
   const personal = all.filter((s) => s.kind === 'personal')
@@ -359,12 +354,6 @@ function SpaceList({ cur, onPick, onCreate }: { cur: SpaceInfo; onPick: (s: Spac
             {showExpired && expired.map(item)}
           </>
         )}
-      </div>
-      <div className="mt-2 border-t border-line pt-2">
-        <Btn v="ghost" className="w-full" onClick={onCreate}>
-          <Plus size={16} />
-          创建或加入企业
-        </Btn>
       </div>
     </div>
   )
