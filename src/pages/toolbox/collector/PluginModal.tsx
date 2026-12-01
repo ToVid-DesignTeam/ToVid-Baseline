@@ -52,9 +52,6 @@ export default function PluginModal({ open, onClose }: { open: boolean; onClose:
   return (
     <Modal open={open} onClose={onClose} size="lg" label="拓影采集插件">
       <header className="flex shrink-0 items-center gap-3 px-6 pt-6">
-        <span className="grid size-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
-          <Plug size={24} />
-        </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h3 className="truncate text-[16px] font-bold tracking-[-0.015em]">拓影采集插件</h3>
