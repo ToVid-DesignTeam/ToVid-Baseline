@@ -284,8 +284,8 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
                 <div className="flex items-center justify-between gap-2">
                   <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} className="w-[120px]" numClassName="" />
                   <div className="flex min-w-0 items-baseline gap-2">
-                    <span className="text-[12px] text-fg-3">合计</span>
-                    {/* 超出上限时不显示金额（下方提示联系销售支持） */}
+                    {/* 超出上限时不显示合计与金额（下方提示联系销售支持） */}
+                    {!over && <span className="text-[12px] text-fg-3">合计</span>}
                     {!over && <span className="num text-[13px] font-semibold text-fg">¥{yuan(total.pay)}</span>}
                   </div>
                 </div>
