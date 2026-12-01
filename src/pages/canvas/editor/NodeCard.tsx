@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
@@ -1036,36 +1036,6 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   )
 }
 
-/** 提示词优化：保留 @ 引用，按节点类型补全描述要素（演示） */
-const OPT: Partial<Record<string, string>> = {
-  text: '语气自然有感染力，突出核心卖点与使用场景，结尾附行动号召',
-  script: '按“开场钩子—痛点—卖点—演示—收尾”分镜，每镜标注景别与时长',
-  image: '主体居中，柔和自然光，浅景深，干净背景，商业摄影质感，细节清晰',
-  audio: '语速适中，情绪自然，停顿清晰，突出关键词',
-  video: '镜头平稳推进，节奏由缓到快，光影柔和，画面干净，结尾产品定格',
-  avatar: '五官清晰自然，表情亲和，光线均匀，半身构图，服饰与场景风格统一',
-}
-function OptimizeBtn({ n, onPatch }: { n: CNode; onPatch: (p: Partial<CNode>, commit?: boolean) => void }) {
-  const [busy, setBusy] = useState(false)
-  const go = () => {
-    const base = n.prompt.trim()
-    if (!base) return toast.warning('请先输入提示词')
-    setBusy(true)
-    setTimeout(() => {
-      const add = OPT[n.type]
-      onPatch({ prompt: (add && !base.includes(add) ? `${base.replace(/[，。,.\s]+$/, '')}，${add}` : base).slice(0, 500) }, true)
-      setBusy(false)
-      toast.success('提示词已优化')
-    }, 900)
-  }
-  return (
-    <button onClick={go} disabled={busy} title="提示词优化" className="flex h-7 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:text-fg-3">
-      {busy ? <Loader2 size={14} className="animate-spin" /> : <WandSparkles size={14} />}
-      {busy ? '优化中…' : '提示词优化'}
-    </button>
-  )
-}
-
 function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -1187,7 +1157,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
         )}
       </div>
 
-      {/* 底栏：选择模型 · 参数设置（按节点类型） · 提示词优化 | 影豆消耗 · 发送 */}
+      {/* 底栏：选择模型 · 参数设置（按节点类型） | 影豆消耗 · 发送 */}
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
@@ -1197,8 +1167,6 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </div>
           )}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
-          <span aria-hidden className="mx-1 h-3.5 w-px bg-line-2" />
-          <OptimizeBtn n={n} onPatch={onPatch} />
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${t.cost} 影豆`}>
           <WxBean size={16} />
