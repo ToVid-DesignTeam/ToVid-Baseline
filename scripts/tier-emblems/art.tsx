@@ -5,11 +5,12 @@
  * 会员等级徽章 · 星体 / 天体演变（深空、极简、微光）：
  * 0 免费体验 灰岩星体 → 1 个人 科技行星（细星环）→ 2 创作者 星芒核心（品牌紫，最聚焦）
  * → 3 团队 双星系统（流线光轨）→ 4 旗舰 耀金超新星（多层星芒 + 极光星环 + 克制流光）。
+ * 企业年度方案（与会员徽章同材质同系列）：5 启航 星座群（三星连线）· 6 领航 北极星（星芒 + 导航轨道 + 卫星）· 7 定制 星冠（星体 + 三芒星冠 + 极光星环）。
  * 统一材质：2.5D 玻璃球体 = 低饱和径向渐变 + 边缘内阴影 + 底部透亮回光 + 顶部高光 + 极细边缘反光。
  * size：16 剪影版（仅轮廓 + 颜色：圆 / 带环圆 / 四芒星 / 双圆 / 八芒星）· 32 展示版 · 48+ 大卡版（完整光影层次）。
  */
 export type EmblemSize = 16 | 32 | 48 | 64
-export const SLUGS = ['free', 'personal', 'creator', 'team', 'flagship'] as const
+export const SLUGS = ['free', 'personal', 'creator', 'team', 'flagship', 'launch', 'navigator', 'custom'] as const
 export const SIZES: EmblemSize[] = [16, 32, 48, 64]
 
 type Pal = { hi: string; mid: string; deep: string; glow: string }
@@ -19,14 +20,17 @@ const PAL: Pal[] = [
   { hi: '#DCD2FF', mid: '#7B66DB', deep: '#26195E', glow: '#9B87F7' }, // 品牌紫
   { hi: '#B5EDE4', mid: '#3D9E93', deep: '#0C3B38', glow: '#6FD8C9' }, // 青绿
   { hi: '#F7EBCB', mid: '#C2A061', deep: '#4F3812', glow: '#E9CD8C' }, // 香槟金
+  { hi: '#D4E1FF', mid: '#6079E0', deep: '#16205A', glow: '#8EA6FF' }, // 晨星蓝紫（启航）
+  { hi: '#CFF4FF', mid: '#3FA6D1', deep: '#0B3350', glow: '#7FD3F2' }, // 冰川青（领航）
+  { hi: '#FFD9F2', mid: '#C45BB0', deep: '#3D0F3F', glow: '#EE93D8' }, // 玫瑰紫（定制）
 ]
 
 export function TierEmblemArt({ level, size }: { level: number; size: EmblemSize }) {
   const uid = `${SLUGS[level]}${size}`
-  const lv = Math.max(0, Math.min(4, level))
+  const lv = Math.max(0, Math.min(SLUGS.length - 1, level))
   const lod = size >= 48 ? 2 : size >= 32 ? 1 : 0
   const ctx: Ctx = { lod, id: (k) => `te${uid}${k}`, url: (k) => `url(#te${uid}${k})`, p: PAL[lv] }
-  const Body = [Rock, Planet, Core, Binary, Nova][lv]
+  const Body = [Rock, Planet, Core, Binary, Nova, Cluster, Polaris, Crown][lv]
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox={['6 6 52 52', '4 4 56 56', '2 2 60 60'][lod]} width={size} height={size}>
       <defs>
@@ -266,6 +270,103 @@ function Nova(c: Ctx) {
       <g transform="rotate(-24 32 32)">
         <path d="M8 32A24 7 0 0 0 56 32" fill="none" stroke={c.url('aur')} strokeWidth={c.lod === 2 ? 1.1 : 1.4} strokeLinecap="round" />
       </g>
+    </g>
+  )
+}
+
+/* ---------- 5 企业启航 · 星座群：三颗星体以星线相连（团队起步） ---------- */
+function Cluster(c: Ctx) {
+  const pts = [
+    { x: 32, y: 21, r: 8.5, k: 'a' },
+    { x: 20.5, y: 39, r: 7.5, k: 'b' },
+    { x: 43.5, y: 39, r: 7.5, k: 'c' },
+  ]
+  if (!c.lod)
+    return (
+      <g>
+        {pts.map((p) => (
+          <circle key={p.k} cx={p.x} cy={p.y} r={p.r + 1.5} fill={p.k === 'a' ? c.p.hi : c.p.mid} />
+        ))}
+      </g>
+    )
+  const line = `M${pts[0].x} ${pts[0].y}L${pts[1].x} ${pts[1].y}L${pts[2].x} ${pts[2].y}Z`
+  return (
+    <g>
+      <path d={line} fill="none" stroke={c.p.glow} strokeOpacity="0.5" strokeWidth="2.4" filter={c.url('b20')} />
+      <path d={line} fill="none" stroke={c.p.hi} strokeOpacity="0.85" strokeWidth={c.lod === 2 ? 0.8 : 1.1} strokeLinejoin="round" />
+      {pts.map((p) => (
+        <Orb key={p.k} {...c} cx={p.x} cy={p.y} r={p.r} k={p.k} glow={0.5} />
+      ))}
+      {c.lod === 2 && <path d={star(51, 19, 3.2, 0.2)} fill="#fff" opacity="0.8" />}
+    </g>
+  )
+}
+
+/* ---------- 6 企业领航 · 北极星：十字长芒星核 + 虚线导航轨道与卫星 ---------- */
+function Polaris(c: Ctx) {
+  if (!c.lod)
+    return (
+      <g>
+        <path d={star(32, 32, 25, 0.2)} fill={c.p.mid} />
+        <circle cx="32" cy="32" r="10" fill={c.p.hi} />
+      </g>
+    )
+  return (
+    <g>
+      <defs>
+        <radialGradient id={c.id('ray')} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fff" />
+          <stop offset="0.4" stopColor={c.p.hi} stopOpacity="0.85" />
+          <stop offset="1" stopColor={c.p.glow} stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx="32" cy="32" r="22" fill="none" stroke={c.p.glow} strokeOpacity="0.45" strokeWidth={c.lod === 2 ? 0.8 : 1} strokeDasharray="2 3" />
+      <path d={star(32, 32, c.lod === 2 ? 28 : 26, 0.05)} fill={c.url('ray')} />
+      <path d={star(32, 32, 14, 0.1)} fill={c.url('ray')} opacity="0.7" transform="rotate(45 32 32)" />
+      <Orb {...c} cx={32} cy={32} r={11} k="o" glow={0.6} />
+      <circle cx="32" cy="32" r="4.5" fill={c.p.hi} opacity="0.8" filter={c.url('b20')} />
+      <circle cx="32" cy="32" r="2.2" fill="#fff" />
+      {/* 卫星：位于轨道右上 45° */}
+      <circle cx="47.6" cy="16.4" r="3.2" fill={c.p.glow} opacity="0.5" filter={c.url('b20')} />
+      <circle cx="47.6" cy="16.4" r={c.lod === 2 ? 2 : 2.4} fill={c.p.hi} />
+    </g>
+  )
+}
+
+/* ---------- 7 企业定制 · 星冠：星体托起三芒星冠，极光星环环绕 ---------- */
+function Crown(c: Ctx) {
+  if (!c.lod)
+    return (
+      <g>
+        <circle cx="32" cy="38" r="13" fill={c.p.mid} />
+        <path d={star(32, 15, 7.5, 0.25)} fill={c.p.hi} />
+        <path d={star(19.5, 21, 5, 0.25)} fill={c.p.hi} />
+        <path d={star(44.5, 21, 5, 0.25)} fill={c.p.hi} />
+      </g>
+    )
+  const w = c.lod === 2 ? 1 : 1.3
+  return (
+    <g>
+      <defs>
+        <linearGradient id={c.id('aur')} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#6FD8C9" stopOpacity="0.15" />
+          <stop offset="0.5" stopColor={c.p.hi} stopOpacity="0.95" />
+          <stop offset="1" stopColor="#E9CD8C" stopOpacity="0.25" />
+        </linearGradient>
+      </defs>
+      {/* 极光星环后半圈 */}
+      <g transform="rotate(-14 32 38)">
+        <path d="M10 38A22 6 0 0 1 54 38" fill="none" stroke={c.url('aur')} strokeOpacity="0.5" strokeWidth={w} />
+      </g>
+      <Orb {...c} cx={32} cy={38} r={12.5} k="o" glow={0.6} />
+      <g transform="rotate(-14 32 38)">
+        <path d="M10 38A22 6 0 0 0 54 38" fill="none" stroke={c.url('aur')} strokeWidth={w} strokeLinecap="round" />
+      </g>
+      {/* 星冠：中间主星最亮，两侧副星成弧 */}
+      <circle cx="32" cy="15" r="4" fill={c.p.glow} opacity="0.7" filter={c.url('b20')} />
+      <path d={star(32, 15, c.lod === 2 ? 7.5 : 7, 0.14)} fill="#fff" />
+      <path d={star(20, 21, 4.2, 0.16)} fill={c.p.hi} />
+      <path d={star(44, 21, 4.2, 0.16)} fill={c.p.hi} />
     </g>
   )
 }

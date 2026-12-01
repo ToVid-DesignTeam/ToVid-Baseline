@@ -7,6 +7,7 @@ import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
 import TierEmblem from './TierEmblem'
 import { SPACE_NAME, daysToExpire, setProfileSection, setSpace, useSpace, useUser, type ProfileSection, type Space } from './user'
+import { PLANS } from '@/pages/recharge/data'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
 
@@ -110,7 +111,8 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
       <div className="rounded-md bg-surface-2 p-4">
         <div className="flex items-center gap-2">
           <TierEmblem tier={USER.tier} size={32} className="-my-1.5 -ml-1.5" />
-          <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-fg">{USER.tier}会员</span>
+          {/* 版本名称与充值中心套餐卡片一致（如「团队版」） */}
+          <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-fg">{PLANS.find((p) => p.tier === USER.tier)?.name ?? `${USER.tier}会员`}</span>
           {/* 胶囊按钮：品牌渐变仅用于会员场景 */}
           <button
             onClick={() => {

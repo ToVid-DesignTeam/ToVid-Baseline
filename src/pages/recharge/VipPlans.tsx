@@ -1,39 +1,150 @@
 import { useState } from 'react'
-import { AutoGrid, Btn, CheckIcon, Sparkles, Tag, X } from '@/aurora-kit'
-import { TIERS, useUser, type Tier } from '@/app/user'
+import { Btn, Headphones, Plus, ScrollArea, Sparkles, Switch, Tag, WxBean, toast } from '@/aurora-kit'
+import { grantBeans } from '@/app/beans'
+import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import TierEmblem from '@/app/TierEmblem'
-import { PERIODS, PLANS, orderId, periodOf, planPrice, type OrderDraft, type Period, type Plan } from './data'
+import AddSeatModal from './AddSeatModal'
+import { EditionCard } from './Editions'
+import SalesModal, { type SalesTopic } from './SalesModal'
+import PerkList from './PerkList'
+import SeatStepper from './SeatStepper'
+import { EDITIONS, PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
-/** 会员套餐：5 张深色毛玻璃卡片横向并排（窄屏按宽度自动降列） */
+/** 相对当前套餐的状态：当前 / 已包含（同类低等级）/ 升级 / 开通 / 免费领取 */
+type Status = 'current' | 'included' | 'upgrade' | 'open' | 'claim'
+
+/** 个人套餐（免费 / 个人 / 创作者）与企业套餐（团队 / 旗舰）分属不同空间：同类内比较等级，跨类可单独开通 */
+function statusOf(plan: Tier, cur: Tier): Status {
+  if (plan === cur) return 'current'
+  const same = isEntTier(plan) === isEntTier(cur)
+  if (same && TIERS.indexOf(plan) < TIERS.indexOf(cur)) return 'included'
+  if (plan === '免费体验') return 'claim'
+  return cur === '免费体验' || (isEntTier(cur) && !isEntTier(plan)) ? 'open' : 'upgrade'
+}
+
+const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+
+/** 套餐分组：个人版（免费体验 / 个人 / 创作者）· 企业版（团队 / 旗舰） */
+type Group = 'personal' | 'ent'
+/** 会员卡片宽度范围：最小 280（不足时整排横向滑动），页面过宽时最大 432 */
+const CARD_MIN = 280
+const CARD_MAX = 432
+
+/**
+ * 会员套餐：顶部居中为付费周期切换，左侧为「团队版」开关（开启显示团队 / 旗舰，关闭显示个人套餐）；默认展示当前套餐所在分组。
+ * 个人版 3 张卡片铺满；企业版 2 张卡片居中，卡片宽度与个人版一致，切换时不跳变（窄屏按宽度自动降列）。
+ * 卡片内容按「名称 → 价格 → 席位配置 → 影豆额度 → 操作 → 权益」分区，各区块用子网格跨卡片对齐，便于横向对比。
+ */
 export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) {
   const { tier } = useUser()
-  const cur = TIERS.indexOf(tier)
+  // 默认选中年付
+  const [period, setPeriod] = useState<Period>('year')
+  const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
+  const [sales, setSales] = useState<SalesTopic | null>(null)
+  const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
+  // 团队版 · 年付：团队版 / 旗舰版后追加 3 个企业年度方案，同排展示
+  const editions = group === 'ent' && period === 'year' ? EDITIONS : []
+  const n = plans.length + editions.length
+  // 卡片 280–432 等宽自适应；整排不足最小宽度时横向滑动
+  const rowMax = n * CARD_MAX + (n - 1) * 16
+  const rowMin = n * CARD_MIN + (n - 1) * 16
   return (
-    // 顶部留白给推荐卡片的悬浮角标
-    <AutoGrid min={208} max={5} gap={16} className="pt-3">
-      {PLANS.map((p) => (
-        <PlanCard key={p.tier} plan={p} rel={Math.sign(TIERS.indexOf(p.tier) - cur)} current={tier} onBuy={onBuy} />
-      ))}
-    </AutoGrid>
+    <>
+      {/* 与卡片排同宽居中：左侧「团队版」开关与第一张卡片左对齐，中间为付费周期 */}
+      <div className="mx-auto mb-5 grid w-fit grid-cols-[1fr_auto_1fr] items-center gap-4" style={{ maxWidth: rowMax }}>
+        {/* 开启显示团队（企业）会员套餐，关闭显示个人会员套餐 */}
+        <label className="flex cursor-pointer items-center gap-2 justify-self-start text-[13px] font-semibold text-fg select-none">
+          <Switch on={group === 'ent'} onChange={(v) => setGroup(v ? 'ent' : 'personal')} />
+          团队版
+        </label>
+        <PeriodSwitch value={period} onChange={setPeriod} />
+        <span aria-hidden />
+      </div>
+      {/* 卡片排：所有卡片固定一排（7 行子网格跨卡片对齐）；宽度不足时横向滑动（kit ScrollArea：悬停显示滚动条 + 两侧滚动按钮 + 拖拽）。
+          左右留 12px 内边距（外层负边距抵消）避免推荐卡片光晕被裁切，顶部留白给推荐角标；data-wheel-skip：纵向滚轮仍滚动页面 */}
+      <ScrollArea axis="x" buttons showScrollbar className="-mx-3">
+        <div
+          key={`${group}-${editions.length}`}
+          data-wheel-skip
+          className="anim-fade-up mx-auto grid gap-4 px-3 pt-3 pb-6"
+          style={{ gridTemplateColumns: `repeat(${n}, minmax(${CARD_MIN}px, 1fr))`, maxWidth: rowMax + 24, minWidth: rowMin + 24 }}
+        >
+          {plans.map((p) => (
+            <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
+          ))}
+          {editions.map((e) => (
+            <EditionCard key={e.name} e={e} onSales={() => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
+          ))}
+        </div>
+      </ScrollArea>
+      <SalesModal topic={sales} onClose={() => setSales(null)} />
+    </>
   )
 }
 
-/** rel：相对当前套餐的等级（-1 低于 / 0 当前 / 1 高于） */
-function PlanCard({ plan, rel, current, onBuy }: { plan: Plan; rel: number; current: Tier; onBuy: (d: OrderDraft) => void }) {
-  const [period, setPeriod] = useState<Period>('month')
+/** 席位超出自助购买上限时的咨询说明 */
+const seatSales = (p: Plan): SalesTopic => ({
+  text: (
+    <>
+      {p.name}最多可自助购买 <span className="num font-semibold text-fg">{p.seats?.max}</span> 个席位。需要更多席位，请扫码添加销售顾问，为你定制企业方案与报价。
+    </>
+  ),
+  sub: '顾问将协助你开通更多席位',
+})
+
+/** 付费周期：全部套餐共用一个切换，折扣直接标在选项上 */
+function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period) => void }) {
+  return (
+    <div role="radiogroup" aria-label="付费周期" className="flex h-10 items-center gap-0.5 rounded-full bg-surface-2/60 p-1 backdrop-blur-md">
+      {/* 展示顺序：年付 → 季付 → 月付 */}
+      {[...PERIODS].reverse().map((o) => {
+        const on = o.k === value
+        return (
+          <Btn key={o.k} role="radio" aria-checked={on} v="ghost" s="sm" onClick={() => onChange(o.k)} className={`!h-8 gap-1.5 !rounded-full !px-5 ${on ? '!bg-accent/25 !text-fg shadow-[var(--shadow-glow)]' : 'bg-transparent'}`}>
+            {o.name}
+            {o.rate < 1 && <span className={`num text-[11px] font-bold ${o.k === 'year' ? 'text-danger' : 'text-success'}`}>{o.rate * 10} 折</span>}
+          </Btn>
+        )
+      })}
+    </div>
+  )
+}
+
+function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status: Status; period: Period; onBuy: (d: OrderDraft) => void; onSales: () => void }) {
+  const user = useUser()
   const free = plan.monthly === 0
   const p = periodOf(period)
-  const { pay, original } = planPrice(plan, period)
-  const isCur = rel === 0
+  const s = plan.seats
+  const isCur = status === 'current'
+  // 已购席位（当前套餐）；新购时选择席位总数，已购时选择本次加购数量
+  const owned = isCur && s ? Math.max(user.seats, s.base) : 0
+  const [pick, setPick] = useState(s?.base ?? 0)
+  const [claimed, setClaimed] = useState(false)
+  // 已购套餐：添加席位弹窗
+  const [adding, setAdding] = useState(false)
+  // 新购超过可自助购买的上限：引导联系销售
+  const over = !!s && !isCur && pick > s.max
+
+  const base = planPrice(plan, period, isCur ? owned : undefined)
+  const total = planPrice(plan, period, pick)
+  const yearSave = (() => {
+    const y = planPrice(plan, 'year', isCur ? owned : undefined)
+    return y.original - y.pay
+  })()
 
   const buy = () => {
-    const renew = isCur
+    const seats = s ? (isCur ? owned : pick) : undefined
+    const { pay, original } = planPrice(plan, period, seats)
+    const fromFree = user.tier === '免费体验'
+    const up = status === 'upgrade' || (status === 'open' && fromFree)
+    const verb = isCur ? '续费' : status === 'upgrade' ? '升级' : '开通'
+    const seatTxt = seats ? ` · ${seats} 席` : ''
     onBuy({
       id: orderId(),
       kind: 'vip',
-      type: renew ? '续费' : '升级',
-      label: `${renew ? '会员续费' : current === '免费体验' ? '会员开通' : '会员升级'} · ${plan.name} · ${p.name}`,
-      content: renew ? `${plan.tier}会员 · ${p.name}续费` : `${current}会员升级${plan.tier}会员 · ${p.name}`,
+      type: isCur ? '续费' : up ? '升级' : '购买',
+      label: `会员${verb} · ${plan.name} · ${p.name}${seatTxt}`,
+      content: isCur ? `${plan.tier}会员 · ${p.name}续费${seatTxt}` : up ? `${user.tier}会员升级${plan.tier}会员 · ${p.name}${seatTxt}` : `开通${plan.tier}会员 · ${p.name}`,
       beans: plan.beans * p.months,
       beansNote: p.months > 1 ? `每月发放 ${plan.beans.toLocaleString()} × ${p.months} 个月` : '开通后立即到账',
       original,
@@ -41,34 +152,82 @@ function PlanCard({ plan, rel, current, onBuy }: { plan: Plan; rel: number; curr
       tier: plan.tier,
       plan: plan.name,
       period: p.name,
+      periodKey: period,
       monthBeans: plan.beans,
-      enterprise: plan.tier === '团队' || plan.tier === '旗舰',
+      enterprise: isEntTier(plan.tier),
+      seats,
     })
   }
 
-  // 按钮层级：当前套餐弱化为文字按钮 → 低于当前套餐不可购买 → 推荐卡片主按钮 → 其余次级毛玻璃描边按钮
+  const addSeats = (addN: number) => {
+    if (!s) return
+    const days = daysToExpire()
+    const addPay = seatAddPrice(plan, user.period, addN, days)
+    setAdding(false)
+    onBuy({
+      id: orderId(),
+      kind: 'seats',
+      type: '购买',
+      label: `增加席位 · ${plan.name} · ${addN} 席`,
+      content: `${plan.name} · 增加 ${addN} 个席位（${owned} → ${owned + addN} 席）`,
+      beans: 0,
+      original: addPay,
+      pay: addPay,
+      tier: plan.tier,
+      plan: plan.name,
+      seatAdd: { from: owned, to: owned + addN, days, unit: seatMonthly(plan, user.period) },
+    })
+  }
+
+  const claim = () => {
+    grantBeans(plan.beans)
+    setClaimed(true)
+    toast.success(`已领取${plan.name}，${plan.beans} 影豆已到账，7 天内有效`)
+  }
+
+  const label = status === 'upgrade' ? '升级' : '开通'
+  // 按钮层级：当前套餐为紫色续费 + 次要「添加席位」（弹窗内选择席位）→ 已包含不可购买 → 超出席位上限联系销售 → 免费领取 / 开通 / 升级统一为紫色主按钮
   const action = isCur ? (
-    <Btn v="ghost" onClick={buy} disabled={free} className="w-full text-fg-3">
-      {free ? '当前套餐' : '续费（当前套餐）'}
-    </Btn>
-  ) : rel < 0 ? (
+    free ? (
+      <Btn v="ghost" disabled className="w-full text-fg-3">
+        当前套餐
+      </Btn>
+    ) : (
+      <div className="flex flex-col gap-2">
+        <Btn onClick={buy} className="w-full">
+          续费（当前套餐）
+        </Btn>
+        {s && (
+          <Btn v="secondary" onClick={() => setAdding(true)} className="w-full gap-1.5">
+            <Plus size={16} />
+            添加席位
+          </Btn>
+        )}
+      </div>
+    )
+  ) : status === 'included' ? (
     <Btn v="outline" disabled className="w-full">
       已包含在当前套餐
     </Btn>
-  ) : plan.recommended ? (
-    <Btn onClick={buy} className="w-full">
-      {current === '免费体验' ? '立即开通' : '立即升级'}
+  ) : status === 'claim' ? (
+    <Btn onClick={claim} disabled={claimed} className="w-full">
+      {claimed ? '已领取' : '免费领取'}
+    </Btn>
+  ) : over ? (
+    <Btn onClick={onSales} className="w-full gap-1.5">
+      <Headphones size={16} />
+      联系销售支持
     </Btn>
   ) : (
-    <Btn v="outline" onClick={buy} className="w-full bg-[var(--glass)] backdrop-blur-md">
-      {current === '免费体验' ? '立即开通' : '立即升级'}
+    <Btn onClick={buy} className="w-full">
+      {label}
     </Btn>
   )
 
   return (
     <article
       aria-label={`${plan.name}${plan.recommended ? '（推荐）' : ''}${isCur ? '（当前套餐）' : ''}`}
-      className={`relative flex flex-col rounded-lg border bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] ${plan.recommended ? 'border-accent/70 shadow-[var(--shadow-glow)]' : 'border-line-2 hover:border-[var(--border-strong)]'}`}
+      className={`relative row-span-7 grid grid-rows-subgrid gap-y-0 rounded-lg border bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] ${plan.recommended ? 'border-accent/70 shadow-[var(--shadow-glow)]' : 'border-line-2 hover:border-[var(--border-strong)]'}`}
     >
       {plan.recommended && (
         <span className="absolute -top-3 left-1/2 inline-flex h-6 -translate-x-1/2 items-center gap-0.5 rounded-full bg-linear-to-r from-accent to-blue pr-3 pl-2 text-[12px] font-semibold text-white shadow-[var(--shadow-glow)]">
@@ -77,63 +236,112 @@ function PlanCard({ plan, rel, current, onBuy }: { plan: Plan; rel: number; curr
         </span>
       )}
 
-      {/* 名称 + 简介 */}
-      <div className="flex items-center gap-2.5">
-        <TierEmblem tier={plan.tier} size={48} className="-my-2 -ml-1" />
-        <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-fg">{plan.name}</span>
-        {isCur && <Tag tone="success">当前</Tag>}
-      </div>
-      <p className="mt-2 min-h-10 text-[12px] leading-5 text-fg-3">{plan.desc}</p>
-
-      {/* 周期切换：胶囊分段选择器，选中态带微弱背光 */}
-      {free ? (
-        <div className="mt-4 flex h-9 items-center justify-center rounded-full bg-surface-2/60 text-[12px] text-fg-3">永久免费 · 无需订阅</div>
-      ) : (
-        <div role="radiogroup" aria-label={`${plan.name}付费周期`} className="mt-4 flex h-9 items-center gap-0.5 rounded-full bg-surface-2/60 p-0.5">
-          {PERIODS.map((o) => {
-            const on = o.k === period
-            return (
-              <Btn key={o.k} role="radio" aria-checked={on} v="ghost" s="sm" onClick={() => setPeriod(o.k)} className={`!h-8 flex-1 !rounded-full !px-0 ${on ? '!bg-accent/25 !text-fg shadow-[var(--shadow-glow)]' : 'bg-transparent'}`}>
-                {o.name}
-              </Btn>
-            )
-          })}
+      {/* ① 名称 + 定位 */}
+      <div>
+        <div className="flex items-center gap-2.5">
+          <TierEmblem tier={plan.tier} size={48} className="-my-2 -ml-1" />
+          <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-fg">{plan.name}</span>
+          {isCur && <Tag tone="success">当前</Tag>}
         </div>
-      )}
-
-      {/* 价格 */}
-      <div className="mt-5 flex items-baseline gap-1">
-        <span className="text-[16px] font-bold text-fg">¥</span>
-        <span className="num text-[36px] leading-none font-bold text-fg">{pay.toLocaleString()}</span>
-        {!free && <span className="text-[12px] text-fg-3">/{p.unit}</span>}
+        <p className="mt-2 text-[12px] leading-5 text-fg-3">{plan.desc}</p>
       </div>
-      <div className="mt-2 flex h-5 items-center gap-1.5 text-[12px] text-fg-3">
-        {free ? (
-          '基础功能免费使用'
-        ) : p.months > 1 ? (
-          <>
-            <span className="num line-through">¥{original.toLocaleString()}</span>
-            <span className="text-success">立省 ¥{(original - pay).toLocaleString()}</span>
-          </>
-        ) : (
-          <span>
-            每月发放 <span className="num">{plan.beans.toLocaleString()}</span> 影豆
-          </span>
+
+      {/* ② 价格：周期价 + 折扣对比（月付提示年付优惠） */}
+      <div className="mt-4">
+        <div className="flex items-baseline gap-1">
+          <span className="text-[16px] font-bold text-fg">¥</span>
+          <span className="num text-[36px] leading-none font-bold text-fg">{base.pay.toLocaleString()}</span>
+          {!free && <span className="text-[12px] text-fg-3">/{p.unit}</span>}
+        </div>
+        <div className="mt-2 flex min-h-5 flex-wrap items-center gap-x-1.5 text-[12px] leading-5 text-fg-3">
+          {free ? (
+            '永久免费 · 无需订阅'
+          ) : p.months > 1 ? (
+            <>
+              <span className="num line-through">¥{base.original.toLocaleString()}</span>
+              <span className="text-success">立省 ¥{(base.original - base.pay).toLocaleString()}</span>
+            </>
+          ) : (
+            <span>
+              年付享 7.5 折，立省 <span className="num">¥{yearSave.toLocaleString()}</span>
+            </span>
+          )}
+          {isCur && s && owned > s.base && <span>· 含 {owned} 席</span>}
+        </div>
+      </div>
+
+      {/* ③ 席位配置：仅团队版 / 旗舰版；个人套餐为空行（不占间距），保证下方区块跨卡片对齐 */}
+      <div className={s ? 'mt-4' : ''}>
+        {s && (
+          <section aria-label={`${plan.name}席位`} className="rounded-md bg-surface-2/60 p-3">
+            {status === 'included' || isCur ? (
+              <p className="text-[12px] leading-5 text-fg-3">
+                {isCur ? `当前 ${owned} 个席位，含管理员` : `内含 ${s.base} 个席位，含管理员`}
+                <br />
+                最多 {s.max} 席{isCur && owned < s.max ? ' · 可随时添加席位' : ''}
+              </p>
+            ) : (
+              <>
+                {/* 步进器 + 右侧合计金额同一行 */}
+                <div className="flex items-center justify-between gap-2">
+                  <SeatStepper value={pick} min={s.base} max={s.max} onChange={setPick} label={plan.name} className="w-[120px]" numClassName="" />
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    {/* 超出上限时不显示合计与金额（下方提示联系销售支持） */}
+                    {!over && <span className="text-[12px] text-fg-3">合计</span>}
+                    {!over && <span className="num text-[13px] font-semibold text-fg">¥{yuan(total.pay)}</span>}
+                  </div>
+                </div>
+                <p className={`mt-2.5 text-[12px] leading-5 ${over ? 'text-warning' : 'text-fg-3'}`}>
+                  {over ? (
+                    <>
+                      超过 {s.max} 个席位
+                      <br />
+                      请联系销售支持
+                    </>
+                  ) : (
+                    <>
+                      内含 {s.base} 个席位，含管理员
+                      <br />
+                      最多 {s.max} 席 · 加购 ¥{yuan(seatMonthly(plan, period))}/席/月
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+          </section>
         )}
       </div>
 
+      {/* ④ 影豆额度 */}
+      <div className="mt-3 rounded-md bg-surface-2/60 p-3.5">
+        <div className="text-[12px] text-fg-3">{plan.quota.label}</div>
+        <div className="mt-1.5 flex items-center gap-1.5">
+          <WxBean size={16} />
+          <span className="num text-[24px] leading-none font-bold text-fg">{plan.beans.toLocaleString()}</span>
+          <span className="text-[12px] text-fg-2">{plan.quota.unit}</span>
+        </div>
+        <div className="mt-1.5 text-[12px] leading-5 text-fg-3">{plan.quota.note}</div>
+      </div>
+
+      {/* ⑤ 操作 */}
       <div className="mt-5">{action}</div>
 
-      {/* 权益：拥有项主题色细线对勾，未拥有项低透明度叉号 + 文字降噪 */}
-      <ul className="mt-5 space-y-2.5 border-t border-line pt-5">
-        {plan.perks.map((k) => (
-          <li key={k.text} className={`flex items-start gap-2 text-[13px] leading-5 ${k.on ? 'text-fg-2' : 'text-fg-3 opacity-60'}`}>
-            {k.on ? <CheckIcon size={16} className="mt-0.5 shrink-0 text-accent" /> : <X size={16} className="mt-0.5 shrink-0 opacity-60" />}
-            <span className="sr-only">{k.on ? '包含：' : '不包含：'}</span>
-            <span>{k.text}</span>
-          </li>
-        ))}
-      </ul>
+      {/* ⑥ 权益：与企业年度方案共用列表样式，重点片段高亮 */}
+      <PerkList perks={plan.perks} />
+
+      {/* ⑦ 充值权益行：会员卡片无此区块，留空以对齐企业年度方案卡片 */}
+      <div />
+
+      {isCur && s && (
+        <AddSeatModal
+          open={adding}
+          plan={plan}
+          owned={owned}
+          onClose={() => setAdding(false)}
+          onConfirm={addSeats}
+          onSales={() => (setAdding(false), onSales())}
+        />
+      )}
     </article>
   )
 }
