@@ -1,7 +1,9 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WandSparkles, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import BaseModelLabel from '@/components/BaseModelLabel'
+import { VIDEO_MODELS } from '@/app/videoModels'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
@@ -630,7 +632,7 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
-/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆（可选，如质感版H「6 影豆/秒 + 4 影豆」）；id 取模型名称，与节点参数 params.model 一致 */
+/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆（可选，如质感版「6 影豆/秒 + 4 影豆」）；id 取模型名称，与节点参数 params.model 一致 */
 const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
   '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
@@ -641,16 +643,19 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
   温柔女声: ['音色柔和亲切，适合种草讲解', 1],
   活力男声: ['语速明快富有感染力，适合促销口播', 1],
   知性播报: ['吐字清晰沉稳，适合知识类内容', 1],
-  '全能版2.0（热门）': ['成熟稳定，视频生成首选', 5],
-  '高阶版2.5': ['综合性能最强，产品还原最完美', 9],
-  '轻快版Mini': ['最快最省，快速出效果', 3],
-  '轻享版2.5flash': ['轻量跑，高阶出，质量不打折', 5],
-  '质感版H': ['全能版平替，速度快，有2K分辨率', 6, 4],
-  '均衡版W': ['性价比高，各方面性能比较平衡', 4],
+  // 视频模型：与万象智作共用 VIDEO_MODELS
+  ...Object.fromEntries(VIDEO_MODELS.map((m) => [m.name, [m.desc, m.price, m.extra] as [string, number, number?]])),
   '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
-export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2] }))
+/**
+ * 模型对应的底层模型：视频节点选择模型时悬停选项以气泡显示；
+ * 图片 / 数字人节点不可选模型，底栏左侧直接显示固定的底层模型（FIXED_BASE）。
+ */
+const BASE_MODEL: Record<string, string> = Object.fromEntries(VIDEO_MODELS.map((m) => [m.name, m.base]))
+/** 不可选模型的节点固定使用的底层模型：图片 / 数字人均为 GPT image 2.5 */
+const FIXED_BASE: Partial<Record<string, string>> = { image: 'GPT image 2.5', avatar: 'GPT image 2.5' }
+export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2], base: BASE_MODEL[name] }))
 
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 
@@ -1036,36 +1041,6 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   )
 }
 
-/** 提示词优化：保留 @ 引用，按节点类型补全描述要素（演示） */
-const OPT: Partial<Record<string, string>> = {
-  text: '语气自然有感染力，突出核心卖点与使用场景，结尾附行动号召',
-  script: '按“开场钩子—痛点—卖点—演示—收尾”分镜，每镜标注景别与时长',
-  image: '主体居中，柔和自然光，浅景深，干净背景，商业摄影质感，细节清晰',
-  audio: '语速适中，情绪自然，停顿清晰，突出关键词',
-  video: '镜头平稳推进，节奏由缓到快，光影柔和，画面干净，结尾产品定格',
-  avatar: '五官清晰自然，表情亲和，光线均匀，半身构图，服饰与场景风格统一',
-}
-function OptimizeBtn({ n, onPatch }: { n: CNode; onPatch: (p: Partial<CNode>, commit?: boolean) => void }) {
-  const [busy, setBusy] = useState(false)
-  const go = () => {
-    const base = n.prompt.trim()
-    if (!base) return toast.warning('请先输入提示词')
-    setBusy(true)
-    setTimeout(() => {
-      const add = OPT[n.type]
-      onPatch({ prompt: (add && !base.includes(add) ? `${base.replace(/[，。,.\s]+$/, '')}，${add}` : base).slice(0, 500) }, true)
-      setBusy(false)
-      toast.success('提示词已优化')
-    }, 900)
-  }
-  return (
-    <button onClick={go} disabled={busy} title="提示词优化" className="flex h-7 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium text-fg-2 transition-colors hover:bg-surface-2 hover:text-fg disabled:text-fg-3">
-      {busy ? <Loader2 size={14} className="animate-spin" /> : <WandSparkles size={14} />}
-      {busy ? '优化中…' : '提示词优化'}
-    </button>
-  )
-}
-
 function useOutside(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -1187,18 +1162,19 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
         )}
       </div>
 
-      {/* 底栏：选择模型 · 参数设置（按节点类型） · 提示词优化 | 影豆消耗 · 发送 */}
+      {/* 底栏：选择模型 · 参数设置（按节点类型） | 影豆消耗 · 发送 */}
       <div className="flex items-center gap-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-0.5">
           {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签）；对话框反向缩放后屏幕尺寸不变，浮层按实际位置定位 */}
-          {t.models.length > 0 && (
+          {/* 选择模型：仅视频节点提供，其他节点使用默认模型 */}
+          {n.type === 'video' && t.models.length > 0 && (
             <div className="shrink-0">
               <ModelCard chip="sm" price flip models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
             </div>
           )}
+          {/* 图片 / 数字人：暂不支持选择模型，只读显示当前底层模型（样式同模型选择按钮，无交互） */}
+          {FIXED_BASE[n.type] && <BaseModelLabel name={FIXED_BASE[n.type]!} />}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
-          <span aria-hidden className="mx-1 h-3.5 w-px bg-line-2" />
-          <OptimizeBtn n={n} onPatch={onPatch} />
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${t.cost} 影豆`}>
           <WxBean size={16} />

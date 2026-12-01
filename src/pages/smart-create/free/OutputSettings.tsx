@@ -64,8 +64,9 @@ export function OutputSettings({
         <ModalBody>
           <div className="space-y-6">
             <Group title="选择模型">
-              {/* 选项同第一步生成脚本：7 个模型、一次最多显示 5.5 个 */}
+              {/* 选项同第一步生成脚本（与万象画布视频节点一致）：一次最多显示 5.5 个 */}
               <ModelCard
+                price
                 models={SCRIPT_MODELS}
                 maxRows={5.5}
                 value={(SCRIPT_MODELS.find((m) => m.name === value.model) ?? SCRIPT_MODELS[0]).id}

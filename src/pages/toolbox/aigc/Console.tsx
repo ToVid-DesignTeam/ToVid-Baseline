@@ -1,7 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, CreditBtn, History, Loader2, Plus, SlidersHorizontal, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
+import BaseModelLabel from '@/components/BaseModelLabel'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { COUNTS, MAX_REFS, RATIOS, RESOLUTIONS, SIZE_MAX, SIZE_MIN, costOf, dims, fmtClock, ratioOf, type Draft, type Ratio, type Res, type Task } from './store'
+
+/** AI 生图使用的模型（不可选择，仅在参数栏左侧展示） */
+const MODEL = 'GPT image 2.0'
 
 /** 点击外部关闭 */
 function useOutside(open: boolean, close: () => void) {
@@ -204,6 +208,7 @@ export function Console({ draft, onDraft, cited, onUncite, busy, onGenerate, fla
       {/* 参数与操作栏 */}
       <div className="mt-3 flex items-center gap-3">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <BaseModelLabel name={MODEL} />
           <RefMenu count={draft.refs.length} onLocal={() => file.current?.click()} onLibrary={() => setLib(true)} />
           <ParamsPill draft={draft} onDraft={onDraft} />
         </div>

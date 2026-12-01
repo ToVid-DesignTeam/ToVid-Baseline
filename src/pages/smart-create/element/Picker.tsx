@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from 'react-dom'
 import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
+import { VIDEO_MODELS, type VideoModel } from '@/app/videoModels'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
 import { SourceTag, subOf as workSub } from '@/pages/works/Parts'
@@ -232,16 +233,11 @@ export function WorkPicker({ onClose, title = '从我的作品选择', ...p }: {
 export const RESOLUTIONS = ['480P', '720P', '1080P'] as const
 export type Resolution = (typeof RESOLUTIONS)[number]
 
-/** 复刻模型：不同模型支持的输出分辨率不同（def 为切换到该模型且当前分辨率不受支持时的默认值） */
-export const MODELS = [
-  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', price: 3, res: ['480P', '720P', '1080P'], def: '720P' },
-  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', price: 2, res: ['480P', '720P'], def: '720P' },
-  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', price: 5, res: ['720P', '1080P'], def: '1080P' },
-  { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4, res: ['720P', '1080P'], def: '1080P' },
-  { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2, res: ['480P', '720P'], def: '720P' },
-  { id: 'hailuo02', name: '海螺视频 02', desc: '光影质感细腻，适合产品展示', price: 3, res: ['720P', '1080P'], def: '720P' },
-  { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6, res: ['480P', '720P', '1080P'], def: '1080P' },
-] as const satisfies readonly { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; res: readonly Resolution[]; def: Resolution }[]
+/**
+ * 视频生成模型：与万象画布视频节点同一来源（VIDEO_MODELS），名称 / 介绍 / 影豆费用 / 底层模型一致；
+ * 均支持全部输出分辨率（def 为切换模型时当前分辨率不受支持的回退值）。
+ */
+export const MODELS: readonly (VideoModel & { res: readonly Resolution[]; def: Resolution })[] = VIDEO_MODELS.map((m) => ({ ...m, res: RESOLUTIONS, def: '720P' }))
 export type Model = (typeof MODELS)[number]
 
 /* ---------- 预计生成消耗：模型基础价 × 分辨率系数（分辨率越高越贵），随选择实时计算 ---------- */
@@ -265,13 +261,26 @@ export function CostRow({ price }: { price: number }) {
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
-export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; /** 每次生成固定附加影豆（可选） */ extra?: number }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N 影豆/秒」（有固定附加时追加「+ M 影豆」） */ price?: boolean; models?: readonly T[] }) {
+export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; /** 每次生成固定附加影豆（可选） */ extra?: number; /** 底层模型（可选）：设置后悬停该选项时在浮层旁以气泡显示 */ base?: string }
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price: priceProp, flip, maxRows, footer, models: modelsProp }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N 影豆/秒」（有固定附加时追加「+ M 影豆」） */ price?: boolean; models?: readonly T[] }) {
+  // 未传 models 时使用视频生成模型 MODELS，并与万象画布一致默认显示费用标签
+  const models = modelsProp ?? (MODELS as unknown as readonly T[])
+  const price = priceProp ?? !modelsProp
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number } | null>(null)
   const cur = models.find((m) => m.id === value) ?? models[0]
+  // 底层模型气泡：悬停 / 聚焦带 base 的选项时，贴在浮层外侧（右侧空间不足时放左侧），与该选项垂直居中
+  const [hint, setHint] = useState<{ text: string; y: number; x: number; side: 'right' | 'left' } | null>(null)
+  const showHint = (m: T, el: HTMLElement) => {
+    if (!m.base || !menu.current) return setHint(null)
+    const box = menu.current.getBoundingClientRect()
+    const row = el.getBoundingClientRect()
+    const right = box.right + 8 + 200 <= window.innerWidth
+    setHint({ text: m.base, y: row.top + row.height / 2, x: right ? box.right + 8 : box.left - 8, side: right ? 'right' : 'left' })
+  }
+  useEffect(() => void (open || setHint(null)), [open])
   // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
   useLayoutEffect(() => {
     if (!open) return setPos(null)
@@ -366,7 +375,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
           <div ref={menu} className={`fixed z-[1010] flex flex-col overflow-hidden rounded-md bg-surface-3 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
           {/* 选项列表单独滚动；maxRows 按实测选项高度（含 2px 间距）限制一次显示的数量 */}
-          <div ref={list} role="listbox" aria-label="选择模型" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
+          <div ref={list} role="listbox" aria-label="选择模型" onScroll={() => setHint(null)} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
             {models.map((m) => {
               const on = m.id === cur.id
               return (
@@ -375,7 +384,12 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
                   type="button"
                   role="option"
                   aria-selected={on}
+                  aria-description={m.base ? `底层模型：${m.base}` : undefined}
                   onClick={() => (onChange(m), setOpen(false))}
+                  onPointerEnter={m.base ? (e) => showHint(m, e.currentTarget) : undefined}
+                  onPointerLeave={m.base ? () => setHint(null) : undefined}
+                  onFocus={m.base ? (e) => showHint(m, e.currentTarget) : undefined}
+                  onBlur={m.base ? () => setHint(null) : undefined}
                   className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                 >
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
@@ -391,7 +405,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
                         </span>
                       )}
                     </span>
-                    <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-fg-3" title={m.desc}>
+                    <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-fg-3" title={m.base ? undefined : m.desc}>
                       {m.desc}
                     </span>
                   </span>
@@ -400,6 +414,21 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
             })}
           </div>
           {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
+          </div>,
+          document.body,
+        )}
+      {open &&
+        hint &&
+        createPortal(
+          <div
+            role="tooltip"
+            className={`anim-fade-up pointer-events-none fixed z-[1011] -translate-y-1/2 rounded-sm bg-surface-3 px-3 py-2 whitespace-nowrap shadow-[var(--shadow-4)] ${hint.side === 'left' ? '-translate-x-full' : ''}`}
+            style={{ left: hint.x, top: hint.y }}
+          >
+            {/* 指向选项的小三角 */}
+            <span aria-hidden className={`absolute top-1/2 size-2 -translate-y-1/2 rotate-45 bg-surface-3 ${hint.side === 'right' ? '-left-1' : '-right-1'}`} />
+            <span className="relative block text-[11px] text-fg-3">底层模型</span>
+            <span className="relative mt-0.5 block text-[13px] font-semibold text-fg">{hint.text}</span>
           </div>,
           document.body,
         )}

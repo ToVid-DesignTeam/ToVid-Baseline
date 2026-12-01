@@ -1,5 +1,6 @@
 import { Btn, CreditBtn, Cpu, Modal, ModalBody, ModalFoot, Tag, TipHead } from '@/aurora-kit'
 import { CONCURRENCY } from './data'
+import { VIDEO_MODELS } from '@/app/videoModels'
 
 /** 确认弹窗的单项数据：label + 数值片段（[数字, 单位]） */
 export type GenStat = { label: string; prefix?: string; parts: readonly (readonly [number, string])[] }
@@ -51,7 +52,7 @@ export function GenConfirmModal({ open, onClose, title, model, res, stats, cost,
 }
 
 /** 预计耗时估算：单条耗时 ≈ 视频时长 × 6（按模型速度、分辨率折算，至少 1 分钟），CONCURRENCY 条并行生成 */
-const MODEL_SPEED: Record<string, number> = { turbo: 0.5, v21: 1, pro: 1.6 }
+const MODEL_SPEED: Record<string, number> = Object.fromEntries(VIDEO_MODELS.map((m) => [m.id, m.speed]))
 const RES_SPEED: Record<string, number> = { '480P': 0.7, '720P': 1, '1080P': 1.6 }
 export function etaOf(n: number, dur: number, o: { model: string; res: string }) {
   const each = Math.max(60, dur * 6 * (MODEL_SPEED[o.model] ?? 1) * (RES_SPEED[o.res] ?? 1))

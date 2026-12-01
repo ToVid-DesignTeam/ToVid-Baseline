@@ -1,4 +1,5 @@
 import type { VideoSource } from '../element/analyze'
+import { DEFAULT_VIDEO_MODEL } from '@/app/videoModels'
 
 /** 切片裂变步骤：素材上传 → 信息绑定 → 参数配置 → 脚本预览 → 生成视频 */
 export const STEPS = ['素材上传', '信息绑定', '参数配置', '脚本预览', '生成视频'] as const
@@ -103,4 +104,4 @@ export type SliceConfig = {
   gen: string
   styles: string[]
 }
-export const DEFAULT_CONFIG: SliceConfig = { scenes: '3', perScene: '5', ratio: '9:16', res: '2K', model: 'v21', gen: '8', styles: ['痛点暴击型', '福利钩子型'] }
+export const DEFAULT_CONFIG: SliceConfig = { scenes: '3', perScene: '5', ratio: '9:16', res: '2K', model: DEFAULT_VIDEO_MODEL.id, gen: '8', styles: ['痛点暴击型', '福利钩子型'] }

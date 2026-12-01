@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Breadcrumb, TopBar } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { STEP, StepsBar } from './Chrome'
-import SelectHit from './SelectHit'
+import SelectHit, { ELEMENT_MODEL } from './SelectHit'
 import Workshop, { type Analysis } from './Workshop'
 import { modelOf, type Output } from './OutputSettings'
 import type { Resolution } from './Picker'
@@ -19,7 +19,7 @@ export default function ElementWorkshop() {
   const [result, setResult] = useState<Analysis | null>(null)
   const [snap, setSnap] = useState<ActSnap[]>([])
   // 输出设置：每次从第一步进入下一步时带出第一步的选择，第二步可修改
-  const [output, setOutput] = useState<Output>({ model: 'v21', res: '720P' })
+  const [output, setOutput] = useState<Output>({ model: ELEMENT_MODEL, res: '720P' })
   // 复刻模式单独保存：切换模式不重建元素工坊，经典 / 精细两套编辑状态并存
   const [mode, setMode] = useState<Mode>('classic')
   // 剪辑合成：首次进入时以当前生成记录初始化时间线，之后保持挂载（切换步骤保留剪辑状态）
