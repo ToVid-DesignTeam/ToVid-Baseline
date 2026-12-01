@@ -36,7 +36,8 @@ const CARD_MAX = 432
  */
 export default function VipPlans({ onBuy }: { onBuy: (d: OrderDraft) => void }) {
   const { tier } = useUser()
-  const [period, setPeriod] = useState<Period>('month')
+  // 默认选中年付
+  const [period, setPeriod] = useState<Period>('year')
   const [group, setGroup] = useState<Group>(isEntTier(tier) ? 'ent' : 'personal')
   const [sales, setSales] = useState<SalesTopic | null>(null)
   const plans = PLANS.filter((p) => isEntTier(p.tier) === (group === 'ent'))
