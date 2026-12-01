@@ -9,6 +9,9 @@
 | 创作者版 | `creator` | 星芒核心：品牌紫球体 + 中心十字星芒（系列最聚焦） |
 | 团队版 | `team` | 双星系统：两颗青绿星体 + 穿过其间的流线光轨 |
 | 旗舰版 | `flagship` | 耀金超新星：多层星芒星核 + 极光星环，带克制的呼吸与流光动效（32 / 48 / 64） |
+| 企业启航版 | `launch` | 星座群：三颗晨星蓝紫星体以星线相连 |
+| 企业领航版 | `navigator` | 北极星：冰川青星核 + 十字长芒 + 虚线导航轨道与卫星 |
+| 企业定制版 | `custom` | 星冠：玫瑰紫星体托起三芒星冠 + 极光星环 |
 
 | 尺寸 | 用途 | 应用中的位置 |
 | --- | --- | --- |
@@ -17,6 +20,6 @@
 | 48 | 大卡版，完整光影层次 | 充值中心会员套餐卡 |
 | 64 | 详情大图版 | 预留 |
 
-- 应用内统一通过 `src/app/TierEmblem.tsx` 引用（`<TierEmblem tier="创作者" size={32} />`）。
+- 应用内统一通过 `src/app/TierEmblem.tsx` 引用（`<TierEmblem tier="创作者" size={32} />`；企业年度方案用 `<EditionEmblem kind="launch" size={48} />`）。
 - 源稿：`scripts/tier-emblems/art.tsx`；修改后运行 `node scripts/tier-emblems/build.mjs` 重新生成本目录文件。
 - 动效遵循系统「减少动态效果」设置。

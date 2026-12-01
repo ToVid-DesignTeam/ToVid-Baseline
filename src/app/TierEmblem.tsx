@@ -15,3 +15,10 @@ export default function TierEmblem({ tier, size = 16, className = '' }: { tier: 
   const src = FILES[`../assets/tier-emblems/${SLUG[tier] ?? SLUG[TIERS[0]]}-${size}.svg`]
   return <img src={src} alt="" aria-hidden width={size} height={size} draggable={false} className={`inline-block shrink-0 select-none ${className}`} />
 }
+
+/** 企业年度方案徽章（与会员等级徽章同系列：启航 星座群 · 领航 北极星 · 定制 星冠），文件同目录 {slug}-{size}.svg */
+export type EditionEmblemKind = 'launch' | 'navigator' | 'custom'
+export function EditionEmblem({ kind, size = 16, className = '' }: { kind: EditionEmblemKind; size?: EmblemSize; className?: string }) {
+  const src = FILES[`../assets/tier-emblems/${kind}-${size}.svg`]
+  return <img src={src} alt="" aria-hidden width={size} height={size} draggable={false} className={`inline-block shrink-0 select-none ${className}`} />
+}

@@ -1,4 +1,5 @@
 import { Btn, CheckIcon, Headphones, WxBean, X } from '@/aurora-kit'
+import { EditionEmblem } from '@/app/TierEmblem'
 import type { Edition, EditionPerk } from './data'
 
 const wan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
@@ -8,21 +9,18 @@ const wan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 1 
  * 7 行子网格与会员卡片逐行对齐：名称 → 年费 →（席位行留空）→ 年度影豆 → 联系销售 → 权益 → 充值权益。
  */
 export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
-  const Icon = e.icon
   return (
     <article
       aria-label={`${e.name}（年度方案，联系销售开通）`}
       className="relative row-span-7 grid grid-rows-subgrid gap-y-0 rounded-lg border border-line-2 bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] hover:border-[var(--border-strong)]"
     >
-      {/* ① 名称 + 适用客户 */}
-      <div className="flex items-center gap-2.5">
-        <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
-          <Icon size={24} />
-        </span>
-        <div className="min-w-0">
-          <div className="truncate text-[16px] font-bold text-fg">{e.name}</div>
-          <p className="mt-0.5 truncate text-[12px] text-fg-3">{e.desc}</p>
+      {/* ① 名称 + 适用客户：结构与会员卡片一致（48 徽章 + 名称同行，说明另起一行） */}
+      <div>
+        <div className="flex items-center gap-2.5">
+          <EditionEmblem kind={e.emblem} size={48} className="-my-2 -ml-1" />
+          <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-fg">{e.name}</span>
         </div>
+        <p className="mt-2 text-[12px] leading-5 text-fg-3">{e.desc}</p>
       </div>
 
       {/* ② 年费 */}

@@ -1,4 +1,5 @@
-import { Building2, Crown, Gift, Sparkles, Star, TrendingUp, User, Users, Zap, type LucideIcon } from '@/aurora-kit'
+import { Crown, Gift, Sparkles, Star, TrendingUp, User, Users, Zap, type LucideIcon } from '@/aurora-kit'
+import type { EditionEmblemKind } from '@/app/TierEmblem'
 import type { Tier } from '@/app/user'
 import bean199 from './assets/bean-199.webp'
 import bean599 from './assets/bean-599.webp'
@@ -63,7 +64,7 @@ export const seatAddPrice = (plan: Plan, k: Period, add: number, days: number) =
 /** 权益：hi 为需要强调的片段（主题色加粗） */
 export type EditionPerk = { text: string; on: boolean; hi?: string[] }
 /** 企业年度方案：price 为万元 / 年，beans 为年度影豆（万），bonus 为充值权益 [充值（万元）, 得影豆（万）] */
-export type Edition = { name: string; desc: string; icon: LucideIcon; price: number; beans: number; monthly: string; perks: EditionPerk[]; bonus: [number, number][] }
+export type Edition = { name: string; desc: string; emblem: EditionEmblemKind; price: number; beans: number; monthly: string; perks: EditionPerk[]; bonus: [number, number][] }
 
 const ep = (text: string, hi?: string[], on = true): EditionPerk => ({ text, on, hi })
 
@@ -71,7 +72,7 @@ export const EDITIONS: Edition[] = [
   {
     name: '企业启航版',
     desc: '成长型企业 / 小型 MCN',
-    icon: Users,
+    emblem: 'launch',
     price: 9.8,
     beans: 62,
     monthly: '5 万+',
@@ -81,7 +82,7 @@ export const EDITIONS: Edition[] = [
   {
     name: '企业领航版',
     desc: '中大型企业 / 中型 MCN',
-    icon: Building2,
+    emblem: 'navigator',
     price: 29.8,
     beans: 196,
     monthly: '16 万+',
@@ -91,7 +92,7 @@ export const EDITIONS: Edition[] = [
   {
     name: '企业定制版',
     desc: '头部客户 / 战略合作',
-    icon: Crown,
+    emblem: 'custom',
     price: 50,
     beans: 340,
     monthly: '28 万+',
