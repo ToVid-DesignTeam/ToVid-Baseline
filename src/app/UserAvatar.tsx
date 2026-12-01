@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
@@ -99,7 +99,8 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
   const pick = (s: SpaceInfo) => {
     setList(false)
     if (s.id === cur.id) return
-    setSpace(s.id, () => toast.success(`已切换到${s.name}`))
+    const expired = daysLeft(s.expire) < 0
+    setSpace(s.id, () => (expired ? toast.warning(`已切换到${s.name}，企业会员已过期，功能与影豆已冻结`) : toast.success(`已切换到${s.name}`)))
   }
   return createPortal(
     <div onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
@@ -301,8 +302,12 @@ function ExpireText({ s }: { s: SpaceInfo }) {
   return <span className="num">{s.expire} 到期</span>
 }
 
-/** 当前空间行（会员信息位置）：空间名 + 身份 · 到期；右侧「切换 / 收起」 */
+/** 已过期标识：企业会员到期后空间仍可进入，功能使用与影豆被冻结 */
+const ExpiredTag = () => <Tag tone="danger">已过期</Tag>
+
+/** 当前空间行（会员信息位置）：空间名 + 身份 · 到期；已过期时提示功能与影豆已冻结；右侧「切换 / 收起」 */
 function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle: () => void }) {
+  const expired = daysLeft(s.expire) < 0
   return (
     <button
       type="button"
@@ -313,9 +318,12 @@ function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle
     >
       <SpaceMark s={s} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold text-fg">{s.name}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[14px] font-semibold text-fg">{s.name}</span>
+          {expired && <ExpiredTag />}
+        </span>
         <span className="mt-0.5 block truncate text-[12px] text-fg-3">
-          {s.kind === 'enterprise' ? s.role : '仅自己'} · <ExpireText s={s} />
+          {s.kind === 'enterprise' ? s.role : '仅自己'} · {expired ? '功能与影豆已冻结' : <ExpireText s={s} />}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-fg-2 transition-colors group-hover/row:text-accent">
@@ -326,13 +334,11 @@ function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle
   )
 }
 
-/** 空间列表（原地展开）：个人空间 / 我的企业 / 已过期（默认收起）；选择即切换，不做二次确认 */
+/** 空间列表（原地展开）：个人空间 / 我的企业（已过期企业同组，名称后带已过期标识）；选择即切换，不做二次确认 */
 function SpaceList({ cur, onPick }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void }) {
   const all = useSpaces()
-  const [showExpired, setShowExpired] = useState(false)
   const personal = all.filter((s) => s.kind === 'personal')
-  const orgs = all.filter((s) => s.kind === 'enterprise' && daysLeft(s.expire) >= 0)
-  const expired = all.filter((s) => s.kind === 'enterprise' && daysLeft(s.expire) < 0)
+  const orgs = all.filter((s) => s.kind === 'enterprise')
   const item = (s: SpaceInfo) => <SpaceItem key={s.id} s={s} on={s.id === cur.id} onPick={() => onPick(s)} />
   return (
     <div className="anim-fade-up mt-1">
@@ -343,17 +349,6 @@ function SpaceList({ cur, onPick }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => 
           我的企业 · <span className="num">{orgs.length}</span>
         </GroupLabel>
         {orgs.map(item)}
-        {expired.length > 0 && (
-          <>
-            <button type="button" aria-expanded={showExpired} onClick={() => setShowExpired((v) => !v)} className="flex w-full items-center justify-between px-2 pt-3 pb-1.5 text-[12px] text-fg-3 transition-colors hover:text-fg-2">
-              <span>
-                已过期 · <span className="num">{expired.length}</span>
-              </span>
-              <ChevronDown size={16} className={`transition-transform duration-200 ease-[var(--ease-ui8)] ${showExpired ? 'rotate-180' : ''}`} />
-            </button>
-            {showExpired && expired.map(item)}
-          </>
-        )}
       </div>
     </div>
   )
@@ -363,29 +358,21 @@ function GroupLabel({ children }: { children: ReactNode }) {
   return <div className="px-2 pt-3 pb-1.5 text-[12px] text-fg-3">{children}</div>
 }
 
-/** 空间项：当前空间 accent-soft 高亮 + 对勾；企业显示身份 · 版本 · 到期日；已过期不可切换 */
+/** 空间项：当前空间 accent-soft 高亮 + 对勾；企业显示身份 · 版本 · 到期日；已过期在名称后带标识，仍可切换 */
 function SpaceItem({ s, on, onPick }: { s: SpaceInfo; on: boolean; onPick: () => void }) {
   const expired = daysLeft(s.expire) < 0
   return (
-    <button
-      type="button"
-      role="option"
-      aria-selected={on}
-      aria-disabled={expired}
-      onClick={expired ? undefined : onPick}
-      className={`flex w-full items-center gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-150 ${on ? 'bg-accent-soft' : expired ? 'cursor-not-allowed' : 'hover:bg-surface-2'}`}
-    >
-      <SpaceMark s={s} size={32} dim={expired} />
+    <button type="button" role="option" aria-selected={on} onClick={onPick} className={`flex w-full items-center gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-150 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
+      <SpaceMark s={s} size={32} />
       <span className="min-w-0 flex-1">
-        <span className={`block truncate text-[13px] font-semibold ${expired ? 'text-fg-3' : 'text-fg'}`}>{s.name}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-fg">{s.name}</span>
+          {expired && <ExpiredTag />}
+        </span>
         <span className="mt-0.5 block truncate text-[12px] text-fg-3">
-          {expired ? (
+          {s.kind === 'enterprise' ? (
             <>
-              {s.role} · <span className="text-danger">已过期</span> · {s.role === '管理员' ? '请前往续费' : '联系管理员续费'}
-            </>
-          ) : s.kind === 'enterprise' ? (
-            <>
-              {s.role} · {tierName(s.tier)} · <ExpireText s={s} />
+              {s.role} · {tierName(s.tier)} · <span className="num">{s.expire} {expired ? '已到期' : '到期'}</span>
             </>
           ) : (
             `${tierName(s.tier)} · 仅自己`

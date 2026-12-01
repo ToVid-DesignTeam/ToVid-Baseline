@@ -124,9 +124,9 @@ export function useSpaces() {
 export const HAS_ENTERPRISE = true
 export const SPACE_NAME: Record<Space, string> = { personal: '个人空间', enterprise: '企业空间' }
 
-/** 记忆上次使用的空间：下次进入直接回到该空间（已失效时回到个人空间） */
+/** 记忆上次使用的空间：下次进入直接回到该空间（已退出的企业回到个人空间）；已过期企业仍可进入，仅冻结功能与影豆 */
 const STORE_KEY = 'wx.space'
-const usable = (id: string | null) => !!id && spacesOf(user).some((s) => s.id === id && daysLeft(s.expire) >= 0)
+const usable = (id: string | null) => !!id && spacesOf(user).some((s) => s.id === id)
 let spaceId: string = (() => {
   try {
     const id = localStorage.getItem(STORE_KEY)
