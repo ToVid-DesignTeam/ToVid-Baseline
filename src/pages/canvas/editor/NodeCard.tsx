@@ -652,7 +652,7 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
 }
 /**
  * 模型对应的底层模型：视频节点选择模型时悬停选项以气泡显示；
- * 图片 / 数字人节点不可选模型，底栏左侧直接显示当前底层模型（未配置时显示模型名称）。
+ * 图片 / 数字人节点不可选模型，底栏左侧直接显示固定的底层模型（FIXED_BASE）。
  */
 const BASE_MODEL: Record<string, string> = {
   '全能版2.0（热门）': 'Seedance 2.0',
@@ -662,6 +662,8 @@ const BASE_MODEL: Record<string, string> = {
   '质感版H': 'Minimax H3',
   '均衡版W': 'Wan 3.0',
 }
+/** 不可选模型的节点固定使用的底层模型：图片 / 数字人均为 GPT image 2.5 */
+const FIXED_BASE: Partial<Record<string, string>> = { image: 'GPT image 2.5', avatar: 'GPT image 2.5' }
 /** 只读的当前底层模型标签（图片 / 数字人节点底栏左侧） */
 function BaseModelLabel({ name }: { name: string }) {
   const base = BASE_MODEL[name] ?? name
@@ -1190,7 +1192,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </div>
           )}
           {/* 图片 / 数字人：暂不支持选择模型，只读显示当前底层模型（样式同模型选择按钮，无交互） */}
-          {(n.type === 'image' || n.type === 'avatar') && t.models.length > 0 && <BaseModelLabel name={n.params.model ?? t.models[0]} />}
+          {FIXED_BASE[n.type] && <BaseModelLabel name={FIXED_BASE[n.type]!} />}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${t.cost} 影豆`}>
