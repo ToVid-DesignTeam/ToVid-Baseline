@@ -5,6 +5,7 @@ import { navigate, useSubPath } from '@/app/router'
 import AiImagePage from './aigc'
 import BreakdownPage from './breakdown'
 import PluginModal from './collector/PluginModal'
+import PluginGuidePage from './collector/Guide'
 import ComposePage from './compose'
 import ErasePage from './erase'
 import HdPage from './hd'
@@ -42,6 +43,7 @@ const PLACEHOLDERS = 0
  * #/toolbox/music  智能配乐
  * #/toolbox/compose 剪辑合成
  * 采集插件：弹窗（PluginModal），无独立路由
+ * #/toolbox/plugin-guide 采集插件安装教程（弹窗「安装教程」在新标签页打开）
  */
 export default function ToolboxPage() {
   const [sub] = useSubPath()
@@ -54,6 +56,7 @@ export default function ToolboxPage() {
   if (sub === 'motion') return <MotionPage />
   if (sub === 'music') return <MusicPage />
   if (sub === 'compose') return <ComposePage />
+  if (sub === 'plugin-guide') return <PluginGuidePage />
   return (
     <>
       <HubHome

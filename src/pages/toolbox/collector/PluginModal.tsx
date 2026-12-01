@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Btn,
   CheckIcon,
+  ExternalLink,
   FolderInput,
   Link,
   Modal,
@@ -13,13 +14,10 @@ import {
   WxHitBreakdown,
   WxMaterialLibrary,
   X,
-  toast,
   type LucideIcon,
 } from '@/aurora-kit'
+import { FOLDER, downloadPlugin, openGuide } from './info'
 
-/** 插件包信息（下载按钮旁的说明） */
-const PKG = { version: 'v1.2.0', file: 'tuoying-collector.zip', size: '2.4 MB', browsers: 'Chrome / Edge' }
-const FOLDER = '素材库 / 插件采集'
 const COVER = 'https://images.unsplash.com/photo-1590886157883-2c3fafa47223?auto=format&w=320&q=70'
 
 const FEATURES: { icon: LucideIcon; title: string; desc: string }[] = [
@@ -32,7 +30,7 @@ const FEATURES: { icon: LucideIcon; title: string; desc: string }[] = [
 /**
  * 百宝箱 · 采集插件弹窗：与其他工具不同，不进入工具页，只介绍浏览器插件并引导下载安装。
  * 内容区：采集流程示意 + 4 项功能。
- * 底部主操作「下载插件」；下载后主操作变为「完成」。
+ * 底部左侧「安装教程」在新标签页打开教程页；主操作「下载插件」，下载后变为「完成」。
  */
 export default function PluginModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [downloaded, setDownloaded] = useState(false)
@@ -40,13 +38,7 @@ export default function PluginModal({ open, onClose }: { open: boolean; onClose:
     if (open) setDownloaded(false)
   }, [open])
 
-  const download = () => {
-    const t = toast.loading('正在准备安装包')
-    setTimeout(() => {
-      t.update(`${PKG.file} 已开始下载`, 'success')
-      setDownloaded(true)
-    }, 800)
-  }
+  const download = () => downloadPlugin(() => setDownloaded(true))
 
   return (
     <Modal open={open} onClose={onClose} size="lg" label="拓影采集插件">
@@ -82,6 +74,10 @@ export default function PluginModal({ open, onClose }: { open: boolean; onClose:
       </ModalBody>
 
       <ModalFoot>
+        <Btn v="ghost" onClick={openGuide} className="mr-auto -ml-2 !px-2">
+          <ExternalLink size={16} />
+          安装教程
+        </Btn>
         {downloaded ? (
           <>
             <Btn v="ghost" onClick={download}>
