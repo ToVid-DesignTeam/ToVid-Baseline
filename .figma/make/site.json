@@ -1,5 +1,5 @@
 {
-  "description": "充值中心帮助团队版和旗舰版用户购买及管理席位，按剩余订阅天数计算增购费用，并为超出席位上限的用户提供销售支持。",
+  "description": "An imported-project setup workspace that prepares and verifies deployment and preview configurations, helping teams validate projects before publishing.",
   "robots": {
     "index": false
   },
