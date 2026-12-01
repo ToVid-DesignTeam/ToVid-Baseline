@@ -86,7 +86,7 @@ export default function PluginModal({ open, onClose }: { open: boolean; onClose:
         </section>
       </ModalBody>
 
-      <ModalFoot note={`适用于 ${PKG.browsers} 最新版 · 安装包 ${PKG.size}`}>
+      <ModalFoot>
         {downloaded ? (
           <>
             <Btn v="ghost" onClick={download}>
@@ -95,12 +95,7 @@ export default function PluginModal({ open, onClose }: { open: boolean; onClose:
             <Btn onClick={onClose}>完成</Btn>
           </>
         ) : (
-          <>
-            <Btn v="ghost" onClick={onClose}>
-              稍后再说
-            </Btn>
-            <Btn onClick={download}>下载插件</Btn>
-          </>
+          <Btn onClick={download}>下载插件</Btn>
         )}
       </ModalFoot>
     </Modal>
