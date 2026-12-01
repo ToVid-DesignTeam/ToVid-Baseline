@@ -100,7 +100,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
     setList(false)
     if (s.id === cur.id) return
     const expired = daysLeft(s.expire) < 0
-    setSpace(s.id, () => (expired ? toast.warning(`已切换到${s.name}，企业会员已过期，功能与影豆已冻结`) : toast.success(`已切换到${s.name}`)))
+    setSpace(s.id, () => (expired ? toast.warning(`已切换到${s.name}，企业会员已过期，部分功能与影豆已冻结`) : toast.success(`已切换到${s.name}`)))
   }
   return createPortal(
     <div onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
@@ -305,7 +305,7 @@ function ExpireText({ s }: { s: SpaceInfo }) {
 /** 已过期标识：企业会员到期后空间仍可进入，功能使用与影豆被冻结 */
 const ExpiredTag = () => <Tag tone="danger">已过期</Tag>
 
-/** 当前空间行（会员信息位置）：空间名 + 身份 · 到期；已过期时提示功能与影豆已冻结；右侧「切换 / 收起」 */
+/** 当前空间行（会员信息位置）：空间名 + 身份 · 到期；已过期时提示部分功能与影豆已冻结；右侧「切换 / 收起」 */
 function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle: () => void }) {
   const expired = daysLeft(s.expire) < 0
   return (
@@ -323,7 +323,7 @@ function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle
           {expired && <ExpiredTag />}
         </span>
         <span className="mt-0.5 block truncate text-[12px] text-fg-3">
-          {s.kind === 'enterprise' ? s.role : '仅自己'} · {expired ? '功能与影豆已冻结' : <ExpireText s={s} />}
+          {s.kind === 'enterprise' ? s.role : '仅自己'} · {expired ? '部分功能与影豆已冻结' : <ExpireText s={s} />}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-fg-2 transition-colors group-hover/row:text-accent">
