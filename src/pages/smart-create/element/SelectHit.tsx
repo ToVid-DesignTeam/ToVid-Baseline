@@ -23,6 +23,9 @@ import { CurrentModeCard, ModeCards, type Mode } from "./ModePicker"
 import { ReportCard, ReportModal } from "./Report"
 import { ShotError, ShotGrid, ShotLoading } from "./Shots"
 
+/** 元素工坊创建项目时的默认模型：轻享版 */
+export const ELEMENT_MODEL = 'lite'
+
 /**
  * 选择爆款 · 状态机
  * idle（初始）→ picked（已选视频）→ analyzing（拆解中）→ done（完成）/ failed（失败）
@@ -84,7 +87,8 @@ export default function SelectHit({
   const [segments, setSegments] = useState<Segment[]>([])
   const [sel, setSel] = useState<Set<number>>(new Set())
   const [res, setRes] = useState<Resolution>("720P")
-  const [model, setModel] = useState<Model>(MODELS[0])
+  // 元素工坊默认模型：轻享版
+  const [model, setModel] = useState<Model>(MODELS.find((m) => m.id === ELEMENT_MODEL) ?? MODELS[0])
   const [mode, setMode] = useState<Mode>("classic")
   const [report, setReport] = useState(false)
   const run = useRef(0)
