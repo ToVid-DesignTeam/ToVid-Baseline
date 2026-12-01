@@ -5,7 +5,7 @@ import { navigate, useRoute, useSubPath } from './app/router'
 import NavAuto from './app/NavAuto'
 import UserAvatar from './app/UserAvatar'
 import { SearchEntry, SearchPalette } from './app/GlobalSearch'
-import { useSpace, useSpaceSwitching } from './app/user'
+import { useSpaceId, useSpaceSwitching } from './app/user'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
@@ -30,7 +30,7 @@ export default function App() {
   const hasAiReview = useHasAiTagReviewPage()
   const route = routes.find((r) => r.id === active)!
   const Page = route.component
-  const space = useSpace()
+  const space = useSpaceId()
   const switching = useSpaceSwitching()
   if (FULLSCREEN.includes(active) && !hasAiReview)
     return (
