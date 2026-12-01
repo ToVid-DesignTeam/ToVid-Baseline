@@ -3,6 +3,7 @@ import { CheckCircle2, Clock, Info, Loader2, Panel, Pager, ScrollArea, TriangleA
 import TierEmblem from '@/app/TierEmblem'
 import { beansLeft, useBeans } from '@/app/beans'
 import { daysToExpire, useUser } from '@/app/user'
+import { tierName } from '@/app/VersionTag'
 
 /* ---------------- 状态文字 ---------------- */
 export type StatusTone = 'success' | 'warning' | 'accent' | 'danger' | 'muted' | 'blue'
@@ -171,7 +172,7 @@ export function BeansCard({ member, team }: { member?: boolean; team?: { gift: n
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             {member ? <TierEmblem tier={user.tier} size={32} className="-my-1.5 -ml-1.5" /> : <WxBean size={20} />}
-            <span className="truncate text-[18px] font-bold">{member ? `${user.tier}会员` : team ? '团队剩余影豆' : '剩余影豆'}</span>
+            <span className="truncate text-[18px] font-bold">{member ? tierName(user.tier) : team ? '团队剩余影豆' : '剩余影豆'}</span>
           </div>
           <div className="num mt-2 flex items-center gap-1 text-[12px] text-white/70">
             {member && <Clock size={16} className="shrink-0 scale-75" />}
