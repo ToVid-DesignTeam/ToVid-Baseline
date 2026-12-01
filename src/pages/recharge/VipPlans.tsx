@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Btn, CheckIcon, Headphones, Plus, ScrollArea, Sparkles, Switch, Tag, WxBean, X, toast } from '@/aurora-kit'
+import { Btn, Headphones, Plus, ScrollArea, Sparkles, Switch, Tag, WxBean, toast } from '@/aurora-kit'
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import TierEmblem from '@/app/TierEmblem'
 import AddSeatModal from './AddSeatModal'
 import { EditionCard } from './Editions'
 import SalesModal, { type SalesTopic } from './SalesModal'
+import PerkList from './PerkList'
 import SeatStepper from './SeatStepper'
 import { EDITIONS, PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
@@ -325,16 +326,8 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       {/* ⑤ 操作 */}
       <div className="mt-5">{action}</div>
 
-      {/* ⑥ 权益：拥有项主题色细线对勾，未拥有项低透明度叉号 + 文字降噪 */}
-      <ul className="mt-5 space-y-2.5 border-t border-line pt-5">
-        {plan.perks.map((k) => (
-          <li key={k.text} className={`flex items-start gap-2 text-[13px] leading-5 ${k.on ? 'text-fg-2' : 'text-fg-3 opacity-60'}`}>
-            {k.on ? <CheckIcon size={16} className="mt-0.5 shrink-0 text-accent" /> : <X size={16} className="mt-0.5 shrink-0 opacity-60" />}
-            <span className="sr-only">{k.on ? '包含：' : '不包含：'}</span>
-            <span>{k.text}</span>
-          </li>
-        ))}
-      </ul>
+      {/* ⑥ 权益：与企业年度方案共用列表样式，重点片段高亮 */}
+      <PerkList perks={plan.perks} />
 
       {/* ⑦ 充值权益行：会员卡片无此区块，留空以对齐企业年度方案卡片 */}
       <div />

@@ -17,7 +17,8 @@ export const PERIODS: { k: Period; name: string; unit: string; months: number; r
   { k: 'year', name: '年付', unit: '年', months: 12, rate: 0.75 },
 ]
 
-export type Perk = { text: string; on: boolean }
+/** 权益：hi 为需要强调的片段（主题色加粗，仅拥有项生效） */
+export type Perk = { text: string; on: boolean; hi?: string[] }
 /** 影豆额度区块：发放方式 + 单位 + 有效期说明 */
 export type Quota = { label: string; unit: string; note: string }
 /** 席位：默认内含席位（含管理员）、可自助购买的上限、加购单价（元 / 席 / 月，随周期折扣） */
@@ -26,15 +27,15 @@ export type Plan = { tier: Tier; name: string; desc: string; icon: LucideIcon; m
 
 /** 权益矩阵：同一行在各套餐中对应同一项能力，便于横向对比（影豆额度在卡片额度区块单独展示） */
 const perks = (res: string, jobs: number, flags: [boolean, boolean, boolean, boolean, boolean], seats?: string): Perk[] => [
-  { text: `最高 ${res} 导出`, on: true },
-  { text: `${jobs} 个任务并发`, on: true },
-  { text: '爆款拆解与复刻', on: true },
-  { text: '万象智作全部模式', on: flags[0] },
-  { text: '无水印导出', on: flags[1] },
-  { text: '商用版权授权', on: flags[2] },
-  { text: '数字人形象定制', on: flags[3] },
-  { text: seats ?? '团队协作空间', on: !!seats },
-  { text: '专属客户经理', on: flags[4] },
+  { text: `最高 ${res} 导出`, on: true, hi: [res] },
+  { text: `${jobs} 个任务并发`, on: true, hi: [`${jobs} 个`] },
+  { text: '爆款拆解与复刻', on: true, hi: ['爆款'] },
+  { text: '万象智作全部模式', on: flags[0], hi: ['全部模式'] },
+  { text: '无水印导出', on: flags[1], hi: ['无水印'] },
+  { text: '商用版权授权', on: flags[2], hi: ['商用版权'] },
+  { text: '数字人形象定制', on: flags[3], hi: ['形象定制'] },
+  { text: seats ?? '团队协作空间', on: !!seats, hi: seats ? [seats.replace('团队协作 · ', '')] : undefined },
+  { text: '专属客户经理', on: flags[4], hi: ['专属客户经理'] },
 ]
 
 const MONTHLY: Quota = { label: '每月发放', unit: '影豆 / 月', note: '有效期一个月，不累计' }
@@ -61,12 +62,10 @@ export const seatAddPrice = (plan: Plan, k: Period, add: number, days: number) =
 
 /* ---------------- 企业年度方案（团队版 · 年付下展示，仅展示，联系销售开通） ---------------- */
 
-/** 权益：hi 为需要强调的片段（主题色加粗） */
-export type EditionPerk = { text: string; on: boolean; hi?: string[] }
 /** 企业年度方案：price 为万元 / 年，beans 为年度影豆（万），bonus 为充值权益 [充值（万元）, 得影豆（万）] */
-export type Edition = { name: string; desc: string; emblem: EditionEmblemKind; price: number; beans: number; monthly: string; perks: EditionPerk[]; bonus: [number, number][] }
+export type Edition = { name: string; desc: string; emblem: EditionEmblemKind; price: number; beans: number; monthly: string; perks: Perk[]; bonus: [number, number][] }
 
-const ep = (text: string, hi?: string[], on = true): EditionPerk => ({ text, on, hi })
+const ep = (text: string, hi?: string[], on = true): Perk => ({ text, on, hi })
 
 export const EDITIONS: Edition[] = [
   {

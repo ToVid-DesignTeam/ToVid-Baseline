@@ -1,6 +1,7 @@
-import { Btn, CheckIcon, Headphones, WxBean, X } from '@/aurora-kit'
+import { Btn, Headphones, WxBean } from '@/aurora-kit'
 import { EditionEmblem } from '@/app/TierEmblem'
-import type { Edition, EditionPerk } from './data'
+import PerkList from './PerkList'
+import type { Edition } from './data'
 
 const wan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
 
@@ -56,15 +57,7 @@ export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void })
       </div>
 
       {/* ⑥ 权益 */}
-      <ul className="mt-5 space-y-2.5 border-t border-line pt-5">
-        {e.perks.map((k) => (
-          <li key={k.text} className={`flex items-start gap-2 text-[13px] leading-5 ${k.on ? 'text-fg-2' : 'text-fg-3 opacity-60'}`}>
-            {k.on ? <CheckIcon size={16} className="mt-0.5 shrink-0 text-accent" /> : <X size={16} className="mt-0.5 shrink-0 opacity-60" />}
-            <span className="sr-only">{k.on ? '包含：' : '不包含：'}</span>
-            <Hi k={k} />
-          </li>
-        ))}
-      </ul>
+      <PerkList perks={e.perks} />
 
       {/* ⑦ 充值权益：充值金额 → 得影豆（窄卡片下也不折行） */}
       <section aria-label={`${e.name}充值权益`} className="mt-5 rounded-md bg-surface-2/60 p-3.5">
@@ -95,24 +88,5 @@ export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void })
         </table>
       </section>
     </article>
-  )
-}
-
-/** 权益文案：强调片段用主题色加粗 */
-function Hi({ k }: { k: EditionPerk }) {
-  if (!k.hi?.length || !k.on) return <span>{k.text}</span>
-  const re = new RegExp(`(${k.hi.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`)
-  return (
-    <span>
-      {k.text.split(re).map((part, i) =>
-        k.hi!.includes(part) ? (
-          <span key={i} className="font-semibold text-accent">
-            {part}
-          </span>
-        ) : (
-          part
-        ),
-      )}
-    </span>
   )
 }
