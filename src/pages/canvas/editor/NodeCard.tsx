@@ -650,7 +650,16 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
-export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2] }))
+/** 视频模型对应的底层模型：选择模型时悬停选项以气泡显示 */
+const BASE_MODEL: Record<string, string> = {
+  '全能版2.0（热门）': 'Seedance 2.0',
+  '高阶版2.5': 'Seedance 2.5',
+  '轻快版Mini': 'Seedance 2.0 Mini',
+  '轻享版2.5flash': 'Seedance 2.5 flash',
+  '质感版H': 'Minimax H3',
+  '均衡版W': 'Wan 3.0',
+}
+export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2], base: BASE_MODEL[name] }))
 
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
 
