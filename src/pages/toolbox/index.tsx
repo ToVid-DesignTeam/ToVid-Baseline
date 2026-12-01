@@ -1,8 +1,10 @@
-import { Clapperboard, Image as ImageIcon, Mic, Music, Scissors, Subtitles, WxMotionReplicate, WxRes4K, toast } from '@/aurora-kit'
+import { useState } from 'react'
+import { Clapperboard, Image as ImageIcon, Mic, Music, Plug, Scissors, Subtitles, WxMotionReplicate, WxRes4K, toast } from '@/aurora-kit'
 import HubHome, { type HubEntry } from '@/components/HubHome'
 import { navigate, useSubPath } from '@/app/router'
 import AiImagePage from './aigc'
 import BreakdownPage from './breakdown'
+import PluginModal from './collector/PluginModal'
 import ComposePage from './compose'
 import ErasePage from './erase'
 import HdPage from './hd'
@@ -23,9 +25,11 @@ const TOOLS: HubEntry[] = [
   { id: 'music', title: '智能配乐', icon: Music, color: 'text-blue', tint: 'var(--blue)' },
   // 剪辑合成：同万象智作剪辑合成步骤，独立使用
   { id: 'compose', title: '剪辑合成', icon: Clapperboard, color: 'text-accent', tint: 'var(--accent)' },
+  // 采集插件：不进入工具页，点击弹出插件介绍与下载安装弹窗
+  { id: 'collector', title: '采集插件', icon: Plug, color: 'text-pink', tint: 'var(--pink)' },
 ]
-/** 第三行动作复刻、智能配乐、剪辑合成右侧的幽灵占位数 */
-const PLACEHOLDERS = 1
+/** 第三行剩余的幽灵占位数（已由采集插件填满） */
+const PLACEHOLDERS = 0
 
 /**
  * 百宝箱：
@@ -37,9 +41,11 @@ const PLACEHOLDERS = 1
  * #/toolbox/motion 提取动作
  * #/toolbox/music  智能配乐
  * #/toolbox/compose 剪辑合成
+ * 采集插件：弹窗（PluginModal），无独立路由
  */
 export default function ToolboxPage() {
   const [sub] = useSubPath()
+  const [plugin, setPlugin] = useState(false)
   if (sub === 'breakdown') return <BreakdownPage />
   if (sub === 'aigc') return <AiImagePage />
   if (sub === 'hd') return <HdPage />
@@ -49,15 +55,24 @@ export default function ToolboxPage() {
   if (sub === 'music') return <MusicPage />
   if (sub === 'compose') return <ComposePage />
   return (
-    <HubHome
-      brand="百宝箱"
-      slogan="一站式创作效率工具"
-      main={MAIN}
-      tools={TOOLS}
-      placeholders={PLACEHOLDERS}
-      onOpen={(e) => (['breakdown', 'aigc', 'hd', 'erase', 'record', 'motion', 'music', 'compose'].includes(e.id) ? navigate(`toolbox/${e.id}`) : toast.info(`${e.title} 即将上线`))}
-      // 百宝箱不展示最近使用，也不加底部提示（「敬请期待」由幽灵占位承担）；传空节点以替代整个最近使用区
-      footer={<></>}
-    />
+    <>
+      <HubHome
+        brand="百宝箱"
+        slogan="一站式创作效率工具"
+        main={MAIN}
+        tools={TOOLS}
+        placeholders={PLACEHOLDERS}
+        onOpen={(e) =>
+          e.id === 'collector'
+            ? setPlugin(true)
+            : ['breakdown', 'aigc', 'hd', 'erase', 'record', 'motion', 'music', 'compose'].includes(e.id)
+              ? navigate(`toolbox/${e.id}`)
+              : toast.info(`${e.title} 即将上线`)
+        }
+        // 百宝箱不展示最近使用，也不加底部提示；传空节点以替代整个最近使用区
+        footer={<></>}
+      />
+      <PluginModal open={plugin} onClose={() => setPlugin(false)} />
+    </>
   )
 }
