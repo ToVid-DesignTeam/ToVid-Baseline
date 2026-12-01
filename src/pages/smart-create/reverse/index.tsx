@@ -9,6 +9,7 @@ import { modelOf, type Output } from '../element/OutputSettings'
 import type { Resolution } from '../element/Picker'
 import SelectHit from './SelectHit'
 import ReverseStep from './Workshop'
+import { DEFAULT_VIDEO_MODEL } from '@/app/videoModels'
 
 const STEPS = ['选择爆款', '逆向工坊', '剪辑合成'] as const
 
@@ -23,7 +24,7 @@ export default function ReverseWorkshop() {
   const [step, setStep] = useState(0)
   const [result, setResult] = useState<Analysis | null>(null)
   // 输出设置：每次从第一步进入下一步时带出第一步的选择，第二步可修改
-  const [output, setOutput] = useState<Output>({ model: 'v21', res: '720P' })
+  const [output, setOutput] = useState<Output>({ model: DEFAULT_VIDEO_MODEL.id, res: '720P' })
   // 逆向工坊同步的各片段生成记录与选用版本（剪辑合成的视频素材）
   const [snap, setSnap] = useState<ActSnap[]>([])
   // 剪辑合成：首次进入时初始化时间线，之后保持挂载（切换步骤保留剪辑状态）

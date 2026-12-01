@@ -1,5 +1,6 @@
 import { ArrowRightCircle, Bot, GitBranch, GitMerge, Shuffle, Zap, type LucideIcon } from '@/aurora-kit'
 import { NodeAudio, NodeAvatar, NodeImage, NodeScript, NodeText, NodeVideo } from './icons'
+import { DEFAULT_VIDEO_MODEL, VIDEO_MODELS } from '@/app/videoModels'
 
 /* ================= 数据模型 ================= */
 export type NodeType = 'text' | 'script' | 'image' | 'audio' | 'video' | 'avatar' | 'trigger' | 'agent' | 'condition' | 'transform' | 'output' | 'merge'
@@ -47,7 +48,7 @@ export type NodePresets = {
 export const DEFAULT_NODE_PRESETS: NodePresets = {
   image: { ratio: '1:1', clarity: '1K' },
   audio: { lang: '中文', rate: '16 kHz', format: 'MP3' },
-  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: '全能版（热门）' },
+  video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: DEFAULT_VIDEO_MODEL.name },
 }
 
 export function presetsEqual(a: NodePresets, b: NodePresets): boolean {
@@ -123,7 +124,7 @@ export const TYPES: Record<NodeType, TypeDef> = {
   video: {
     label: '视频', en: 'Video', icon: NodeVideo, color: 'var(--violet)', tint: true, gen: true, cost: 30, empty: '还没有视频',
     ins: IN, outs: OUT,
-    models: ['全能版（热门）', '高阶版', '轻快版', '轻享版', '质感版', '均衡版'],
+    models: VIDEO_MODELS.map((m) => m.name),
     params: [{ key: 'duration', label: '时长', options: ['5 秒', '10 秒', '15 秒'] }, { key: 'clarity', label: '清晰度', options: ['720p', '1080p'] }, { key: 'ratio', label: '宽高比例', options: ['9:16', '16:9', '1:1'] }],
   },
   avatar: {

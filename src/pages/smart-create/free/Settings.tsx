@@ -281,7 +281,7 @@ export function StyleControl({ look, onLook, inline, onBusy }: { look: StyleRef 
 }
 
 /** 生成脚本可选模型：与万象智作共用的视频模型（7 个） */
-export const SCRIPT_MODELS: ModelOpt[] = MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price }))
+export const SCRIPT_MODELS: ModelOpt[] = MODELS.map((m) => ({ id: m.id, name: m.name, desc: m.desc, price: m.price, extra: m.extra, base: m.base }))
 const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? SCRIPT_MODELS[0]
 /** 预计生成消耗（影豆 / 秒）= 模型基础价 × 分辨率系数，随模型与分辨率选择实时计算 */
 export const costOf = (p: Params) => costPerSec(modelOf(p.model).id, p.resolution)
@@ -295,7 +295,7 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
     <div className="flex min-w-0 items-center gap-1.5">
       {/* 选择模型：同元素工坊选择模型下拉（含每秒影豆费用标签），7 个模型、一次最多显示 5.5 个 */}
       <div className="shrink-0">
-        <ModelCard chip maxRows={5.5} models={SCRIPT_MODELS} value={modelOf(value.model).id} onChange={(m) => set({ model: m.name })} footer={<CostRow price={costOf(value)} />} />
+        <ModelCard chip price maxRows={5.5} models={SCRIPT_MODELS} value={modelOf(value.model).id} onChange={(m) => set({ model: m.name })} footer={<CostRow price={costOf(value)} />} />
       </div>
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />

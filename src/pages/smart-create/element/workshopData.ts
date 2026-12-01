@@ -3,6 +3,7 @@
  * 幕 = 片段（Segment）；可替换元素由各片段的创作空间汇总去重；生成片段按幕独立记录。
  */
 import { fmtSec, type Segment, type VideoSource } from './analyze'
+import { DEFAULT_VIDEO_MODEL } from '@/app/videoModels'
 
 export type Act = {
   id: string
@@ -139,7 +140,7 @@ export const GEN_CLIPS = [
   'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
 ]
 export const GEN_COVERS = ['photo-1590886157883-2c3fafa47223', 'photo-1560769629-975ec94e6a86', 'photo-1600185365483-26d7a4cc7519', 'photo-1525966222134-fcfa99b8ae77', 'photo-1615900119312-2acd3a71f3aa', 'photo-1631883958724-4aebab11b6a9']
-export const GEN_MODEL = '万象视频 V2.1'
+export const GEN_MODEL = DEFAULT_VIDEO_MODEL.name
 /** 单次生成消耗影豆：按片段时长计 */
 export const genCost = (act: Act) => Math.max(10, Math.ceil(act.end - act.start) * 6)
 let gen = 0

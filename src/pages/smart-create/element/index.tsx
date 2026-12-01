@@ -9,6 +9,7 @@ import type { Resolution } from './Picker'
 import Editor from './editor/Editor'
 import type { ActSnap } from './editor/model'
 import type { Mode } from './ModePicker'
+import { DEFAULT_VIDEO_MODEL } from '@/app/videoModels'
 
 /** 拆解结果标识：视频或已选分镜变化时重建元素工坊 */
 const keyOf = (r: Analysis) => `${r.video.id}:${[...r.sel].sort((a, b) => a - b).join(',')}`
@@ -19,7 +20,7 @@ export default function ElementWorkshop() {
   const [result, setResult] = useState<Analysis | null>(null)
   const [snap, setSnap] = useState<ActSnap[]>([])
   // 输出设置：每次从第一步进入下一步时带出第一步的选择，第二步可修改
-  const [output, setOutput] = useState<Output>({ model: 'v21', res: '720P' })
+  const [output, setOutput] = useState<Output>({ model: DEFAULT_VIDEO_MODEL.id, res: '720P' })
   // 复刻模式单独保存：切换模式不重建元素工坊，经典 / 精细两套编辑状态并存
   const [mode, setMode] = useState<Mode>('classic')
   // 剪辑合成：首次进入时以当前生成记录初始化时间线，之后保持挂载（切换步骤保留剪辑状态）

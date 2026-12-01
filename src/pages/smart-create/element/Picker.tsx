@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from 'react-dom'
 import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
+import { VIDEO_MODELS, type VideoModel } from '@/app/videoModels'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
 import { SourceTag, subOf as workSub } from '@/pages/works/Parts'
@@ -232,16 +233,11 @@ export function WorkPicker({ onClose, title = '从我的作品选择', ...p }: {
 export const RESOLUTIONS = ['480P', '720P', '1080P'] as const
 export type Resolution = (typeof RESOLUTIONS)[number]
 
-/** 复刻模型：不同模型支持的输出分辨率不同（def 为切换到该模型且当前分辨率不受支持时的默认值） */
-export const MODELS = [
-  { id: 'v21', name: '万象视频 V2.1', desc: '画质与速度均衡，适合大多数爆款复刻', price: 3, res: ['480P', '720P', '1080P'], def: '720P' },
-  { id: 'turbo', name: '万象视频 Turbo', desc: '生成速度提升约 2 倍，适合快速试稿', price: 2, res: ['480P', '720P'], def: '720P' },
-  { id: 'pro', name: '万象视频 Pro', desc: '细节与运镜还原度最高，生成耗时较长', price: 5, res: ['720P', '1080P'], def: '1080P' },
-  { id: 'kling21', name: 'Kling 2.1', desc: '运镜与人物动作还原度高，适合剧情类短片', price: 4, res: ['720P', '1080P'], def: '1080P' },
-  { id: 'vidu-q1', name: 'Vidu Q1', desc: '生成速度快，适合批量试稿', price: 2, res: ['480P', '720P'], def: '720P' },
-  { id: 'hailuo02', name: '海螺视频 02', desc: '光影质感细腻，适合产品展示', price: 3, res: ['720P', '1080P'], def: '720P' },
-  { id: 'seedance', name: 'Seedance 1.0 Pro', desc: '画面稳定、细节丰富，适合高质量成片', price: 6, res: ['480P', '720P', '1080P'], def: '1080P' },
-] as const satisfies readonly { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; res: readonly Resolution[]; def: Resolution }[]
+/**
+ * 视频生成模型：与万象画布视频节点同一来源（VIDEO_MODELS），名称 / 介绍 / 影豆费用 / 底层模型一致；
+ * 均支持全部输出分辨率（def 为切换模型时当前分辨率不受支持的回退值）。
+ */
+export const MODELS: readonly (VideoModel & { res: readonly Resolution[]; def: Resolution })[] = VIDEO_MODELS.map((m) => ({ ...m, res: RESOLUTIONS, def: '720P' }))
 export type Model = (typeof MODELS)[number]
 
 /* ---------- 预计生成消耗：模型基础价 × 分辨率系数（分辨率越高越贵），随选择实时计算 ---------- */
@@ -266,7 +262,10 @@ export function CostRow({ price }: { price: number }) {
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
 export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; /** 每次生成固定附加影豆（可选） */ extra?: number; /** 底层模型（可选）：设置后悬停该选项时在浮层旁以气泡显示 */ base?: string }
-export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price, flip, maxRows, footer, models = MODELS as unknown as readonly T[] }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N 影豆/秒」（有固定附加时追加「+ M 影豆」） */ price?: boolean; models?: readonly T[] }) {
+export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price: priceProp, flip, maxRows, footer, models: modelsProp }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N 影豆/秒」（有固定附加时追加「+ M 影豆」） */ price?: boolean; models?: readonly T[] }) {
+  // 未传 models 时使用视频生成模型 MODELS，并与万象画布一致默认显示费用标签
+  const models = modelsProp ?? (MODELS as unknown as readonly T[])
+  const price = priceProp ?? !modelsProp
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)

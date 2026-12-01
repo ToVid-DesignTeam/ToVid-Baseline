@@ -6,9 +6,10 @@ import { modelOf } from '../element/OutputSettings'
 import { GenConfirmModal, etaOf } from '../batch/GenConfirm'
 import { SSTEP, type SliceBind, type SliceConfig, type SliceResult } from './data'
 import { BLOCK, boardImg, buildScenes, exportText, ratioCss, scriptCost, scriptLabel, type Scene, type Script as ScriptT, type Shot } from './script'
+import { DEFAULT_VIDEO_MODEL } from '@/app/videoModels'
 
 /** 切片裂变默认模型（参数配置未选择时使用） */
-export const SLICE_MODEL = 'v21'
+export const SLICE_MODEL = DEFAULT_VIDEO_MODEL.id
 const LOADING_MS = 1800
 
 /**
