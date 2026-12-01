@@ -6,7 +6,7 @@ import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
 import TierEmblem from './TierEmblem'
-import { EXPIRE_SOON, daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type Space, type SpaceInfo, type Tier } from './user'
+import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type Space, type SpaceInfo, type Tier } from './user'
 import { PLANS } from '@/pages/recharge/data'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
@@ -335,11 +335,9 @@ function SpaceMark({ s, size = 36, dim }: { s: SpaceInfo; size?: 32 | 36; dim?: 
   )
 }
 
-/** 到期信息（一行只放一个时间）：正常显示到期日；临期 warning 显示剩余天数；已过期 danger */
+/** 到期信息（一行只放一个时间）：显示具体到期日；已过期 danger */
 function ExpireText({ s }: { s: SpaceInfo }) {
-  const d = daysLeft(s.expire)
-  if (d < 0) return <span className="text-danger">已过期</span>
-  if (d <= EXPIRE_SOON) return <span className="num text-warning">{d === 0 ? '今天到期' : `剩 ${d} 天到期`}</span>
+  if (daysLeft(s.expire) < 0) return <span className="text-danger">已过期</span>
   return <span className="num">{s.expire} 到期</span>
 }
 
@@ -411,11 +409,9 @@ function GroupLabel({ children }: { children: ReactNode }) {
   return <div className="px-2 pt-3 pb-1.5 text-[12px] text-fg-3">{children}</div>
 }
 
-/** 空间项：当前空间 accent-soft 高亮 + 对勾；临期在右侧提示剩余天数；已过期不可切换 */
+/** 空间项：当前空间 accent-soft 高亮 + 对勾；企业显示身份 · 版本 · 到期日；已过期不可切换 */
 function SpaceItem({ s, on, onPick }: { s: SpaceInfo; on: boolean; onPick: () => void }) {
-  const d = daysLeft(s.expire)
-  const expired = d < 0
-  const soon = !expired && d <= EXPIRE_SOON
+  const expired = daysLeft(s.expire) < 0
   return (
     <button
       type="button"
@@ -435,14 +431,13 @@ function SpaceItem({ s, on, onPick }: { s: SpaceInfo; on: boolean; onPick: () =>
             </>
           ) : s.kind === 'enterprise' ? (
             <>
-              {s.role} · {tierName(s.tier)} · <span className="num">{s.members}</span> 名成员
+              {s.role} · {tierName(s.tier)} · <ExpireText s={s} />
             </>
           ) : (
             `${tierName(s.tier)} · 仅自己`
           )}
         </span>
       </span>
-      {soon && <span className="num shrink-0 text-[12px] text-warning">剩 {d} 天</span>}
       {on && <CheckIcon size={16} className="shrink-0 text-accent" />}
     </button>
   )
