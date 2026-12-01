@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Plus, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Plus, Receipt, Sun, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
-import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type SpaceInfo, type Tier } from './user'
-import { PLANS } from '@/pages/recharge/data'
+import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type SpaceInfo } from './user'
+import VersionTag, { tierName } from './VersionTag'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
-
-/** 会员版本名称（与充值中心套餐卡片一致，如「创作者版」「团队版」） */
-const tierName = (t: Tier) => PLANS.find((p) => p.tier === t)?.name ?? `${t}会员`
 
 /** 用户头像：未上传时以万象拓影图形 LOGO（降低透明度）作为缺省头像 */
 function Avatar({ size = 32 }: { size?: 32 | 48 }) {
@@ -25,11 +22,6 @@ function Avatar({ size = 32 }: { size?: 32 | 48 }) {
       <Mark size={size === 48 ? 24 : 16} className="opacity-50" />
     </span>
   )
-}
-
-/** 会员版本标签（名称后）：个人 体验版 / 个人版 / 创作者版（success）· 企业 团队版 / 旗舰版（accent） */
-function VersionTag({ s }: { s: SpaceInfo }) {
-  return <Tag tone={s.kind === 'enterprise' ? 'accent' : 'success'}>{tierName(s.tier)}</Tag>
 }
 
 /** 快捷入口：与个人中心栏目菜单一一对应（顺序一致），点击直达对应栏目 */

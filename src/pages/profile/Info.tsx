@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Btn, Copy, Field, LogOut, Panel, Pencil, Tag, WxEmail, WxEnterprise, WxLogoMarkDark, WxLogoMarkLight, WxPassword, WxPhone, WxProfile, cols, remind, toast, useCompact } from '@/aurora-kit'
-import TierEmblem from '@/app/TierEmblem'
+import { Btn, Copy, Field, LogOut, Panel, Pencil, WxEmail, WxEnterprise, WxLogoMarkDark, WxLogoMarkLight, WxPassword, WxPhone, WxProfile, cols, remind, toast, useCompact } from '@/aurora-kit'
 import { useTheme } from '@/app/theme'
-import { updateUser, useUser, type User } from '@/app/user'
+import { updateUser, useCurrentSpace, useUser, type User } from '@/app/user'
+import VersionTag from '@/app/VersionTag'
 import { BeansCard, copyText } from './parts'
 
 type EditKey = 'name' | 'email' | 'company'
@@ -16,6 +16,7 @@ const RULES: Record<EditKey, { check: (v: string) => string | null; placeholder:
 export default function InfoSection() {
   const compact = useCompact()
   const user = useUser()
+  const space = useCurrentSpace()
   const theme = useTheme()
   const Mark = theme === 'light' ? WxLogoMarkDark : WxLogoMarkLight
   const file = useRef<HTMLInputElement>(null)
@@ -60,12 +61,8 @@ export default function InfoSection() {
           <input ref={file} type="file" accept="image/*" hidden onChange={(e) => (pickAvatar(e.target.files?.[0]), (e.target.value = ''))} />
           <div className="flex max-w-full min-w-0 items-center justify-center gap-2">
             <span className="truncate text-[20px] font-bold tracking-[-0.01em] text-fg">{user.name}</span>
-            <Tag tone="warning">
-              <span className="flex items-center gap-0.5 leading-none">
-                <TierEmblem tier={user.tier} size={16} className="-my-1" />
-                {user.tier}
-              </span>
-            </Tag>
+            {/* 版本标签与头像浮层一致：只显示文字，随当前空间变化 */}
+            <VersionTag s={space} />
           </div>
           <button type="button" onClick={() => copyText(user.id, '用户 ID')} aria-label="复制用户 ID" className="group -mt-1.5 flex items-center gap-1 text-[12px] text-fg-3 transition-colors hover:text-fg-2">
             <span className="num">ID {user.id}</span>
