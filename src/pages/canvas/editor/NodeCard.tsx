@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WxBean, WxDigitalHuman, WxMotionRef, WxModel, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
@@ -650,7 +650,10 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象数字人 2.0': ['形象逼真、口型自然，适合真人出镜替代', 4],
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
-/** 视频模型对应的底层模型：选择模型时悬停选项以气泡显示 */
+/**
+ * 模型对应的底层模型：视频节点选择模型时悬停选项以气泡显示；
+ * 图片 / 数字人节点不可选模型，底栏左侧直接显示当前底层模型（未配置时显示模型名称）。
+ */
 const BASE_MODEL: Record<string, string> = {
   '全能版2.0（热门）': 'Seedance 2.0',
   '高阶版2.5': 'Seedance 2.5',
@@ -658,6 +661,16 @@ const BASE_MODEL: Record<string, string> = {
   '轻享版2.5flash': 'Seedance 2.5 flash',
   '质感版H': 'Minimax H3',
   '均衡版W': 'Wan 3.0',
+}
+/** 只读的当前底层模型标签（图片 / 数字人节点底栏左侧） */
+function BaseModelLabel({ name }: { name: string }) {
+  const base = BASE_MODEL[name] ?? name
+  return (
+    <span title={`底层模型：${base}`} aria-label={`底层模型：${base}`} className="flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 px-2 text-[12px] font-medium whitespace-nowrap text-fg-2">
+      <WxModel size={16} className="shrink-0 scale-[0.875] text-fg-3" />
+      <span className="truncate">{base}</span>
+    </span>
+  )
 }
 export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2], base: BASE_MODEL[name] }))
 
@@ -1176,6 +1189,8 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
               <ModelCard chip="sm" price flip models={modelOpts(t.models)} value={n.params.model ?? t.models[0]} onChange={(m) => set('model', m.name)} />
             </div>
           )}
+          {/* 图片 / 数字人：暂不支持选择模型，只读显示当前底层模型（样式同模型选择按钮，无交互） */}
+          {(n.type === 'image' || n.type === 'avatar') && t.models.length > 0 && <BaseModelLabel name={n.params.model ?? t.models[0]} />}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${t.cost} 影豆`}>
