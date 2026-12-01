@@ -237,7 +237,7 @@ export function togglePause(id: string) {
 /** 新建任务：以「配置中」插入列表顶部 */
 export function createTask(): Task {
   const issue = Math.max(1018, ...state.tasks.map((x) => x.issue)) + 1
-  const t: Task = { ...makeTask(0, 'config', 0, 0), issue, product: '', productRef: null, human: null, idea: '', ratio: '9:16', types: ['种草推荐'], type: '种草推荐', scripts: 3, videos: 6, duration: '15', marks: [] }
+  const t: Task = { ...makeTask(0, 'config', 0, 0), issue, product: '', productRef: null, human: null, idea: '', ratio: '9:16', types: ['种草推荐'], type: '种草推荐', scripts: 3, videos: 6, duration: '5', marks: [] }
   set((s) => ({ ...s, tasks: [t, ...s.tasks] }))
   return t
 }
