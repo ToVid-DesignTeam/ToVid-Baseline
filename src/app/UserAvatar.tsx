@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, Building2, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
 import { setTheme, useTheme } from './theme'
-import TierEmblem from './TierEmblem'
-import { SPACE_NAME, daysToExpire, setProfileSection, setSpace, useSpace, useUser, type ProfileSection, type Space } from './user'
-import { PLANS } from '@/pages/recharge/data'
+import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type SpaceInfo } from './user'
+import VersionTag, { tierName } from './VersionTag'
 import { GiftGlyph } from './welfare/art'
 import { WELFARE_BEANS, openWelfare, useWelfare } from './welfare/store'
 
@@ -75,13 +74,18 @@ function ThemeToggle() {
   )
 }
 
-/** 用户信息悬浮卡片 */
+/** 用户信息悬浮卡片：头像信息 → 当前空间（可原地展开切换）→ 影豆 / 福利 / 功能入口 / 系统操作 */
 function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; bottom: number }; onEnter: () => void; onLeave: () => void; onClose: () => void }) {
   /** 影豆：剩余 = 各来源之和；total 为本周期获得的影豆总数（进度条分母） */
   const USER = useUser()
+  const cur = useCurrentSpace()
   const beans = useBeans()
   const welfare = useWelfare()
   const left = beansLeft(beans)
+  /** 空间列表展开：原地展开，下半部分（影豆 / 入口 / 退出）暂时让位 */
+  const [list, setList] = useState(false)
+  /** 企业空间里的创作者不能购买企业会员，不显示升级按钮 */
+  const canBuy = cur.kind === 'personal' || cur.role === '管理员'
   const copyId = () => {
     navigator.clipboard?.writeText(USER.id).then(
       () => toast.success('用户 ID 已复制'),
@@ -92,28 +96,29 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
     toast.success('已退出登录')
     navigate('login')
   }
+  const pick = (s: SpaceInfo) => {
+    setList(false)
+    if (s.id === cur.id) return
+    const expired = daysLeft(s.expire) < 0
+    setSpace(s.id, () => (expired ? toast.warning(`已切换到${s.name}，企业会员已过期，部分功能与影豆已冻结`) : toast.success(`已切换到${s.name}`)))
+  }
   return createPortal(
     <div onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
-      {/* 用户 */}
+      {/* 用户：账号信息在所有空间一致；版本标签随当前空间变化 */}
       <div className="flex items-center gap-3 px-1 pt-1 pb-4">
         <Avatar size={48} />
         <div className="min-w-0 flex-1 space-y-1">
-          <div className="truncate text-[16px] font-bold text-fg">{USER.name}</div>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate text-[16px] font-bold text-fg">{USER.name}</span>
+            <VersionTag s={cur} />
+          </div>
           <button onClick={copyId} className="group flex items-center gap-1 text-[12px] text-fg-3 transition-colors hover:text-fg-2" aria-label="复制用户 ID">
             <span className="num">ID {USER.id}</span>
             <span className="grid size-3 place-items-center opacity-60 group-hover:opacity-100"><Copy size={16} className="scale-75" /></span>
           </button>
         </div>
-        <SpaceSwitch />
-      </div>
-
-      {/* 会员信息 */}
-      <div className="rounded-md bg-surface-2 p-4">
-        <div className="flex items-center gap-2">
-          <TierEmblem tier={USER.tier} size={32} className="-my-1.5 -ml-1.5" />
-          {/* 版本名称与充值中心套餐卡片一致（如「团队版」） */}
-          <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-fg">{PLANS.find((p) => p.tier === USER.tier)?.name ?? `${USER.tier}会员`}</span>
-          {/* 胶囊按钮：品牌渐变仅用于会员场景 */}
+        {/* 胶囊按钮（右上角，与头像信息块垂直居中）：品牌渐变仅用于会员场景 */}
+        {canBuy && (
           <button
             onClick={() => {
               onClose()
@@ -121,14 +126,18 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
             }}
             className="h-7 shrink-0 rounded-full bg-linear-135 from-accent to-blue px-3 text-[12px] font-semibold text-white transition-[box-shadow,transform] duration-200 ease-[var(--ease-ui8)] hover:shadow-[var(--shadow-glow)] active:scale-95"
           >
-            {USER.tier === '免费体验' ? '开通会员' : '升级会员'}
+            {cur.tier === '免费体验' ? '开通会员' : cur.tier === '旗舰' ? '续费会员' : '升级会员'}
           </button>
-        </div>
-        <div className="num mt-2 text-[12px] text-fg-3">
-          会员有效期至 {USER.expire} · 剩余 {daysToExpire()} 天
-        </div>
+        )}
       </div>
 
+      {/* 当前空间：点击原地展开空间列表 */}
+      <SpaceRow s={cur} open={list} onToggle={() => setList((v) => !v)} />
+
+      {list ? (
+        <SpaceList cur={cur} onPick={pick} />
+      ) : (
+      <>
       {/* 影豆信息 */}
       <div className="mt-2 rounded-md bg-surface-2 p-4">
         <div className="flex items-center gap-1.5">
@@ -209,6 +218,8 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
           退出登录
         </button>
       </div>
+      </>
+      )}
     </div>,
     document.body,
   )
@@ -217,7 +228,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
 /** 导航底部用户卡片：折叠时仅头像，展开时为卡片；悬停弹出用户信息卡 */
 export default function UserAvatar({ open, active }: { open: boolean; tip: (label: string) => object; active?: boolean }) {
   const USER = useUser()
-  const space = useSpace()
+  const cur = useCurrentSpace()
   const left = beansLeft(useBeans())
   const ref = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>(undefined)
@@ -235,6 +246,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
   }
   useEffect(() => () => clearTimeout(timer.current), [])
   useEffect(() => setPos(null), [open])
+  const on = active || !!pos
 
   return (
     <>
@@ -247,7 +259,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
           navigate('profile')
         }}
         aria-label="个人中心"
-        className={`flex items-center transition-colors duration-150 ${open ? `w-full gap-2.5 rounded-md p-2 text-left hover:bg-surface-3 ${active || pos ? 'bg-surface-3' : 'bg-surface-2'}` : `size-10 justify-center rounded-full ${active || pos ? 'bg-surface-2' : ''} hover:bg-surface-2`}`}
+        className={`flex items-center transition-colors duration-150 ${open ? `w-full gap-2.5 rounded-md p-2 text-left hover:bg-surface-3 ${on ? 'bg-surface-3' : 'bg-surface-2'}` : `size-10 justify-center rounded-full ${on ? 'bg-surface-2' : ''} hover:bg-surface-2`}`}
       >
         <Avatar />
         {open && (
@@ -255,8 +267,8 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
             <span className="min-w-0 flex-1 space-y-0.5">
               <span className="flex min-w-0 items-center gap-1.5">
                 <span className="truncate text-[14px] font-bold text-fg">{USER.name}</span>
-                {/* 空间标识：随用户菜单中的空间切换同步 */}
-                <Tag tone={space === 'enterprise' ? 'accent' : 'success'}>{space === 'enterprise' ? '企业' : '个人'}</Tag>
+                {/* 会员版本：随用户菜单中的空间切换同步（个人 success · 企业 accent） */}
+                <VersionTag s={cur} />
               </span>
               <span className="flex items-center gap-1">
                 <WxBean size={16} />
@@ -271,32 +283,103 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
   )
 }
 
-/**
- * 空间切换（用户菜单顶部右侧，与头像信息块垂直居中）：胶囊双段式分段控制器，高 28；
- * 底座比菜单卡片（surface-3）深一级的 surface-2 + 1px 半透明描边 + 内阴影（嵌入感），激活段为主题色圆角块（个人 success 绿 / 企业 accent 主色，200ms 平滑滑动），未激活为次级灰字。
- * 点击后菜单不关闭，全局切换空间：左下角用户卡片标识同步，页面内容骨架屏过渡后刷新并提示。
- */
-/** 选中态配色（设计令牌）：个人 success 绿 · 企业 accent 主色实色滑块 + 白字（高对比）；未选中为次级灰 */
-const SPACES: { id: Space; short: string; icon: typeof User; on: string; block: string }[] = [
-  { id: 'personal', short: '个人', icon: User, on: 'text-white', block: 'bg-success shadow-[var(--shadow-1)]' },
-  { id: 'enterprise', short: '企业', icon: Building2, on: 'text-white', block: 'bg-accent shadow-[var(--shadow-1)]' },
-]
-function SpaceSwitch() {
-  const space = useSpace()
-  const idx = SPACES.findIndex((x) => x.id === space)
-  const pick = (s: Space) => s !== space && setSpace(s, () => toast.success(`已切换到${SPACE_NAME[s]}`))
+/* ================= 空间切换 ================= */
+
+/** 空间标识块：企业取企业名首字（accent），个人取昵称首字（success），已过期置灰 */
+function SpaceMark({ s, size = 36, dim }: { s: SpaceInfo; size?: 32 | 36; dim?: boolean }) {
+  const USER = useUser()
+  const ent = s.kind === 'enterprise'
   return (
-    <div role="radiogroup" aria-label="切换空间" className="relative grid h-7 shrink-0 grid-cols-2 rounded-full bg-surface-2 p-0.5 ring-1 ring-fg/10 inset-shadow-sm">
-      <span aria-hidden className={`absolute inset-y-0.5 left-0.5 w-[calc(50%-2px)] rounded-full ${SPACES[idx].block} transition-[transform,background-color] duration-200 ease-[var(--ease-ui8)]`} style={{ transform: `translateX(${idx * 100}%)` }} />
-      {SPACES.map(({ id, short, icon: I, on: onCls }) => {
-        const on = id === space
-        return (
-          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => pick(id)} className={`relative z-[1] flex items-center justify-center gap-1 rounded-full px-2.5 text-[12px] font-medium whitespace-nowrap transition-colors duration-200 ${on ? onCls : 'text-fg-3 hover:text-fg-2'}`}>
-            <I size={16} className="scale-[0.85]" />
-            {short}
-          </button>
-        )
-      })}
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-sm font-bold ${size === 36 ? 'size-9 text-[14px]' : 'size-8 text-[13px]'} ${dim ? 'bg-surface-3 text-fg-3' : ent ? 'bg-accent-soft text-accent' : 'bg-success/15 text-success'}`}>
+      {(ent ? s.name : USER.name).slice(0, 1)}
+    </span>
+  )
+}
+
+/** 到期信息（一行只放一个时间）：显示具体到期日；已过期 danger */
+function ExpireText({ s }: { s: SpaceInfo }) {
+  if (daysLeft(s.expire) < 0) return <span className="text-danger">已过期</span>
+  return <span className="num">{s.expire} 到期</span>
+}
+
+/** 已过期标识：企业会员到期后空间仍可进入，功能使用与影豆被冻结 */
+const ExpiredTag = () => <Tag tone="danger">已过期</Tag>
+
+/** 当前空间行（会员信息位置）：空间名 + 身份 · 到期；已过期时提示部分功能与影豆已冻结；右侧「切换 / 收起」 */
+function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle: () => void }) {
+  const expired = daysLeft(s.expire) < 0
+  return (
+    <button
+      type="button"
+      aria-expanded={open}
+      aria-label={`当前空间：${s.name}，${open ? '收起' : '切换'}空间`}
+      onClick={onToggle}
+      className="group/row flex w-full items-center gap-3 rounded-md bg-surface-2 p-3 text-left transition-shadow duration-200 hover:shadow-[var(--shadow-1)]"
+    >
+      <SpaceMark s={s} />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[14px] font-semibold text-fg">{s.name}</span>
+          {expired && <ExpiredTag />}
+        </span>
+        <span className="mt-0.5 block truncate text-[12px] text-fg-3">
+          {s.kind === 'enterprise' ? s.role : '仅自己'} · {expired ? '部分功能与影豆已冻结' : <ExpireText s={s} />}
+        </span>
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-fg-2 transition-colors group-hover/row:text-accent">
+        {open ? '收起' : '切换'}
+        <ChevronDown size={16} className={`transition-transform duration-200 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
+      </span>
+    </button>
+  )
+}
+
+/** 空间列表（原地展开）：个人空间 / 我的企业（已过期企业同组，名称后带已过期标识）；选择即切换，不做二次确认 */
+function SpaceList({ cur, onPick }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void }) {
+  const all = useSpaces()
+  const personal = all.filter((s) => s.kind === 'personal')
+  const orgs = all.filter((s) => s.kind === 'enterprise')
+  const item = (s: SpaceInfo) => <SpaceItem key={s.id} s={s} on={s.id === cur.id} onPick={() => onPick(s)} />
+  return (
+    <div className="anim-fade-up mt-1">
+      <div role="listbox" aria-label="切换空间" className="scroll-hover max-h-[400px] overflow-y-auto">
+        <GroupLabel>个人空间</GroupLabel>
+        {personal.map(item)}
+        <GroupLabel>
+          我的企业 · <span className="num">{orgs.length}</span>
+        </GroupLabel>
+        {orgs.map(item)}
+      </div>
     </div>
+  )
+}
+
+function GroupLabel({ children }: { children: ReactNode }) {
+  return <div className="px-2 pt-3 pb-1.5 text-[12px] text-fg-3">{children}</div>
+}
+
+/** 空间项：当前空间 accent-soft 高亮 + 对勾；企业显示身份 · 版本 · 到期日；已过期在名称后带标识，仍可切换 */
+function SpaceItem({ s, on, onPick }: { s: SpaceInfo; on: boolean; onPick: () => void }) {
+  const expired = daysLeft(s.expire) < 0
+  return (
+    <button type="button" role="option" aria-selected={on} onClick={onPick} className={`flex w-full items-center gap-3 rounded-sm px-2 py-2 text-left transition-colors duration-150 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
+      <SpaceMark s={s} size={32} />
+      <span className="min-w-0 flex-1">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-fg">{s.name}</span>
+          {expired && <ExpiredTag />}
+        </span>
+        <span className="mt-0.5 block truncate text-[12px] text-fg-3">
+          {s.kind === 'enterprise' ? (
+            <>
+              {s.role} · {tierName(s.tier)} · <span className="num">{s.expire} {expired ? '已到期' : '到期'}</span>
+            </>
+          ) : (
+            `${tierName(s.tier)} · 仅自己`
+          )}
+        </span>
+      </span>
+      {on && <CheckIcon size={16} className="shrink-0 text-accent" />}
+    </button>
   )
 }
