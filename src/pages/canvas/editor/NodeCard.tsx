@@ -1,7 +1,8 @@
 import { createPortal } from 'react-dom'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as RPE, type ReactNode } from 'react'
-import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WxBean, WxDigitalHuman, WxMotionRef, WxModel, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Field, Italic, SlidersHorizontal, toast, Maximize2, Minimize2, Plus, X, CheckIcon, ChevronDown, ChevronRight, Search, FolderOpen, Loader2, Pause, Pencil, Play, TriangleAlert, Underline, UploadIcon, WxBean, WxDigitalHuman, WxMotionRef, WxMotionReplicate, WxSave, type LucideIcon } from '@/aurora-kit'
+import BaseModelLabel from '@/components/BaseModelLabel'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
@@ -664,16 +665,6 @@ const BASE_MODEL: Record<string, string> = {
 }
 /** 不可选模型的节点固定使用的底层模型：图片 / 数字人均为 GPT image 2.5 */
 const FIXED_BASE: Partial<Record<string, string>> = { image: 'GPT image 2.5', avatar: 'GPT image 2.5' }
-/** 只读的当前底层模型标签（图片 / 数字人节点底栏左侧） */
-function BaseModelLabel({ name }: { name: string }) {
-  const base = BASE_MODEL[name] ?? name
-  return (
-    <span title={`底层模型：${base}`} aria-label={`底层模型：${base}`} className="flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 px-2 text-[12px] font-medium whitespace-nowrap text-fg-2">
-      <WxModel size={16} className="shrink-0 scale-[0.875] text-fg-3" />
-      <span className="truncate">{base}</span>
-    </span>
-  )
-}
 export const modelOpts = (names: string[]): ModelOpt[] => names.map((name) => ({ id: name, name, desc: MODEL_INFO[name]?.[0] ?? '', price: MODEL_INFO[name]?.[1] ?? 1, extra: MODEL_INFO[name]?.[2], base: BASE_MODEL[name] }))
 
 const THUMB = 'size-12 shrink-0 rounded-sm' // 参考素材缩略图 / 加号按钮统一尺寸
