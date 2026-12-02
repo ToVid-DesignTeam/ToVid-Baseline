@@ -54,7 +54,7 @@ export default function AssetsPage() {
   const [aiImage, setAiImage] = useState<{ from?: Asset } | null>(null)
   const [recording, setRecording] = useState(false)
   // 新建数字人（全屏弹窗）：入口模式 + 衍生基底；重新生成为独立弹窗
-  const [human, setHuman] = useState<{ mode: 'text' | 'derive'; base?: Asset } | null>(null)
+  const [human, setHuman] = useState<{ mode: 'image' | 'derive'; base?: Asset } | null>(null)
   const [regen, setRegen] = useState<Asset | null>(null)
   // 带衍生形象的数字人详情（超大弹窗 + 衍生关系画布）
   const [family, setFamily] = useState<Asset | null>(null)
@@ -221,7 +221,7 @@ export default function AssetsPage() {
                 </ActionBtn>
               </>
             ) : (
-              <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'text' }) : setCreating(true)))}>
+              <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true)))}>
                 新建{root.item}
               </ActionBtn>
             )}

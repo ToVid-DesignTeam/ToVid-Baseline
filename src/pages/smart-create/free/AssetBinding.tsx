@@ -544,7 +544,7 @@ export function AssetBinding({ hidden, brief, frames, onUsage, onPrev, onNext, e
       {menu && <ActionMenu anchor={{ kind: 'below', rect: menu.rect }} title={menu.asset.name} actions={actionsOf(menu.asset)} keep={trigger} onClose={() => setMenu(null)} />}
       <input ref={file} type="file" hidden aria-hidden tabIndex={-1} onChange={(e) => (onFile(e.target.files?.[0]), (e.target.value = ''))} />
       <MaterialPickerModal open={pickerOpen('lib', 'human')} kind="human" root="human" title={binding ? `绑定数字人 · ${binding.name}` : '绑定数字人'} onClose={() => setVia(null)} onPick={(l) => binding && l[0] && bind(binding, { name: l[0].name, thumb: l[0].src, src: l[0].src, from: 'human' })} />
-      <CreateHumanModal open={pickerOpen('create', 'human')} mode="text" context="创建完成后将直接绑定到该资产" onClose={() => setVia(null)} onCreated={(h) => binding && bind(binding, { name: h.name, thumb: h.src, src: h.src, from: 'human' })} />
+      <CreateHumanModal open={pickerOpen('create', 'human')} mode="image" context="创建完成后将直接绑定到该资产" onClose={() => setVia(null)} onCreated={(h) => binding && bind(binding, { name: h.name, thumb: h.src, src: h.src, from: 'human' })} />
       {product ? (
         <ProductPhotoModal open={pickerOpen('photo', 'product')} asset={binding} product={product} onClose={() => setVia(null)} onBind={(b) => binding && bind(binding, b)} />
       ) : (

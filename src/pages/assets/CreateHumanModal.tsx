@@ -14,7 +14,7 @@ export { voiceOf, type Voice }
 
 /**
  * 新建数字人：全屏大弹窗（距视口四边 24px），资产库与创作流程共用。
- * 左 45% 配置表单（文生 / 图生 / 衍生三种模式各自独立缓存）/ 右 55% 实时预览（只展示生成结果，始终为单张图片）；
+ * 左 45% 配置表单（形象生成 / 衍生两种模式各自独立缓存）/ 右 55% 实时预览（只展示生成结果，始终为单张图片）；
  * 音色、基底形象、参考图等复杂选择统一从底部抽屉中完成。
  * 重新生成（RegenHumanModal）复用同一布局：标题改为「重新生成」，无顶部模式选项卡，从数字人卡片操作进入。
  */
@@ -23,12 +23,14 @@ export type HumanMode = 'text' | 'image' | 'derive' | 'regen'
 
 const MODES: { id: HumanMode; label: string; placeholder: string }[] = [
   { id: 'text', label: '文生形象', placeholder: '描述人物的外貌、发型、服装与气质，例如：二十多岁的亚洲女性，黑色齐肩短发，米白色针织衫，笑容亲和，适合直播带货' },
-  { id: 'image', label: '图生形象', placeholder: '补充希望保留或调整的特征，例如：保留参考图的五官与发型，换成职业西装，背景简洁干净' },
+  { id: 'image', label: '形象生成', placeholder: '补充希望保留或调整的特征，例如：保留参考图的五官与发型，换成职业西装，背景简洁干净' },
   { id: 'derive', label: '衍生形象', placeholder: '描述要在基底形象上做的变化，例如：换成冬季长款大衣，发型改为低马尾，其余特征保持一致' },
   { id: 'regen', label: '重新生成', placeholder: '可在原始描述基础上调整，例如：表情更自然，光线更柔和，保持原有服装' },
 ]
-/** 新建数字人的模式选项卡（重新生成为独立弹窗） */
-const CREATE_MODES = MODES.filter((m) => m.id !== 'regen')
+/** 新建数字人的模式选项卡：形象生成 / 衍生形象（文生形象已并入形象生成：参考图选填，未添加参考图时按形象描述生成；重新生成为独立弹窗） */
+const CREATE_MODES = MODES.filter((m) => m.id === 'image' || m.id === 'derive')
+/** 形象生成未添加参考图时的描述提示（同原文生形象） */
+const TEXT_PLACEHOLDER = MODES[0].placeholder
 const GENDERS = ['女', '男']
 const AGES = ['少年', '青年', '中年', '老年']
 const LOOKS = ['写实', '3D', '卡通', '国风']
@@ -70,9 +72,9 @@ function backfill(t: Asset, voices: Asset[]): Form {
 
 type ShellProps = { open: boolean; onClose: () => void; parent?: string | null; mode?: HumanMode; base?: Asset | null; context?: string; onCreated?: (a: Asset) => void }
 
-/** 新建数字人：文生 / 图生 / 衍生形象；derive 模式可传入基底形象 */
-export default function CreateHumanModal({ mode = 'text', ...rest }: Omit<ShellProps, 'mode'> & { mode?: Exclude<HumanMode, 'regen'> }) {
-  return <Shell mode={mode} {...rest} />
+/** 新建数字人：形象生成 / 衍生形象；derive 模式可传入基底形象（旧入口传入的 text 模式按形象生成打开） */
+export default function CreateHumanModal({ mode = 'image', ...rest }: Omit<ShellProps, 'mode'> & { mode?: Exclude<HumanMode, 'regen'> }) {
+  return <Shell mode={mode === 'text' ? 'image' : mode} {...rest} />
 }
 
 /** 重新生成：独立弹窗（布局与新建数字人一致），回填目标数字人参数，保存后替换原形象 */
@@ -80,7 +82,7 @@ export function RegenHumanModal({ target, open, onClose, onCreated }: { target: 
   return <Shell open={open} onClose={onClose} mode="regen" base={target} onCreated={onCreated} />
 }
 
-function Shell({ open, onClose, parent = null, mode = 'text', base = null, context, onCreated }: ShellProps) {
+function Shell({ open, onClose, parent = null, mode = 'image', base = null, context, onCreated }: ShellProps) {
   const [mounted, setMounted] = useState(open)
   const [closing, setClosing] = useState(false)
   const [session, setSession] = useState(0)
@@ -146,7 +148,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
   })
 
   /** 生成前置条件（各模式的形象来源） */
-  const source = mode === 'text' ? (f.desc.trim() ? null : '填写形象描述') : mode === 'image' ? (f.refs.length ? null : '上传参考图') : mode === 'derive' ? (f.base ? null : '选择基底形象') : target ? null : '重生成对象'
+  const source = mode === 'text' ? (f.desc.trim() ? null : '填写形象描述') : mode === 'image' ? (f.refs.length || f.desc.trim() ? null : '上传参考图或填写形象描述') : mode === 'derive' ? (f.base ? null : '选择基底形象') : target ? null : '重生成对象'
   const missing = [!f.name.trim() && '填写名称', !f.voice && '选择音色', source].filter((x): x is string => !!x)
   const progress = busy[mode]
   const generating = progress !== undefined
@@ -259,7 +261,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
                 ) : (
                   <Field label="名称" required max={20} placeholder="例如：凌 · 虚拟主播" value={f.name} onChange={(v) => patch({ name: v })} />
                 )}
-                <Field kind="textarea" rows={5} label="形象描述" required={mode === 'text'} max={500} placeholder={meta.placeholder} value={f.desc} onChange={(v) => patch({ desc: v })} />
+                <Field kind="textarea" rows={5} label="形象描述" required={mode === 'text' || (mode === 'image' && !f.refs.length)} max={500} placeholder={mode === 'image' && !f.refs.length ? TEXT_PLACEHOLDER : meta.placeholder} value={f.desc} onChange={(v) => patch({ desc: v })} />
               </FieldLayout>
 
               <div className="flex flex-col gap-3 rounded-md bg-surface-2 p-4">
@@ -366,7 +368,7 @@ function Preview({ mode, f, target, progress }: { mode: HumanMode; f: Form; targ
       </div>
     )
   else if (mode === 'regen') body = <Empty icon={<RefreshCw size={32} />} title={target ? `重新生成「${target.name}」` : '重新生成形象'} desc="调整左侧参数后点击「生成形象」，生成结果将在此展示" />
-  else if (mode === 'image') body = <Empty icon={<ImageIcon size={32} />} title={f.refs.length ? `已添加 ${f.refs.length} 张参考图` : '在左侧添加参考图'} desc={f.refs.length ? '完善名称与音色后点击「生成形象」，生成结果将在此展示' : `最多 ${MAX_REFS} 张，人物正脸、光线均匀的照片效果更好`} />
+  else if (mode === 'image') body = <Empty icon={<ImageIcon size={32} />} title={f.refs.length ? `已添加 ${f.refs.length} 张参考图` : '添加参考图或填写形象描述'} desc={f.refs.length ? '完善名称与音色后点击「生成形象」，生成结果将在此展示' : `参考图选填，最多 ${MAX_REFS} 张，人物正脸、光线均匀的照片效果更好`} />
   else if (mode === 'derive') body = <Empty icon={<Sparkles size={32} />} title={f.base ? `基于「${f.base.name}」衍生` : '在左侧选择基底形象'} desc={f.base ? '描述要做的变化后点击「生成形象」，生成结果将在此展示' : '衍生形象会保留基底的核心面部特征'} />
   else body = <Empty icon={<User size={32} />} title="描述你想要的数字人" desc="填写形象描述并设置特征后，点击「生成形象」" />
   return <div className="flex min-h-0 flex-1 items-center justify-center p-8">{body}</div>
@@ -441,7 +443,7 @@ function Trigger({ lead, title, sub, action, filled, required, onClick }: { lead
 
 /** 参考图槽位：已选缩略图（可移除）+ 添加入口 */
 function RefSlots({ refs, onAdd, onRemove }: { refs: Ref[]; onAdd: () => void; onRemove: (id: string) => void }) {
-  if (!refs.length) return <Trigger onClick={onAdd} lead={<Lead><ImageIcon size={24} /></Lead>} title="添加参考图" required sub={`最多 ${MAX_REFS} 张，支持素材库选择或本地上传`} action="添加" filled={false} />
+  if (!refs.length) return <Trigger onClick={onAdd} lead={<Lead><ImageIcon size={24} /></Lead>} title="添加参考图" sub={`选填，最多 ${MAX_REFS} 张，支持素材库选择或本地上传`} action="添加" filled={false} />
   return (
     <div className="grid grid-cols-3 gap-2">
       {refs.map((r) => (
