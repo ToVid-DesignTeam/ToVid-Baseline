@@ -16,13 +16,13 @@ import {
   X,
   type LucideIcon,
 } from '@/aurora-kit'
-import { FOLDER, downloadPlugin, openGuide } from './info'
+import { downloadPlugin, openGuide } from './info'
 
 const COVER = 'https://images.unsplash.com/photo-1590886157883-2c3fafa47223?auto=format&w=320&q=70'
 
 const FEATURES: { icon: LucideIcon; title: string; desc: string }[] = [
-  { icon: MousePointerClick, title: '一键采集', desc: '视频页出现「采集」按钮，点击即可保存高清原片' },
-  { icon: FolderInput, title: '自动入库', desc: `采集的视频自动同步到「${FOLDER}」` },
+  { icon: MousePointerClick, title: '一键采集', desc: '视频页出现「采集到拓影」按钮，点击即可保存高清原片' },
+  { icon: FolderInput, title: '自动入库', desc: '采集的视频自动同步到「素材库」' },
   { icon: Link, title: '保留来源', desc: '同步保存标题等基础信息' },
   { icon: WxHitBreakdown, title: '直接创作', desc: '入库后可直接拆解、复刻，无需下载再上传' },
 ]
@@ -111,14 +111,15 @@ function FlowDemo() {
         <div className="flex gap-2.5 p-2.5 pt-1">
           <div className="relative aspect-[9/14] w-[76px] shrink-0 overflow-hidden rounded-xs bg-surface-2">
             <img src={COVER} alt="" className="size-full object-cover" />
-            <span className="absolute right-1 bottom-1 flex h-5 items-center gap-0.5 rounded-full bg-accent px-1.5 text-[10px] font-semibold text-white shadow-[var(--shadow-glow)]">
-              <MousePointerClick size={16} className="-ml-0.5 scale-75" />
-              采集
-            </span>
           </div>
           <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1">
             <span className="h-2 w-4/5 rounded-full bg-fg/10" />
             <span className="h-2 w-3/5 rounded-full bg-fg/10" />
+            {/* 采集按钮：位于视频卡片外侧（标题信息下方） */}
+            <span className="mt-1 flex h-5 w-fit items-center gap-0.5 rounded-full bg-accent px-1.5 text-[10px] font-semibold text-white shadow-[var(--shadow-glow)]">
+              <MousePointerClick size={16} className="-ml-0.5 scale-75" />
+              采集到拓影
+            </span>
             <span className="mt-auto flex items-center gap-1.5">
               <span className="size-4 rounded-full bg-fg/10" />
               <span className="h-2 w-10 rounded-full bg-fg/10" />
