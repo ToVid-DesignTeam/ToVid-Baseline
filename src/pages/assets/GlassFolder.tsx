@@ -21,6 +21,8 @@ const EASE = 'transition-transform duration-300 ease-[var(--ease-ui8)]'
 const TAB = 'M0 15 Q0 4 11 4 H56 C63 4 66 6 70 10 C74 14 77 17 85 17 H149 Q160 17 160 28'
 /** 前板轮廓：左侧高（约 22%），以平滑 S 形弯下沉到右侧（口袋较深，约 40%）；右上大圆角；左右边自上而下内收（上宽下窄） */
 const FRONT = 'M0 16 Q0 2 14 2 H44 C60 2 58 50 74 50 H176 Q200 50 200 74 L197 104 Q196 118 182 118 H18 Q4 118 3 104 Z'
+/** 前板左上边缘：左侧边 → 左上圆角 → 高起段 → S 形弯，用于白色描边高光 */
+const FRONT_EDGE = 'M3 104 L0 16 Q0 2 14 2 H44 C60 2 58 50 74 50'
 const FRONT_MASK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'><path d='${FRONT}'/></svg>`)}")`
 /** 涂层：前板与图片之间的一层半透明纸页（与后层底板同宽，顶边位于标签折角下方） */
 const LAYERS = ['inset-x-[5%] top-[16%]']
@@ -108,6 +110,17 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
               <feColorMatrix type="saturate" values="0" />
             </filter>
             <rect width="100%" height="100%" filter={`url(#${uid}n)`} />
+          </svg>
+          {/* 左上角白色描边：左上圆角最亮，沿左侧边与 S 形弯渐隐，让前板与内容区分开 */}
+          <svg viewBox="0 0 200 120" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+            <defs>
+              <linearGradient id={`${uid}e`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stopColor="white" stopOpacity="0.95" />
+                <stop offset="0.4" stopColor="white" stopOpacity="0.6" />
+                <stop offset="0.75" stopColor="white" stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path d={FRONT_EDGE} fill="none" stroke={`url(#${uid}e)`} strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
           <span className={`absolute bottom-[12%] left-[8%] flex items-center gap-1 text-[11px] font-semibold ${empty ? 'text-white/85' : `${ASSET_TONE[a.root].text} opacity-50`}`}>
             <Icon size={16} />
