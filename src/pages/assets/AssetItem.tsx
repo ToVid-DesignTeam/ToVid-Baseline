@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AssetCard, AssetFolder, Btn, Building2, Check, CircleAlert, MediaCard, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { AssetCard, AssetFolder, Btn, Building2, Check, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
 import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
@@ -107,7 +107,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
     )
     return (
-      <div className={`relative min-w-0 rounded-xl transition-colors ${selected ? 'bg-accent-soft' : ''}`}>
+      <div className={`group/c relative min-w-0 rounded-xl transition-colors ${selected ? 'bg-accent-soft' : ''}`}>
         <MediaCard
           bare
           media={media}
@@ -124,14 +124,16 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
           }
           sub={sub}
           moreTitle={a.name}
-          actions={actions}
           onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
           foot={
-            <div onClick={(e) => e.stopPropagation()} className={`[&_label>span:last-child]:sr-only transition-opacity ${selected || selecting ? 'opacity-100' : 'opacity-0 group-hover/c:opacity-100'}`}>
+            <div onClick={(e) => e.stopPropagation()} className={`absolute top-3 left-3 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [&_label>span:last-child]:sr-only transition-opacity ${selected || selecting ? 'opacity-100' : 'opacity-0 group-hover/c:opacity-100'}`}>
               <Check label={`选择${a.name}`} on={selected} onChange={() => onSelect(!selected)} />
             </div>
           }
         />
+        <div className="absolute top-3 right-3 z-[1]">
+          <MoreMenu place="left" title={a.name} actions={actions} width={168} />
+        </div>
       </div>
     )
   }
