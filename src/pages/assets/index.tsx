@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, SpaceAction, TagIcon, TopBar, Trash2, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, SpaceAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
@@ -11,7 +11,7 @@ import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
 import { HAS_ENTERPRISE, useSpace } from '@/app/user'
-import { EditModal, MigrateModal, MoveModal, PreviewModal, TrashDrawer, downloadAsset } from './Modals'
+import { EditModal, MigrateModal, MoveModal, PreviewModal, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
 import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 
@@ -48,7 +48,6 @@ export default function AssetsPage() {
   const [deleting, setDeleting] = useState<string[] | null>(null)
   const [preview, setPreview] = useState<Asset | null>(null)
   const [editing, setEditing] = useState<Asset | null>(null)
-  const [trash, setTrash] = useState(false)
   const [creating, setCreating] = useState(false)
   // AI生图弹窗：null 关闭；from 为「重新生成」的来源图片
   const [aiImage, setAiImage] = useState<{ from?: Asset } | null>(null)
@@ -194,9 +193,6 @@ export default function AssetsPage() {
                 粘贴
               </ActionBtn>
             )}
-            <ActionBtn icon={<Trash2 size={16} />} onClick={() => setTrash(true)}>
-              回收站
-            </ActionBtn>
             <ActionBtn icon={<WxNewFolder size={16} />} onClick={newFolder}>
               新建文件夹
             </ActionBtn>
@@ -372,7 +368,6 @@ export default function AssetsPage() {
       <MigrateModal root={loc.root} ids={migrating} onClose={() => (setMigrating(null), setSel(new Set()))} />
       <PreviewModal a={preview} onClose={() => setPreview(null)} />
       <EditModal a={editing} onClose={() => setEditing(null)} />
-      <TrashDrawer root={loc.root} open={trash} onClose={() => setTrash(false)} />
       <CreateProductModal parent={loc.folder} open={creating} onClose={() => setCreating(false)} />
       {/* 生成卡片落在当前目录；清空搜索 / 类型筛选，确保新卡片可见 */}
       {material && <UploadMaterialModal open={uploading} parent={loc.folder} place={path.join(' / ')} onClose={() => setUploading(false)} onDone={() => (clearCut(), setQ(''), setTypes([]), setVoiceFilters({}))} />}
