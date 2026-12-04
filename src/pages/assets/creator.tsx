@@ -44,15 +44,15 @@ function Avatar({ name, src }: { name: string; src?: string }) {
 }
 
 /**
- * 资产卡片创建信息（规格行下方，信息层级最弱）：企业空间「头像 名称 · 相对时间」，个人空间只显示相对时间；系统预设只显示「系统预设」。
+ * 资产卡片创建信息（标题下方一行的左侧，右侧为规格）：企业空间「头像 名称 · 相对时间」，个人空间只显示相对时间；系统预设只显示「系统预设」。
  * 悬浮显示完整时间，如「周晓雯上传于 2025-06-18 14:32」。
  */
 export function CreatorLine({ a }: { a: Asset }) {
   const team = useSpace() === 'enterprise'
   const c = useCreator(a)
-  if (c.system) return <span className="mt-1 block truncate">系统预设</span>
+  if (c.system) return <span className="block min-w-0 truncate">系统预设</span>
   return (
-    <span title={`${team ? c.name : ''}${verbOf(a)}于 ${fullTime(a.createdAt)}`} className="mt-1 flex min-w-0 items-center gap-1.5">
+    <span title={`${team ? c.name : ''}${verbOf(a)}于 ${fullTime(a.createdAt)}`} className="flex min-w-0 items-center gap-1.5">
       {team && (
         <>
           <Avatar name={c.name} src={c.avatar} />
