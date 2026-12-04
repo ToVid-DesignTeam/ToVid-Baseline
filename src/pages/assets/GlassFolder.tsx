@@ -110,13 +110,13 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
             </filter>
             <rect width="100%" height="100%" filter={`url(#${uid}n)`} />
           </svg>
-          {/* 左上角白色描边：左上圆角最亮，沿左侧边与 S 形弯渐隐，让前板与内容区分开 */}
-          <svg viewBox="0 0 200 120" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+          {/* 左上角高光描边：左上圆角最亮，沿左侧边与 S 形弯渐隐，让前板与内容区分开；浅色模式白色，深色模式降为柔和浅灰（fg-2 + 70% 不透明度），避免刺眼 */}
+          <svg viewBox="0 0 200 120" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible [--fe:white] [[data-theme=dark]_&]:opacity-70 [[data-theme=dark]_&]:[--fe:var(--fg-2)]">
             <defs>
               <linearGradient id={`${uid}e`} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor={c} stopOpacity="0.95" />
-                <stop offset="0.4" stopColor={c} stopOpacity="0.6" />
-                <stop offset="0.75" stopColor={c} stopOpacity="0" />
+                <stop offset="0" style={{ stopColor: 'var(--fe)', stopOpacity: 0.95 }} />
+                <stop offset="0.4" style={{ stopColor: 'var(--fe)', stopOpacity: 0.6 }} />
+                <stop offset="0.75" style={{ stopColor: 'var(--fe)', stopOpacity: 0 }} />
               </linearGradient>
             </defs>
             <path d={FRONT_EDGE} fill="none" stroke={`url(#${uid}e)`} strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
