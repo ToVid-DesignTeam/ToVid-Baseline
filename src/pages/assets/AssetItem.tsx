@@ -117,12 +117,12 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
             ) : (
               <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
                 <DataTagBadges name={a.name} />
+                {badge && <span className="flex shrink-0">{badge}</span>}
                 <span className="truncate">{a.name}</span>
               </span>
             )
           }
           sub={sub}
-          badge={badge}
           moreTitle={a.name}
           actions={actions}
           onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
