@@ -1,17 +1,26 @@
 import { useId } from 'react'
-import { ASSET_TONE } from '@/aurora-kit'
+import { ASSET_TONE, AssetGlyph, AssetWave, AudioWaveform } from '@/aurora-kit'
 import { childrenOf, type Asset } from './store'
 
-/** 文件夹预览：按层级优先取前 n 个带画面的素材（同级素材优先，其次子文件夹内），最多 3 张 */
-export function previewsOf(items: Asset[], folder: Asset, n = 3): string[] {
-  const out: string[] = []
+/**
+ * 文件夹预览：按层级优先取前 n 个带画面的素材（同级素材优先，其次子文件夹内），最多 3 张；
+ * 没有任何带画面的素材、只有音频 / 音色时，改取前 n 个音频类素材，封面显示其音频图标（与资产卡片一致）。
+ */
+export function previewsOf(items: Asset[], folder: Asset, n = 3): Asset[] {
+  const pics: Asset[] = []
+  const sounds: Asset[] = []
   const walk = (id: string) => {
     const kids = childrenOf(items, folder.root, id)
-    for (const c of kids) if (out.length < n && c.kind !== 'folder' && !c.base && !c.gen && c.src) out.push(c.src)
-    for (const c of kids) if (out.length < n && c.kind === 'folder') walk(c.id)
+    for (const c of kids) {
+      if (c.kind === 'folder' || c.base || c.gen) continue
+      if (c.src) {
+        if (pics.length < n) pics.push(c)
+      } else if ((c.kind === 'audio' || c.kind === 'voice') && sounds.length < n) sounds.push(c)
+    }
+    for (const c of kids) if (pics.length < n && c.kind === 'folder') walk(c.id)
   }
   walk(folder.id)
-  return out
+  return pics.length ? pics : sounds
 }
 
 /** 主题色按比例与透明混合（玻璃 / 底板着色） */
@@ -99,10 +108,25 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
             <span className="absolute inset-x-[3%] top-[18%] h-full rounded-md bg-linear-to-b from-surface-2 to-surface shadow-[var(--shadow-1)]" />
           </>
         ) : (
-          pics.map((src, i) => (
+          pics.map((p, i) => (
             // 白色描边由外层底框内边距形成：2px 细边
-            <span key={`${src}-${i}`} className={`absolute overflow-hidden rounded-md bg-surface p-0.5 shadow-[var(--shadow-2)] ${EASE} ${SLOT[slots[i]]}`}>
-              <img src={src} alt="" loading="lazy" draggable={false} className="size-full rounded-sm object-cover" />
+            <span key={`${p.id}-${i}`} className={`absolute overflow-hidden rounded-md bg-surface p-0.5 shadow-[var(--shadow-2)] ${EASE} ${SLOT[slots[i]]}`}>
+              {p.src ? (
+                <img src={p.src} alt="" loading="lazy" draggable={false} className="size-full rounded-sm object-cover" />
+              ) : (
+                // 音频类素材：白色卡片上居中显示音频图标（音频为波形方块，音色为圆形声波，与资产卡片一致）
+                <span className="grid size-full place-items-center rounded-sm bg-surface">
+                  {p.kind === 'voice' ? (
+                    <AssetGlyph tone="violet" shape="circle">
+                      <AudioWaveform size={24} />
+                    </AssetGlyph>
+                  ) : (
+                    <AssetGlyph tone="accent">
+                      <AssetWave values={p.wave ?? []} />
+                    </AssetGlyph>
+                  )}
+                </span>
+              )}
             </span>
           ))
         )}
