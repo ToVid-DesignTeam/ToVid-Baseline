@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { AssetCard, AssetFolder, Btn, Building2, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { AssetCard, AssetFolder, Btn, Building2, Check, CircleAlert, MediaCard, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
 import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
@@ -69,7 +69,7 @@ function badgeOf(a: Asset, items: Asset[]) {
   return undefined
 }
 
-export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag }) {
+export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag, view = 'asset' }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag; view?: 'asset' | 'task' }) {
   const { spaces } = useTagState()
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
@@ -99,6 +99,41 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
+  if (view === 'task' && !folder) {
+    const media = a.src ? (
+      <img src={a.src} alt={a.name} loading="lazy" draggable={false} className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover/c:scale-[1.04]" />
+    ) : (
+      <div className="grid size-full place-items-center">{mediaOf(a)}</div>
+    )
+    return (
+      <div className={`relative min-w-0 rounded-xl transition-colors ${selected ? 'bg-accent-soft' : ''}`}>
+        <MediaCard
+          bare
+          media={media}
+          title={
+            renaming ? (
+              <InlineName value={a.name} onDone={onRenamed} className="text-[14px] font-semibold" />
+            ) : (
+              <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
+                <DataTagBadges name={a.name} />
+                <span className="truncate">{a.name}</span>
+              </span>
+            )
+          }
+          sub={sub}
+          badge={badge}
+          moreTitle={a.name}
+          actions={actions}
+          onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
+          foot={
+            <div onClick={(e) => e.stopPropagation()} className={`[&_label>span:last-child]:sr-only transition-opacity ${selected || selecting ? 'opacity-100' : 'opacity-0 group-hover/c:opacity-100'}`}>
+              <Check label={`选择${a.name}`} on={selected} onChange={() => onSelect(!selected)} />
+            </div>
+          }
+        />
+      </div>
+    )
+  }
   return (
     <AssetCard
       media={
