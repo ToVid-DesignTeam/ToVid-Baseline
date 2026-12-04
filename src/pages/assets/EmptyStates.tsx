@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import { ASSET_TONE, ActionBtn, MediaBlank, Plus, Sparkles, WxUploadAsset } from '@/aurora-kit'
 import { rootOf, type RootId } from './store'
 
@@ -6,18 +7,22 @@ const mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparen
 
 /**
  * 新建文件夹占位（文件夹区为空时，放在 AssetCard 缩略区内）：浅色文件夹剪影——右上露出一截稍深的后层边条，
- * 主体左侧标签以平滑折角下沉（与毛玻璃文件夹的底板轮廓一致）；中央加号随悬浮由半透明变为实色。
+ * 主体左侧标签以平滑折角下沉（与毛玻璃文件夹的底板轮廓一致）；封面中央为加号 + 标题 + 说明，
+ * 默认中性灰，悬浮卡片时加号与标题变为资产库主题色，整体轻微上浮。
  */
-export function NewFolderArt({ root }: { root: RootId }) {
+export function NewFolderArt({ root, title, sub }: { root: RootId; title: string; sub: string }) {
   const c = ASSET_TONE[root].color
   return (
-    <div className="relative aspect-[5/4] h-[86%] transition-transform duration-300 ease-[var(--ease-ui8)] group-hover/c:-translate-y-1" aria-hidden>
-      <svg viewBox="0 0 160 128" preserveAspectRatio="none" className="absolute inset-0 size-full">
+    <div className="relative aspect-[5/4] h-[94%] transition-transform duration-300 ease-[var(--ease-ui8)] group-hover/c:-translate-y-1" style={{ '--nf-tone': c } as CSSProperties}>
+      <svg viewBox="0 0 160 128" preserveAspectRatio="none" className="absolute inset-0 size-full" aria-hidden>
         <path d="M92 10 H148 Q156 10 156 18 V24 H92 Z" style={{ fill: mix(c, 22) }} />
         <path d="M0 16 Q0 4 12 4 H56 C63 4 66 6 70 10 C74 14 77 17 85 17 H148 Q160 17 160 29 V116 Q160 128 148 128 H12 Q0 128 0 116 Z" style={{ fill: mix(c, 10) }} />
       </svg>
-      <div className="absolute inset-x-0 top-[13%] bottom-0 grid place-items-center">
-        <Plus size={32} className={`${ASSET_TONE[root].text} opacity-60 transition-opacity duration-200 group-hover/c:opacity-100`} />
+      {/* 封面内容：位于主体（标签下方）区域内居中 */}
+      <div className="absolute inset-x-0 top-[13%] bottom-0 flex flex-col items-center justify-center px-4 text-center">
+        <Plus size={32} aria-hidden className="text-fg-3 transition-colors duration-200 group-hover/c:text-[var(--nf-tone)]" />
+        <p className="mt-2 text-[14px] leading-5 font-semibold text-fg-2 transition-colors duration-200 group-hover/c:text-[var(--nf-tone)]">{title}</p>
+        <p className="mt-1 text-[12px] leading-[18px] text-fg-3">{sub}</p>
       </div>
     </div>
   )

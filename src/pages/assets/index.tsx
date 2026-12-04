@@ -273,7 +273,7 @@ export default function AssetsPage() {
               ) : (
                 // 文件夹区为空：新建文件夹占位卡片（与文件夹卡片同宽同比例），点击即新建
                 <div className="w-60">
-                  <AssetCard media={<NewFolderArt root={loc.root} />} title="新建文件夹" sub={`点击新建，分类整理${root.item}`} ratio="5 / 4" onOpen={newFolder} />
+                  <AssetCard media={<NewFolderArt root={loc.root} title="新建文件夹" sub={`点击新建，分类整理${root.item}`} />} title={null} ratio="5 / 4" onOpen={newFolder} />
                 </div>
               )}
             </section>
