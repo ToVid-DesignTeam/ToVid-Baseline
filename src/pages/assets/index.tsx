@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem from './AssetItem'
+import { EmptyAssets, NewFolderArt } from './EmptyStates'
 import { BatchTagDrawer } from './AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
@@ -157,6 +158,8 @@ export default function AssetsPage() {
     setVoiceFilters({})
     setRenaming(createFolder(loc.root, loc.folder))
   }
+  /** 当前资产库的主操作：素材库上传素材；商品库 / 数字人新建（存储空间已满时拦截） */
+  const primaryAction = withSpace(material ? () => setUploading(true) : interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))
   // 拖拽移动：拖动已选中的卡片时整组移动，否则只移动该卡片
   const drag = useAssetDrag()
   // 系统文件夹不可拖动，整组拖动时自动排除
@@ -268,8 +271,9 @@ export default function AssetsPage() {
                   </div>
                 </ScrollArea>
               ) : (
-                <div className="grid h-28 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-                  当前目录还没有子文件夹
+                // 文件夹区为空：新建文件夹占位卡片（与文件夹卡片同宽同比例），点击即新建
+                <div className="w-60">
+                  <AssetCard media={<NewFolderArt root={loc.root} />} title="新建文件夹" sub={`点击新建，分类整理${root.item}`} ratio="5 / 4" onOpen={newFolder} />
                 </div>
               )}
             </section>
@@ -358,10 +362,12 @@ export default function AssetsPage() {
                 />
               ))}
             </AutoGrid>
-          ) : (
+          ) : tagFiltering || voiceFiltering || kw || types.length ? (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-              {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : kw || types.length ? `没有找到符合条件的${root.item}` : `当前目录还没有未归档${root.item}，可以${material ? '上传素材' : `新建${root.item}`}或移入文件夹`}
+              {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : `没有找到符合条件的${root.item}`}
             </div>
+          ) : (
+            <EmptyAssets root={loc.root} inFolder={!!loc.folder} onAction={primaryAction} />
           )}
           </section>
       </main>
