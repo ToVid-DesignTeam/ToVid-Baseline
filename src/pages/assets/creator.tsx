@@ -52,7 +52,7 @@ export function CreatorLine({ a }: { a: Asset }) {
   const c = useCreator(a)
   if (c.system) return <span className="block min-w-0 truncate">系统预设</span>
   return (
-    <span title={`${team ? c.name : ''}${verbOf(a)}于 ${fullTime(a.createdAt)}`} className="flex min-w-0 items-center gap-1.5">
+    <span title={`${team ? c.name : ''}${verbOf(a)}于 ${fullTime(a.createdAt)}`} className="flex min-w-0 items-center gap-x-1 gap-y-1.5">
       {team && (
         <>
           <Avatar name={c.name} src={c.avatar} />
