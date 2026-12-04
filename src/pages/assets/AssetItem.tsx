@@ -166,6 +166,8 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       selecting={selecting}
       onSelect={onSelect}
       onOpen={renaming ? undefined : ops.open}
+      // 文件夹缩略区更高（5:4），毛玻璃文件夹不显得扁
+      ratio={folder ? '5 / 4' : undefined}
       // 未传 drag 时卡片不可拖拽 / 不作为放置目标
       dragId={drag && !renaming && !lock ? a.id : undefined}
       dragCount={drag?.count}

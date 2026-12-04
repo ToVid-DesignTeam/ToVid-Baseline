@@ -235,8 +235,7 @@ export default function AssetsPage() {
                 <ScrollArea axis="x" buttons className="-mx-2 -my-3">
                   <div className="flex w-max gap-4 px-2 py-3">
                     {folders.map((a) => (
-                      // 白色卡片承载毛玻璃文件夹；悬浮上浮加深阴影，选中时显示聚焦光圈
-                      <div key={a.id} className={`w-60 shrink-0 rounded-lg bg-surface transition-[box-shadow,translate] duration-300 ease-[var(--ease-ui8)] hover:-translate-y-0.5 ${sel.has(a.id) ? 'shadow-[var(--shadow-focus)]' : 'shadow-[var(--shadow-card)] hover:shadow-[var(--shadow-3)]'}`}>
+                      <div key={a.id} className="w-60 shrink-0">
                         <AssetItem
                           a={a}
                           items={items}

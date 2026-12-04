@@ -32,7 +32,7 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
   const root = rootOf(a.root)
   const Icon = root.icon
   return (
-    <div className="relative aspect-[16/11] h-[86%]" aria-hidden>
+    <div className="relative aspect-[5/4] h-[94%]" aria-hidden>
       {/* 后层底板 */}
       <svg viewBox="0 0 160 110" preserveAspectRatio="none" className="absolute top-0 left-[5%] h-[78%] w-[90%] overflow-visible">
         <defs>
