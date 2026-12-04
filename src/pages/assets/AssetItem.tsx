@@ -3,6 +3,7 @@ import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, Mo
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
 import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
+import { CreatorLine } from './creator'
 import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
@@ -122,7 +123,13 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
               </span>
             )
           }
-          sub={sub}
+          // 规格行下方为创建信息（企业空间：创建者 + 时间；个人空间：仅时间）
+          sub={
+            <>
+              {sub}
+              <CreatorLine a={a} />
+            </>
+          }
           moreTitle={a.name}
           onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
         />

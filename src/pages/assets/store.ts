@@ -60,6 +60,10 @@ export type Asset = {
   locked?: boolean
   /** 资产标签（与个人中心 · 标签管理中的公共标签 / 个人标签同步） */
   tags?: string[]
+  /** 创建者：ME 当前账号 / SYSTEM 系统预设 / 企业成员 ID（缺省视为当前账号） */
+  by?: string
+  /** 来源方式：generate AI 生成 / record 在线录音；缺省按资产库推断（素材上传 / 商品新建 / 数字人生成） */
+  via?: 'generate' | 'record'
 }
 
 export const ROOTS: { id: RootId; name: string; icon: LucideIcon; unit: string; item: string }[] = [
@@ -79,6 +83,12 @@ export const resOf = (w = 0, h = 0) => {
 }
 
 /* ================= 示例数据 ================= */
+/** 创建者：当前账号 / 系统预设；其余为企业成员（演示数据，与个人中心 · 团队管理一致，接入账户体系后替换为真实用户 ID） */
+export const ME = 'me'
+export const SYSTEM = 'system'
+export const MEMBERS: Record<string, string> = { m2: '周晓雯', m3: '陈一帆', m4: '许诺' }
+/** 示例数据按顺序轮流分配创建者 */
+const ROTA = [ME, 'm2', ME, 'm3', ME, 'm4', 'm2']
 /** 示例数字人所在目录：key → 父文件夹 */
 const HUMAN_PLACE: Record<string, string | null> = { yan: null, yu: null, night: null, pumpkin: null, lan: null, feng: 'h-live', ye: 'h-live', dou: 'h-brand', sha: 'h-brand', an: 'h-brand-cn' }
 /** 示例衍生形象：基底 key → [衍生名称, 描述, 音色（缺省沿用基底）] */
@@ -122,7 +132,7 @@ function seed(): Asset[] {
   const a = (x: Omit<Asset, 'createdAt' | 'id'> & { id?: string }): Asset => {
     const createdAt = now - ++t * 5 * H
     // 示例更新时间：部分条目在创建后被修改过，使「更新时间」排序与「创建时间」不同
-    return { id: x.id ?? uid(), createdAt, updatedAt: Math.min(now, createdAt + ((t * 7) % 5) * 9 * H), ...x }
+    return { id: x.id ?? uid(), createdAt, updatedAt: Math.min(now, createdAt + ((t * 7) % 5) * 9 * H), by: ROTA[t % ROTA.length], ...x }
   }
   const folder = (root: RootId, id: string, name: string, parent: string | null = null) => a({ id, root, parent, kind: 'folder', name })
   return [
@@ -159,7 +169,7 @@ function seed(): Asset[] {
       return [base, ...kids]
     }),
     /* ---------- 素材库 ---------- */
-    a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true }),
+    a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true, by: SYSTEM }),
     // 系统预设音色（直接位于「系统预设」目录下）
     ...(
       [
@@ -173,7 +183,7 @@ function seed(): Asset[] {
         ['慈祥奶奶', '女声', '中文', '老年', '慈祥', '亲切温和的讲述感，适合家居生活与家庭剧情类视频。', 19],
         ['Little Explorer', '男声', '英文', '儿童', '好奇', '英语男童声，适合少儿英语启蒙与益智玩具。', 11],
       ] as const
-    ).map(([name, gender, lang, ageGroup, tone, desc, duration], i) => a({ root: 'material', parent: SLICE_FOLDER, kind: 'voice', name, gender, lang, ageGroup, style: `${gender} · ${tone}`, desc, format: 'MP3', duration, wave: wave(11 + i) })),
+    ).map(([name, gender, lang, ageGroup, tone, desc, duration], i) => a({ root: 'material', parent: SLICE_FOLDER, kind: 'voice', name, gender, lang, ageGroup, style: `${gender} · ${tone}`, desc, format: 'MP3', duration, wave: wave(11 + i), by: SYSTEM })),
     folder('material', 'm-brand', '品牌素材'),
     folder('material', 'm-brand-logo', 'LOGO 与字体', 'm-brand'),
     folder('material', 'm-ref', '爆款参考'),
@@ -268,13 +278,13 @@ const uniq = (items: Asset[], root: RootId, parent: string | null, name: string)
 
 export function createFolder(root: RootId, parent: string | null) {
   const id = uid('f')
-  set((s) => ({ ...s, items: [{ id, root, parent, kind: 'folder', name: uniq(s.items, root, parent, '新建文件夹'), createdAt: Date.now() }, ...s.items] }))
+  set((s) => ({ ...s, items: [{ id, root, parent, kind: 'folder', name: uniq(s.items, root, parent, '新建文件夹'), createdAt: Date.now(), by: ME }, ...s.items] }))
   return id
 }
-/** 新增素材，返回创建后的条目 */
+/** 新增素材，返回创建后的条目（创建者默认为当前账号） */
 export function addAssets(list: Omit<Asset, 'id' | 'createdAt'>[]): Asset[] {
   const now = Date.now()
-  const made = list.map((x, i) => ({ ...x, id: uid(), createdAt: now + i }))
+  const made = list.map((x, i) => ({ by: ME, ...x, id: uid(), createdAt: now + i }))
   set((s) => ({ ...s, items: [...made, ...s.items] }))
   return made
 }
@@ -305,8 +315,8 @@ export function copy(ids: string[], parent: string | null) {
     const now = Date.now()
     const dup = (a: Asset, to: string | null, top: boolean) => {
       const id = uid()
-      // 复制出的副本为普通文件夹（不继承系统文件夹锁定）
-      out.push({ ...a, id, parent: to, locked: undefined, createdAt: now + out.length, name: top ? uniq([...s.items, ...out], a.root, to, a.name) : a.name })
+      // 复制出的副本为普通文件夹（不继承系统文件夹锁定）；副本由当前账号创建
+      out.push({ ...a, id, parent: to, locked: undefined, createdAt: now + out.length, by: ME, name: top ? uniq([...s.items, ...out], a.root, to, a.name) : a.name })
       s.items.filter((c) => alive(c) && c.parent === a.id).forEach((c) => dup(c, id, false))
     }
     s.items.filter((a) => ids.includes(a.id)).forEach((a) => dup(a, parent, true))
@@ -417,7 +427,7 @@ function runGen(id: string) {
 export function startAiImage({ name, desc, parent, ref }: { name: string; desc: string; parent: string | null; ref?: { src: string; w?: number; h?: number } }) {
   const r = ref?.w && ref?.h ? ref.w / ref.h : 1
   const { w, h } = r >= 1 ? { w: 2048, h: Math.round(2048 / r) } : { w: Math.round(2048 * r), h: 2048 }
-  const [made] = addAssets([{ root: 'material', parent, kind: 'image', name, desc, w, h, format: 'PNG', gen: { start: Date.now(), end: Date.now() + GEN_MS, ref: ref?.src } }])
+  const [made] = addAssets([{ root: 'material', parent, kind: 'image', name, desc, w, h, format: 'PNG', via: 'generate', gen: { start: Date.now(), end: Date.now() + GEN_MS, ref: ref?.src } }])
   runGen(made.id)
   return made
 }
