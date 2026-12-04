@@ -7,10 +7,10 @@ const mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparen
 
 /**
  * 新建文件夹占位（文件夹区为空时，放在 AssetCard 缩略区内）：浅色文件夹剪影——右上露出一截稍深的后层边条，
- * 主体左侧标签以平滑折角下沉（与毛玻璃文件夹的底板轮廓一致）；封面中央为加号 + 标题 + 说明，
- * 默认中性灰，悬浮卡片时加号与标题变为资产库主题色，整体轻微上浮。
+ * 主体左侧标签以平滑折角下沉（与毛玻璃文件夹的底板轮廓一致）；封面中央为加号 + 说明，
+ * 默认中性灰，悬浮卡片时加号变为资产库主题色，整体轻微上浮。
  */
-export function NewFolderArt({ root, title, sub }: { root: RootId; title: string; sub: string }) {
+export function NewFolderArt({ root, sub }: { root: RootId; sub: string }) {
   const c = ASSET_TONE[root].color
   return (
     <div className="relative aspect-[5/4] h-[94%] transition-transform duration-300 ease-[var(--ease-ui8)] group-hover/c:-translate-y-1" style={{ '--nf-tone': c } as CSSProperties}>
@@ -21,8 +21,7 @@ export function NewFolderArt({ root, title, sub }: { root: RootId; title: string
       {/* 封面内容：位于主体（标签下方）区域内居中 */}
       <div className="absolute inset-x-0 top-[13%] bottom-0 flex flex-col items-center justify-center px-4 text-center">
         <Plus size={32} aria-hidden className="text-fg-3 transition-colors duration-200 group-hover/c:text-[var(--nf-tone)]" />
-        <p className="mt-2 text-[14px] leading-5 font-semibold text-fg-2 transition-colors duration-200 group-hover/c:text-[var(--nf-tone)]">{title}</p>
-        <p className="mt-1 text-[12px] leading-[18px] text-fg-3">{sub}</p>
+        <p className="mt-3 text-[12px] leading-[18px] text-fg-3">{sub}</p>
       </div>
     </div>
   )
