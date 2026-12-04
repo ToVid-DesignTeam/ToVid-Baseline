@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, SpaceAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
+import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
@@ -45,6 +46,9 @@ export default function AssetsPage() {
   // 迁移到企业空间：仅个人空间下、且已加入企业时可用
   const [migrating, setMigrating] = useState<string[] | null>(null)
   const canMigrate = useSpace() === 'personal' && HAS_ENTERPRISE
+  // 存储空间已满：上传 / 生成 / 录音 / 新建前提醒清理不需要的内容
+  const storageFull = useStorage().level === 'full'
+  const withSpace = (f: () => void) => () => (storageFull ? toast.warning(STORAGE_FULL_TIP) : f())
   const [deleting, setDeleting] = useState<string[] | null>(null)
   const [preview, setPreview] = useState<Asset | null>(null)
   const [editing, setEditing] = useState<Asset | null>(null)
@@ -199,23 +203,21 @@ export default function AssetsPage() {
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
               <>
-                <ActionBtn icon={<Mic size={16} />} onClick={interrupt(() => setRecording(true))}>
+                <ActionBtn icon={<Mic size={16} />} onClick={withSpace(interrupt(() => setRecording(true)))}>
                   在线录音
                 </ActionBtn>
-                <ActionBtn icon={<WxAiImage size={16} />} onClick={interrupt(() => setAiImage({}))}>
+                <ActionBtn icon={<WxAiImage size={16} />} onClick={withSpace(interrupt(() => setAiImage({})))}>
                   AI生图
                 </ActionBtn>
-                <ActionBtn primary={ASSET_TONE.material.primary} icon={<WxUploadAsset size={16} />} onClick={() => setUploading(true)}>
+                <ActionBtn primary={ASSET_TONE.material.primary} icon={<WxUploadAsset size={16} />} onClick={withSpace(() => setUploading(true))}>
                   上传素材
                 </ActionBtn>
               </>
             ) : (
-              <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true)))}>
+              <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={withSpace(interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))}>
                 新建{root.item}
               </ActionBtn>
             )}
-            <span className="mx-1 h-5 w-px bg-line-2" />
-            <SpaceAction />
           </div>
         }
       />
