@@ -2,8 +2,8 @@ import { useId } from 'react'
 import { ASSET_TONE } from '@/aurora-kit'
 import { childrenOf, rootOf, type Asset } from './store'
 
-/** 文件夹预览：按层级优先取前 n 个带画面的素材（同级素材优先，其次子文件夹内） */
-export function previewsOf(items: Asset[], folder: Asset, n = 2): string[] {
+/** 文件夹预览：按层级优先取前 n 个带画面的素材（同级素材优先，其次子文件夹内），最多 3 张 */
+export function previewsOf(items: Asset[], folder: Asset, n = 3): string[] {
   const out: string[] = []
   const walk = (id: string) => {
     const kids = childrenOf(items, folder.root, id)
@@ -17,24 +17,39 @@ export function previewsOf(items: Asset[], folder: Asset, n = 2): string[] {
 /** 主题色按比例与透明混合（玻璃 / 底板着色） */
 const mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`
 const EASE = 'transition-transform duration-300 ease-[var(--ease-ui8)]'
-const TAB = 'M0 12 Q0 4 8 4 H52 Q57 4 60 8 L64 14 H152 Q160 14 160 22'
+/** 后层底板顶边：左侧标签较高，以圆滑折角下沉到右侧 */
+const TAB = 'M0 12 Q0 4 8 4 H54 Q61 4 65 9 L69 14 Q72 17 77 17 H152 Q160 17 160 25'
+/** 前板轮廓：左侧高、斜坡下沉到右侧；左右边自上而下内收（上宽下窄），四角圆滑 */
+const FRONT = 'M0 14 Q0 2 12 2 H50 Q59 2 64 9 L76 27 Q81 34 90 34 H188 Q200 34 200 46 L195 106 Q194 118 182 118 H18 Q6 118 5 106 Z'
+const FRONT_MASK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'><path d='${FRONT}'/></svg>`)}")`
+/** 涂层：前板与图片之间的半透明纸页，逐层下移并略微加宽 */
+const LAYERS = ['inset-x-[10%] top-[16%]', 'inset-x-[8%] top-[20%]', 'inset-x-[6%] top-[24%]']
+/** 图片叠放位置：左右两张斜放在后，中间一张在前；悬浮时向两侧展开、中间上浮 */
+const SLOT = {
+  left: 'left-[2%] top-[12%] h-[86%] w-[40%] -rotate-6 group-hover/c:-translate-x-[8%] group-hover/c:-rotate-10',
+  right: 'right-[2%] top-[14%] h-[84%] w-[40%] rotate-6 group-hover/c:translate-x-[8%] group-hover/c:rotate-10',
+  center: 'left-[24%] top-0 h-full w-[52%] -rotate-2 group-hover/c:-translate-y-[8%] group-hover/c:rotate-0',
+}
+const slotsOf = (n: number): (keyof typeof SLOT)[] => (n === 1 ? ['center'] : n === 2 ? ['right', 'center'] : ['left', 'right', 'center'])
 
 /**
- * 毛玻璃文件夹：后层带折角标签的主题色底板（顶边渐变描线）→ 中层内容预览（前两张素材，空文件夹为白色纸张）
- * → 前层半透明磨砂玻璃（略带透视，空文件夹为主题色玻璃，有内容时为近乎透明的白玻璃）。
- * 悬浮卡片（group/c）时前板向下翻开、内容上浮。主题色取 ASSET_TONE。
+ * 毛玻璃文件夹：后层带折角标签的主题色底板（顶边渐变描线）→ 三层半透明涂层纸页 → 最多 3 张图片叠放预览（空文件夹为白色纸张）
+ * → 前层口袋形磨砂玻璃（上宽下窄 + 透视；颗粒质感 + 边缘高光；空文件夹为主题色玻璃，有内容时为近乎透明的白玻璃）。
+ * 悬浮卡片（group/c）时前板向下翻开、图片展开上浮。主题色取 ASSET_TONE。
  */
 export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) {
   const uid = useId().replace(/[^\w-]/g, '')
   const c = ASSET_TONE[a.root].color
   const pics = previewsOf(items, a)
   const empty = !pics.length
+  const slots = slotsOf(pics.length)
   const root = rootOf(a.root)
   const Icon = root.icon
+  const mask = { maskImage: FRONT_MASK, WebkitMaskImage: FRONT_MASK, maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }
   return (
     <div className="relative aspect-[5/4] h-[94%]" aria-hidden>
       {/* 后层底板 */}
-      <svg viewBox="0 0 160 110" preserveAspectRatio="none" className="absolute top-0 left-[5%] h-[78%] w-[90%] overflow-visible">
+      <svg viewBox="0 0 160 110" preserveAspectRatio="none" className="absolute top-0 h-[78%] w-[90%] overflow-visible left-[11px] right-[11px] bottom-[44px]">
         <defs>
           <linearGradient id={`${uid}f`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" style={{ stopColor: mix(c, 24) }} />
@@ -50,37 +65,54 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
         <path d={TAB} fill="none" stroke={`url(#${uid}s)`} strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
       </svg>
 
-      {/* 中层：内容预览 */}
-      <div className={`absolute inset-x-[15%] top-[11%] h-[58%] group-hover/c:-translate-y-[10%] ${EASE}`}>
+      {/* 涂层：多层半透明纸页叠加 */}
+      {LAYERS.map((pos, i) => (
+        <span
+          key={pos}
+          className={`absolute bottom-[24%] rounded-md ring-1 ring-white/50 ring-inset backdrop-blur-sm group-hover/c:-translate-y-[4%] ${EASE} ${pos}`}
+          style={{ background: `linear-gradient(180deg, ${mix(c, 10 + i * 5)}, ${mix(c, 3)}), var(--glass)` }}
+        />
+      ))}
+
+      {/* 中层：内容预览（最多 3 张） */}
+      <div className={`absolute inset-x-[8%] top-[18%] h-[56%] ${empty ? `group-hover/c:-translate-y-[10%] ${EASE}` : ''}`}>
         {empty ? (
           <>
-            <span className="absolute inset-x-[7%] top-0 h-full rounded-md bg-surface/70 shadow-[var(--shadow-1)]" />
-            <span className="absolute inset-x-0 top-[14%] h-full rounded-md bg-surface shadow-[var(--shadow-1)]" />
+            <span className="absolute inset-x-[16%] top-0 h-full rounded-md bg-surface/70 shadow-[var(--shadow-1)]" />
+            <span className="absolute inset-x-[10%] top-[14%] h-full rounded-md bg-surface shadow-[var(--shadow-1)]" />
           </>
         ) : (
           pics.map((src, i) => (
-            <span
-              key={`${src}-${i}`}
-              className={`absolute top-0 h-full w-[58%] overflow-hidden rounded-md bg-surface p-0.5 shadow-[var(--shadow-2)] ${EASE} ${
-                pics.length === 1 ? 'left-[21%] -rotate-2 group-hover/c:-rotate-4' : i === 0 ? 'left-0 -rotate-6 group-hover/c:-rotate-10' : 'right-0 -top-[4%] rotate-3 group-hover/c:rotate-7'
-              }`}
-            >
+            <span key={`${src}-${i}`} className={`absolute overflow-hidden rounded-md bg-surface p-1 shadow-[var(--shadow-2)] ${EASE} ${SLOT[slots[i]]}`}>
               <img src={src} alt="" loading="lazy" draggable={false} className="size-full rounded-sm object-cover" />
             </span>
           ))
         )}
       </div>
 
-      {/* 前层：磨砂玻璃 */}
-      <div
-        className={`absolute inset-x-0 top-[36%] bottom-0 origin-bottom overflow-hidden rounded-lg shadow-[var(--shadow-2)] ring-1 ring-white/50 ring-inset backdrop-blur-md [transform:perspective(640px)_rotateX(-10deg)] group-hover/c:[transform:perspective(640px)_rotateX(-24deg)] ${EASE}`}
-        style={{ background: `linear-gradient(180deg, ${mix(c, empty ? 56 : 14)}, ${mix(c, empty ? 12 : 4)}), var(--glass)` }}
-      >
-        <span className="absolute inset-x-0 top-0 h-2/5 bg-linear-to-b from-white/45 to-transparent" />
-        <span className={`absolute bottom-[12%] left-[8%] flex items-center gap-1 text-[11px] font-semibold ${empty ? 'text-white/85' : `${ASSET_TONE[a.root].text} opacity-50`}`}>
-          <Icon size={16} />
-          {root.name}
-        </span>
+      {/* 前层：口袋形磨砂玻璃 */}
+      <div className={`absolute inset-x-0 top-[36%] bottom-0 origin-bottom [transform:perspective(640px)_rotateX(-10deg)] group-hover/c:[transform:perspective(640px)_rotateX(-22deg)] ${EASE}`} style={{ height: '108px' }}>
+        {/* 底部柔和落影 */}
+        <span className="absolute inset-x-[10%] -bottom-1 h-3 rounded-full bg-fg/10 blur-md" />
+        <div className="absolute inset-0 backdrop-blur-md" style={{ background: `linear-gradient(180deg, ${mix(c, empty ? 56 : 14)}, ${mix(c, empty ? 12 : 4)}), var(--glass)`, ...mask }}>
+          <span className="absolute inset-x-0 top-0 h-2/5 bg-linear-to-b from-white/50 to-transparent" />
+          {/* 磨砂颗粒 */}
+          <svg className="absolute inset-0 size-full opacity-[0.16] mix-blend-overlay">
+            <filter id={`${uid}n`}>
+              <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" stitchTiles="stitch" />
+              <feColorMatrix type="saturate" values="0" />
+            </filter>
+            <rect width="100%" height="100%" filter={`url(#${uid}n)`} />
+          </svg>
+          <span className={`absolute bottom-[12%] left-[8%] flex items-center gap-1 text-[11px] font-semibold ${empty ? 'text-white/85' : `${ASSET_TONE[a.root].text} opacity-50`}`}>
+            <Icon size={16} />
+            {root.name}
+          </span>
+        </div>
+        {/* 边缘高光 */}
+        <svg viewBox="0 0 200 120" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full overflow-visible">
+          <path d={FRONT} fill="none" strokeWidth="1" vectorEffect="non-scaling-stroke" className="stroke-white/60" />
+        </svg>
       </div>
     </div>
   )
