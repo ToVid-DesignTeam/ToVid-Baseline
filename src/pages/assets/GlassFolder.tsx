@@ -19,6 +19,8 @@ const mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparen
 const EASE = 'transition-transform duration-300 ease-[var(--ease-ui8)]'
 /** 后层底板顶边：左侧标签较高（约占 36%），以平滑 S 形折角下沉到右侧 */
 const TAB = 'M0 15 Q0 4 11 4 H56 C63 4 66 6 70 10 C74 14 77 17 85 17 H149 Q160 17 160 28'
+/** 顶边描线：在 TAB 基础上沿左右两侧各向下延伸一段，配合竖向渐隐遮罩，让描线绕过两个上角后柔和淡出 */
+const TAB_EDGE = `M0 40 L${TAB.slice(1)} V48`
 /** 前板轮廓：左侧高（约 22%），以平滑 S 形弯下沉到右侧（口袋较深，约 40%）；右上大圆角；左右边自上而下内收（上宽下窄） */
 const FRONT = 'M0 16 Q0 2 14 2 H44 C60 2 58 50 74 50 H176 Q200 50 200 74 L197 104 Q196 118 182 118 H18 Q4 118 3 104 Z'
 /** 前板左上边缘：左侧边 → 左上圆角 → 高起段 → S 形弯，用于白色描边高光 */
@@ -65,9 +67,18 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
             <stop offset="0.62" style={{ stopColor: mix(c, 80) }} />
             <stop offset="1" style={{ stopColor: mix(c, 25) }} />
           </linearGradient>
+          {/* 描线两端渐隐：顶边以上完全显示，向下逐渐淡出（左右两侧共用） */}
+          <linearGradient id={`${uid}m`} gradientUnits="userSpaceOnUse" x1="0" y1="18" x2="0" y2="44">
+            <stop offset="0" stopColor="white" />
+            <stop offset="0.45" stopColor="white" stopOpacity="0.4" />
+            <stop offset="1" stopColor="white" stopOpacity="0" />
+          </linearGradient>
+          <mask id={`${uid}k`} maskUnits="userSpaceOnUse" x="-10" y="-10" width="180" height="130">
+            <rect x="-10" y="-10" width="180" height="130" fill={`url(#${uid}m)`} />
+          </mask>
         </defs>
         <path d={`${TAB} V110 H0 Z`} fill={`url(#${uid}f)`} />
-        <path d={TAB} fill="none" stroke={`url(#${uid}s)`} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        <path d={TAB_EDGE} fill="none" stroke={`url(#${uid}s)`} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" mask={`url(#${uid}k)`} />
       </svg>
 
       {/* 涂层：一层半透明纸页 */}
