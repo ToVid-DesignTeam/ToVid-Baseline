@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import { ASSET_TONE } from '@/aurora-kit'
-import { childrenOf, rootOf, type Asset } from './store'
+import { childrenOf, type Asset } from './store'
 
 /** 文件夹预览：按层级优先取前 n 个带画面的素材（同级素材优先，其次子文件夹内），最多 3 张 */
 export function previewsOf(items: Asset[], folder: Asset, n = 3): string[] {
@@ -45,8 +45,6 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
   const pics = previewsOf(items, a)
   const empty = !pics.length
   const slots = slotsOf(pics.length)
-  const root = rootOf(a.root)
-  const Icon = root.icon
   const mask = { maskImage: FRONT_MASK, WebkitMaskImage: FRONT_MASK, maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }
   return (
     <div className="relative aspect-[5/4] h-[94%]" aria-hidden>
@@ -123,10 +121,6 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
             </defs>
             <path d={FRONT_EDGE} fill="none" stroke={`url(#${uid}e)`} strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
           </svg>
-          <span className={`absolute bottom-[12%] left-[8%] flex items-center gap-1 text-[11px] font-semibold ${empty ? 'text-white/85' : `${ASSET_TONE[a.root].text} opacity-50`}`}>
-            <Icon size={16} />
-            {root.name}
-          </span>
         </div>
       </div>
     </div>
