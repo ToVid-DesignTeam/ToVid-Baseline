@@ -91,7 +91,8 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
           </>
         ) : (
           pics.map((src, i) => (
-            <span key={`${src}-${i}`} className={`absolute overflow-hidden rounded-md bg-surface p-1 shadow-[var(--shadow-2)] ${EASE} ${SLOT[slots[i]]}`}>
+            // 白色描边由外层底框内边距形成：2px 细边
+            <span key={`${src}-${i}`} className={`absolute overflow-hidden rounded-md bg-surface p-0.5 shadow-[var(--shadow-2)] ${EASE} ${SLOT[slots[i]]}`}>
               <img src={src} alt="" loading="lazy" draggable={false} className="size-full rounded-sm object-cover" />
             </span>
           ))
