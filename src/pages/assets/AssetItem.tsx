@@ -3,6 +3,7 @@ import { AssetCard, AssetFolder, Btn, Building2, Check, CircleAlert, MediaCard, 
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
 import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
+import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
 /** 副标题：按类型展示对应参数 */
@@ -138,7 +139,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     <AssetCard
       media={
         <>
-          {mediaOf(a)}
+          {folder ? <GlassFolder a={a} items={items} /> : mediaOf(a)}
           {!folder && a.root === 'material' && (
             <PendingAiTagBadge taskKey={`asset:${a.id}`} shifted={selected || selecting} />
           )}
