@@ -123,12 +123,12 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
               </span>
             )
           }
-          // 标题下方一行：左侧创建信息（企业空间：创建者 + 时间；个人空间：仅时间），右侧规格
+          // 规格行下方为创建信息（企业空间：创建者 + 时间；个人空间：仅时间）
           sub={
-            <span className="flex min-w-0 items-center justify-between gap-3">
+            <>
+              {sub}
               <CreatorLine a={a} />
-              <span className="min-w-0 truncate">{sub}</span>
-            </span>
+            </>
           }
           moreTitle={a.name}
           onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
