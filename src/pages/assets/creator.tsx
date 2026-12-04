@@ -57,7 +57,7 @@ export function CreatorLine({ a }: { a: Asset }) {
         <>
           <Avatar name={c.name} src={c.avatar} />
           <span className="min-w-0 truncate">{c.name}</span>
-          <span aria-hidden>·</span>
+          <span aria-hidden className="-mx-0.5">·</span>
         </>
       )}
       <span className="num shrink-0">{relTime(a.createdAt)}</span>
