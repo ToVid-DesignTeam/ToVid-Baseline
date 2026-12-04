@@ -22,8 +22,8 @@ const TAB = 'M0 12 Q0 4 8 4 H54 Q61 4 65 9 L69 14 Q72 17 77 17 H152 Q160 17 160 
 /** 前板轮廓：左侧高、斜坡下沉到右侧；左右边自上而下内收（上宽下窄），四角圆滑 */
 const FRONT = 'M0 14 Q0 2 12 2 H50 Q59 2 64 9 L76 27 Q81 34 90 34 H188 Q200 34 200 46 L195 106 Q194 118 182 118 H18 Q6 118 5 106 Z'
 const FRONT_MASK = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120' preserveAspectRatio='none'><path d='${FRONT}'/></svg>`)}")`
-/** 涂层：前板与图片之间的半透明纸页，逐层下移并略微加宽 */
-const LAYERS = ['inset-x-[10%] top-[16%]', 'inset-x-[8%] top-[20%]', 'inset-x-[6%] top-[24%]']
+/** 涂层：前板与图片之间的一层半透明纸页 */
+const LAYERS = ['inset-x-[10%] top-[16%]']
 /** 图片叠放位置：左右两张斜放在后，中间一张在前；悬浮时向两侧展开、中间上浮 */
 const SLOT = {
   left: 'left-[2%] top-[12%] h-[86%] w-[40%] -rotate-6 group-hover/c:-translate-x-[8%] group-hover/c:-rotate-10',
@@ -33,7 +33,7 @@ const SLOT = {
 const slotsOf = (n: number): (keyof typeof SLOT)[] => (n === 1 ? ['center'] : n === 2 ? ['right', 'center'] : ['left', 'right', 'center'])
 
 /**
- * 毛玻璃文件夹：后层带折角标签的主题色底板（顶边渐变描线）→ 三层半透明涂层纸页 → 最多 3 张图片叠放预览（空文件夹为白色纸张）
+ * 毛玻璃文件夹：后层带折角标签的主题色底板（顶边渐变描线）→ 一层半透明涂层纸页 → 最多 3 张图片叠放预览（空文件夹为白色纸张）
  * → 前层口袋形磨砂玻璃（上宽下窄 + 透视；颗粒质感 + 边缘高光；空文件夹为主题色玻璃，有内容时为近乎透明的白玻璃）。
  * 悬浮卡片（group/c）时前板向下翻开、图片展开上浮。主题色取 ASSET_TONE。
  */
@@ -65,7 +65,7 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
         <path d={TAB} fill="none" stroke={`url(#${uid}s)`} strokeWidth="1.25" vectorEffect="non-scaling-stroke" />
       </svg>
 
-      {/* 涂层：多层半透明纸页叠加 */}
+      {/* 涂层：一层半透明纸页 */}
       {LAYERS.map((pos, i) => (
         <span
           key={pos}
