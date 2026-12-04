@@ -108,8 +108,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
     )
     return (
-      // 资产卡片标题行左右内边距收窄为 8px（任务卡片默认 14px，只在资产卡片覆盖，不改 kit 组件）
-      <div className={`group/c relative min-w-0 rounded-xl transition-colors [&>article>div:last-child]:px-2 ${selected ? 'bg-accent-soft' : ''}`}>
+      <div className={`group/c relative min-w-0 rounded-xl transition-colors ${selected ? 'bg-accent-soft' : ''}`}>
         <MediaCard
           bare
           media={media}
