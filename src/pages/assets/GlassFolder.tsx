@@ -114,9 +114,9 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
           <svg viewBox="0 0 200 120" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
             <defs>
               <linearGradient id={`${uid}e`} x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0" stopColor="white" stopOpacity="0.95" />
-                <stop offset="0.4" stopColor="white" stopOpacity="0.6" />
-                <stop offset="0.75" stopColor="white" stopOpacity="0" />
+                <stop offset="0" stopColor={c} stopOpacity="0.95" />
+                <stop offset="0.4" stopColor={c} stopOpacity="0.6" />
+                <stop offset="0.75" stopColor={c} stopOpacity="0" />
               </linearGradient>
             </defs>
             <path d={FRONT_EDGE} fill="none" stroke={`url(#${uid}e)`} strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
