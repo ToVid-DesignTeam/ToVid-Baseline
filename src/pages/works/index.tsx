@@ -51,7 +51,8 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [filters, setFilters] = useState<FilterValue>({})
-  const [tagFilterOpen, setTagFilterOpen] = useState(false)
+  // 标签筛选面板：与资产库一致，进入页面默认展开，可收起
+  const [tagFilterOpen, setTagFilterOpen] = useState(true)
   const [tagFilters, setTagFilters] = useState<string[]>([])
   const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any')
   const [sel, setSel] = useState<Set<string>>(new Set())
@@ -88,9 +89,10 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
       const m = metaOf(w)
       return sysPairs.some(([k, opt]) => matchSysTag(m, k, opt))
     }
+    // 标签筛选：一级为全部作品（含任务文件夹内的视频，不含已删除文件夹内的），文件夹内为该文件夹下的视频
     const base =
       tagFiltering && !folder
-        ? list.filter((w) => !w.deletedAt && w.kind !== 'folder')
+        ? list.filter((w) => !w.deletedAt && w.kind !== 'folder' && (!w.parent || list.some((p) => p.id === w.parent && !p.deletedAt)))
         : childrenOf(list, folder?.id ?? null)
     return base
       .filter((w) => {
