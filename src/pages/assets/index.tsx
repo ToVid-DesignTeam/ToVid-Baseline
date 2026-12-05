@@ -293,7 +293,7 @@ export default function AssetsPage() {
                 {folders.length > 0 && <SearchAction value={folderQ} onChange={setFolderQ} placeholder="搜索文件夹" />}
                 {folderOverflow && !fq && (
                   <Btn v="ghost" s="sm" className="ml-auto" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
-                    {foldersExpanded ? '收起' : `展开全部（${shownFolders.length}）`}
+                    {foldersExpanded ? '收起' : '展开'}
                     {foldersExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                   </Btn>
                 )}
