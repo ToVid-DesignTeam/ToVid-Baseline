@@ -23,6 +23,8 @@ const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human
 const ROOTS: RootId[] = ['product', 'human', 'material']
 const ROOT_TABS = ROOTS.map((id) => rootOf(id).name)
 type Loc = { root: RootId; folder: string | null }
+/** 未设置标签筛选时的稳定空数组（避免每次渲染生成新数组导致列表重算） */
+const NO_TAGS: string[] = []
 
 
 /**
@@ -37,10 +39,9 @@ export default function AssetsPage() {
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
   const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
-  // 标签过滤器：面板展开态 + 已生效过滤标签
+  // 标签过滤器：面板展开态 + 各资产库分别记忆的已生效过滤标签与匹配方式（切换资产库不清空，切回时恢复）
   const [tagFilterOpen, setTagFilterOpen] = useState(false)
-  const [tagFilters, setTagFilters] = useState<string[]>([])
-  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any')
+  const [tagFilterMap, setTagFilterMap] = useState<Partial<Record<Loc['root'], { tags: string[]; mode: TagMatchMode }>>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [moving, setMoving] = useState<string[] | null>(null)
@@ -70,11 +71,6 @@ export default function AssetsPage() {
   const trail = ancestors(items, loc.folder)
 
   const go = (l: Loc) => {
-    // 切换资产库时清空标签筛选（各库标签独立）
-    if (l.root !== loc.root) {
-      setTagFilters([])
-      setTagFilterOpen(false)
-    }
     setLoc(l)
     setSel(new Set())
     setQ('')
@@ -89,6 +85,16 @@ export default function AssetsPage() {
 
   const kw = q.trim().toLowerCase()
   const material = loc.root === 'material'
+  const tagState = tagFilterMap[loc.root]
+  const tagFilters = tagState?.tags ?? NO_TAGS
+  const tagMatchMode = tagState?.mode ?? 'any'
+  const patchTagFilter = (p: (cur: { tags: string[]; mode: TagMatchMode }) => Partial<{ tags: string[]; mode: TagMatchMode }>) =>
+    setTagFilterMap((m) => {
+      const cur = m[loc.root] ?? { tags: [], mode: 'any' as TagMatchMode }
+      return { ...m, [loc.root]: { ...cur, ...p(cur) } }
+    })
+  const setTagFilters = (f: string[] | ((prev: string[]) => string[])) => patchTagFilter((cur) => ({ tags: typeof f === 'function' ? f(cur.tags) : f }))
+  const setTagMatchMode = (mode: TagMatchMode) => patchTagFilter(() => ({ mode }))
   const tagFiltering = tagFilters.length > 0
   // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
   const voiceDir = material && types.includes('音色')
