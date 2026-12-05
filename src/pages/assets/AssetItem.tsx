@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
@@ -26,6 +26,14 @@ export function subOf(a: Asset, items: Asset[]): string {
       return `${a.category?.[1] ?? '未分类'} | ${a.photos?.length ?? a.pics ?? 1} 张图`
   }
 }
+
+/**
+ * 资产卡片缩略图比例（瀑布流，宽 / 高）：按资产原始宽高比，限制在 1:2 – 2:1，避免极端长图 / 宽图；
+ * 无宽高信息的素材（音频、音色等）为 4:3。
+ */
+export const cardRatio = (a: Asset) => (a.w && a.h ? Math.min(2, Math.max(0.5, a.w / a.h)) : 4 / 3)
+/** 资产卡片非缩略图部分的高度估算（标题行 + 创建信息行；素材标签另计），供 MasonryGrid extra 使用 */
+export const ASSET_CARD_EXTRA = 56
 
 /** 缩略区内容：文件夹图标 / 原比例缩略图 / 音频音色图形 */
 export function mediaOf(a: Asset): ReactNode {
@@ -109,7 +117,8 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
     )
     return (
-      <div className={`group/c relative min-w-0 rounded-xl transition-colors ${selected ? 'bg-accent-soft' : ''}`}>
+      // 缩略区比例按资产原始尺寸覆盖任务卡片默认的 16:9（宽度不变，高度自适应），卡片样式保持不变
+      <div className={`group/c relative min-w-0 rounded-xl transition-colors [&>article>div:first-child]:aspect-[var(--ar)] ${selected ? 'bg-accent-soft' : ''}`} style={{ '--ar': cardRatio(a) } as CSSProperties}>
         <MediaCard
           bare
           media={media}

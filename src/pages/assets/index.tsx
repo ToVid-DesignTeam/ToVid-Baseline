@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Building2, AutoGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Building2, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
-import AssetItem from './AssetItem'
+import AssetItem, { ASSET_CARD_EXTRA, cardRatio } from './AssetItem'
 import { EmptyAssets, NewFolderArt } from './EmptyStates'
 import { BatchTagDrawer } from './AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
@@ -29,7 +29,7 @@ const NO_TAGS: string[] = []
 
 /**
  * 资产库（一级页面）：顶部分库视图 + 单行文件夹带 + 当前目录资产。
- * 文件夹保持一行横向滚动，资产使用任务卡片结构的 AutoGrid。
+ * 文件夹保持一行横向滚动，资产使用任务卡片结构的瀑布流（宽度一致，高度按资产原始比例）。
  */
 export default function AssetsPage() {
   const { items, clip } = useAssets()
@@ -338,10 +338,17 @@ export default function AssetsPage() {
             </div>
           )}
           {assets.length ? (
-            <AutoGrid min={232} max={5} gap={16}>
-              {assets.map((a) => (
+            // 瀑布流：卡片宽度一致，缩略图按资产原始比例适应高度（列数规则同 AutoGrid）
+            <MasonryGrid
+              items={assets}
+              keyOf={(a) => a.id}
+              ratio={cardRatio}
+              extra={ASSET_CARD_EXTRA}
+              min={232}
+              max={5}
+              gap={16}
+              render={(a) => (
                 <AssetItem
-                  key={a.id}
                   a={a}
                   items={items}
                   view="task"
@@ -371,8 +378,8 @@ export default function AssetsPage() {
                     remove: interrupt(() => setDeleting([a.id])),
                   }}
                 />
-              ))}
-            </AutoGrid>
+              )}
+            />
           ) : tagFiltering || voiceFiltering || kw || types.length ? (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
               {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : `没有找到符合条件的${root.item}`}
