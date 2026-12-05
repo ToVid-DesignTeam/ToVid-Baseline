@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, UnderlineTabs, X } from '@/aurora-kit'
 import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
 
@@ -100,6 +100,86 @@ function ScopeTabs({ tabs, value, onChange }: { tabs: [string, number][]; value:
 }
 
 /**
+ * 历史检索（资产库版式）：收起为搜索框右侧的图标按钮，点击展开历史面板；
+ * 面板内点击一条记录回填到已选标签与匹配方式，可删除单条或清空全部；点击外部 / Esc 关闭。
+ */
+function HistoryMenu({ onPick }: { onPick: (h: TagHistoryEntry) => void }) {
+  const history = useTagHistory()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', down)
+    window.addEventListener('keydown', key)
+    return () => {
+      document.removeEventListener('mousedown', down)
+      window.removeEventListener('keydown', key)
+    }
+  }, [open])
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-label="历史检索"
+        title="历史检索"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={`grid size-9 place-items-center rounded-sm transition-colors ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-fg'}`}
+      >
+        <History size={16} />
+      </button>
+      {open && (
+        <div role="dialog" aria-label="历史检索" className="anim-fade-down absolute top-full right-0 z-30 mt-1.5 w-80 rounded-md bg-surface-3 p-1.5 shadow-[var(--shadow-4)]">
+          <div className="flex items-center justify-between px-2 pt-1 pb-1.5">
+            <span className="text-[12px] font-semibold text-fg-3">
+              历史检索 <span className="num font-normal">({history.length}/{MAX_HISTORY})</span>
+            </span>
+            {history.length > 0 && (
+              <button type="button" onClick={clearTagHistory} className="inline-flex items-center gap-1 text-[12px] text-fg-3 transition-colors hover:text-danger">
+                <Trash2 size={16} />
+                清空
+              </button>
+            )}
+          </div>
+          {history.length ? (
+            <div className="scroll-hover max-h-72 space-y-0.5 overflow-y-auto">
+              {history.map((h) => (
+                <div key={h.id} className="group/h flex items-center gap-1 rounded-sm transition-colors hover:bg-surface-2">
+                  <button
+                    type="button"
+                    onClick={() => (onPick(h), setOpen(false))}
+                    title={`点击回填：${h.mode === 'all' ? '同时满足' : '任意满足'} · ${h.tags.join('、')}`}
+                    className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left"
+                  >
+                    <span className="shrink-0 rounded-xs bg-accent-soft px-1 text-[10px] leading-4 font-medium text-accent">{h.mode === 'all' ? '且' : '或'}</span>
+                    <span className="min-w-0 truncate text-[13px] text-fg">{h.tags.join('、')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="删除此条历史"
+                    onClick={() => removeTagHistory(h.id)}
+                    className="mr-1 grid size-6 shrink-0 place-items-center rounded-xs text-fg-3 opacity-0 transition-[opacity,color] group-hover/h:opacity-100 hover:text-danger focus-visible:opacity-100"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center gap-1.5 py-6 text-fg-3">
+              <History size={20} />
+              <span className="text-[12px]">暂无历史检索，过滤后会自动记录</span>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
  * 顶栏右侧「标签」过滤触发按钮（位于搜索右侧）：
  * 默认展示「标签」（鼠标移入提示「标签过滤」）；展开或有已生效过滤标签时高亮并显示数量角标。
  */
@@ -141,6 +221,7 @@ export function TagFilterBtn({
  * 展开式标签过滤面板（点击顶栏「标签」按钮后在下方展开）：
  * 顶部为「公共标签 / 个人标签」切换与搜索，正下方为「历史检索」；
  * 主体采用左右分栏结构：左侧为不折叠的标签组菜单（默认选中「全部标签」），右侧将对应标签直接平铺展示（不显示标签组名称，样式与标签管理一致）。
+ * variant="asset"（资产库）：常驻面板（过滤后不收起，左侧按钮为「收起」）、分段选项卡、历史检索收起为搜索框右侧图标、「全部标签」按标签组分段展示。
  */
 export function TagFilterPanel({
   open,
@@ -148,19 +229,18 @@ export function TagFilterPanel({
   mode,
   onApply,
   onClose,
-  persistent,
-  tabStyle = 'underline',
+  variant = 'default',
 }: {
   open: boolean
   applied: string[]
   mode: TagMatchMode
   onApply: (tags: string[], mode: TagMatchMode) => void
   onClose: () => void
-  /** 常驻面板（资产库）：点击「过滤」后面板保持展开，左侧按钮为「收起」 */
-  persistent?: boolean
-  /** 公共 / 个人标签切换样式：underline 下划线（默认）/ pill 背景色包裹的分段选项卡（资产库） */
-  tabStyle?: 'underline' | 'pill'
+  /** 版式：default（我的作品）/ asset（资产库，见上方说明） */
+  variant?: 'default' | 'asset'
 }) {
+  const asset = variant === 'asset'
+  const persistent = asset
   const { spaces } = useTagState()
   const history = useTagHistory()
   const [tab, setTab] = useState(0)
@@ -198,6 +278,14 @@ export function TagFilterPanel({
     )
   }, [space, groupFilter, kw])
 
+  // 资产库「全部标签」：按标签组分段（组名 + 数量），末尾为未分组；搜索时只保留有匹配标签的分组
+  const sections = useMemo(() => {
+    if (!asset || groupFilter !== 'all') return null
+    return [...space.groups.map((g) => ({ id: g.id, name: g.name })), { id: UNGROUPED, name: '未分组' }]
+      .map((g) => ({ ...g, tags: space.tags.filter((t) => t.groupId === g.id && (!kw || t.name.toLowerCase().includes(kw))) }))
+      .filter((g) => g.tags.length > 0)
+  }, [asset, space, groupFilter, kw])
+
   if (!open) return null
 
   const toggle = (name: string) => {
@@ -206,12 +294,31 @@ export function TagFilterPanel({
 
   const ungroupedCount = counts.get(UNGROUPED) ?? 0
 
+  const tagChip = (t: { id: string; name: string }) => {
+    const on = draft.includes(t.name)
+    return (
+      <button
+        key={t.id}
+        type="button"
+        role="checkbox"
+        aria-checked={on}
+        onClick={() => toggle(t.name)}
+        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
+          on ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
+        }`}
+      >
+        {on && <CheckIcon size={16} />}
+        <span>{t.name}</span>
+      </button>
+    )
+  }
+
   return (
     <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[480px] flex-col rounded-lg bg-surface p-4">
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
-          {tabStyle === 'pill' ? (
+          {asset ? (
             <ScopeTabs
               tabs={[
                 ['公共标签', spaces.public.tags.length],
@@ -230,11 +337,19 @@ export function TagFilterPanel({
         </div>
         <div className="flex items-center gap-2">
           <SearchAction value={q} onChange={setQ} placeholder="搜索标签..." />
+          {asset && (
+            <HistoryMenu
+              onPick={(h) => {
+                setDraft(h.tags)
+                setDraftMode(h.mode)
+              }}
+            />
+          )}
         </div>
       </div>
 
-      {/* 历史检索：位于 Tab 切换正下方、全部标签与标签内容区的顶部 */}
-      {history.length > 0 && !kw && (
+      {/* 历史检索：位于 Tab 切换正下方、全部标签与标签内容区的顶部（资产库收起为搜索框右侧图标） */}
+      {!asset && history.length > 0 && !kw && (
         <div className="mt-3 flex shrink-0 flex-wrap items-center gap-1.5 rounded-md bg-surface-2/60 px-3 py-2">
           <span className="mr-1 flex shrink-0 items-center gap-1 text-[12px] font-semibold text-fg-3">
             <History size={16} />
@@ -361,29 +476,22 @@ export function TagFilterPanel({
                 </button>
               )}
             </div>
-          ) : (
-            <div className="flex flex-wrap content-start items-start gap-2">
-              {visibleTags.map((t) => {
-                const on = draft.includes(t.name)
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    role="checkbox"
-                    aria-checked={on}
-                    onClick={() => toggle(t.name)}
-                    className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
-                      on
-                        ? 'border-accent bg-accent-soft font-medium text-accent'
-                        : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
-                    }`}
-                  >
-                    {on && <CheckIcon size={16} />}
-                    <span>{t.name}</span>
-                  </button>
-                )
-              })}
+          ) : sections ? (
+            // 资产库「全部标签」：按标签组分段展示
+            <div className="flex flex-col gap-4">
+              {sections.map((g) => (
+                <section key={g.id} aria-label={g.name}>
+                  <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
+                    {g.id === UNGROUPED ? <Inbox size={16} /> : <Folder size={16} />}
+                    {g.name}
+                    <span className="num font-normal">{g.tags.length}</span>
+                  </div>
+                  <div className="flex flex-wrap content-start items-start gap-2">{g.tags.map(tagChip)}</div>
+                </section>
+              ))}
             </div>
+          ) : (
+            <div className="flex flex-wrap content-start items-start gap-2">{visibleTags.map(tagChip)}</div>
           )}
         </div>
       </div>

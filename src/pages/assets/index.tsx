@@ -245,8 +245,7 @@ export default function AssetsPage() {
 
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
-            persistent
-            tabStyle="pill"
+            variant="asset"
             open={tagFilterOpen}
             applied={tagFilters}
             mode={tagMatchMode}
