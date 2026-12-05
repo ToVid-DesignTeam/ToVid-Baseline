@@ -146,11 +146,6 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         }
       />
 
-      {/* 一级列表顶部下拉筛选栏（无「同时满足」，所选条件统一按「任意满足」筛选） */}
-      {!folder && !missing && (
-        <WorkFilterBar dims={DIMS} value={filters} onChange={setFilters} total={shown.length} />
-      )}
-
       <TagFilterPanel
         open={tagFilterOpen}
         applied={tagFilters}
@@ -166,6 +161,11 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
         onClear={() => setTagFilters([])}
       />
+
+      {/* 一级列表顶部下拉筛选栏（无「同时满足」，所选条件统一按「任意满足」筛选） */}
+      {!folder && !missing && (
+        <WorkFilterBar dims={DIMS} value={filters} onChange={setFilters} total={shown.length} />
+      )}
 
       {selecting && (
         <div className="sticky top-[72px] z-20">
