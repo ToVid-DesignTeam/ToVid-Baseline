@@ -113,22 +113,26 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
           bare
           media={media}
           title={
-            renaming ? (
-              <InlineName value={a.name} onDone={onRenamed} className="text-[14px] font-semibold" />
-            ) : (
-              <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
-                <DataTagBadges name={a.name} />
-                {badge && <span className="flex shrink-0">{badge}</span>}
-                <span className="truncate">{a.name}</span>
-              </span>
-            )
-          }
-          // 标题下方一行：左侧创建信息（企业空间：创建者 + 时间；个人空间：仅时间），右侧规格
-          sub={
-            <span className="flex min-w-0 items-center justify-between gap-3">
-              <CreatorLine a={a} />
-              <span className="min-w-0 truncate">{sub}</span>
-            </span>
+            <>
+              {renaming ? (
+                <InlineName value={a.name} onDone={onRenamed} className="text-[14px] font-semibold" />
+              ) : (
+                <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
+                  <DataTagBadges name={a.name} />
+                  {badge && <span className="flex shrink-0">{badge}</span>}
+                  <span className="truncate">{a.name}</span>
+                </span>
+              )}
+              {/* 标题下方一行：左侧创建信息（企业空间：创建者 + 时间；个人空间：仅时间），右侧规格 */}
+              <p className="mt-0.5 truncate text-[12px] text-fg-3">
+                <span className="flex min-w-0 items-center justify-between gap-3">
+                  <CreatorLine a={a} />
+                  <span className="min-w-0 truncate">{sub}</span>
+                </span>
+              </p>
+              {/* 素材库：用户已打的标签，最多两行，超出时末尾显示 +N，悬停查看全部 */}
+              {cardTags.length > 0 && <CardTagBar tags={cardTags} rows={2} align="start" />}
+            </>
           }
           moreTitle={a.name}
           onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}

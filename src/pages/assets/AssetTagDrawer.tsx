@@ -6,9 +6,10 @@ import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
 /* =====================================================================
- * 1. 资产卡片标题下方的标签栏（最多显示一行，超出一行时最后一个标签显示 +N，悬停气泡展示全部，统一使用主色）
+ * 1. 资产卡片标题下方的标签栏（默认最多一行、居中；rows 指定最多行数，align 指定对齐。
+ *    超出时最后一个位置显示 +N，悬停气泡展示全部，统一使用主色）
  * ===================================================================== */
-export function CardTagBar({ tags }: { tags?: string[] }) {
+export function CardTagBar({ tags, rows = 1, align = 'center' }: { tags?: string[]; rows?: number; align?: 'center' | 'start' }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const [visibleCount, setVisibleCount] = useState(tags?.length ?? 0)
@@ -23,26 +24,38 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
     }
     const GAP = 4
     const check = () => {
-      const containerW = el.clientWidth
-      if (!containerW) {
+      const W = el.clientWidth
+      if (!W) {
         setVisibleCount(tags.length)
         return
       }
       const nodes = Array.from(measureEl.querySelectorAll<HTMLElement>('[data-tag-measure]'))
-      const widths = nodes.map((n) => n.offsetWidth)
-      const totalAll = widths.reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0)
-      if (totalAll <= containerW) {
+      // 单个标签最宽占满一行（超出部分省略号截断）
+      const widths = nodes.map((n) => Math.min(n.offsetWidth, W))
+      const badge1W = measureEl.querySelector<HTMLElement>('[data-badge-1]')?.offsetWidth ?? 24
+      const badge2W = measureEl.querySelector<HTMLElement>('[data-badge-2]')?.offsetWidth ?? 30
+      // 按自动换行模拟排布，返回占用行数
+      const linesOf = (list: number[]) => {
+        let lines = 1
+        let x = -GAP
+        for (const w of list) {
+          if (x + GAP + w <= W) x += GAP + w
+          else {
+            lines++
+            x = w
+          }
+        }
+        return lines
+      }
+      if (linesOf(widths) <= rows) {
         setVisibleCount(tags.length)
         return
       }
-      const badge1W = measureEl.querySelector<HTMLElement>('[data-badge-1]')?.offsetWidth ?? 24
-      const badge2W = measureEl.querySelector<HTMLElement>('[data-badge-2]')?.offsetWidth ?? 30
+      // 超出：保留尽可能多的标签，使「前 k 个标签 + N 角标」不超过 rows 行
       let fit = 1
       for (let k = tags.length - 1; k >= 1; k--) {
-        const hidden = tags.length - k
-        const badgeW = hidden >= 10 ? badge2W : badge1W
-        const used = widths.slice(0, k).reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0) + GAP + badgeW
-        if (used <= containerW) {
+        const badgeW = tags.length - k >= 10 ? badge2W : badge1W
+        if (linesOf([...widths.slice(0, k), badgeW]) <= rows) {
           fit = k
           break
         }
@@ -53,7 +66,7 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [tags])
+  }, [tags, rows])
 
   if (!tags?.length) return null
 
@@ -99,15 +112,10 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
         </span>
       </div>
 
-      {/* 单行展示：超出一行时末尾追加 +N */}
-      <div className="flex h-5 items-center justify-center gap-1 overflow-hidden">
+      {/* 最多 rows 行（每行 20px，行距 4px）：超出时末尾追加 +N */}
+      <div className={`flex flex-wrap gap-1 overflow-hidden ${align === 'center' ? 'justify-center' : 'justify-start'}`} style={{ maxHeight: rows * 20 + (rows - 1) * 4 }}>
         {visibleTags.map((t) => (
-          <span
-            key={t}
-            className={`inline-flex h-5 items-center truncate rounded-xs bg-accent-soft px-1.5 text-[11px] leading-none font-medium text-accent ${
-              visibleTags.length === 1 ? 'max-w-full min-w-0' : 'shrink-0'
-            }`}
-          >
+          <span key={t} className="block h-5 max-w-full min-w-0 truncate rounded-xs bg-accent-soft px-1.5 text-[11px] leading-5 font-medium text-accent">
             {t}
           </span>
         ))}
