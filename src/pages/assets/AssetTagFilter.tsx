@@ -314,7 +314,8 @@ export function TagFilterPanel({
   }
 
   return (
-    <section aria-label="标签过滤面板" className="anim-fade-down flex max-h-[480px] flex-col rounded-lg bg-surface p-4">
+    // 资产库固定高 400；我的作品最高 480、随内容收缩
+    <section aria-label="标签过滤面板" className={`anim-fade-down flex flex-col rounded-lg bg-surface p-4 ${asset ? 'h-[400px]' : 'max-h-[480px]'}`}>
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
