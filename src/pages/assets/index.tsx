@@ -150,8 +150,8 @@ export default function AssetsPage() {
   const folders = list.filter((a) => a.kind === 'folder')
   const fq = folderQ.trim().toLowerCase()
   const shownFolders = fq ? folders.filter((a) => a.name.toLowerCase().includes(fq)) : folders
-  // 一行可放的文件夹数：卡片固定宽 240，间距 16
-  const perRow = folderW ? Math.max(1, Math.floor((folderW + 16) / 256)) : 4
+  // 一行的文件夹数：与下方资产瀑布流同一分列规则（每列 ≥ 232、最多 5 列、间距 16），文件夹与资产卡片列宽一致、左右对齐
+  const perRow = folderW ? Math.max(1, Math.min(5, Math.floor((folderW + 16) / 248))) : 4
   const folderOverflow = shownFolders.length > perRow
   // 正在重命名的文件夹（如刚新建）不在第一行时自动展开，保证可见；搜索时显示全部匹配结果
   const renamingHidden = !!renaming && shownFolders.findIndex((a) => a.id === renaming) >= perRow
@@ -300,8 +300,8 @@ export default function AssetsPage() {
               </div>
               {folders.length ? (
                 shownFolders.length ? (
-                  // 固定 240 宽的自动换行网格：收起时只渲染第一行，展开后显示全部（不再横向滚动）
-                  <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, 15rem)' }}>
+                  // 与资产卡片同列数、同列宽的网格：收起时只渲染第一行，展开后显示全部（不再横向滚动）
+                  <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
                     {visibleFolders.map((a) => (
                       <div key={a.id} className="min-w-0">
                         <AssetItem

@@ -59,8 +59,8 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
   const mask = { maskImage: FRONT_MASK, WebkitMaskImage: FRONT_MASK, maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }
   return (
     <div className="relative aspect-[5/4] h-[94%]" aria-hidden>
-      {/* 后层底板 */}
-      <svg viewBox="0 0 160 110" preserveAspectRatio="none" className="absolute top-0 h-[78%] overflow-visible left-[11px] right-[11px] bottom-[44px] w-[189px]">
+      {/* 后层底板：位置与宽度按文件夹尺寸等比（240 宽卡片下等同于 左 11px · 宽 189px），卡片变宽时随之缩放 */}
+      <svg viewBox="0 0 160 110" preserveAspectRatio="none" className="absolute top-0 left-[5.2%] h-[78%] w-[89.8%] overflow-visible">
         <defs>
           {/* 底板：顶部近白，向下渐显主题色 */}
           <linearGradient id={`${uid}f`} x1="0" y1="0" x2="0" y2="1">
@@ -133,7 +133,8 @@ export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) 
       </div>
 
       {/* 前层：单层口袋形磨砂玻璃 */}
-      <div className={`absolute inset-x-0 top-[36%] bottom-0 origin-bottom [transform:perspective(640px)_rotateX(-10deg)] group-hover/c:[transform:perspective(640px)_rotateX(-22deg)] ${EASE}`} style={{ height: '108px' }}>
+      {/* 前板高度为文件夹高度的 64%（240 宽卡片下约 108px），随文件夹等比缩放 */}
+      <div className={`absolute inset-x-0 top-[36%] bottom-0 origin-bottom [transform:perspective(640px)_rotateX(-10deg)] group-hover/c:[transform:perspective(640px)_rotateX(-22deg)] ${EASE}`}>
         {/* 底部柔和落影 */}
         <span className="absolute inset-x-[10%] -bottom-1 h-3 rounded-full bg-fg/10 blur-md" />
         <div className="absolute inset-0 backdrop-blur-md" style={{ background: `linear-gradient(180deg, ${mix(c, empty ? 56 : 14)}, ${mix(c, empty ? 12 : 4)}), var(--glass)`, ...mask }}>
