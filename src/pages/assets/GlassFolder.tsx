@@ -51,9 +51,16 @@ const slotsOf = (n: number): (keyof typeof SLOT)[] => (n === 1 ? ['center'] : n 
  * 悬浮卡片（group/c）时前板向下翻开、图片展开上浮。主题色取 ASSET_TONE。
  */
 export default function GlassFolder({ a, items }: { a: Asset; items: Asset[] }) {
+  return <GlassFolderArt color={ASSET_TONE[a.root].color} pics={previewsOf(items, a)} />
+}
+
+/** 文件夹预览项：有 src 显示图片，否则按 kind 显示音频 / 音色图标 */
+export type FolderPreview = { id: string; src?: string; kind?: string; wave?: number[] }
+
+/** 毛玻璃文件夹绘制（资产库文件夹与我的作品任务文件夹共用）：color 为主题色 CSS 变量，pics 为最多 3 个预览项 */
+export function GlassFolderArt({ color, pics }: { color: string; pics: FolderPreview[] }) {
   const uid = useId().replace(/[^\w-]/g, '')
-  const c = ASSET_TONE[a.root].color
-  const pics = previewsOf(items, a)
+  const c = color
   const empty = !pics.length
   const slots = slotsOf(pics.length)
   const mask = { maskImage: FRONT_MASK, WebkitMaskImage: FRONT_MASK, maskSize: '100% 100%', WebkitMaskSize: '100% 100%', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat' }

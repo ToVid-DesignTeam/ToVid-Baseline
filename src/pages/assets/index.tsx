@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, Search, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, X, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -7,6 +7,7 @@ import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem, { ASSET_CARD_EXTRA, cardRatio } from './AssetItem'
 import { EmptyAssets, NewFolderArt } from './EmptyStates'
+import FolderSearch from './FolderSearch'
 import { BatchTagDrawer } from './AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
@@ -290,7 +291,7 @@ export default function AssetsPage() {
               <div className="flex h-9 items-center gap-2">
                 <span className="text-[14px] font-semibold">{loc.folder ? '子文件夹' : '我的文件夹'}</span>
                 <span className="num text-[12px] text-fg-3">{fq ? `${shownFolders.length} / ${folders.length}` : folders.length}</span>
-                <div className="ml-auto flex items-center gap-1">
+                <div className="ml-auto flex items-center gap-[4px_0px] gap-x-[0px]">
                   {folders.length > 0 && <FolderSearch key={`${loc.root}:${loc.folder ?? ''}`} value={folderQ} onChange={setFolderQ} />}
                   {folderOverflow && !fq && (
                     <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
@@ -452,52 +453,6 @@ export default function AssetsPage() {
           toast.success(`已将 ${deleting!.length} 项移至回收站`)
         }}
       />
-    </div>
-  )
-}
-
-/**
- * 文件夹搜索：默认只显示放大镜图标（无背景），点击展开为输入框（浅灰底 + 主色描边）；
- * 失焦且未输入时收起，Esc 清空并收起，有内容时显示清除按钮。
- */
-function FolderSearch({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const [open, setOpen] = useState(!!value)
-  const input = useRef<HTMLInputElement>(null)
-  const show = open || !!value
-  return (
-    <div className={`flex h-8 items-center overflow-hidden rounded-sm transition-[width,background-color] duration-300 ease-[var(--ease-ui8)] ${show ? 'w-52 bg-surface-2 ring-1 ring-accent' : 'w-8'}`}>
-      <button
-        type="button"
-        aria-label="搜索文件夹"
-        title="搜索文件夹"
-        onClick={() => {
-          setOpen(true)
-          requestAnimationFrame(() => input.current?.focus())
-        }}
-        className={`grid size-8 shrink-0 place-items-center transition-colors ${show ? 'text-accent' : 'text-fg-2 hover:text-fg'}`}
-      >
-        <Search size={16} />
-      </button>
-      <input
-        ref={input}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => !value && setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return
-          onChange('')
-          setOpen(false)
-          input.current?.blur()
-        }}
-        tabIndex={show ? 0 : -1}
-        placeholder="搜索文件夹"
-        className="min-w-0 flex-1 bg-transparent pr-2 text-[13px] outline-none placeholder:text-fg-3"
-      />
-      {value && (
-        <button type="button" aria-label="清除" onClick={() => onChange('')} className="grid size-7 shrink-0 place-items-center text-fg-3 hover:text-fg">
-          <X size={16} />
-        </button>
-      )}
     </div>
   )
 }
