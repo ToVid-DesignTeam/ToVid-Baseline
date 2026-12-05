@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Building2, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, ScrollArea, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -45,6 +45,19 @@ export default function AssetsPage() {
   const [tagFilterMap, setTagFilterMap] = useState<Partial<Record<Loc['root'], { tags: string[]; mode: TagMatchMode }>>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
+  // 文件夹区：默认只显示一行（可展开全部）+ 按名称搜索文件夹；按容器宽度计算一行可放的数量
+  const [foldersOpen, setFoldersOpen] = useState(false)
+  const [folderQ, setFolderQ] = useState('')
+  const [folderW, setFolderW] = useState(0)
+  const folderRo = useRef<ResizeObserver | null>(null)
+  const folderBox = useCallback((el: HTMLElement | null) => {
+    folderRo.current?.disconnect()
+    if (!el) return
+    const measure = () => setFolderW(el.clientWidth)
+    folderRo.current = new ResizeObserver(measure)
+    folderRo.current.observe(el)
+    measure()
+  }, [])
   const [moving, setMoving] = useState<string[] | null>(null)
   // 迁移到企业空间：仅个人空间下、且已加入企业时可用
   const [migrating, setMigrating] = useState<string[] | null>(null)
@@ -78,6 +91,8 @@ export default function AssetsPage() {
     setTypes([])
     setVoiceFilters({})
     setRenaming(null)
+    setFolderQ('')
+    setFoldersOpen(false)
   }
   // 当前文件夹被删除 / 移走后回到根目录
   useEffect(() => {
@@ -133,6 +148,15 @@ export default function AssetsPage() {
   // AI 生图中的卡片不参与选择
   const selectable = list.filter((a) => !a.gen)
   const folders = list.filter((a) => a.kind === 'folder')
+  const fq = folderQ.trim().toLowerCase()
+  const shownFolders = fq ? folders.filter((a) => a.name.toLowerCase().includes(fq)) : folders
+  // 一行可放的文件夹数：卡片固定宽 240，间距 16
+  const perRow = folderW ? Math.max(1, Math.floor((folderW + 16) / 256)) : 4
+  const folderOverflow = shownFolders.length > perRow
+  // 正在重命名的文件夹（如刚新建）不在第一行时自动展开，保证可见；搜索时显示全部匹配结果
+  const renamingHidden = !!renaming && shownFolders.findIndex((a) => a.id === renaming) >= perRow
+  const foldersExpanded = foldersOpen || !!fq || renamingHidden
+  const visibleFolders = foldersExpanded ? shownFolders : shownFolders.slice(0, perRow)
   const assets = list.filter((a) => a.kind !== 'folder')
   const selecting = picked.length > 0
   // 选中项含系统文件夹（爆点切片）时，不可批量移动 / 剪切 / 删除 / 重命名
@@ -261,16 +285,25 @@ export default function AssetsPage() {
           />
 
           {!tagFiltering && !voiceFiltering && !kw && !types.length && (
-            <section className="flex min-w-0 flex-col gap-3">
-              <div className="flex items-center gap-2">
+            <section ref={folderBox} className="flex min-w-0 flex-col gap-3">
+              {/* 标题 + 数量 + 文件夹搜索（图标，点击展开搜索框）；右侧展开 / 收起（超出一行时显示） */}
+              <div className="flex h-9 items-center gap-2">
                 <span className="text-[14px] font-semibold">{loc.folder ? '子文件夹' : '我的文件夹'}</span>
-                <span className="num text-[12px] text-fg-3">{folders.length}</span>
+                <span className="num text-[12px] text-fg-3">{fq ? `${shownFolders.length} / ${folders.length}` : folders.length}</span>
+                {folders.length > 0 && <SearchAction value={folderQ} onChange={setFolderQ} placeholder="搜索文件夹" />}
+                {folderOverflow && !fq && (
+                  <Btn v="ghost" s="sm" className="ml-auto" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
+                    {foldersExpanded ? '收起' : `展开全部（${shownFolders.length}）`}
+                    {foldersExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                  </Btn>
+                )}
               </div>
               {folders.length ? (
-                <ScrollArea axis="x" buttons className="-mx-2 -my-3">
-                  <div className="flex w-max gap-4 px-2 py-3">
-                    {folders.map((a) => (
-                      <div key={a.id} className="w-60 shrink-0">
+                shownFolders.length ? (
+                  // 固定 240 宽的自动换行网格：收起时只渲染第一行，展开后显示全部（不再横向滚动）
+                  <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, 15rem)' }}>
+                    {visibleFolders.map((a) => (
+                      <div key={a.id} className="min-w-0">
                         <AssetItem
                           a={a}
                           items={items}
@@ -299,7 +332,9 @@ export default function AssetsPage() {
                       </div>
                     ))}
                   </div>
-                </ScrollArea>
+                ) : (
+                  <div className="grid h-28 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">没有找到包含「{folderQ.trim()}」的文件夹</div>
+                )
               ) : (
                 // 文件夹区为空：新建文件夹占位卡片（与文件夹卡片同宽同比例），点击即新建
                 <div className="w-60">
