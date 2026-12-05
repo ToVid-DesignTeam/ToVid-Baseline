@@ -40,7 +40,8 @@ export default function AssetsPage() {
   const [types, setTypes] = useState<string[]>([])
   const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
   // 标签过滤器：面板展开态 + 各资产库分别记忆的已生效过滤标签与匹配方式（切换资产库不清空，切回时恢复）
-  const [tagFilterOpen, setTagFilterOpen] = useState(false)
+  // 标签筛选面板：进入资产库默认展开，可收起
+  const [tagFilterOpen, setTagFilterOpen] = useState(true)
   const [tagFilterMap, setTagFilterMap] = useState<Partial<Record<Loc['root'], { tags: string[]; mode: TagMatchMode }>>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -103,9 +104,10 @@ export default function AssetsPage() {
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
+    // 标签筛选：范围为当前页面下的全部资产（含各级文件夹内；位于子文件夹时为该文件夹下全部层级），不含已删除文件夹内的资产
     const base =
-      tagFiltering && loc.folder === null
-        ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder')
+      tagFiltering
+        ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder' && (loc.folder === null || isWithin(items, a.parent, loc.folder)) && ancestors(items, a.parent).every((x) => !x.deletedAt))
         : childrenOf(items, loc.root, loc.folder)
     return base
       // 衍生形象收纳在基底数字人卡片内，不单独展示
@@ -241,6 +243,24 @@ export default function AssetsPage() {
             <Breadcrumb path={path} onGo={(d) => go({ root: loc.root, folder: d === 0 ? null : trail[d - 1].id })} />
           )}
 
+          {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
+          <TagFilterPanel
+            persistent
+            open={tagFilterOpen}
+            applied={tagFilters}
+            mode={tagMatchMode}
+            onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
+            onClose={() => setTagFilterOpen(false)}
+          />
+          <AppliedTagBar
+            tags={tagFilters}
+            mode={tagMatchMode}
+            total={assets.length}
+            onModeChange={setTagMatchMode}
+            onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
+            onClear={() => setTagFilters([])}
+          />
+
           {!tagFiltering && !voiceFiltering && !kw && !types.length && (
             <section className="flex min-w-0 flex-col gap-3">
               <div className="flex items-center gap-2">
@@ -293,25 +313,10 @@ export default function AssetsPage() {
           <section className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
               <span className="text-[14px] font-semibold">
-                {loc.folder ? '文件夹内容' : `未归档${root.item}`}
+                {tagFiltering ? '筛选结果' : loc.folder ? '文件夹内容' : `未归档${root.item}`}
               </span>
               <span className="num text-[12px] text-fg-3">{assets.length}</span>
             </div>
-          <TagFilterPanel
-            open={tagFilterOpen}
-            applied={tagFilters}
-            mode={tagMatchMode}
-            onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
-            onClose={() => setTagFilterOpen(false)}
-          />
-          <AppliedTagBar
-            tags={tagFilters}
-            mode={tagMatchMode}
-            total={assets.length}
-            onModeChange={setTagMatchMode}
-            onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
-            onClear={() => setTagFilters([])}
-          />
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={assets.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">

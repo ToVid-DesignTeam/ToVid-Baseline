@@ -124,12 +124,15 @@ export function TagFilterPanel({
   mode,
   onApply,
   onClose,
+  persistent,
 }: {
   open: boolean
   applied: string[]
   mode: TagMatchMode
   onApply: (tags: string[], mode: TagMatchMode) => void
   onClose: () => void
+  /** 常驻面板（资产库）：点击「过滤」后面板保持展开，左侧按钮为「收起」 */
+  persistent?: boolean
 }) {
   const { spaces } = useTagState()
   const history = useTagHistory()
@@ -385,7 +388,7 @@ export function TagFilterPanel({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Btn v="ghost" s="sm" onClick={onClose}>
-            取消
+            {persistent ? '收起' : '取消'}
           </Btn>
           <Btn
             v="primary"
@@ -393,7 +396,7 @@ export function TagFilterPanel({
             onClick={() => {
               if (draft.length > 0) pushTagHistory(draft, draftMode)
               onApply(draft, draftMode)
-              onClose()
+              if (!persistent) onClose()
             }}
           >
             过滤
