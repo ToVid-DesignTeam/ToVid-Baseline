@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'rea
 import { Btn, CheckIcon, ChevronDown, ChevronRight, CircleAlert, CloudUpload, FIELD_GAP, Field, FileImage, FileText, Info, Loader2, Modal, ModalBody, ModalFoot, Plus, TitleHead, X, toast } from '@/aurora-kit'
 import { readImage } from './Modals'
 import { addAssets, type Asset } from './store'
+import { AssetTagDrawer, DraftTagField } from './AssetTagDrawer'
 
 /* ================= 天猫商品类目（一级 / 二级） ================= */
 const CATEGORIES: [string, string[]][] = [
@@ -42,6 +43,8 @@ export function CreateProductModal({ parent, open, onClose, onCreated }: { paren
   const [docs, setDocs] = useState<Doc[]>([])
   const [views, setViews] = useState<(Pic | null)[]>(VIEWS.map(() => null))
   const [others, setOthers] = useState<Pic[]>([])
+  const [tags, setTags] = useState<string[]>([])
+  const [tagging, setTagging] = useState(false)
   useEffect(() => {
     if (!open) return
     setName('')
@@ -51,6 +54,8 @@ export function CreateProductModal({ parent, open, onClose, onCreated }: { paren
     setDocs([])
     setViews(VIEWS.map(() => null))
     setOthers([])
+    setTags([])
+    setTagging(false)
   }, [open])
 
   const pics = [...views.filter((p): p is Pic => !!p), ...others]
@@ -76,6 +81,7 @@ export function CreateProductModal({ parent, open, onClose, onCreated }: { paren
         crowd: crowd.trim() || undefined,
         photos,
         docs: docs.filter((d) => !d.error).map(({ name, size }) => ({ name, size })),
+        tags: tags.length ? tags : undefined,
       },
     ])
     onCreated?.(made)
@@ -84,7 +90,8 @@ export function CreateProductModal({ parent, open, onClose, onCreated }: { paren
   }
 
   return (
-    // 表单含两列输入 + 七个方位图片格，需宽于 lg（上限 920）：采用规范内最宽的 media 规格（≤1120，随视口收缩）
+    <>
+    {/* 表单含两列输入 + 七个方位图片格，需宽于 lg（上限 920）：采用规范内最宽的 media 规格（≤1120，随视口收缩） */}
     <Modal open={open} onClose={onClose} variant="media" label="新建商品">
       <TitleHead title="新建商品" />
       <ModalBody className="flex flex-col overflow-x-hidden" style={{ gap: FIELD_GAP }}>
@@ -98,6 +105,8 @@ export function CreateProductModal({ parent, open, onClose, onCreated }: { paren
         </div>
         <DocUpload docs={docs} setDocs={setDocs} />
         <PicUpload views={views} setViews={setViews} others={others} setOthers={setOthers} />
+        {/* 标签：与上传素材一致，点击「添加标签」唤起打标签抽屉 */}
+        <DraftTagField value={tags} onChange={setTags} onOpenDrawer={() => setTagging(true)} />
       </ModalBody>
       <ModalFoot note={uploading ? '附件上传中，请稍候' : undefined}>
         <Btn v="ghost" onClick={onClose}>
@@ -108,6 +117,8 @@ export function CreateProductModal({ parent, open, onClose, onCreated }: { paren
         </Btn>
       </ModalFoot>
     </Modal>
+    <AssetTagDrawer open={tagging} value={tags} onChange={setTags} title={name.trim() || '新建商品'} onClose={() => setTagging(false)} />
+    </>
   )
 }
 

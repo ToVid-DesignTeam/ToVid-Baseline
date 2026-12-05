@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useTagState } from '@/pages/profile/tagStore'
-import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
+import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { CreatorLine } from './creator'
 import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
@@ -76,7 +76,8 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
   const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
-  const cardTags = folder || a.root !== 'material' ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
+  // 用户已打的标签（商品库 / 数字人 / 素材库通用；资产库不展示数据标签，数据标签仅用于作品库）
+  const cardTags = folder ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
   const badge = badgeOf(a, items)
   const sub = subOf(a, items)
   // 菜单分四组，组间以横向分割线分隔：查看 / 剪贴与移动 / 编辑（数字人：形象衍生、重新生成）与下载 / 删除
@@ -118,7 +119,6 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
                 <InlineName value={a.name} onDone={onRenamed} className="text-[14px] font-semibold" />
               ) : (
                 <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
-                  <DataTagBadges name={a.name} />
                   {badge && <span className="flex shrink-0">{badge}</span>}
                   <span className="truncate">{a.name}</span>
                 </span>
@@ -130,7 +130,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
                   <span className="min-w-0 truncate">{sub}</span>
                 </span>
               </p>
-              {/* 素材库：用户已打的标签，最多两行，超出时末尾显示 +N，悬停查看全部 */}
+              {/* 用户已打的标签：最多两行，超出时末尾显示 +N，悬停查看全部 */}
               {cardTags.length > 0 && <CardTagBar tags={cardTags} rows={2} align="start" />}
             </>
           }
@@ -166,7 +166,6 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
         ) : (
           <>
             <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
-              {!folder && <DataTagBadges name={a.name} />}
               {badge && <span className="flex shrink-0">{badge}</span>}
               <span className="truncate">{a.name}</span>
             </h4>

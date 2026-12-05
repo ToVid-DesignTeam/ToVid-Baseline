@@ -318,11 +318,12 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             {it.category ? it.category.join(' / ') : '未分类'}
             <span className="mt-5 mb-2.5 block text-[12px] font-semibold text-fg-3">商品附件</span>
             <DocList docs={it.docs ?? []} />
+            <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
         ) : (
           <>
             {it.desc || '暂无描述'}
-            {it.root === 'material' && <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />}
+            <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
         )
       }
@@ -341,7 +342,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
         </Btn>
       }
     />
-    {it.root === 'material' && <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />}
+    <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />
     </>
   )
 }
