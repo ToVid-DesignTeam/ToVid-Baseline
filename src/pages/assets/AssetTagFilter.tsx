@@ -75,6 +75,30 @@ function MatchModeToggle({ value, onChange }: { value: TagMatchMode; onChange: (
   )
 }
 
+/** 公共标签 / 个人标签切换：背景色包裹的分段选项卡（选中项白底 + 浅阴影，数量选中时为主色） */
+function ScopeTabs({ tabs, value, onChange }: { tabs: [string, number][]; value: number; onChange: (i: number) => void }) {
+  return (
+    <div role="tablist" className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-sm bg-surface-2 p-1">
+      {tabs.map(([name, n], i) => {
+        const on = value === i
+        return (
+          <button
+            key={name}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(i)}
+            className={`flex h-7 items-center gap-1.5 rounded-xs px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-surface text-fg shadow-[var(--shadow-1)]' : 'text-fg-3 hover:text-fg-2'}`}
+          >
+            {name}
+            <span className={`num text-[12px] font-medium ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 /**
  * 顶栏右侧「标签」过滤触发按钮（位于搜索右侧）：
  * 默认展示「标签」（鼠标移入提示「标签过滤」）；展开或有已生效过滤标签时高亮并显示数量角标。
@@ -125,6 +149,7 @@ export function TagFilterPanel({
   onApply,
   onClose,
   persistent,
+  tabStyle = 'underline',
 }: {
   open: boolean
   applied: string[]
@@ -133,6 +158,8 @@ export function TagFilterPanel({
   onClose: () => void
   /** 常驻面板（资产库）：点击「过滤」后面板保持展开，左侧按钮为「收起」 */
   persistent?: boolean
+  /** 公共 / 个人标签切换样式：underline 下划线（默认）/ pill 背景色包裹的分段选项卡（资产库） */
+  tabStyle?: 'underline' | 'pill'
 }) {
   const { spaces } = useTagState()
   const history = useTagHistory()
@@ -184,11 +211,22 @@ export function TagFilterPanel({
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
-          <UnderlineTabs
-            tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
-            value={tab}
-            onChange={setTab}
-          />
+          {tabStyle === 'pill' ? (
+            <ScopeTabs
+              tabs={[
+                ['公共标签', spaces.public.tags.length],
+                ['个人标签', spaces.personal.tags.length],
+              ]}
+              value={tab}
+              onChange={setTab}
+            />
+          ) : (
+            <UnderlineTabs
+              tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+              value={tab}
+              onChange={setTab}
+            />
+          )}
         </div>
         <div className="flex items-center gap-2">
           <SearchAction value={q} onChange={setQ} placeholder="搜索标签..." />
