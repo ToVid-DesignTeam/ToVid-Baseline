@@ -1,18 +1,23 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ActionBtn, BatchBar, Breadcrumb, Btn, ChevronDown, ChevronUp, ConfirmModal, MasonryGrid, Menu, MenuItem, PageTitle, SearchAction, TopBar, Trash2, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ActionBtn, AutoGrid, BatchBar, Breadcrumb, ChevronDown, ConfirmModal, MasonryGrid, Menu, MenuItem, SearchAction, TopBar, Trash2, UnderlineTabs, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
-import FolderSearch from '@/pages/assets/FolderSearch'
 import { download } from '@/pages/assets/Modals'
-import { WORK_CARD_EXTRA, WorkCard, WorkDetail, WorksTrash, workRatio } from './Parts'
+import { ProjectCard, ProjectHeader, WORK_CARD_EXTRA, WorkCard, WorkDetail, WorksTrash, workRatio } from './Parts'
 import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } from './store'
 
-/** 一级列表筛选维度：作品来源（含画布 / 一键梦工厂产出）+ 通用视频维度 */
-const DIMS: FilterDim[] = [{ key: 'source', label: '作品来源', options: [...SOURCES.map((s) => s.name), '画布', '一键梦工厂'] }, ...MEDIA_DIMS]
+/** 选项卡：独立作品（单独保存的视频）/ 项目作品（批量复刻、切片裂变、批量克隆一次产出的一组视频） */
+type View = 'single' | 'projects'
+const TABS = ['独立作品', '项目作品']
+/** 筛选维度「作品来源」按选项卡区分：独立作品为单条创作来源（含画布 / 一键梦工厂），项目作品为批量产出来源；其余为通用视频维度 */
+const DIMS: Record<View, FilterDim[]> = {
+  single: [{ key: 'source', label: '作品来源', options: [...SOURCES.filter((s) => !s.multi).map((s) => s.name), '画布', '一键梦工厂'] }, ...MEDIA_DIMS],
+  projects: [{ key: 'source', label: '作品来源', options: SOURCES.filter((s) => s.multi).map((s) => s.name) }, ...MEDIA_DIMS],
+}
 /** 视频的筛选元数据：时长 / 分辨率 / 比例取自作品本身，视频类型暂按示例映射 */
 const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, VIDEO_TYPES) })
 
@@ -33,44 +38,34 @@ function matchSysTag(m: MediaMeta, key: string, opt: string): boolean {
   }
 }
 
+/** 标签筛选状态：在页面层统一保存，切换选项卡 / 进入项目时保留（在项目作品中筛选后进入项目，只看命中的视频） */
+type TagFilter = { tags: string[]; mode: TagMatchMode; open: boolean }
+
 /**
  * 我的作品：
- * #/works          一级：视频 + 任务文件夹（批量复刻 / 切片裂变产出多个视频）
- * #/works/<id>     二级：文件夹内视频列表（无筛选）；一级列表上方为多行高级筛选，任务文件夹内任一视频符合即保留
- * 卡片与详情弹窗与资产库一致：任务文件夹单独一栏（默认一行，可展开 / 搜索），视频为按原始比例的瀑布流（1440 导航展开 4 列、收起 5 列）。
+ * #/works            独立作品（默认）：单独保存的视频，按原始比例瀑布流
+ * #/works/projects   项目作品：批量复刻 / 切片裂变 / 批量克隆的项目，封面拼图卡等高网格
+ * #/works/<id>       项目详情：顶部项目信息 + 项目内视频瀑布流
+ * 顶栏左侧为「独立作品 / 项目作品」选项卡（项目详情为面包屑）；标签筛选面板默认展开，状态跨选项卡保留。
  */
 export default function WorksPage() {
   const [sub] = useSubPath()
   const list = useWorks()
-  const folder = sub ? list.find((w) => w.id === sub && w.kind === 'folder' && !w.deletedAt) : undefined
-  // 切换层级时重置列表状态
-  return <WorksList key={folder?.id ?? 'root'} folder={folder} missing={!!sub && !folder} list={list} />
+  const [tag, setTag] = useState<TagFilter>({ tags: [], mode: 'any', open: true })
+  const view: View = sub === 'projects' ? 'projects' : 'single'
+  const folder = sub && sub !== 'projects' ? list.find((w) => w.id === sub && w.kind === 'folder' && !w.deletedAt) : undefined
+  const missing = !!sub && sub !== 'projects' && !folder
+  // 切换选项卡 / 层级时重置列表状态（搜索、筛选、选择）；标签筛选保留
+  return <WorksList key={folder?.id ?? (missing ? 'missing' : view)} view={view} folder={folder} missing={missing} list={list} tag={tag} setTag={setTag} />
 }
 
-function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean; list: Work[] }) {
+function WorksList({ view, folder, missing, list, tag, setTag }: { view: View; folder?: Work; missing: boolean; list: Work[]; tag: TagFilter; setTag: (f: (t: TagFilter) => TagFilter) => void }) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [filters, setFilters] = useState<FilterValue>({})
-  // 标签筛选面板：与资产库一致，进入页面默认展开，可收起
-  const [tagFilterOpen, setTagFilterOpen] = useState(true)
-  const [tagFilters, setTagFilters] = useState<string[]>([])
-  const [tagMatchMode, setTagMatchMode] = useState<TagMatchMode>('any')
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
-  // 任务文件夹区：与资产库一致，默认只显示一行（可展开全部）+ 按名称搜索；按容器宽度计算一行可放的数量
-  const [foldersOpen, setFoldersOpen] = useState(false)
-  const [folderQ, setFolderQ] = useState('')
-  const [folderW, setFolderW] = useState(0)
-  const folderRo = useRef<ResizeObserver | null>(null)
-  const folderBox = useCallback((el: HTMLElement | null) => {
-    folderRo.current?.disconnect()
-    if (!el) return
-    const measure = () => setFolderW(el.clientWidth)
-    folderRo.current = new ResizeObserver(measure)
-    folderRo.current.observe(el)
-    measure()
-  }, [])
   const [preview, setPreview] = useState<Work | null>(null)
   const [deleting, setDeleting] = useState<string[] | null>(null)
   const [trash, setTrash] = useState(false)
@@ -85,14 +80,25 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
     setAnalyze({ ...rows[k], name: w.name })
   }
 
+  // 项目作品列表（不含项目详情）：卡片为项目
+  const projects = view === 'projects' && !folder && !missing
+  const dims = DIMS[projects ? 'projects' : 'single']
+  const tagFilters = tag.tags
+  const tagMatchMode = tag.mode
+  const setTagFilters = (f: string[] | ((p: string[]) => string[])) => setTag((t) => ({ ...t, tags: typeof f === 'function' ? f(t.tags) : f }))
+  const setTagMatchMode = (mode: TagMatchMode) => setTag((t) => ({ ...t, mode }))
+  const setTagFilterOpen = (f: (o: boolean) => boolean) => setTag((t) => ({ ...t, open: f(t.open) }))
+
   const kw = q.trim().toLowerCase()
-  const sysCount = activeCount(filters)
-  const filtering = sysCount > 0
+  const filtering = activeCount(filters) > 0
   const tagFiltering = tagFilters.length > 0
   const anyFiltering = tagFiltering || filtering
+  const hitTags = (w: Work) => (tagMatchMode === 'all' ? tagFilters.every((t) => w.tags?.includes(t)) : Boolean(w.tags?.some((t) => tagFilters.includes(t))))
+  // 标签筛选时项目内命中的视频数（项目作品列表）
+  const matchedOf = (p: Work) => childrenOf(list, p.id).filter(hitTags).length
   const shown = useMemo(() => {
-    // 页面顶部下拉字段筛选：无「同时满足」，所选下拉条件按「任意满足」生效
-    const sysPairs = DIMS.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
+    // 页面顶部下拉字段筛选：无「同时满足」，所选下拉条件按「任意满足」生效；项目内任一视频符合即保留项目
+    const sysPairs = dims.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
     const hitDropdown = (w: Work) => {
       if (!filtering) return true
       if (w.kind === 'folder') {
@@ -100,41 +106,22 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         if (sysPairs.some(([k, opt]) => k === 'source' && opt === selfSource)) return true
         return childrenOf(list, w.id).some((c) => sysPairs.some(([k, opt]) => matchSysTag(metaOf(c), k, opt)))
       }
-      const m = metaOf(w)
-      return sysPairs.some(([k, opt]) => matchSysTag(m, k, opt))
+      return sysPairs.some(([k, opt]) => matchSysTag(metaOf(w), k, opt))
     }
-    // 标签筛选：一级为全部作品（含任务文件夹内的视频，不含已删除文件夹内的），文件夹内为该文件夹下的视频
-    const base =
-      tagFiltering && !folder
-        ? list.filter((w) => !w.deletedAt && w.kind !== 'folder' && (!w.parent || list.some((p) => p.id === w.parent && !p.deletedAt)))
-        : childrenOf(list, folder?.id ?? null)
+    // 项目详情：项目内视频；独立作品：一级视频；项目作品：一级项目（标签筛选时项目内有视频命中即保留）
+    const base = folder ? childrenOf(list, folder.id) : childrenOf(list, null).filter((w) => (projects ? w.kind === 'folder' : w.kind !== 'folder'))
     return base
       .filter((w) => {
         if (kw && !w.name.toLowerCase().includes(kw) && w.id !== renaming) return false
         if (!hitDropdown(w)) return false
         if (!tagFiltering) return true
-        if (w.kind === 'folder') return false
-        return tagMatchMode === 'all'
-          ? tagFilters.every((t) => w.tags?.includes(t))
-          : Boolean(w.tags?.some((t) => tagFilters.includes(t)))
+        return w.kind === 'folder' ? childrenOf(list, w.id).some(hitTags) : hitTags(w)
       })
-      // 类型：任务文件夹在前、单个视频在后，同类按来源顺序
-      .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, kw, filters, filtering, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode])
+      .sort(sorter<Work>(sort, dir, (w) => SOURCES.findIndex((s) => s.id === w.source)))
+  }, [list, folder, projects, dims, kw, filters, filtering, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
-  // 任务文件夹与视频分区展示（与资产库一致）
-  const workFolders = shown.filter((w) => w.kind === 'folder')
-  const videos = shown.filter((w) => w.kind !== 'folder')
-  const fq = folderQ.trim().toLowerCase()
-  const shownFolders = fq ? workFolders.filter((w) => w.name.toLowerCase().includes(fq)) : workFolders
-  // 一行的文件夹数：与作品瀑布流同一分列规则（每列 ≥ 232、最多 5 列、间距 16），文件夹与作品卡片列宽一致
-  const perRow = folderW ? Math.max(1, Math.min(5, Math.floor((folderW + 16) / 248))) : 4
-  const folderOverflow = shownFolders.length > perRow
-  // 正在重命名的文件夹不在第一行时自动展开；搜索时显示全部匹配结果
-  const renamingHidden = !!renaming && shownFolders.findIndex((w) => w.id === renaming) >= perRow
-  const foldersExpanded = foldersOpen || !!fq || renamingHidden
-  const visibleFolders = foldersExpanded ? shownFolders : shownFolders.slice(0, perRow)
+  const unit = projects ? '个项目' : '个作品'
 
   useEffect(() => {
     if (!selecting) return
@@ -155,34 +142,38 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
     const n = items.reduce((c, w) => c + (w.kind === 'folder' ? childrenOf(list, w.id).length : 1), 0)
     toast.success(`已开始下载 ${n} 个视频`)
   }
-  /** 作品 / 任务文件夹卡片（两个分区共用） */
-  const card = (w: Work) => (
-    <WorkCard
-      w={w}
-      list={list}
-      selected={sel.has(w.id)}
-      selecting={selecting}
-      renaming={renaming === w.id}
-      onSelect={(on) => pick(w.id, on)}
-      onRenamed={(v) => (setRenaming(null), v && rename(w.id, v))}
-      ops={{
-        open: () => (w.kind === 'folder' ? navigate(`works/${w.id}`) : setPreview(w)),
-        rename: () => setRenaming(w.id),
-        download: () => dl([w.id]),
-        remove: () => setDeleting([w.id]),
-        analyze: () => openAnalysis(w),
-      }}
-    />
-  )
+  const cardProps = (w: Work) => ({
+    w,
+    list,
+    selected: sel.has(w.id),
+    selecting,
+    renaming: renaming === w.id,
+    onSelect: (on: boolean) => pick(w.id, on),
+    onRenamed: (v: string | null) => (setRenaming(null), v && rename(w.id, v)),
+    ops: {
+      open: () => (w.kind === 'folder' ? navigate(`works/${w.id}`) : setPreview(w)),
+      rename: () => setRenaming(w.id),
+      download: () => dl([w.id]),
+      remove: () => setDeleting([w.id]),
+      analyze: () => openAnalysis(w),
+    },
+  })
 
   return (
     <div className="g-sec content-start pb-10">
       <TopBar
-        left={folder ? <Breadcrumb path={['我的作品', folder.name]} onGo={() => navigate('works')} /> : <PageTitle name="我的作品" />}
+        left={
+          folder ? (
+            <Breadcrumb path={['项目作品', folder.name]} onGo={() => navigate('works/projects')} />
+          ) : (
+            // 一级页面以选项卡代替标题（与资产库一致）
+            <UnderlineTabs tabs={TABS} value={view === 'projects' ? 1 : 0} onChange={(i) => navigate(i ? 'works/projects' : 'works')} />
+          )
+        }
         right={
           <div className="flex shrink-0 items-center gap-2">
-            <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : '搜索作品'} />
-            <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
+            <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : projects ? '搜索项目' : '搜索作品'} />
+            <TagFilterBtn open={tag.open} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             <ActionBtn icon={<Trash2 size={16} />} onClick={() => setTrash(true)}>
               回收站
@@ -191,12 +182,15 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         }
       />
 
+      {/* 项目详情：顶部项目信息 */}
+      {folder && <ProjectHeader w={folder} list={list} onDownload={() => dl([folder.id])} />}
+
       <TagFilterPanel
-        open={tagFilterOpen}
+        open={tag.open}
         applied={tagFilters}
         mode={tagMatchMode}
         onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
-        onClose={() => setTagFilterOpen(false)}
+        onClose={() => setTagFilterOpen(() => false)}
       />
       <AppliedTagBar
         tags={tagFilters}
@@ -207,10 +201,8 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
         onClear={() => setTagFilters([])}
       />
 
-      {/* 一级列表顶部下拉筛选栏（无「同时满足」，所选条件统一按「任意满足」筛选） */}
-      {!folder && !missing && (
-        <WorkFilterBar dims={DIMS} value={filters} onChange={setFilters} total={shown.length} />
-      )}
+      {/* 选项卡一级列表顶部下拉筛选栏（无「同时满足」，所选条件统一按「任意满足」筛选） */}
+      {!folder && !missing && <WorkFilterBar dims={dims} value={filters} onChange={setFilters} total={shown.length} unit={unit} />}
 
       {selecting && (
         <div className="sticky top-[72px] z-20">
@@ -221,8 +213,8 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
             onInvert={() => setSel(new Set(shown.filter((w) => !sel.has(w.id)).map((w) => w.id)))}
             onClear={() => setSel(new Set())}
             actions={[
-              { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1, onClick: () => (setRenaming(picked[0]), setSel(new Set())) },
-              { label: '下载', icon: <WxExport size={16} />, onClick: () => dl(picked) },
+              { label: projects ? '重命名' : '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1, onClick: () => (setRenaming(picked[0]), setSel(new Set())) },
+              { label: projects ? '下载全部视频' : '下载', icon: <WxExport size={16} />, onClick: () => dl(picked) },
               { label: '删除', icon: <WxDelete size={16} />, danger: true, onClick: () => setDeleting(picked) },
             ]}
           />
@@ -231,55 +223,41 @@ function WorksList({ folder, missing, list }: { folder?: Work; missing: boolean;
 
       {missing ? (
         <Empty>
-          文件夹不存在或已被删除 ·{' '}
-          <a href="#/works" className="text-accent hover:underline">
-            返回我的作品
+          项目不存在或已被删除 ·{' '}
+          <a href="#/works/projects" className="text-accent hover:underline">
+            返回项目作品
           </a>
         </Empty>
       ) : shown.length ? (
-        <>
-          {workFolders.length > 0 && (
-            <section ref={folderBox} className="flex min-w-0 flex-col gap-3">
-              {/* 左侧标题 + 数量；右侧文件夹搜索（仅图标）+ 展开 / 收起（超出一行时显示） */}
-              <div className="flex h-9 items-center gap-2">
-                <span className="text-[14px] font-semibold">任务文件夹</span>
-                <span className="num text-[12px] text-fg-3">{fq ? `${shownFolders.length} / ${workFolders.length}` : workFolders.length}</span>
-                <div className="ml-auto flex items-center gap-1">
-                  <FolderSearch value={folderQ} onChange={setFolderQ} />
-                  {folderOverflow && !fq && (
-                    <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
-                      {foldersExpanded ? '收起' : '展开'}
-                      {foldersExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                    </Btn>
-                  )}
-                </div>
-              </div>
-              {shownFolders.length ? (
-                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
-                  {visibleFolders.map((w) => (
-                    <div key={w.id} className="min-w-0">
-                      {card(w)}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="grid h-28 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">没有找到包含「{folderQ.trim()}」的文件夹</div>
-              )}
-            </section>
+        <section className="flex min-w-0 flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-[14px] font-semibold">{tagFiltering ? '筛选结果' : folder ? '项目视频' : TABS[projects ? 1 : 0]}</span>
+            <span className="num text-[12px] text-fg-3">{shown.length}</span>
+          </div>
+          {projects ? (
+            // 项目作品：封面拼图卡等高网格，列规则与瀑布流一致（每列 ≥ 232、最多 5 列、间距 16）
+            <AutoGrid min={232} max={5} gap={16}>
+              {shown.map((w) => (
+                <ProjectCard key={w.id} {...cardProps(w)} matched={tagFiltering ? matchedOf(w) : undefined} />
+              ))}
+            </AutoGrid>
+          ) : (
+            // 独立作品 / 项目视频：瀑布流，卡片宽度一致，缩略图按视频原始比例适应高度
+            <MasonryGrid items={shown} keyOf={(w) => w.id} ratio={workRatio} extra={WORK_CARD_EXTRA} min={232} max={5} gap={16} render={(w) => <WorkCard {...cardProps(w)} />} />
           )}
-          {videos.length > 0 && (
-            <section className="flex min-w-0 flex-col gap-3">
-              <div className="flex items-center gap-2">
-                <span className="text-[14px] font-semibold">{tagFiltering ? '筛选结果' : folder ? '文件夹内容' : '作品'}</span>
-                <span className="num text-[12px] text-fg-3">{videos.length}</span>
-              </div>
-              {/* 瀑布流：卡片宽度一致，缩略图按视频原始比例适应高度（与资产库一致） */}
-              <MasonryGrid items={videos} keyOf={(w) => w.id} ratio={workRatio} extra={WORK_CARD_EXTRA} min={232} max={5} gap={16} render={card} />
-            </section>
-          )}
-        </>
+        </section>
       ) : (
-        <Empty>{tagFiltering ? '没有包含所选标签的作品' : anyFiltering || kw ? '没有找到符合条件的作品' : folder ? '文件夹内还没有视频' : '还没有作品，去万象智作开始创作吧'}</Empty>
+        <Empty>
+          {tagFiltering
+            ? `没有包含所选标签的${projects ? '项目' : '作品'}`
+            : anyFiltering || kw
+              ? `没有找到符合条件的${projects ? '项目' : '作品'}`
+              : folder
+                ? '项目内还没有视频'
+                : projects
+                  ? '还没有项目作品，批量复刻、切片裂变或批量克隆的产出会保存在这里'
+                  : '还没有独立作品，去万象智作开始创作吧'}
+        </Empty>
       )}
 
       <WorkDetail w={preview} onClose={() => setPreview(null)} />
@@ -311,11 +289,14 @@ function WorkFilterBar({
   value,
   onChange,
   total,
+  unit,
 }: {
   dims: FilterDim[]
   value: FilterValue
   onChange: (v: FilterValue) => void
   total: number
+  /** 计数单位：个作品 / 个项目 */
+  unit: string
 }) {
   const active = activeCount(value) > 0
   return (
@@ -332,11 +313,11 @@ function WorkFilterBar({
       <span className="ml-auto shrink-0 text-[13px] text-fg-3">
         {active ? (
           <>
-            已筛选出 <span className="num font-semibold text-fg">{total}</span> 个作品
+            已筛选出 <span className="num font-semibold text-fg">{total}</span> {unit}
           </>
         ) : (
           <>
-            共 <span className="num text-fg">{total}</span> 个作品
+            共 <span className="num text-fg">{total}</span> {unit}
           </>
         )}
       </span>
