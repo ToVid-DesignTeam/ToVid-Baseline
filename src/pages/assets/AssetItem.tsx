@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
-import { useTagState } from '@/pages/profile/tagStore'
+import { useValidTagNames } from '@/pages/profile/tagStore'
 import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { CreatorLine } from './creator'
 import GlassFolder from './GlassFolder'
@@ -80,10 +80,10 @@ function badgeOf(a: Asset, items: Asset[]) {
 }
 
 export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag, view = 'asset' }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag; view?: 'asset' | 'task' }) {
-  const { spaces } = useTagState()
+  // 当前空间可用的标签（个人空间只有个人标签）
+  const validTagNames = useValidTagNames()
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
-  const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
   // 用户已打的标签（商品库 / 数字人 / 素材库通用；资产库不展示数据标签，数据标签仅用于作品库）
   const cardTags = folder ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
   const badge = badgeOf(a, items)

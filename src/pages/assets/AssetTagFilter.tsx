@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, X } from '@/aurora-kit'
-import { UNGROUPED, useTagState, type ManualScope } from '@/pages/profile/tagStore'
+import { SCOPE_NAME, UNGROUPED, useTagScopes, useTagState, useValidTagNames, type ManualScope } from '@/pages/profile/tagStore'
 
 export type TagMatchMode = 'any' | 'all'
 
@@ -104,7 +104,11 @@ function ScopeTabs({ tabs, value, onChange }: { tabs: [string, number][]; value:
  * 面板内点击一条记录回填到已选标签与匹配方式，可删除单条或清空全部；点击外部 / Esc 关闭。
  */
 function HistoryMenu({ onPick }: { onPick: (h: TagHistoryEntry) => void }) {
+  // 只显示当前空间可用的标签（个人空间不显示公共标签）；过滤后为空的记录不显示
+  const valid = useValidTagNames()
   const history = useTagHistory()
+    .map((h) => ({ ...h, tags: h.tags.filter((t) => valid.has(t)) }))
+    .filter((h) => h.tags.length > 0)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -219,7 +223,7 @@ export function TagFilterBtn({
 
 /**
  * 标签过滤面板（资产库与我的作品共用，进入页面默认展开，可收起；固定高 400）：
- * 顶部为「公共标签 / 个人标签」分段选项卡 + 搜索 + 历史检索图标（点击展开历史面板）；
+ * 顶部为「公共标签 / 个人标签」分段选项卡（个人空间只有个人标签，不显示切换）+ 搜索 + 历史检索图标（点击展开历史面板）；
  * 主体左右分栏：左侧为不折叠的标签组菜单（默认选中「全部标签」），右侧「全部标签」按标签组分段展示，选中具体分组时平铺该组标签；
  * 常驻面板：点击「过滤」后保持展开，左下角按钮为「收起」。
  */
@@ -254,7 +258,9 @@ export function TagFilterPanel({
     setGroupFilter('all')
   }, [tab])
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  // 个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const kw = q.trim().toLowerCase()
 
@@ -291,7 +297,7 @@ export function TagFilterPanel({
   const tagChip = (t: { id: string; name: string }) => {
     const on = draft.includes(t.name)
     return (
-      <button
+      <button style={{ height: "28px" }}
         key={t.id}
         type="button"
         role="checkbox"
@@ -302,7 +308,7 @@ export function TagFilterPanel({
         }`}
       >
         {on && <CheckIcon size={16} />}
-        <span>{t.name}</span>
+        <span className="text-[13px] leading-[20px]">{t.name}</span>
       </button>
     )
   }
@@ -312,14 +318,15 @@ export function TagFilterPanel({
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
-          <ScopeTabs
-            tabs={[
-              ['公共标签', spaces.public.tags.length],
-              ['个人标签', spaces.personal.tags.length],
-            ]}
-            value={tab}
-            onChange={setTab}
-          />
+          {scopes.length > 1 ? (
+            <ScopeTabs tabs={scopes.map((sc) => [SCOPE_NAME[sc], spaces[sc].tags.length] as [string, number])} value={tab} onChange={setTab} />
+          ) : (
+            // 个人空间：只有个人标签，不显示切换
+            <span className="flex h-9 items-center gap-1.5 text-[14px] font-semibold">
+              {SCOPE_NAME[scope]}
+              <span className="num text-[12px] font-medium text-accent">{spaces[scope].tags.length}</span>
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <SearchAction value={q} onChange={setQ} placeholder="搜索标签..." />

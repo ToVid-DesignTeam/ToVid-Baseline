@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
-import { METRICS, UNGROUPED, activeConditionOf, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
+import { METRICS, SCOPE_NAME, UNGROUPED, activeConditionOf, scopeText, useTagScopes, useValidTagNames, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
@@ -343,12 +343,8 @@ export function AssetTagSection({
   const resolvedKey = taskKey ?? (asset ? `asset:${asset.id}` : '')
   const pendingConfirm = useIsAiTagPending(resolvedKey)
   // 过滤掉在标签管理中已被删除的标签，保证与标签管理实时同步
-  const validNames = useMemo(() => {
-    const s = new Set<string>()
-    spaces.public.tags.forEach((t) => s.add(t.name))
-    spaces.personal.tags.forEach((t) => s.add(t.name))
-    return s
-  }, [spaces])
+  // 当前空间可用的标签（个人空间只有个人标签），并过滤掉在标签管理中已被删除的标签
+  const validNames = useValidTagNames()
 
   const raw = value ?? asset?.tags ?? []
   const tags = raw.filter((t) => validNames.has(t))
@@ -423,12 +419,8 @@ export function DraftTagField({
   inline?: boolean
 }) {
   const { spaces } = useTagState()
-  const validNames = useMemo(() => {
-    const s = new Set<string>()
-    spaces.public.tags.forEach((t) => s.add(t.name))
-    spaces.personal.tags.forEach((t) => s.add(t.name))
-    return s
-  }, [spaces])
+  // 当前空间可用的标签（个人空间只有个人标签），并过滤掉在标签管理中已被删除的标签
+  const validNames = useValidTagNames()
 
   const tags = value.filter((t) => validNames.has(t))
   const removeOne = (name: string) => onChange(tags.filter((t) => t !== name))
@@ -700,7 +692,7 @@ function clearAiTask(key: string) {
 function aiStageLabel(p: number) {
   if (p < 36) return '正在抽帧解析视频画面场景与视觉主体…'
   if (p < 72) return '正在识别音频口播、字幕语义与核心卖点…'
-  return '正在比对公共标签库与个人标签库生成推荐结果…'
+  return '正在比对标签库生成推荐结果…'
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -778,9 +770,11 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
     setGroupFilter('all')
   }, [tab])
 
+  // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
   const allPool = useMemo(() => {
     const list: AiRecItem[] = []
-    ;(['public', 'personal'] as const).forEach((sc) => {
+    ;scopes.forEach((sc) => {
       const sp = spaces[sc]
       const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
       sp.tags.forEach((t) => {
@@ -788,7 +782,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
       })
     })
     return list
-  }, [spaces])
+  }, [spaces, scopes])
 
   if (!task) return null
 
@@ -800,7 +794,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
   const allAiChecked = aiRecommendations.length > 0 && aiRecommendations.every((r) => aiSelected.includes(r.name))
   const subj = task.subject
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const kw = query.trim().toLowerCase()
 
@@ -1079,7 +1073,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                   </span>
                 </div>
                 <p className="mt-0.5 text-[12px] text-fg-3">
-                  请确认要应用的 AI 推荐标签，或从下方公共标签与个人标签中手动挑选补充；不满意可随时重新触发 AI 打标签
+                  请确认要应用的 AI 推荐标签，或从下方{scopeText(scopes)}中手动挑选补充；不满意可随时重新触发 AI 打标签
                 </p>
               </div>
             </div>
@@ -1105,7 +1099,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                   </div>
                   <p className="mt-1.5 text-[13px] font-medium text-accent">{aiStageLabel(task.progress)}</p>
                   <p className="mt-1 text-[12px] leading-relaxed text-fg-2">
-                    分析期间下方公共标签与个人标签暂不支持手动选择；您可以点击右侧「后台运行」先返回「{fromLabel}」继续之前的任务，完成后将再次提醒您确认。
+                    分析期间下方{scopeText(scopes)}暂不支持手动选择；您可以点击右侧「后台运行」先返回「{fromLabel}」继续之前的任务，完成后将再次提醒您确认。
                   </p>
                 </div>
                 <Btn v="primary" s="sm" onClick={goBack}>
@@ -1235,7 +1229,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
           >
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
               <UnderlineTabs
-                tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+                tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
                 value={tab}
                 onChange={setTab}
               />
@@ -1408,13 +1402,15 @@ export function AssetTagDrawer({
   const aiRunning = aiTask?.status === 'running'
   const aiDone = aiTask?.status === 'done'
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
 
   // 有效标签集合（与标签管理同步）
   const allPool = useMemo(() => {
     const list: { name: string; scope: ManualScope; groupName: string }[] = []
-    ;(['public', 'personal'] as const).forEach((sc) => {
+    ;scopes.forEach((sc) => {
       const sp = spaces[sc]
       const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
       sp.tags.forEach((t) => {
@@ -1422,7 +1418,7 @@ export function AssetTagDrawer({
       })
     })
     return list
-  }, [spaces])
+  }, [spaces, scopes])
 
   // 批量选择时：取所有选中资产共有的标签作为初始已选
   const initialCommon = useMemo(() => {
@@ -1597,7 +1593,7 @@ export function AssetTagDrawer({
           </div>
           <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
             <UnderlineTabs
-              tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+              tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
               value={tab}
               onChange={setTab}
             />
@@ -1707,7 +1703,7 @@ export function AssetTagDrawer({
                       {aiStageLabel(aiTask.progress)}
                     </p>
                     <p className="mt-1 text-[12px] leading-relaxed text-fg-2">
-                      视频素材 AI 深度解析较慢，需要一定等待时间。分析期间公共标签与个人标签暂不支持手动选择；您可以随时退出当前窗口去处理其他工作，后台完成后将弹窗提醒您去确认。
+                      视频素材 AI 深度解析较慢，需要一定等待时间。分析期间{scopeText(scopes)}暂不支持手动选择；您可以随时退出当前窗口去处理其他工作，后台完成后将弹窗提醒您去确认。
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
@@ -1782,7 +1778,7 @@ export function AssetTagDrawer({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] text-fg-3">
-                    提示：点击「应用选中推荐标签」会将勾选标签加入下方已选列表，您还可继续手动选择公共标签与个人标签。
+                    提示：点击「应用选中推荐标签」会将勾选标签加入下方已选列表，您还可继续手动选择{scopeText(scopes)}。
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
                     <Btn v="ghost" s="sm" onClick={() => clearAiTask(targetKey)}>
@@ -2009,9 +2005,11 @@ export function BatchTagDrawer({
   const targets = useMemo(() => assets ?? [], [assets])
   const targetKey = targets.map((a) => a.id).join(',')
 
+  // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
   const allPool = useMemo(() => {
     const list: { name: string; scope: ManualScope; groupName: string }[] = []
-    ;(['public', 'personal'] as const).forEach((sc) => {
+    ;scopes.forEach((sc) => {
       const sp = spaces[sc]
       const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
       sp.tags.forEach((t) => {
@@ -2019,7 +2017,7 @@ export function BatchTagDrawer({
       })
     })
     return list
-  }, [spaces])
+  }, [spaces, scopes])
 
   // 打开抽屉时初始化
   useEffect(() => {
@@ -2072,7 +2070,7 @@ export function BatchTagDrawer({
 
   if (!targets.length) return null
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const q = query.trim().toLowerCase()
   const allGroups = [...space.groups, { id: UNGROUPED, name: '未分组' }]
@@ -2233,7 +2231,7 @@ export function BatchTagDrawer({
               <aside className="flex w-64 shrink-0 flex-col border-r border-line p-4">
                 <div className="mb-3 border-b border-line pb-2">
                   <UnderlineTabs
-                    tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+                    tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
                     value={tab}
                     onChange={setTab}
                   />

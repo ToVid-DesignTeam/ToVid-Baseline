@@ -58,6 +58,7 @@ import {
   uid,
   updateRules,
   updateSpace,
+  useTagScopes,
   useTagState,
   type Condition,
   type DataRule,
@@ -112,7 +113,11 @@ const splitNames = (raw: string) =>
  */
 export default function TagsSection() {
   const { spaces, rules } = useTagState()
-  const [tab, setTab] = useState<TagTab>('public')
+  // 个人空间只有个人标签与数据标签；企业空间另有公共标签
+  const scopes = useTagScopes()
+  const [picked, setTab] = useState<TagTab>(scopes[0])
+  const tab: TagTab = picked !== 'data' && !scopes.includes(picked) ? scopes[0] : picked
+  const types = TYPES.filter((t) => t.key === 'data' || scopes.includes(t.key))
   const counts: Record<TagTab, number> = {
     public: spaces.public.tags.length,
     personal: spaces.personal.tags.length,
@@ -121,16 +126,16 @@ export default function TagsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 顶部三类标签切换器：手动打标（公共 / 个人）+ 自动打标（数据标签） */}
+      {/* 顶部标签类型切换器：手动打标（企业空间：公共 / 个人；个人空间：仅个人）+ 自动打标（数据标签） */}
       <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-stretch gap-3">
           <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
-            {TYPES.filter((t) => t.cluster === 'manual').map((t) => (
+            {types.filter((t) => t.cluster === 'manual').map((t) => (
               <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
             ))}
           </ScopeCluster>
           <ScopeCluster label="自动打标" hint="系统按规则计算">
-            {TYPES.filter((t) => t.cluster === 'auto').map((t) => (
+            {types.filter((t) => t.cluster === 'auto').map((t) => (
               <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
             ))}
           </ScopeCluster>

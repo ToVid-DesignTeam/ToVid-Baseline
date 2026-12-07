@@ -5,7 +5,7 @@ import qianchuanLogo from './qianchuan.svg'
 import { AssetTagDrawer, AssetTagSection, CardTagBar, DataTagBadges, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
 import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
 import { fmtDur, resOf } from '@/pages/assets/store'
-import { useTagState } from '@/pages/profile/tagStore'
+import { useValidTagNames } from '@/pages/profile/tagStore'
 import { fullTime, relTime } from '@/pages/assets/creator'
 import { childrenOf, countVideos, patchWork, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
 
@@ -74,8 +74,8 @@ function CardTitle({ w, renaming, onRenamed, data }: { w: Work; renaming: boolea
  * 悬浮时左上角复选、右上角更多操作；已关联千川数据时缩略图右下角显示千川角标。
  */
 export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onRenamed, ops }: CardProps) {
-  const { spaces } = useTagState()
-  const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
+  // 当前空间可用的标签（个人空间只有个人标签）
+  const validTagNames = useValidTagNames()
   const cardTags = (w.tags ?? []).filter((t) => validTagNames.has(t))
   const actions: CardAction[] = [
     { label: '预览', icon: ico(Eye), group: 'view', onSelect: ops.open },
