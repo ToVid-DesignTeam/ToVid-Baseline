@@ -909,13 +909,20 @@ function FilterTagChip({
           onToggle()
         }
       }}
-      title={canManage ? '单击选择，双击重命名' : undefined}
-      className={`group/chip inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border pl-3 text-[13px] transition-colors select-none ${
-        canManage ? 'pr-2' : 'pr-3'
-      } ${selected ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'} ${dragging ? 'opacity-40' : ''}`}
+      title={canManage ? `已用于 ${tag.usage} 个素材 · 单击选择，双击重命名` : `已用于 ${tag.usage} 个素材`}
+      className={`group/chip inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border pr-1.5 pl-3 text-[13px] transition-colors select-none ${
+        selected ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
+      } ${dragging ? 'opacity-40' : ''}`}
     >
       {selected && <CheckIcon size={16} className="-ml-0.5 text-accent" />}
       <span className="leading-5">{tag.name}</span>
+      <span
+        className={`num min-w-5 text-center text-[12px] ${canManage ? (open ? 'hidden' : 'group-hover/chip:hidden') : ''} ${
+          selected ? 'text-accent' : 'text-fg-3'
+        }`}
+      >
+        {tag.usage}
+      </span>
       {canManage && (
         <div ref={btnWrap} className={`relative ${open ? 'block' : 'hidden group-hover/chip:block'}`}>
           <button
