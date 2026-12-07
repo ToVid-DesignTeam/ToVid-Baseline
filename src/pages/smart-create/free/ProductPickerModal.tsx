@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ASSET_TONE, AssetCard, AssetThumb, AutoGrid, Btn, Eye, Folder, FolderOpen, Modal, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { ASSET_TONE, Box, Btn, Eye, Folder, FolderOpen, MasonryGrid, MediaCard, Modal, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
 import { DirSearch, PickerEmpty, useTreeOpen } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
+import { ASSET_CARD_EXTRA, cardRatio } from '@/pages/assets/AssetItem'
 import { CardTagBar } from '@/pages/assets/AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
+import { CreatorLine } from '@/pages/assets/creator'
 import InlineSearch from '@/pages/assets/InlineSearch'
 import { PreviewModal } from '@/pages/assets/Modals'
 import { ancestors, countFiles, foldersOf, isWithin, pinFirst, rootOf, useAssets, type Asset } from '@/pages/assets/store'
@@ -195,37 +197,66 @@ function PickerBody({
           />
 
           {products.length ? (
-            <AutoGrid min={180} max={6} gap={8} className="-mx-2">
-              {products.map((a) => {
+            <MasonryGrid
+              items={products}
+              keyOf={(a) => a.id}
+              ratio={cardRatio}
+              extra={ASSET_CARD_EXTRA}
+              min={200}
+              max={4}
+              gap={16}
+              render={(a) => {
                 const selected = pickedId === a.id
                 const isCurrent = initial?.id === a.id
                 const cardTags = (a.tags ?? []).filter((t) => validTagNames.has(t))
                 const sub = productSubOf(a)
                 return (
-                  <div key={a.id} onDoubleClick={() => confirm(a)} className="group/pick relative min-w-0">
-                    <AssetCard
-                      media={<AssetThumb src={a.src} alt={a.name} ratio={a.w && a.h ? a.w / a.h : 1} />}
+                  <div
+                    onDoubleClick={() => confirm(a)}
+                    className={`group/c relative min-w-0 rounded-xl transition-colors [&>article>div:first-child]:aspect-[var(--ar)] ${selected ? 'bg-accent-soft' : ''}`}
+                    style={{ '--ar': cardRatio(a) } as CSSProperties}
+                  >
+                    <MediaCard
+                      bare
+                      media={
+                        a.src ? (
+                          <img
+                            src={a.src}
+                            alt={a.name}
+                            loading="lazy"
+                            draggable={false}
+                            className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover/c:scale-[1.04]"
+                          />
+                        ) : null
+                      }
                       title={
                         <>
-                          <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
+                          <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
                             {isCurrent && (
                               <span className="flex shrink-0">
                                 <Tag tone="accent">当前</Tag>
                               </span>
                             )}
                             <span className="truncate">{a.name}</span>
-                          </h4>
-                          <p className="num mt-0.5 truncate text-[12px] text-fg-3" title={sub}>
-                            {sub}
+                          </span>
+                          <p className="mt-0.5 truncate text-[12px] text-fg-3" title={sub}>
+                            <span className="flex min-w-0 items-center justify-between gap-3">
+                              <CreatorLine a={a} />
+                              <span className="num min-w-0 truncate">{sub}</span>
+                            </span>
                           </p>
-                          {cardTags.length > 0 && <CardTagBar tags={cardTags} />}
+                          {cardTags.length > 0 && <CardTagBar tags={cardTags} rows={2} align="start" />}
                         </>
                       }
                       moreTitle={a.name}
-                      selected={selected}
-                      onSelect={(on) => setPickedId(on ? a.id : null)}
                       onOpen={() => setPickedId(a.id)}
                     />
+                    <span
+                      onClick={(e) => e.stopPropagation()}
+                      className={`absolute top-1 left-1 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
+                    >
+                      <Box on={selected} onClick={() => setPickedId(selected ? null : a.id)} />
+                    </span>
                     <button
                       type="button"
                       aria-label={`查看「${a.name}」商品详情`}
@@ -234,14 +265,14 @@ function PickerBody({
                         e.stopPropagation()
                         onPreview(a)
                       }}
-                      className="absolute top-3 right-3 z-[2] grid size-7 place-items-center rounded-xs bg-surface-2 text-fg-2 opacity-0 shadow-[var(--shadow-1)] transition-[opacity,color,background-color] duration-200 group-hover/pick:opacity-100 hover:bg-surface-3 hover:text-fg focus-visible:opacity-100"
+                      className="absolute top-1 right-1 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 text-fg-2 opacity-0 shadow-[var(--shadow-1)] transition-[opacity,color,background-color] duration-200 group-hover/c:opacity-100 hover:bg-surface-3 hover:text-fg focus-visible:opacity-100"
                     >
                       <Eye size={15} />
                     </button>
                   </div>
                 )
-              })}
-            </AutoGrid>
+              }}
+            />
           ) : (
             <PickerEmpty>
               {kw || tagFiltering ? '没有找到符合条件的商品' : '这个文件夹里还没有商品'}
