@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, ActionBtn, AssetCard, AssetThumb, Breadcrumb, Btn, ChevronDown, ChevronUp, Eye, LayoutGrid, Modal, Plus, SortAction, Tag, X } from '@/aurora-kit'
+import { AssetCard, AssetThumb, Breadcrumb, Btn, ChevronDown, ChevronUp, Eye, LayoutGrid, Modal, SortAction, Tag, X } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { CardTagBar } from '@/pages/assets/AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
-import { CreateProductModal } from '@/pages/assets/CreateProductModal'
 import GlassFolder from '@/pages/assets/GlassFolder'
 import InlineSearch from '@/pages/assets/InlineSearch'
 import { PreviewModal } from '@/pages/assets/Modals'
@@ -32,20 +31,17 @@ export function ProductPickerModal({
   onClose: () => void
   onPick: (p: Asset) => void
 }) {
-  const [creating, setCreating] = useState(false)
   const [preview, setPreview] = useState<Asset | null>(null)
 
   return (
     <>
-      <Modal open={open} onClose={onClose} variant="media" dismissible={!creating && !preview} label="选择商品">
+      <Modal open={open} onClose={onClose} variant="media" dismissible={!preview} label="选择商品">
         {open && (
           <PickerBody
             initial={value}
             onClose={onClose}
             onPick={onPick}
             onPreview={setPreview}
-            creating={creating}
-            setCreating={setCreating}
           />
         )}
       </Modal>
@@ -59,15 +55,11 @@ function PickerBody({
   onClose,
   onPick,
   onPreview,
-  creating,
-  setCreating,
 }: {
   initial: Asset | null
   onClose: () => void
   onPick: (p: Asset) => void
   onPreview: (a: Asset) => void
-  creating: boolean
-  setCreating: (on: boolean) => void
 }) {
   const { items } = useAssets()
   const validTagNames = useValidTagNames()
@@ -186,13 +178,6 @@ function PickerBody({
           <InlineSearch size="md" surface="inset" value={q} onChange={setQ} placeholder={`搜索${curDirName}（支持品牌 / 类目）`} />
           <TagFilterBtn open={tagOpen} count={tagFilters.length} onClick={() => setTagOpen((o) => !o)} />
           <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
-          <ActionBtn
-            primary={ASSET_TONE.product.primary}
-            icon={<Plus size={16} />}
-            onClick={() => setCreating(true)}
-          >
-            新建商品
-          </ActionBtn>
           <span className="mx-1 h-5 w-px bg-line-2" />
           <button
             type="button"
@@ -409,16 +394,6 @@ function PickerBody({
           </Btn>
         </div>
       </footer>
-
-      <CreateProductModal
-        parent={folder}
-        open={creating}
-        onClose={() => setCreating(false)}
-        onCreated={(created) => {
-          setPickedId(created.id)
-          setCreating(false)
-        }}
-      />
     </>
   )
 }
