@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ASSET_TONE, AssetCard, AssetThumb, AutoGrid, Breadcrumb, Btn, Eye, Folder, FolderOpen, Inbox, Modal, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
+import { ASSET_TONE, AssetCard, AssetThumb, AutoGrid, Btn, Eye, Folder, FolderOpen, Inbox, Modal, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
 import { DirSearch, PickerEmpty, useTreeOpen } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { CardTagBar } from '@/pages/assets/AssetTagDrawer'
@@ -182,11 +182,6 @@ function PickerBody({
 
         {/* 右侧：仅展示商品（不显示文件夹），支持标签筛选、排序与悬浮预览 */}
         <main className="scroll-hover flex min-w-0 flex-1 flex-col gap-4 overflow-y-auto bg-bg px-6 py-4">
-          <div className="flex items-center justify-between gap-2">
-            <Breadcrumb path={path} onGo={(d) => go(d === 0 ? null : isUngrouped ? UNGROUPED_DIR : trail[d - 1].id)} />
-            <span className="num shrink-0 text-[12px] text-fg-3">共 {products.length} 个商品</span>
-          </div>
-
           <TagFilterPanel
             open={tagOpen}
             applied={tagFilters}
