@@ -207,7 +207,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
 
       {/* 功能入口 */}
       <div className="mt-3 grid grid-cols-4 gap-1">
-        {ENTRIES.map((e) => (
+        {(cur.kind === 'enterprise' && cur.role === '管理员' ? ENTRIES : ENTRIES.filter((e) => e.section !== 'team')).map((e) => (
           <button
             key={e.label}
             onClick={() => {
