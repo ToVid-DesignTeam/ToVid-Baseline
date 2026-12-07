@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { WxBatchReplicate, WxElementLab, WxFission, WxFreeCreate, WxReverseLab, WxSliceFission, type LucideIcon } from '@/aurora-kit'
+import { ME } from '@/pages/assets/store'
 
 /* ================= 类型 ================= */
 export type SourceId = 'free' | 'element' | 'reverse' | 'batch' | 'slice' | 'reverse-batch'
@@ -34,9 +35,12 @@ export type Work = {
   qianchuan?: boolean
   /** 作品标签（与个人中心 · 标签管理中的公共标签 / 个人标签同步） */
   tags?: string[]
+  /** 创建者 ID（'me' 为当前账号，其余为企业成员；缺省视为 'me'） */
+  by?: string
 }
 
 /* ================= 示例数据 ================= */
+const ROTA = [ME, 'm2', ME, 'm3', ME, 'm4', 'm2']
 const v916 = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=360&h=640&q=75`
 const v169 = (id: string) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=640&h=360&q=75`
 const H = 3600_000
@@ -86,11 +90,24 @@ function seed(): Work[] {
     v('slice', '街拍切片 02', 'photo-1669901165514-e30072ec8dc9', 11, 'ws-street'),
     v('free', '琥珀精油 · 氛围短片', 'photo-1617800553712-2db4ebd9d908', 24),
   ]
-  return list.map((w) => ({
-    ...w,
-    ...(qc.has(w.name) ? { qianchuan: true } : {}),
-    ...(initTags[w.name] ? { tags: initTags[w.name] } : {}),
-  }))
+  let topIdx = 0
+  const folderBy = new Map<string, string>()
+  for (const w of list) {
+    if (w.parent === null) {
+      const by = ROTA[topIdx++ % ROTA.length]
+      if (w.kind === 'folder') folderBy.set(w.id, by)
+    }
+  }
+  topIdx = 0
+  return list.map((w) => {
+    const by = w.parent === null ? ROTA[topIdx++ % ROTA.length] : (folderBy.get(w.parent) ?? ME)
+    return {
+      ...w,
+      by,
+      ...(qc.has(w.name) ? { qianchuan: true } : {}),
+      ...(initTags[w.name] ? { tags: initTags[w.name] } : {}),
+    }
+  })
 }
 
 /* ================= 状态 ================= */

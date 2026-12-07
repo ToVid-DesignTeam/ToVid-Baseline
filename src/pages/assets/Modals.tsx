@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, WxNewFolder, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
 import { MiniThumb, mediaOf } from './AssetItem'
+import { useSpace } from '@/app/user'
+import { CreatorChip, verbOf } from './creator'
 import { entChildren, entCreate, entPath, entReceive, useEntFolders } from './enterprise'
 import { AssetTagDrawer, AssetTagSection } from './AssetTagDrawer'
-import { KIND_NAME, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
+import { KIND_NAME, SYSTEM, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
 
 export const fmtTime = (t: number) => {
   const d = new Date(t)
@@ -192,6 +194,7 @@ function DocList({ docs }: { docs: { name: string; size: number }[] }) {
 
 export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => void }) {
   const { items } = useAssets()
+  const team = useSpace() === 'enterprise'
   const [last, setLast] = useState(a)
   const [tagging, setTagging] = useState(false)
   useEffect(() => void (a && setLast(a)), [a])
@@ -277,6 +280,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
   const url = it.kind === 'product' && photo ? photo.src : urlOf(it)
   const product = it.kind === 'product'
   const edited = it.updatedAt && it.updatedAt !== it.createdAt
+  const system = it.by === SYSTEM
   return (
     <>
     <MediaDetail
@@ -301,8 +305,8 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
           : undefined
       }
       title={it.name}
-      // 商品：品牌作为副标题显示在名称下方
-      meta={[product && it.brand, { icon: CalendarDays, text: `创建于 ${fmtTime(it.createdAt)}` }, edited && { icon: History, text: `更新于 ${fmtTime(it.updatedAt!)}` }]}
+      // 商品：品牌作为副标题显示在名称下方；企业空间同行显示创建者（头像 + 名称）；创建时间按来源写作 上传于 / 新建于 / 生成于 / 录制于；系统预设不显示创建时间
+      meta={[product && it.brand, system ? '系统预设' : team && <CreatorChip a={it} />, !system && { icon: CalendarDays, text: `${verbOf(it)}于 ${fmtTime(it.createdAt)}` }, edited && { icon: History, text: `更新于 ${fmtTime(it.updatedAt!)}` }]}
       // 2 来源卡片：图片不展示；其余为所属资产库 + 所在文件夹
       source={it.kind === 'image' ? undefined : { icon: <root.icon size={20} className={ASSET_TONE[it.root].text} />, name: root.name, sub: folders.length ? folders.join(' / ') : '根目录' }}
       stats={stats[it.kind]}
@@ -314,11 +318,12 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             {it.category ? it.category.join(' / ') : '未分类'}
             <span className="mt-5 mb-2.5 block text-[12px] font-semibold text-fg-3">商品附件</span>
             <DocList docs={it.docs ?? []} />
+            <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
         ) : (
           <>
             {it.desc || '暂无描述'}
-            {it.root === 'material' && <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />}
+            <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
         )
       }
@@ -337,7 +342,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
         </Btn>
       }
     />
-    {it.root === 'material' && <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />}
+    <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />
     </>
   )
 }

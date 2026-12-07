@@ -17,11 +17,7 @@ import {
 } from './Sections'
 import TwentyReasonsSection from './TwentyReasonsSection'
 
-let landingThemeInitialized = false
-if (typeof document !== 'undefined' && !landingThemeInitialized) {
-  landingThemeInitialized = true
-  setTheme('dark')
-}
+// 系统默认浅色主题（index.html 的 data-theme），落地页不再在加载时强制切换为深色
 
 /** 整页连续无断层的柔和品牌渐变氛围底色（深色与浅色主题自动按令牌切换，模块间不做色块切割） */
 const PAGE_CANVAS_GLOW = [

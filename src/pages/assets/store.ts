@@ -60,6 +60,10 @@ export type Asset = {
   locked?: boolean
   /** 资产标签（与个人中心 · 标签管理中的公共标签 / 个人标签同步） */
   tags?: string[]
+  /** 创建者：ME 当前账号 / SYSTEM 系统预设 / 企业成员 ID（缺省视为当前账号） */
+  by?: string
+  /** 来源方式：generate AI 生成 / record 在线录音；缺省按资产库推断（素材上传 / 商品新建 / 数字人生成） */
+  via?: 'generate' | 'record'
 }
 
 export const ROOTS: { id: RootId; name: string; icon: LucideIcon; unit: string; item: string }[] = [
@@ -79,8 +83,23 @@ export const resOf = (w = 0, h = 0) => {
 }
 
 /* ================= 示例数据 ================= */
+/** 创建者：当前账号 / 系统预设；其余为企业成员（演示数据，与个人中心 · 团队管理一致，接入账户体系后替换为真实用户 ID） */
+export const ME = 'me'
+export const SYSTEM = 'system'
+export const MEMBERS: Record<string, string> = { m2: '周晓雯', m3: '陈一帆', m4: '许诺' }
+/** 示例数据按顺序轮流分配创建者 */
+const ROTA = [ME, 'm2', ME, 'm3', ME, 'm4', 'm2']
 /** 示例数字人所在目录：key → 父文件夹 */
 const HUMAN_PLACE: Record<string, string | null> = { yan: null, yu: null, night: null, pumpkin: null, lan: null, feng: 'h-live', ye: 'h-live', dou: 'h-brand', sha: 'h-brand', an: 'h-brand-cn' }
+/** 示例数字人标签（用户已打标签，取自标签管理中的公共标签；按基底形象 key 分配） */
+const HUMAN_TAGS: Record<string, string[]> = {
+  yan: ['口播', '测评', '已签约', '全渠道', '达人播', '千川', '小红书', '高', '轻松', '办公室'],
+  yu: ['已签约', '店播', '全渠道'],
+  night: ['已签约', '达人播', '惊喜'],
+  pumpkin: ['未签约', '仅站内'],
+  lan: ['口播', '卧室', '轻松'],
+  feng: ['户外', '已签约'],
+}
 /** 示例衍生形象：基底 key → [衍生名称, 描述, 音色（缺省沿用基底）] */
 const HUMAN_DERIVED: Record<string, [string, string, string?][]> = {
   yan: [
@@ -122,7 +141,7 @@ function seed(): Asset[] {
   const a = (x: Omit<Asset, 'createdAt' | 'id'> & { id?: string }): Asset => {
     const createdAt = now - ++t * 5 * H
     // 示例更新时间：部分条目在创建后被修改过，使「更新时间」排序与「创建时间」不同
-    return { id: x.id ?? uid(), createdAt, updatedAt: Math.min(now, createdAt + ((t * 7) % 5) * 9 * H), ...x }
+    return { id: x.id ?? uid(), createdAt, updatedAt: Math.min(now, createdAt + ((t * 7) % 5) * 9 * H), by: ROTA[t % ROTA.length], ...x }
   }
   const folder = (root: RootId, id: string, name: string, parent: string | null = null) => a({ id, root, parent, kind: 'folder', name })
   return [
@@ -132,13 +151,13 @@ function seed(): Asset[] {
     folder('product', 'p-618-gift', '满赠赠品', 'p-618'),
     folder('product', 'p-beauty', '美妆个护'),
     folder('product', 'p-shoes', '运动鞋服'),
-    a({ root: 'product', parent: null, kind: 'product', name: '玫瑰果油精华', src: u('photo-1779228900994-5b055597a0ec'), w: 1, h: 1, price: 199, pics: 6, brand: '植萃研究所', category: ['美妆 / 个人护理', '面部护肤'], crowd: '干性肌、熟龄肌', photos: [ph('photo-1779228900994-5b055597a0ec', 1, 1, '正面'), ph('photo-1608571423902-eed4a5ad8108', 2, 3, '背面'), ph('photo-1741896135512-084b251887f7', 3, 2, '左侧'), ph('photo-1710410815589-dd83514104d0', 1, 1, '顶部'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感'), ph('photo-1575249142951-35b95b9bb5b7', 3, 2, '其他')] }),
-    a({ root: 'product', parent: null, kind: 'product', name: '精华滴管瓶 30ml', src: u('photo-1764694187721-a5035d777fdf'), w: 3, h: 4, price: 268, pics: 4, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '25-35 岁女性', photos: [ph('photo-1764694187721-a5035d777fdf', 3, 4, '正面'), ph('photo-1679394270597-e90694d70350', 9, 16, '背面'), ph('photo-1576426863848-c21f53c60b19', 3, 2, '右侧'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感')] }),
-    a({ root: 'product', parent: null, kind: 'product', name: '白橙缓震跑鞋', src: u('photo-1560769629-975ec94e6a86'), w: 3, h: 4, price: 599, pics: 7, brand: '疾风运动', category: ['鞋靴', '运动鞋'], crowd: '跑步爱好者', photos: [ph('photo-1560769629-975ec94e6a86', 3, 4, '正面'), ph('photo-1600185365926-3a2ce3cdb9eb', 5, 4, '背面'), ph('photo-1571008887538-b36bb32f4571', 3, 2, '左侧'), ph('photo-1542291026-7eec264c27ff', 3, 2, '右侧'), ph('photo-1491553895911-0055eca6402d', 1, 1, '顶部'), ph('photo-1606107557195-0e29a4b5b4aa', 4, 5, '细节 / 内部质感'), ph('photo-1700673698394-270378d1a70d', 3, 2, '其他')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '玫瑰果油精华', tags: ['修护屏障', '成分浓度', '千川', '小红书', '新品首发', '高', '全渠道', '已授权', '测评', '口播', '惊喜'], src: u('photo-1779228900994-5b055597a0ec'), w: 1, h: 1, price: 199, pics: 6, brand: '植萃研究所', category: ['美妆 / 个人护理', '面部护肤'], crowd: '干性肌、熟龄肌', photos: [ph('photo-1779228900994-5b055597a0ec', 1, 1, '正面'), ph('photo-1608571423902-eed4a5ad8108', 2, 3, '背面'), ph('photo-1741896135512-084b251887f7', 3, 2, '左侧'), ph('photo-1710410815589-dd83514104d0', 1, 1, '顶部'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感'), ph('photo-1575249142951-35b95b9bb5b7', 3, 2, '其他')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '精华滴管瓶 30ml', tags: ['成分浓度', '修护屏障', '小红书'], src: u('photo-1764694187721-a5035d777fdf'), w: 3, h: 4, price: 268, pics: 4, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '25-35 岁女性', photos: [ph('photo-1764694187721-a5035d777fdf', 3, 4, '正面'), ph('photo-1679394270597-e90694d70350', 9, 16, '背面'), ph('photo-1576426863848-c21f53c60b19', 3, 2, '右侧'), ph('photo-1713768704571-6aeb0d0e5105', 2, 3, '细节 / 内部质感')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '白橙缓震跑鞋', tags: ['户外', '千川', '高'], src: u('photo-1560769629-975ec94e6a86'), w: 3, h: 4, price: 599, pics: 7, brand: '疾风运动', category: ['鞋靴', '运动鞋'], crowd: '跑步爱好者', photos: [ph('photo-1560769629-975ec94e6a86', 3, 4, '正面'), ph('photo-1600185365926-3a2ce3cdb9eb', 5, 4, '背面'), ph('photo-1571008887538-b36bb32f4571', 3, 2, '左侧'), ph('photo-1542291026-7eec264c27ff', 3, 2, '右侧'), ph('photo-1491553895911-0055eca6402d', 1, 1, '顶部'), ph('photo-1606107557195-0e29a4b5b4aa', 4, 5, '细节 / 内部质感'), ph('photo-1700673698394-270378d1a70d', 3, 2, '其他')] }),
     a({ root: 'product', parent: null, kind: 'product', name: '红白复古运动鞋', src: u('photo-1600185365483-26d7a4cc7519'), w: 4, h: 3, price: 459, pics: 5, brand: '疾风运动', category: ['鞋靴', '休闲鞋'], crowd: '18-30 岁潮流人群', photos: [ph('photo-1600185365483-26d7a4cc7519', 4, 3, '正面'), ph('photo-1542291026-7eec264c27ff', 3, 2, '左侧'), ph('photo-1650320079970-b4ee8f0dae33', 2, 3, '右侧'), ph('photo-1491553895911-0055eca6402d', 1, 1, '顶部'), ph('photo-1641997465126-c73cc4070337', 2, 3, '其他')] }),
-    a({ root: 'product', parent: null, kind: 'product', name: '氨基酸洗护套装', src: u('photo-1766142167641-507c80e35eb9'), w: 1, h: 1, price: 129, pics: 4, brand: '净萃', category: ['美妆 / 个人护理', '洗发护发'], crowd: '油性头皮、敏感头皮', photos: [ph('photo-1766142167641-507c80e35eb9', 1, 1, '正面'), ph('photo-1636740599648-ae84f705fc2e', 3, 2, '背面'), ph('photo-1762927634516-0984b8ab90d2', 1, 1, '顶部'), ph('photo-1622866027662-14e3c5ee67e7', 8, 5, '细节 / 内部质感')] }),
+    a({ root: 'product', parent: null, kind: 'product', name: '氨基酸洗护套装', tags: ['控油', '浴室'], src: u('photo-1766142167641-507c80e35eb9'), w: 1, h: 1, price: 129, pics: 4, brand: '净萃', category: ['美妆 / 个人护理', '洗发护发'], crowd: '油性头皮、敏感头皮', photos: [ph('photo-1766142167641-507c80e35eb9', 1, 1, '正面'), ph('photo-1636740599648-ae84f705fc2e', 3, 2, '背面'), ph('photo-1762927634516-0984b8ab90d2', 1, 1, '顶部'), ph('photo-1622866027662-14e3c5ee67e7', 8, 5, '细节 / 内部质感')] }),
     a({ root: 'product', parent: null, kind: 'product', name: '琥珀精油', src: u('photo-1617800553712-2db4ebd9d908'), w: 2, h: 3, price: 89, pics: 5, brand: '植萃研究所', category: ['美妆 / 个人护理', '沐浴 / 身体护理'], crowd: '香氛爱好者', photos: [ph('photo-1617800553712-2db4ebd9d908', 2, 3, '正面'), ph('photo-1671493235081-5842463637cd', 3, 2, '背面'), ph('photo-1608571423539-e951b9b3871e', 2, 3, '左侧'), ph('photo-1671493234279-57ef0c8f34e6', 3, 2, '细节 / 内部质感'), ph('photo-1671493229066-f36e86b35841', 3, 2, '其他')] }),
-    a({ root: 'product', parent: 'p-618-hot', kind: 'product', name: '视黄醇修护精华', src: u('photo-1773567844398-debd18f215b4'), w: 1, h: 1, price: 329, pics: 7, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '初老肌、熟龄肌', photos: [ph('photo-1773567844398-debd18f215b4', 1, 1, '正面'), ph('photo-1710410815589-dd83514104d0', 1, 1, '背面'), ph('photo-1608571423902-eed4a5ad8108', 2, 3, '左侧'), ph('photo-1679394270597-e90694d70350', 9, 16, '右侧'), ph('photo-1576426863848-c21f53c60b19', 3, 2, '顶部'), ph('photo-1741896135512-084b251887f7', 3, 2, '细节 / 内部质感'), ph('photo-1575249142951-35b95b9bb5b7', 3, 2, '其他')] }),
+    a({ root: 'product', parent: 'p-618-hot', kind: 'product', name: '视黄醇修护精华', tags: ['修护屏障', '新品首发'], src: u('photo-1773567844398-debd18f215b4'), w: 1, h: 1, price: 329, pics: 7, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '初老肌、熟龄肌', photos: [ph('photo-1773567844398-debd18f215b4', 1, 1, '正面'), ph('photo-1710410815589-dd83514104d0', 1, 1, '背面'), ph('photo-1608571423902-eed4a5ad8108', 2, 3, '左侧'), ph('photo-1679394270597-e90694d70350', 9, 16, '右侧'), ph('photo-1576426863848-c21f53c60b19', 3, 2, '顶部'), ph('photo-1741896135512-084b251887f7', 3, 2, '细节 / 内部质感'), ph('photo-1575249142951-35b95b9bb5b7', 3, 2, '其他')] }),
     a({ root: 'product', parent: 'p-618-hot', kind: 'product', name: '彩色按压瓶套装', src: u('photo-1771519902689-0a5c7be8efe6'), w: 4, h: 3, price: 159, pics: 5, brand: '净萃', category: ['美妆 / 个人护理', '沐浴 / 身体护理'], crowd: '家庭用户', photos: [ph('photo-1771519902689-0a5c7be8efe6', 4, 3, '正面'), ph('photo-1771535626784-7de36a960c1a', 4, 3, '背面'), ph('photo-1631390179406-0bfe17e9f89d', 2, 3, '左侧'), ph('photo-1631390179226-19682ca159de', 2, 3, '右侧'), ph('photo-1623143445418-40c192fa3d11', 2, 3, '其他')] }),
     a({ root: 'product', parent: 'p-beauty', kind: 'product', name: '净透洁面乳', src: u('photo-1615900119312-2acd3a71f3aa'), w: 2, h: 3, price: 79, pics: 3, brand: '净萃', category: ['美妆 / 个人护理', '面部护肤'], crowd: '混油肌、学生党', photos: [ph('photo-1615900119312-2acd3a71f3aa', 2, 3, '正面'), ph('photo-1627811015433-368c148f6c3c', 3, 4, '背面'), ph('photo-1785581778868-79100f7fe56c', 3, 2, '细节 / 内部质感')] }),
     a({ root: 'product', parent: 'p-beauty', kind: 'product', name: '轻盈防晒乳', src: u('photo-1597317628840-d3472f7aa7fc'), w: 3, h: 4, price: 118, pics: 5, brand: 'LUMIÈRE', category: ['美妆 / 个人护理', '面部护肤'], crowd: '户外通勤人群', photos: [ph('photo-1597317628840-d3472f7aa7fc', 3, 4, '正面'), ph('photo-1698906821407-c1b6be1bbd56', 3, 2, '背面'), ph('photo-1738721796993-5f42d9315689', 4, 5, '左侧'), ph('photo-1594055103006-7871176f1a7e', 3, 2, '顶部'), ph('photo-1721913395444-0cd6856a864c', 1, 2, '其他')] }),
@@ -150,7 +169,7 @@ function seed(): Asset[] {
     // 数字人形象图见 ./humans（目录与衍生数量按 key 分配）
     ...HUMAN_IMAGES.flatMap((h) => {
       const parent = HUMAN_PLACE[h.key] ?? null
-      const base = a({ id: `h-${h.key}`, root: 'human', parent, kind: 'human', name: h.name, desc: h.desc, src: h.src, w: h.w, h: h.h, lang: h.lang, style: h.voice, persona: { ...h.persona, voice: h.voice } })
+      const base = a({ id: `h-${h.key}`, root: 'human', parent, kind: 'human', name: h.name, desc: h.desc, src: h.src, w: h.w, h: h.h, lang: h.lang, style: h.voice, persona: { ...h.persona, voice: h.voice }, tags: HUMAN_TAGS[h.key] })
       // 示例衍生形象：按基底参数从形象图中轮换（排除基底本身）
       const kids = (HUMAN_DERIVED[h.key] ?? []).map(([name, desc, voice = h.voice], i) => {
         const img = pickHumanImage(h.persona, i, h.src)
@@ -159,7 +178,7 @@ function seed(): Asset[] {
       return [base, ...kids]
     }),
     /* ---------- 素材库 ---------- */
-    a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true }),
+    a({ id: SLICE_FOLDER, root: 'material', parent: null, kind: 'folder', name: '系统预设', locked: true, by: SYSTEM }),
     // 系统预设音色（直接位于「系统预设」目录下）
     ...(
       [
@@ -173,16 +192,16 @@ function seed(): Asset[] {
         ['慈祥奶奶', '女声', '中文', '老年', '慈祥', '亲切温和的讲述感，适合家居生活与家庭剧情类视频。', 19],
         ['Little Explorer', '男声', '英文', '儿童', '好奇', '英语男童声，适合少儿英语启蒙与益智玩具。', 11],
       ] as const
-    ).map(([name, gender, lang, ageGroup, tone, desc, duration], i) => a({ root: 'material', parent: SLICE_FOLDER, kind: 'voice', name, gender, lang, ageGroup, style: `${gender} · ${tone}`, desc, format: 'MP3', duration, wave: wave(11 + i) })),
+    ).map(([name, gender, lang, ageGroup, tone, desc, duration], i) => a({ root: 'material', parent: SLICE_FOLDER, kind: 'voice', name, gender, lang, ageGroup, style: `${gender} · ${tone}`, desc, format: 'MP3', duration, wave: wave(11 + i), by: SYSTEM })),
     folder('material', 'm-brand', '品牌素材'),
     folder('material', 'm-brand-logo', 'LOGO 与字体', 'm-brand'),
     folder('material', 'm-ref', '爆款参考'),
     folder('material', 'm-ref-618', '618 竞品', 'm-ref'),
     folder('material', 'm-bgm', 'BGM 曲库'),
     a({ root: 'material', parent: null, kind: 'video', analyzed: true, name: '街头穿搭 · 竖屏', tags: ['痛点直击', '户外', '抖音自然流', '优质素材'], desc: '竖屏街拍穿搭，适合作为服饰类带货视频的开场镜头。', src: u('photo-1590886157883-2c3fafa47223'), w: 1080, h: 1920, duration: 15 }),
-    a({ root: 'material', parent: null, kind: 'video', name: '城市夜景延时', desc: '4K 城市夜景延时摄影，可用于品牌片转场。', src: u('photo-1679212839469-fb16a48919ce'), w: 3840, h: 2160, duration: 32 }),
+    a({ root: 'material', parent: null, kind: 'video', name: '城市夜景延时', tags: ['反常识', '悬念提问', '纯展示', '户外', '惊喜', '千川', '小红书', '高', '已授权', '全渠道', '新品首发', '待剪辑'], desc: '4K 城市夜景延时摄影，可用于品牌片转场。', src: u('photo-1679212839469-fb16a48919ce'), w: 3840, h: 2160, duration: 32 }),
     a({ root: 'material', parent: null, kind: 'video', name: '跑鞋 360° 展示', src: u('photo-1600185365483-26d7a4cc7519'), w: 1920, h: 1080, duration: 12 }),
-    a({ root: 'material', parent: null, kind: 'image', name: '高楼夜景', src: u('photo-1535391879778-3bae11d29a24'), w: 5860, h: 3907, format: 'JPG' }),
+    a({ root: 'material', parent: null, kind: 'image', name: '高楼夜景', tags: ['纯展示', '办公室'], src: u('photo-1535391879778-3bae11d29a24'), w: 5860, h: 3907, format: 'JPG' }),
     a({ root: 'material', parent: null, kind: 'image', name: '窗边人像', src: u('photo-1632571370770-706af0e6c17e'), w: 4000, h: 6022, format: 'JPG' }),
     a({ root: 'material', parent: null, kind: 'image', name: '香氛静物', desc: '香氛产品静物布光参考图。', src: u('photo-1635178792420-b90837a4e5d0'), w: 3264, h: 4928, format: 'PNG' }),
     a({ root: 'material', parent: null, kind: 'audio', name: '轻快带货 BGM', desc: '节奏轻快，适合 15 – 30 秒种草短视频。', format: 'MP3', duration: 32, wave: wave(1) }),
@@ -268,13 +287,13 @@ const uniq = (items: Asset[], root: RootId, parent: string | null, name: string)
 
 export function createFolder(root: RootId, parent: string | null) {
   const id = uid('f')
-  set((s) => ({ ...s, items: [{ id, root, parent, kind: 'folder', name: uniq(s.items, root, parent, '新建文件夹'), createdAt: Date.now() }, ...s.items] }))
+  set((s) => ({ ...s, items: [{ id, root, parent, kind: 'folder', name: uniq(s.items, root, parent, '新建文件夹'), createdAt: Date.now(), by: ME }, ...s.items] }))
   return id
 }
-/** 新增素材，返回创建后的条目 */
+/** 新增素材，返回创建后的条目（创建者默认为当前账号） */
 export function addAssets(list: Omit<Asset, 'id' | 'createdAt'>[]): Asset[] {
   const now = Date.now()
-  const made = list.map((x, i) => ({ ...x, id: uid(), createdAt: now + i }))
+  const made = list.map((x, i) => ({ by: ME, ...x, id: uid(), createdAt: now + i }))
   set((s) => ({ ...s, items: [...made, ...s.items] }))
   return made
 }
@@ -305,8 +324,8 @@ export function copy(ids: string[], parent: string | null) {
     const now = Date.now()
     const dup = (a: Asset, to: string | null, top: boolean) => {
       const id = uid()
-      // 复制出的副本为普通文件夹（不继承系统文件夹锁定）
-      out.push({ ...a, id, parent: to, locked: undefined, createdAt: now + out.length, name: top ? uniq([...s.items, ...out], a.root, to, a.name) : a.name })
+      // 复制出的副本为普通文件夹（不继承系统文件夹锁定）；副本由当前账号创建
+      out.push({ ...a, id, parent: to, locked: undefined, createdAt: now + out.length, by: ME, name: top ? uniq([...s.items, ...out], a.root, to, a.name) : a.name })
       s.items.filter((c) => alive(c) && c.parent === a.id).forEach((c) => dup(c, id, false))
     }
     s.items.filter((a) => ids.includes(a.id)).forEach((a) => dup(a, parent, true))
@@ -417,7 +436,7 @@ function runGen(id: string) {
 export function startAiImage({ name, desc, parent, ref }: { name: string; desc: string; parent: string | null; ref?: { src: string; w?: number; h?: number } }) {
   const r = ref?.w && ref?.h ? ref.w / ref.h : 1
   const { w, h } = r >= 1 ? { w: 2048, h: Math.round(2048 / r) } : { w: Math.round(2048 * r), h: 2048 }
-  const [made] = addAssets([{ root: 'material', parent, kind: 'image', name, desc, w, h, format: 'PNG', gen: { start: Date.now(), end: Date.now() + GEN_MS, ref: ref?.src } }])
+  const [made] = addAssets([{ root: 'material', parent, kind: 'image', name, desc, w, h, format: 'PNG', via: 'generate', gen: { start: Date.now(), end: Date.now() + GEN_MS, ref: ref?.src } }])
   runGen(made.id)
   return made
 }

@@ -9,6 +9,7 @@ import { readMaterial } from './Modals'
 import { NAME_MAX, VoiceMetaForm, useVoiceRecorder } from './RecordModal'
 import { missingTags, voiceTagFields, type VoiceTags } from './UploadMaterialModal'
 import { KIND_NAME, addAssets, fmtDur, patchAsset, uid, useAssets, type Asset, type Kind } from './store'
+import { AssetTagDrawer, DraftTagField } from './AssetTagDrawer'
 
 export { voiceOf, type Voice }
 
@@ -39,14 +40,14 @@ const MAX_REFS = 3
 const GEN_MS = 2400
 
 type Ref = { id: string; name: string; src: string }
-type Form = { name: string; desc: string; gender: string; age: string; look: string; voice: Voice | null; refs: Ref[]; base: Asset | null; result: string | null; tries: number }
+type Form = { name: string; desc: string; gender: string; age: string; look: string; voice: Voice | null; refs: Ref[]; base: Asset | null; result: string | null; tries: number; tags: string[] }
 
 const VOICE_KINDS: Exclude<Kind, 'folder'>[] = ['voice']
 const HUMAN_KINDS: Exclude<Kind, 'folder'>[] = ['human']
 const REF_KINDS: Exclude<Kind, 'folder'>[] = ['image', 'video']
 const REF_FILTER: PickerFilter = { groups: { 类型: ['图片', '视频'] }, test: (a, v) => v.includes(KIND_NAME[a.kind]) }
 
-const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '写实', voice: null, refs: [], base: null, result: null, tries: 0 })
+const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '写实', voice: null, refs: [], base: null, result: null, tries: 0, tags: [] })
 /** 衍生形象名称：「基底数字人名称 · 衍生数字人名称」 */
 export const derivedName = (base: string, name: string) => `${base} · ${name}`
 /** 选择基底形象时排除衍生形象（衍生只基于基底数字人） */
@@ -118,7 +119,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
     regen: target ? backfill(target, voices) : blank(),
   }))
   const [busy, setBusy] = useState<Partial<Record<HumanMode, number>>>({})
-  const [drawer, setDrawer] = useState<'voice' | 'base' | 'refs' | null>(null)
+  const [drawer, setDrawer] = useState<'voice' | 'base' | 'refs' | 'tags' | null>(null)
   const [leaving, setLeaving] = useState(false)
   const timers = useRef<number[]>([])
   const panel = useRef<HTMLDivElement>(null)
@@ -185,7 +186,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
       toast.success(`已更新数字人「${fields.name}」`)
     } else {
       // 衍生形象与基底同目录，收纳在基底卡片内
-      ;[made] = addAssets([{ root: 'human', parent: derive && f.base ? f.base.parent : parent, kind: 'human', lang: derive && f.base?.lang ? f.base.lang : '中文', ...(derive && f.base && { base: f.base.id }), ...fields }])
+      ;[made] = addAssets([{ root: 'human', parent: derive && f.base ? f.base.parent : parent, kind: 'human', lang: derive && f.base?.lang ? f.base.lang : '中文', ...(derive && f.base && { base: f.base.id }), ...fields, tags: f.tags.length ? f.tags : undefined }])
       toast.success(`已创建数字人「${fields.name}」`)
     }
     onCreated?.(made)
@@ -283,6 +284,8 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
                 action={f.voice ? '更换' : '选择'}
                 filled={!!f.voice}
               />
+              {/* 标签：与上传素材一致，点击「添加标签」唤起打标签抽屉（重新生成沿用原形象标签，不在此编辑） */}
+              {!regenOnly && <DraftTagField value={f.tags} onChange={(tags) => patch({ tags })} onOpenDrawer={() => setDrawer('tags')} />}
             </div>
           </div>
           <footer className="flex shrink-0 items-center justify-between gap-4 px-8 py-5">
@@ -328,6 +331,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
       </div>
 
       <VoiceDrawer open={drawer === 'voice'} onClose={() => setDrawer(null)} current={f.voice} onPick={(v) => patch({ voice: v })} />
+      <AssetTagDrawer open={drawer === 'tags'} value={f.tags} onChange={(tags) => patch({ tags })} title={f.name.trim() || title} onClose={() => setDrawer(null)} />
       <BaseDrawer
         open={drawer === 'base'}
         onClose={() => setDrawer(null)}

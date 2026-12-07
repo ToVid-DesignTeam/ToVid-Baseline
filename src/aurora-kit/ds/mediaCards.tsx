@@ -181,8 +181,8 @@ export function MediaCard({ title, sub, media, foot, actions, onOpen, moreTitle,
         <div className="absolute inset-0">{media}</div>
         {badge && <ThumbBadge>{badge}</ThumbBadge>}
       </div>
-      {/* 标题行左右 14px 内边距（bare 与有底色卡片一致），标题 / 副标题与更多操作不贴缩略图边缘 */}
-      <div className={`flex items-center gap-2 px-3.5 ${bare ? 'pt-2.5' : 'pt-3 pb-3.5'}`}>
+      {/* 标题行左右 8px 内边距（bare 与有底色卡片一致），标题 / 副标题与更多操作不贴缩略图边缘 */}
+      <div className={`flex items-center gap-2 px-2 ${bare ? 'pt-2.5' : 'pt-3 pb-3.5'}`}>
         <div className="min-w-0 flex-1">
           {typeof title === 'string' ? <h4 className="truncate text-[14px] font-semibold tracking-[-0.01em]">{title}</h4> : title}
           {sub && <p className="mt-0.5 truncate text-[12px] text-fg-3">{sub}</p>}
@@ -580,7 +580,7 @@ function TaskCards() {
     <>
       <div className="pt-4">
         <h3 className="text-[18px] font-bold tracking-[-0.02em]">任务卡片 · Task</h3>
-        <p className="mt-0.5 text-[12.5px] text-fg-3">MediaCard bare：标题行左右 14px 内边距；来源标签放在缩略图左上角（badge，不透明底衬）；未生成内容时缩略图为 LOGO 灰色烙印（MediaBlank）。</p>
+        <p className="mt-0.5 text-[12.5px] text-fg-3">MediaCard bare：标题行左右 8px 内边距；来源标签放在缩略图左上角（badge，不透明底衬）；未生成内容时缩略图为 LOGO 灰色烙印（MediaBlank）。</p>
       </div>
       <div className="g-row" style={nn(6, 6, false)}>
         {cards.map((c) => (

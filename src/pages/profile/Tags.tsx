@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import TagGroupSelect from './TagGroupSelect'
 import {
+  ActionMenu,
   AutoGrid,
   BatchBar,
   Btn,
@@ -45,6 +46,7 @@ import {
 } from '@/aurora-kit'
 import { removeTagsAcrossAssets, renameTagAcrossAssets } from '@/pages/assets/store'
 import { removeTagsAcrossWorks, renameTagAcrossWorks } from '@/pages/works/store'
+import { useCurrentSpace } from '@/app/user'
 import {
   METRICS,
   METRIC_ORDER,
@@ -58,6 +60,7 @@ import {
   uid,
   updateRules,
   updateSpace,
+  useTagScopes,
   useTagState,
   type Condition,
   type DataRule,
@@ -112,7 +115,17 @@ const splitNames = (raw: string) =>
  */
 export default function TagsSection() {
   const { spaces, rules } = useTagState()
-  const [tab, setTab] = useState<TagTab>('public')
+  const curSpace = useCurrentSpace()
+  // 企业子账号（创作者）：在标签管理页仅可管理个人标签，不支持管理公共标签与数据标签（但仍可在资产库与我的作品中使用与筛选）
+  const isSubAccount = curSpace.kind === 'enterprise' && curSpace.role !== '管理员'
+  // 个人空间：个人标签 + 数据标签；企业管理员：公共标签 + 个人标签 + 数据标签；企业子账号：仅个人标签
+  const scopes = useTagScopes()
+  const allowed: TagTab[] = isSubAccount ? ['personal'] : [...scopes, 'data']
+  const [picked, setTab] = useState<TagTab>(allowed[0])
+  const tab: TagTab = allowed.includes(picked) ? picked : allowed[0]
+  const types = TYPES.filter((t) => allowed.includes(t.key))
+  const manualTypes = types.filter((t) => t.cluster === 'manual')
+  const autoTypes = types.filter((t) => t.cluster === 'auto')
   const counts: Record<TagTab, number> = {
     public: spaces.public.tags.length,
     personal: spaces.personal.tags.length,
@@ -121,21 +134,32 @@ export default function TagsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 顶部三类标签切换器：手动打标（公共 / 个人）+ 自动打标（数据标签） */}
-      <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
-        <div className="flex flex-wrap items-stretch gap-3">
-          <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
-            {TYPES.filter((t) => t.cluster === 'manual').map((t) => (
-              <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-            ))}
-          </ScopeCluster>
-          <ScopeCluster label="自动打标" hint="系统按规则计算">
-            {TYPES.filter((t) => t.cluster === 'auto').map((t) => (
-              <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-            ))}
-          </ScopeCluster>
+      {/* 企业子账号：不展示顶部类型切换模块，仅在顶部保留权限说明；个人空间与企业管理员展示标签类型切换器 */}
+      {isSubAccount ? (
+        <div className="flex items-center gap-2 rounded-lg bg-surface px-4 py-3 text-[12px] text-fg-2 shadow-[var(--shadow-card)]">
+          <Info size={16} className="shrink-0 text-fg-3" />
+          <span>只支持个人标签的管理，公共标签与数据标签由企业管理员统一管理，你仍可在资产库和我的作品中使用与筛选。</span>
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
+          <div className="flex flex-wrap items-stretch gap-3">
+            {manualTypes.length > 0 && (
+              <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
+                {manualTypes.map((t) => (
+                  <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+                ))}
+              </ScopeCluster>
+            )}
+            {autoTypes.length > 0 && (
+              <ScopeCluster label="自动打标" hint="系统按规则计算">
+                {autoTypes.map((t) => (
+                  <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+                ))}
+              </ScopeCluster>
+            )}
+          </div>
+        </div>
+      )}
 
       {tab === 'data' ? (
         <DataTagPanel rules={rules} />
@@ -681,18 +705,14 @@ function GroupNavItem({
   onDragLeave?: (e: DragEvent) => void
   onDrop?: (e: DragEvent) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    document.addEventListener('pointerdown', down)
-    return () => document.removeEventListener('pointerdown', down)
-  }, [open])
+  // 更多操作菜单：以浮层渲染在所有容器上方（不受导航滚动区裁切），空间不足时自动翻转并限制在视口内
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const open = !!anchor
+  const btnWrap = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setAnchor(null), [])
 
   return (
     <div
-      ref={ref}
       {...drop}
       onClick={onClick}
       className={`group/nav relative flex h-9 cursor-pointer items-center gap-2.5 rounded-sm pr-1.5 pl-2.5 text-[13px] transition-colors ${
@@ -703,32 +723,27 @@ function GroupNavItem({
       <span className="flex-1 truncate">{label}</span>
       <span className={`num min-w-6 text-center text-[12px] ${active ? 'text-accent' : 'text-fg-3'} ${menu ? 'group-hover/nav:hidden' : ''}`}>{count}</span>
       {menu && (
-        <div className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
+        <div ref={btnWrap} className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
           <button
             type="button"
-            onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
+            onClick={(e) => {
+              e.stopPropagation()
+              setAnchor(open ? null : e.currentTarget.getBoundingClientRect())
+            }}
             aria-label="标签组操作"
             className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
           >
             <MoreHorizontal size={16} />
           </button>
-          {open && (
-            <Menu className="right-0">
-              {menu.map((m) => (
-                <MenuItem
-                  key={m.label}
-                  onClick={() => {
-                    setOpen(false)
-                    m.onClick()
-                  }}
-                >
-                  <span className={`flex items-center gap-2 ${m.danger ? 'text-danger' : ''}`}>
-                    {m.icon}
-                    {m.label}
-                  </span>
-                </MenuItem>
-              ))}
-            </Menu>
+          {anchor && (
+            <ActionMenu
+              anchor={{ kind: 'below', rect: anchor }}
+              title={label}
+              width={168}
+              keep={btnWrap}
+              onClose={close}
+              actions={menu.map((m) => ({ label: m.label, icon: m.icon, danger: m.danger, onSelect: m.onClick }))}
+            />
           )}
         </div>
       )}
@@ -975,7 +990,7 @@ function CreateTagsModal({
   )
 }
 
-function GroupNameModal({
+export function GroupNameModal({
   initial,
   mode,
   exists,
@@ -996,7 +1011,8 @@ function GroupNameModal({
   return (
     <Modal open onClose={onClose} size="sm" label={mode === 'create' ? '新建标签组' : '重命名标签组'}>
       <TitleHead title={mode === 'create' ? '新建标签组' : '重命名标签组'} />
-      <ModalBody>
+      {/* 内容区底部留 4px 给输入框聚焦光圈（ring-4），外边距相应减为 20px，与按钮区总间距仍为 24px */}
+      <ModalBody className="!mb-5 !pb-1">
         <Field
           label="标签组名称"
           required
@@ -1020,7 +1036,7 @@ function GroupNameModal({
   )
 }
 
-function DeleteGroupModal({
+export function DeleteGroupModal({
   name,
   count,
   isPublic,
@@ -1083,7 +1099,7 @@ function DeleteGroupModal({
   )
 }
 
-function MoveModal({
+export function MoveModal({
   tags,
   groups,
   counts,

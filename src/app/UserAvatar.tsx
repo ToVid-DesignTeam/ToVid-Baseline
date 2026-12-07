@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, HardDrive, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, TriangleAlert, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
+import { useStorage } from './storage'
 import { setTheme, useTheme } from './theme'
 import { daysLeft, setProfileSection, setSpace, useCurrentSpace, useSpaces, useUser, type ProfileSection, type SpaceInfo } from './user'
 import VersionTag, { tierName } from './VersionTag'
@@ -84,6 +85,13 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
   const left = beansLeft(beans)
   /** 空间列表展开：原地展开，下半部分（影豆 / 入口 / 退出）暂时让位 */
   const [list, setList] = useState(false)
+  // 展开空间列表前记录下方内容区（影豆 / 存储 / 入口等）的高度，空间列表沿用该高度，浮层高度保持一致
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [bodyH, setBodyH] = useState<number>()
+  const toggleList = () => {
+    if (!list) setBodyH(bodyRef.current?.offsetHeight)
+    setList((v) => !v)
+  }
   /** 企业空间里的创作者不能购买企业会员，不显示升级按钮 */
   const canBuy = cur.kind === 'personal' || cur.role === '管理员'
   const copyId = () => {
@@ -131,13 +139,14 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
         )}
       </div>
 
-      {/* 当前空间：点击原地展开空间列表 */}
-      <SpaceRow s={cur} open={list} onToggle={() => setList((v) => !v)} />
+      {/* 当前空间：点击原地展开空间列表（列表高度与原内容区一致，浮层整体高度不变） */}
+      <SpaceRow s={cur} open={list} onToggle={toggleList} />
 
       {list ? (
-        <SpaceList cur={cur} onPick={pick} />
+        <SpaceList cur={cur} onPick={pick} height={bodyH} />
       ) : (
-      <>
+      // flow-root：包含首个区块的上外边距，测得的高度即内容区实际占用高度
+      <div ref={bodyRef} className="flow-root">
       {/* 影豆信息 */}
       <div className="mt-2 rounded-md bg-surface-2 p-4">
         <div className="flex items-center gap-1.5">
@@ -176,6 +185,9 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
         </div>
       </div>
 
+      {/* 存储空间：随当前空间变化，只展示用量 */}
+      <StorageRow onGo={(route) => (onClose(), navigate(route))} />
+
       {/* 新人福利：未领取前常驻，关闭横幅 / 弹窗后仍可从此处唤起表单 */}
       {!welfare.claimed && (
         <Btn
@@ -195,7 +207,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
 
       {/* 功能入口 */}
       <div className="mt-3 grid grid-cols-4 gap-1">
-        {ENTRIES.map((e) => (
+        {(cur.kind === 'enterprise' && cur.role === '管理员' ? ENTRIES : ENTRIES.filter((e) => e.section !== 'team')).map((e) => (
           <button
             key={e.label}
             onClick={() => {
@@ -218,7 +230,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
           退出登录
         </button>
       </div>
-      </>
+      </div>
       )}
     </div>,
     document.body,
@@ -286,6 +298,47 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
 /* ================= 空间切换 ================= */
 
 /** 空间标识块：企业取企业名首字（accent），个人取昵称首字（success），已过期置灰 */
+/** 存储空间行：已用 / 总量 + 进度条 + 类型占用；即将用完（≥90%）/ 已满时改为提醒前往资产库或我的作品删除不需要的内容 */
+function StorageRow({ onGo }: { onGo: (route: 'assets' | 'works') => void }) {
+  const s = useStorage()
+  const tone = s.level === 'full' ? 'danger' : s.level === 'warn' ? 'warning' : null
+  const link = 'font-semibold text-accent hover:underline'
+  return (
+    <div className="mt-2 rounded-md bg-surface-2 px-4 py-3">
+      <div className="flex items-center gap-1.5">
+        <HardDrive size={16} className="text-fg-3" />
+        <span className="text-[13px] font-semibold text-fg">存储空间</span>
+        <span className="num ml-auto text-[12px] text-fg-3">
+          <span className={tone === 'danger' ? 'text-danger' : tone === 'warning' ? 'text-warning' : 'text-fg'}>{s.used} GB</span> / {s.total} GB
+        </span>
+      </div>
+      <div role="progressbar" aria-label="存储空间已用" aria-valuemin={0} aria-valuemax={s.total} aria-valuenow={s.used} className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-surface-3">
+        <div className={`h-full rounded-full ${tone === 'danger' ? 'bg-danger' : tone === 'warning' ? 'bg-warning' : 'bg-accent'}`} style={{ width: `${Math.min(100, s.pct * 100)}%` }} />
+      </div>
+      {tone ? (
+        <p className="mt-2 flex items-start gap-1.5 text-[11px] leading-4 text-fg-2">
+          <TriangleAlert size={16} className={`shrink-0 ${tone === 'danger' ? 'text-danger' : 'text-warning'}`} />
+          <span>
+            {s.level === 'full' ? '空间已满' : '空间即将用完'}，可前往
+            <button onClick={() => onGo('assets')} className={`mx-0.5 ${link}`}>资产库</button>或<button onClick={() => onGo('works')} className={`mx-0.5 ${link}`}>我的作品</button>删除不需要的内容
+          </span>
+        </p>
+      ) : (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-fg-3">
+          {s.parts.map((p, i) => (
+            <span key={p.k} className="flex items-center gap-2 whitespace-nowrap">
+              {i > 0 && <span aria-hidden className="h-2.5 w-px bg-line-2" />}
+              <span>
+                {p.k} <span className="num">{p.v}</span> GB
+              </span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function SpaceMark({ s, size = 36, dim }: { s: SpaceInfo; size?: 32 | 36; dim?: boolean }) {
   const USER = useUser()
   const ent = s.kind === 'enterprise'
@@ -335,14 +388,14 @@ function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle
 }
 
 /** 空间列表（原地展开）：个人空间 / 我的企业（已过期企业同组，名称后带已过期标识）；选择即切换，不做二次确认 */
-function SpaceList({ cur, onPick }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void }) {
+function SpaceList({ cur, onPick, height }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void; /** 与原内容区一致的高度；内容不足时留白，超出时列表内滚动 */ height?: number }) {
   const all = useSpaces()
   const personal = all.filter((s) => s.kind === 'personal')
   const orgs = all.filter((s) => s.kind === 'enterprise')
   const item = (s: SpaceInfo) => <SpaceItem key={s.id} s={s} on={s.id === cur.id} onPick={() => onPick(s)} />
   return (
-    <div className="anim-fade-up mt-1">
-      <div role="listbox" aria-label="切换空间" className="scroll-hover max-h-[400px] overflow-y-auto">
+    <div className="anim-fade-up flex flex-col pt-1" style={height ? { height } : undefined}>
+      <div role="listbox" aria-label="切换空间" className={`scroll-hover overflow-y-auto ${height ? 'min-h-0 flex-1' : 'max-h-[400px]'}`}>
         <GroupLabel>个人空间</GroupLabel>
         {personal.map(item)}
         <GroupLabel>

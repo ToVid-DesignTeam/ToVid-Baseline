@@ -1,14 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
-import { METRICS, UNGROUPED, activeConditionOf, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
+import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
+import { METRICS, SCOPE_NAME, UNGROUPED, activeConditionOf, scopeText, useTagScopes, useValidTagNames, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
+import InlineSearch from './InlineSearch'
+import ManageTagsLink, { AiNeedsTagsTip, NoTagsState } from './ManageTagsLink'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
 /* =====================================================================
- * 1. 资产卡片标题下方的标签栏（最多显示一行，超出一行时最后一个标签显示 +N，悬停气泡展示全部，统一使用主色）
+ * 1. 资产卡片标题下方的标签栏（默认最多一行、居中；rows 指定最多行数，align 指定对齐。
+ *    超出时最后一个位置显示 +N，悬停气泡展示全部，统一使用主色）
  * ===================================================================== */
-export function CardTagBar({ tags }: { tags?: string[] }) {
+export function CardTagBar({ tags, rows = 1, align = 'center' }: { tags?: string[]; rows?: number; align?: 'center' | 'start' }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const [visibleCount, setVisibleCount] = useState(tags?.length ?? 0)
@@ -23,26 +26,38 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
     }
     const GAP = 4
     const check = () => {
-      const containerW = el.clientWidth
-      if (!containerW) {
+      const W = el.clientWidth
+      if (!W) {
         setVisibleCount(tags.length)
         return
       }
       const nodes = Array.from(measureEl.querySelectorAll<HTMLElement>('[data-tag-measure]'))
-      const widths = nodes.map((n) => n.offsetWidth)
-      const totalAll = widths.reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0)
-      if (totalAll <= containerW) {
+      // 单个标签最宽占满一行（超出部分省略号截断）
+      const widths = nodes.map((n) => Math.min(n.offsetWidth, W))
+      const badge1W = measureEl.querySelector<HTMLElement>('[data-badge-1]')?.offsetWidth ?? 24
+      const badge2W = measureEl.querySelector<HTMLElement>('[data-badge-2]')?.offsetWidth ?? 30
+      // 按自动换行模拟排布，返回占用行数
+      const linesOf = (list: number[]) => {
+        let lines = 1
+        let x = -GAP
+        for (const w of list) {
+          if (x + GAP + w <= W) x += GAP + w
+          else {
+            lines++
+            x = w
+          }
+        }
+        return lines
+      }
+      if (linesOf(widths) <= rows) {
         setVisibleCount(tags.length)
         return
       }
-      const badge1W = measureEl.querySelector<HTMLElement>('[data-badge-1]')?.offsetWidth ?? 24
-      const badge2W = measureEl.querySelector<HTMLElement>('[data-badge-2]')?.offsetWidth ?? 30
+      // 超出：保留尽可能多的标签，使「前 k 个标签 + N 角标」不超过 rows 行
       let fit = 1
       for (let k = tags.length - 1; k >= 1; k--) {
-        const hidden = tags.length - k
-        const badgeW = hidden >= 10 ? badge2W : badge1W
-        const used = widths.slice(0, k).reduce((sum, w, i) => sum + w + (i > 0 ? GAP : 0), 0) + GAP + badgeW
-        if (used <= containerW) {
+        const badgeW = tags.length - k >= 10 ? badge2W : badge1W
+        if (linesOf([...widths.slice(0, k), badgeW]) <= rows) {
           fit = k
           break
         }
@@ -53,7 +68,7 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
     const ro = new ResizeObserver(check)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [tags])
+  }, [tags, rows])
 
   if (!tags?.length) return null
 
@@ -99,15 +114,10 @@ export function CardTagBar({ tags }: { tags?: string[] }) {
         </span>
       </div>
 
-      {/* 单行展示：超出一行时末尾追加 +N */}
-      <div className="flex h-5 items-center justify-center gap-1 overflow-hidden">
+      {/* 最多 rows 行（每行 20px，行距 4px）：超出时末尾追加 +N */}
+      <div className={`flex flex-wrap gap-1 overflow-hidden ${align === 'center' ? 'justify-center' : 'justify-start'}`} style={{ maxHeight: rows * 20 + (rows - 1) * 4 }}>
         {visibleTags.map((t) => (
-          <span
-            key={t}
-            className={`inline-flex h-5 items-center truncate rounded-xs bg-accent-soft px-1.5 text-[11px] leading-none font-medium text-accent ${
-              visibleTags.length === 1 ? 'max-w-full min-w-0' : 'shrink-0'
-            }`}
-          >
+          <span key={t} className="block h-5 max-w-full min-w-0 truncate rounded-xs bg-accent-soft px-1.5 text-[11px] leading-5 font-medium text-accent">
             {t}
           </span>
         ))}
@@ -335,12 +345,8 @@ export function AssetTagSection({
   const resolvedKey = taskKey ?? (asset ? `asset:${asset.id}` : '')
   const pendingConfirm = useIsAiTagPending(resolvedKey)
   // 过滤掉在标签管理中已被删除的标签，保证与标签管理实时同步
-  const validNames = useMemo(() => {
-    const s = new Set<string>()
-    spaces.public.tags.forEach((t) => s.add(t.name))
-    spaces.personal.tags.forEach((t) => s.add(t.name))
-    return s
-  }, [spaces])
+  // 当前空间可用的标签（个人空间只有个人标签），并过滤掉在标签管理中已被删除的标签
+  const validNames = useValidTagNames()
 
   const raw = value ?? asset?.tags ?? []
   const tags = raw.filter((t) => validNames.has(t))
@@ -415,12 +421,8 @@ export function DraftTagField({
   inline?: boolean
 }) {
   const { spaces } = useTagState()
-  const validNames = useMemo(() => {
-    const s = new Set<string>()
-    spaces.public.tags.forEach((t) => s.add(t.name))
-    spaces.personal.tags.forEach((t) => s.add(t.name))
-    return s
-  }, [spaces])
+  // 当前空间可用的标签（个人空间只有个人标签），并过滤掉在标签管理中已被删除的标签
+  const validNames = useValidTagNames()
 
   const tags = value.filter((t) => validNames.has(t))
   const removeOne = (name: string) => onChange(tags.filter((t) => t !== name))
@@ -692,7 +694,7 @@ function clearAiTask(key: string) {
 function aiStageLabel(p: number) {
   if (p < 36) return '正在抽帧解析视频画面场景与视觉主体…'
   if (p < 72) return '正在识别音频口播、字幕语义与核心卖点…'
-  return '正在比对公共标签库与个人标签库生成推荐结果…'
+  return '正在比对标签库生成推荐结果…'
 }
 
 const pad2 = (n: number) => String(n).padStart(2, '0')
@@ -770,9 +772,13 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
     setGroupFilter('all')
   }, [tab])
 
+  // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签，AI 打标签不可用
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const allPool = useMemo(() => {
     const list: AiRecItem[] = []
-    ;(['public', 'personal'] as const).forEach((sc) => {
+    ;scopes.forEach((sc) => {
       const sp = spaces[sc]
       const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
       sp.tags.forEach((t) => {
@@ -780,7 +786,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
       })
     })
     return list
-  }, [spaces])
+  }, [spaces, scopes])
 
   if (!task) return null
 
@@ -792,7 +798,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
   const allAiChecked = aiRecommendations.length > 0 && aiRecommendations.every((r) => aiSelected.includes(r.name))
   const subj = task.subject
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const kw = query.trim().toLowerCase()
 
@@ -1071,14 +1077,16 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                   </span>
                 </div>
                 <p className="mt-0.5 text-[12px] text-fg-3">
-                  请确认要应用的 AI 推荐标签，或从下方公共标签与个人标签中手动挑选补充；不满意可随时重新触发 AI 打标签
+                  请确认要应用的 AI 推荐标签，或从下方{scopeText(scopes)}中手动挑选补充；不满意可随时重新触发 AI 打标签
                 </p>
               </div>
             </div>
-            <Btn v="secondary" s="sm" disabled={aiRunning} onClick={rerunAi}>
-              <RefreshCw size={16} className={aiRunning ? 'animate-spin' : ''} />
-              {aiRunning ? 'AI 打标签中…' : '不满意，重新 AI 打标签'}
-            </Btn>
+            <AiNeedsTagsTip on={noTags}>
+              <Btn v="secondary" s="sm" disabled={aiRunning || noTags} onClick={rerunAi}>
+                <RefreshCw size={16} className={aiRunning ? 'animate-spin' : ''} />
+                {aiRunning ? 'AI 打标签中…' : '不满意，重新 AI 打标签'}
+              </Btn>
+            </AiNeedsTagsTip>
           </div>
 
           {/* AI 重新打标签进行中工作面板 */}
@@ -1097,7 +1105,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                   </div>
                   <p className="mt-1.5 text-[13px] font-medium text-accent">{aiStageLabel(task.progress)}</p>
                   <p className="mt-1 text-[12px] leading-relaxed text-fg-2">
-                    分析期间下方公共标签与个人标签暂不支持手动选择；您可以点击右侧「后台运行」先返回「{fromLabel}」继续之前的任务，完成后将再次提醒您确认。
+                    分析期间下方{scopeText(scopes)}暂不支持手动选择；您可以点击右侧「后台运行」先返回「{fromLabel}」继续之前的任务，完成后将再次提醒您确认。
                   </p>
                 </div>
                 <Btn v="primary" s="sm" onClick={goBack}>
@@ -1227,13 +1235,19 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
           >
             <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
               <UnderlineTabs
-                tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+                tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
                 value={tab}
                 onChange={setTab}
               />
-              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+              <div className="flex items-center gap-2">
+                <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
+                <ManageTagsLink />
+              </div>
             </div>
 
+            {noTags ? (
+              <NoTagsState className="min-h-0 flex-1" />
+            ) : (
             <div className="mt-3 flex min-h-0 flex-1 gap-4">
               <aside className="flex w-48 shrink-0 flex-col border-r border-line pr-3">
                 <button
@@ -1319,6 +1333,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                 )}
               </div>
             </div>
+            )}
           </div>
         </section>
       </div>
@@ -1400,13 +1415,17 @@ export function AssetTagDrawer({
   const aiRunning = aiTask?.status === 'running'
   const aiDone = aiTask?.status === 'done'
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签，AI 打标签不可用
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
 
   // 有效标签集合（与标签管理同步）
   const allPool = useMemo(() => {
     const list: { name: string; scope: ManualScope; groupName: string }[] = []
-    ;(['public', 'personal'] as const).forEach((sc) => {
+    ;scopes.forEach((sc) => {
       const sp = spaces[sc]
       const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
       sp.tags.forEach((t) => {
@@ -1414,7 +1433,7 @@ export function AssetTagDrawer({
       })
     })
     return list
-  }, [spaces])
+  }, [spaces, scopes])
 
   // 批量选择时：取所有选中资产共有的标签作为初始已选
   const initialCommon = useMemo(() => {
@@ -1587,27 +1606,33 @@ export function AssetTagDrawer({
             </span>
             {aiRunning && <Tag tone="accent">AI 打标签进行中</Tag>}
           </div>
-          <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
-            <UnderlineTabs
-              tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
-              value={tab}
-              onChange={setTab}
-            />
-          </div>
+          {/* 公共 / 个人标签切换：仅企业空间显示（个人空间只有个人标签，不显示选项卡） */}
+          {scopes.length > 1 && (
+            <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
+              <UnderlineTabs
+                tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
+                value={tab}
+                onChange={setTab}
+              />
+            </div>
+          )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
-              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+              <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
             </div>
+            <ManageTagsLink confirmLeave={controlled && !subject} />
             {allowAi && (
-              <Btn
-                v="primary"
-                className="!h-9"
-                disabled={aiRunning}
-                onClick={() => triggerAiTagging(!!aiDone)}
-              >
-                {aiRunning ? <Loader2 size={16} className="animate-spin" /> : aiDone ? <RefreshCw size={16} /> : <Sparkles size={16} />}
-                {aiRunning ? 'AI 打标签中…' : aiDone ? '重新 AI 打标签' : 'AI 打标签'}
-              </Btn>
+              <AiNeedsTagsTip on={noTags}>
+                <Btn
+                  v="primary"
+                  className="!h-9"
+                  disabled={aiRunning || noTags}
+                  onClick={() => triggerAiTagging(!!aiDone)}
+                >
+                  {aiRunning ? <Loader2 size={16} className="animate-spin" /> : aiDone ? <RefreshCw size={16} /> : <Sparkles size={16} />}
+                  {aiRunning ? 'AI 打标签中…' : aiDone ? '重新 AI 打标签' : 'AI 打标签'}
+                </Btn>
+              </AiNeedsTagsTip>
             )}
             <span className="mx-1 h-5 w-px bg-line-2" />
             <Btn v="ghost" s="sm" aria-label="关闭" onClick={handleClose} className="w-8 !px-0">
@@ -1617,6 +1642,10 @@ export function AssetTagDrawer({
         </header>
 
         {/* 主体区：左侧分组导航 + 右侧 AI 推荐与分组标签列表 */}
+        {/* 当前空间没有可用标签：显示暂无标签空状态（去创建 + AI 打标签前置说明） */}
+        {noTags ? (
+          <NoTagsState ai={allowAi} confirmLeave={controlled && !subject} className="min-h-0 flex-1" />
+        ) : (
         <div className="flex min-h-0 flex-1">
           {/* 左侧：标签组快速筛选 */}
           <aside
@@ -1699,7 +1728,7 @@ export function AssetTagDrawer({
                       {aiStageLabel(aiTask.progress)}
                     </p>
                     <p className="mt-1 text-[12px] leading-relaxed text-fg-2">
-                      视频素材 AI 深度解析较慢，需要一定等待时间。分析期间公共标签与个人标签暂不支持手动选择；您可以随时退出当前窗口去处理其他工作，后台完成后将弹窗提醒您去确认。
+                      视频素材 AI 深度解析较慢，需要一定等待时间。分析期间{scopeText(scopes)}暂不支持手动选择；您可以随时退出当前窗口去处理其他工作，后台完成后将弹窗提醒您去确认。
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-2">
@@ -1774,7 +1803,7 @@ export function AssetTagDrawer({
 
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[12px] text-fg-3">
-                    提示：点击「应用选中推荐标签」会将勾选标签加入下方已选列表，您还可继续手动选择公共标签与个人标签。
+                    提示：点击「应用选中推荐标签」会将勾选标签加入下方已选列表，您还可继续手动选择{scopeText(scopes)}。
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
                     <Btn v="ghost" s="sm" onClick={() => clearAiTask(targetKey)}>
@@ -1908,6 +1937,7 @@ export function AssetTagDrawer({
             </div>
           </main>
         </div>
+        )}
 
         {/* 底部固定操作栏 */}
         <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
@@ -2001,9 +2031,13 @@ export function BatchTagDrawer({
   const targets = useMemo(() => assets ?? [], [assets])
   const targetKey = targets.map((a) => a.id).join(',')
 
+  // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
+  const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签，AI 打标签不可用
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const allPool = useMemo(() => {
     const list: { name: string; scope: ManualScope; groupName: string }[] = []
-    ;(['public', 'personal'] as const).forEach((sc) => {
+    ;scopes.forEach((sc) => {
       const sp = spaces[sc]
       const gMap = new Map(sp.groups.map((g) => [g.id, g.name]))
       sp.tags.forEach((t) => {
@@ -2011,7 +2045,7 @@ export function BatchTagDrawer({
       })
     })
     return list
-  }, [spaces])
+  }, [spaces, scopes])
 
   // 打开抽屉时初始化
   useEffect(() => {
@@ -2064,7 +2098,7 @@ export function BatchTagDrawer({
 
   if (!targets.length) return null
 
-  const scope: ManualScope = tab === 0 ? 'public' : 'personal'
+  const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const q = query.trim().toLowerCase()
   const allGroups = [...space.groups, { id: UNGROUPED, name: '未分组' }]
@@ -2186,30 +2220,34 @@ export function BatchTagDrawer({
               手动统一打标
               <span className="text-[11px] text-fg-3">同标签一键应用</span>
             </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'ai'}
-              onClick={() => setMode('ai')}
-              className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors ${
-                mode === 'ai' ? 'bg-accent text-white shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg'
-              }`}
-            >
-              <Sparkles size={16} />
-              AI 独立打标
-              <span className={`text-[11px] ${mode === 'ai' ? 'text-white/80' : 'text-fg-3'}`}>逐个排队生成</span>
-            </button>
+            <AiNeedsTagsTip on={noTags}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === 'ai'}
+                disabled={noTags}
+                onClick={() => setMode('ai')}
+                className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  mode === 'ai' ? 'bg-accent text-white shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg disabled:hover:text-fg-2'
+                }`}
+              >
+                <Sparkles size={16} />
+                AI 独立打标
+                <span className={`text-[11px] ${mode === 'ai' ? 'text-white/80' : 'text-fg-3'}`}>逐个排队生成</span>
+              </button>
+            </AiNeedsTagsTip>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {mode === 'manual' ? (
-              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+              <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
             ) : (
-              <Btn v="secondary" s="sm" onClick={regenAllAi} disabled={hasPendingAi}>
+              <Btn v="secondary" s="sm" onClick={regenAllAi} disabled={hasPendingAi || noTags}>
                 <RefreshCw size={16} className={hasPendingAi ? 'animate-spin' : ''} />
                 全部重新生成
               </Btn>
             )}
+            <ManageTagsLink />
             <span className="mx-1 h-5 w-px bg-line-2" />
             <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
               <X size={16} />
@@ -2217,15 +2255,17 @@ export function BatchTagDrawer({
           </div>
         </header>
 
-        {/* ================= 模式 A：手动统一打标 ================= */}
-        {mode === 'manual' ? (
+        {/* 当前空间没有可用标签：两种模式都显示暂无标签空状态 */}
+        {noTags ? (
+          <NoTagsState ai className="min-h-0 flex-1" />
+        ) : /* ================= 模式 A：手动统一打标 ================= */ mode === 'manual' ? (
           <>
             <div className="flex min-h-0 flex-1">
               {/* 左侧：公共 / 个人切换 + 标签组导航 */}
               <aside className="flex w-64 shrink-0 flex-col border-r border-line p-4">
                 <div className="mb-3 border-b border-line pb-2">
                   <UnderlineTabs
-                    tabs={[`公共标签 ${spaces.public.tags.length}`, `个人标签 ${spaces.personal.tags.length}`]}
+                    tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
                     value={tab}
                     onChange={setTab}
                   />

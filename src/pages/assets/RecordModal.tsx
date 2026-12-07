@@ -104,7 +104,7 @@ export function useVoiceRecorder({ active, parent, place, onClose, onSaved }: { 
     const n = name.trim()
     if (!n || missing.length) return setTried(true)
     // 未填写描述时沿用录制文本，便于检索
-    const [added] = addAssets([{ root: 'material', parent, kind: 'voice', name: n, desc: desc.trim() || take.text, file: take.file, duration: take.duration, format: take.ext.toUpperCase(), wave: take.wave, ...voiceTagFields(tags) }])
+    const [added] = addAssets([{ root: 'material', parent, kind: 'voice', via: 'record', name: n, desc: desc.trim() || take.text, file: take.file, duration: take.duration, format: take.ext.toUpperCase(), wave: take.wave, ...voiceTagFields(tags) }])
     saved.current = true
     toast.success(`「${n}」已保存至「${place}」`)
     close()

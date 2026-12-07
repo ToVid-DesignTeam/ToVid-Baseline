@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
+import { useSpace } from '@/app/user'
 
 /* ================= 标签管理 · 数据与规则模拟 ================= */
 
@@ -227,6 +228,23 @@ export function useTagState() {
     () => state,
   )
 }
+
+/* ---------------- 按空间区分的可用标签范围 ---------------- */
+const ENT_SCOPES: ManualScope[] = ['public', 'personal']
+const PERSONAL_SCOPES: ManualScope[] = ['personal']
+export const SCOPE_NAME: Record<ManualScope, string> = { public: '公共标签', personal: '个人标签' }
+/** 当前空间可用的手动标签范围：个人空间只有个人标签；企业空间有公共标签 + 个人标签（数据标签不受影响） */
+export function useTagScopes(): ManualScope[] {
+  return useSpace() === 'enterprise' ? ENT_SCOPES : PERSONAL_SCOPES
+}
+/** 当前空间可用（未被删除）的手动标签名称：卡片 / 详情回显时据此过滤 */
+export function useValidTagNames() {
+  const { spaces } = useTagState()
+  const scopes = useTagScopes()
+  return useMemo(() => new Set(scopes.flatMap((sc) => spaces[sc].tags.map((t) => t.name))), [spaces, scopes])
+}
+/** 可用标签库的描述文案：「公共标签与个人标签」/「个人标签」 */
+export const scopeText = (scopes: ManualScope[]) => scopes.map((s) => SCOPE_NAME[s]).join('与')
 
 export function updateSpace(scope: ManualScope, fn: (s: TagSpace) => TagSpace) {
   state = { ...state, spaces: { ...state.spaces, [scope]: fn(state.spaces[scope]) } }

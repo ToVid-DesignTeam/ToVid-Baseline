@@ -1,8 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { AssetCard, AssetFolder, Btn, Building2, CircleAlert, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
-import { useTagState } from '@/pages/profile/tagStore'
-import { CardTagBar, DataTagBadges, PendingAiTagBadge } from './AssetTagDrawer'
+import { useValidTagNames } from '@/pages/profile/tagStore'
+import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
+import { CreatorLine } from './creator'
+import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
 /** 副标题：按类型展示对应参数 */
@@ -24,6 +26,14 @@ export function subOf(a: Asset, items: Asset[]): string {
       return `${a.category?.[1] ?? '未分类'} | ${a.photos?.length ?? a.pics ?? 1} 张图`
   }
 }
+
+/**
+ * 资产卡片缩略图比例（瀑布流，宽 / 高）：按资产原始宽高比，限制在 1:2 – 2:1，避免极端长图 / 宽图；
+ * 无宽高信息的素材（音频、音色等）为 4:3。
+ */
+export const cardRatio = (a: Asset) => (a.w && a.h ? Math.min(2, Math.max(0.5, a.w / a.h)) : 4 / 3)
+/** 资产卡片非缩略图部分的高度估算（标题行 + 创建信息行；素材标签另计），供 MasonryGrid extra 使用 */
+export const ASSET_CARD_EXTRA = 56
 
 /** 缩略区内容：文件夹图标 / 原比例缩略图 / 音频音色图形 */
 export function mediaOf(a: Asset): ReactNode {
@@ -69,12 +79,13 @@ function badgeOf(a: Asset, items: Asset[]) {
   return undefined
 }
 
-export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag }) {
-  const { spaces } = useTagState()
+export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag, view = 'asset' }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag; view?: 'asset' | 'task' }) {
+  // 当前空间可用的标签（个人空间只有个人标签）
+  const validTagNames = useValidTagNames()
   if (a.gen) return <GenCard a={a} items={items} />
   const folder = a.kind === 'folder'
-  const validTagNames = new Set([...spaces.public.tags.map((t) => t.name), ...spaces.personal.tags.map((t) => t.name)])
-  const cardTags = folder || a.root !== 'material' ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
+  // 用户已打的标签（商品库 / 数字人 / 素材库通用；资产库不展示数据标签，数据标签仅用于作品库）
+  const cardTags = folder ? [] : (a.tags ?? []).filter((t) => validTagNames.has(t))
   const badge = badgeOf(a, items)
   const sub = subOf(a, items)
   // 菜单分四组，组间以横向分割线分隔：查看 / 剪贴与移动 / 编辑（数字人：形象衍生、重新生成）与下载 / 删除
@@ -99,11 +110,60 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
+  if (view === 'task' && !folder) {
+    const media = a.src ? (
+      <img src={a.src} alt={a.name} loading="lazy" draggable={false} className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover/c:scale-[1.04]" />
+    ) : (
+      <div className="grid size-full place-items-center">{mediaOf(a)}</div>
+    )
+    return (
+      // 缩略区比例按资产原始尺寸覆盖任务卡片默认的 16:9（宽度不变，高度自适应），卡片样式保持不变
+      <div className={`group/c relative min-w-0 rounded-xl transition-colors [&>article>div:first-child]:aspect-[var(--ar)] ${selected ? 'bg-accent-soft' : ''}`} style={{ '--ar': cardRatio(a) } as CSSProperties}>
+        <MediaCard
+          bare
+          media={media}
+          title={
+            <>
+              {renaming ? (
+                <InlineName value={a.name} onDone={onRenamed} className="text-[14px] font-semibold" />
+              ) : (
+                <span className="flex min-w-0 items-center gap-1.5 text-[14px] font-semibold">
+                  {badge && <span className="flex shrink-0">{badge}</span>}
+                  <span className="truncate">{a.name}</span>
+                </span>
+              )}
+              {/* 标题下方一行：左侧创建信息（企业空间：创建者 + 时间；个人空间：仅时间），右侧规格 */}
+              <p className="mt-0.5 truncate text-[12px] text-fg-3">
+                <span className="flex min-w-0 items-center justify-between gap-3">
+                  <CreatorLine a={a} />
+                  <span className="min-w-0 truncate">{sub}</span>
+                </span>
+              </p>
+              {/* 用户已打的标签：最多两行，超出时末尾显示 +N，悬停查看全部 */}
+              {cardTags.length > 0 && <CardTagBar tags={cardTags} rows={2} align="start" />}
+            </>
+          }
+          moreTitle={a.name}
+          onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
+        />
+        {/* 悬浮控件与文件夹卡片一致：距卡片外缘 12px（卡片背景外扩 8px，故此处为 4px），复选自左滑入、更多操作自右滑入 */}
+        <span
+          onClick={(e) => e.stopPropagation()}
+          className={`absolute top-1 left-1 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected || selecting ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
+        >
+          <Box on={selected} onClick={() => onSelect(!selected)} />
+        </span>
+        <div className="absolute top-1 right-1 z-[1]">
+          <MoreMenu place="left" title={a.name} actions={actions} width={168} />
+        </div>
+      </div>
+    )
+  }
   return (
     <AssetCard
       media={
         <>
-          {mediaOf(a)}
+          {folder ? <GlassFolder a={a} items={items} /> : mediaOf(a)}
           {!folder && a.root === 'material' && (
             <PendingAiTagBadge taskKey={`asset:${a.id}`} shifted={selected || selecting} />
           )}
@@ -115,7 +175,6 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
         ) : (
           <>
             <h4 className="flex min-w-0 items-center justify-center gap-1.5 text-[14px] leading-5 font-semibold tracking-[-0.01em]">
-              {!folder && <DataTagBadges name={a.name} />}
               {badge && <span className="flex shrink-0">{badge}</span>}
               <span className="truncate">{a.name}</span>
             </h4>
@@ -130,6 +189,8 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       selecting={selecting}
       onSelect={onSelect}
       onOpen={renaming ? undefined : ops.open}
+      // 文件夹缩略区更高（5:4），毛玻璃文件夹不显得扁
+      ratio={folder ? '5 / 4' : undefined}
       // 未传 drag 时卡片不可拖拽 / 不作为放置目标
       dragId={drag && !renaming && !lock ? a.id : undefined}
       dragCount={drag?.count}
