@@ -1,8 +1,22 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, TagIcon, Trash2, X } from '@/aurora-kit'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ActionBtn, ActionMenu, Btn, CheckIcon, ConfirmModal, Folder, History, Inbox, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, TagIcon, Trash2, X, toast } from '@/aurora-kit'
+import { useCurrentSpace } from '@/app/user'
+import { removeTagsAcrossAssets, renameTagAcrossAssets } from '@/pages/assets/store'
+import { removeTagsAcrossWorks, renameTagAcrossWorks } from '@/pages/works/store'
 import InlineSearch from './InlineSearch'
 import ManageTagsLink, { NoTagsState } from './ManageTagsLink'
-import { SCOPE_NAME, UNGROUPED, useTagScopes, useTagState, useValidTagNames, type ManualScope } from '@/pages/profile/tagStore'
+import { SCOPE_NAME, UNGROUPED, uid, updateSpace, useTagScopes, useTagState, useValidTagNames, type ManualScope, type TagItem } from '@/pages/profile/tagStore'
+
+/** 拆分批量输入的标签名（支持逗号、顿号、换行），去重并过滤空值 */
+const splitNames = (raw: string) =>
+  Array.from(
+    new Set(
+      raw
+        .split(/[,，、\n]/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  )
 
 export type TagMatchMode = 'any' | 'all'
 
@@ -243,11 +257,15 @@ export function TagFilterPanel({
   onClose: () => void
 }) {
   const { spaces } = useTagState()
+  const curSpace = useCurrentSpace()
   const [tab, setTab] = useState(0)
   const [groupFilter, setGroupFilter] = useState<string>('all')
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<string[]>(applied)
   const [draftMode, setDraftMode] = useState<TagMatchMode>(mode)
+  const [addingIn, setAddingIn] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [deleting, setDeleting] = useState<TagItem | null>(null)
 
   // 每次展开或外部已生效标签变化时同步草稿状态
   useEffect(() => {
@@ -255,9 +273,11 @@ export function TagFilterPanel({
     setDraftMode(mode)
   }, [applied, mode, open])
 
-  // 切换公共标签 / 个人标签时重置左侧菜单选中到「全部标签」
+  // 切换公共标签 / 个人标签时重置左侧菜单选中到「全部标签」与行内编辑态
   useEffect(() => {
     setGroupFilter('all')
+    setAddingIn(null)
+    setRenaming(null)
   }, [tab])
 
   // 个人空间只有个人标签；企业空间为公共标签 + 个人标签
@@ -267,6 +287,8 @@ export function TagFilterPanel({
   const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const kw = q.trim().toLowerCase()
+  // 企业子账号（创作者）不可管理公共标签，仅可管理个人标签；个人空间与企业管理员均可管理
+  const canManage = scope === 'personal' || !(curSpace.kind === 'enterprise' && curSpace.role !== '管理员')
 
   const counts = useMemo(() => {
     const m = new Map<string, number>()
@@ -282,13 +304,13 @@ export function TagFilterPanel({
     )
   }, [space, groupFilter, kw])
 
-  // 「全部标签」：按标签组分段（组名 + 数量），末尾为未分组；搜索时只保留有匹配标签的分组
+  // 「全部标签」：按标签组分段（组名 + 数量），末尾为未分组；搜索时只保留有匹配标签的分组（可管理且未搜索时保留空分组以便快速添加）
   const sections = useMemo(() => {
     if (groupFilter !== 'all') return null
     return [...space.groups.map((g) => ({ id: g.id, name: g.name })), { id: UNGROUPED, name: '未分组' }]
       .map((g) => ({ ...g, tags: space.tags.filter((t) => t.groupId === g.id && (!kw || t.name.toLowerCase().includes(kw))) }))
-      .filter((g) => g.tags.length > 0)
-  }, [space, groupFilter, kw])
+      .filter((g) => g.tags.length > 0 || (!kw && canManage && (g.id !== UNGROUPED || addingIn === UNGROUPED)))
+  }, [space, groupFilter, kw, canManage, addingIn])
 
   if (!open) return null
 
@@ -297,25 +319,76 @@ export function TagFilterPanel({
   }
 
   const ungroupedCount = counts.get(UNGROUPED) ?? 0
+  const groupName = (gid: string) => (gid === UNGROUPED ? '未分组' : (space.groups.find((g) => g.id === gid)?.name ?? '未分组'))
+  const tagExists = (name: string, exceptId?: string) => space.tags.some((t) => t.name === name && t.id !== exceptId)
 
-  const tagChip = (t: { id: string; name: string }) => {
-    const on = draft.includes(t.name)
-    return (
-      <button style={{ height: "28px" }}
-        key={t.id}
-        type="button"
-        role="checkbox"
-        aria-checked={on}
-        onClick={() => toggle(t.name)}
-        className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] transition-colors select-none ${
-          on ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
-        }`}
-      >
-        {on && <CheckIcon size={16} />}
-        <span className="text-[13px] leading-[20px]">{t.name}</span>
-      </button>
-    )
+  const addTags = (names: string[], gid: string) => {
+    const fresh = names.filter((n) => !tagExists(n))
+    const dup = names.length - fresh.length
+    if (fresh.length) {
+      updateSpace(scope, (s) => ({
+        ...s,
+        tags: [...s.tags, ...fresh.map((name) => ({ id: uid('t'), name, groupId: gid, usage: 0 }))],
+      }))
+    }
+    if (dup && fresh.length) toast.info(`已添加 ${fresh.length} 个标签，${dup} 个重名已跳过`)
+    else if (dup) toast.warning(`标签「${names[0]}」已存在`)
+    else if (fresh.length === 1) toast.success(`已添加标签「${fresh[0]}」到「${groupName(gid)}」`)
+    else if (fresh.length > 1) toast.success(`已添加 ${fresh.length} 个标签到「${groupName(gid)}」`)
   }
+
+  const renameTag = (tag: TagItem, nextName: string) => {
+    setRenaming(null)
+    const v = nextName.trim()
+    if (!v || v === tag.name) return
+    if (tagExists(v, tag.id)) return void toast.warning(`标签「${v}」已存在`)
+    renameTagAcrossAssets(tag.name, v)
+    renameTagAcrossWorks(tag.name, v)
+    updateSpace(scope, (s) => ({ ...s, tags: s.tags.map((t) => (t.id === tag.id ? { ...t, name: v } : t)) }))
+    setDraft((prev) => prev.map((x) => (x === tag.name ? v : x)))
+    if (applied.includes(tag.name)) onApply(applied.map((x) => (x === tag.name ? v : x)), mode)
+    toast.success('标签已重命名')
+  }
+
+  const deleteTag = (tag: TagItem) => {
+    updateSpace(scope, (s) => ({ ...s, tags: s.tags.filter((t) => t.id !== tag.id) }))
+    removeTagsAcrossAssets([tag.name])
+    removeTagsAcrossWorks([tag.name])
+    setDraft((prev) => prev.filter((x) => x !== tag.name))
+    if (applied.includes(tag.name)) onApply(applied.filter((x) => x !== tag.name), mode)
+    toast.success(`已删除标签「${tag.name}」`)
+  }
+
+  const addSlot = (gid: string, empty: boolean) =>
+    canManage && !kw ? (
+      addingIn === gid ? (
+        <InlineFilterAdd onSubmit={(names) => addTags(names, gid)} onClose={() => setAddingIn(null)} />
+      ) : (
+        <button
+          type="button"
+          onClick={() => setAddingIn(gid)}
+          className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-line-2 px-3 text-[12px] text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+        >
+          <Plus size={16} />
+          {empty ? '添加标签' : '添加'}
+        </button>
+      )
+    ) : null
+
+  const tagChip = (t: TagItem) => (
+    <FilterTagChip
+      key={t.id}
+      tag={t}
+      selected={draft.includes(t.name)}
+      canManage={canManage}
+      renaming={renaming === t.id}
+      onToggle={() => toggle(t.name)}
+      onRenameStart={() => setRenaming(t.id)}
+      onRename={(v) => renameTag(t, v)}
+      onRenameCancel={() => setRenaming(null)}
+      onDelete={() => setDeleting(t)}
+    />
+  )
 
   return (
     <section aria-label="标签过滤面板" className="anim-fade-down flex h-[400px] flex-col rounded-lg bg-surface p-4">
@@ -407,9 +480,9 @@ export function TagFilterPanel({
           )}
         </aside>
 
-        {/* 右侧：所有标签直接平铺展示（不展示标签组名称，采用与标签管理一致的轻量胶囊样式） */}
+        {/* 右侧：标签列表（支持快速添加、行内重命名与删除，样式与标签管理一致） */}
         <div className="scroll-hover min-h-0 flex-1 overflow-y-auto pr-1">
-          {visibleTags.length === 0 ? (
+          {visibleTags.length === 0 && !(canManage && !kw) ? (
             <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 text-fg-3">
               <Search size={20} />
               <span className="text-[13px]">{kw ? `没有找到包含「${q.trim()}」的标签` : '当前分组暂无可用标签'}</span>
@@ -433,16 +506,37 @@ export function TagFilterPanel({
                     {g.name}
                     <span className="num font-normal">{g.tags.length}</span>
                   </div>
-                  <div className="flex flex-wrap content-start items-start gap-2">{g.tags.map(tagChip)}</div>
+                  <div className="flex flex-wrap content-start items-start gap-2">
+                    {g.tags.map(tagChip)}
+                    {addSlot(g.id, g.tags.length === 0)}
+                  </div>
                 </section>
               ))}
             </div>
           ) : (
-            <div className="flex flex-wrap content-start items-start gap-2">{visibleTags.map(tagChip)}</div>
+            <div className="flex flex-wrap content-start items-start gap-2">
+              {visibleTags.map(tagChip)}
+              {addSlot(groupFilter, visibleTags.length === 0)}
+            </div>
           )}
         </div>
       </div>
 
+      )}
+
+      {deleting && (
+        <ConfirmModal
+          open
+          tone="danger"
+          onClose={() => setDeleting(null)}
+          title="删除标签？"
+          desc={`${scope === 'public' ? '公共标签删除后将同步影响企业所有成员，' : ''}已打在资产与作品上的标签「${deleting.name}」会被一并移除，此操作不可撤销。`}
+          confirm="删除"
+          onConfirm={() => {
+            deleteTag(deleting)
+            setDeleting(null)
+          }}
+        />
       )}
 
       {/* 面板底部：已勾选预览 + 重置 + 一键过滤按钮 */}
@@ -553,6 +647,154 @@ export function AppliedTagBar({
       <span className="ml-auto shrink-0 text-[12px] text-fg-3">
         共筛选出 <span className="num font-semibold text-fg">{total}</span> 项
       </span>
+    </div>
+  )
+}
+
+/** 过滤面板内的标签胶囊：单击选中过滤；可管理时支持双击重命名，悬浮右侧出现更多操作（重命名 / 删除） */
+function FilterTagChip({
+  tag,
+  selected,
+  canManage,
+  renaming,
+  onToggle,
+  onRenameStart,
+  onRename,
+  onRenameCancel,
+  onDelete,
+}: {
+  tag: TagItem
+  selected: boolean
+  canManage: boolean
+  renaming: boolean
+  onToggle: () => void
+  onRenameStart: () => void
+  onRename: (name: string) => void
+  onRenameCancel: () => void
+  onDelete: () => void
+}) {
+  const [value, setValue] = useState(tag.name)
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const btnWrap = useRef<HTMLDivElement>(null)
+  const done = useRef(false)
+  const open = !!anchor
+  const close = useCallback(() => setAnchor(null), [])
+
+  useEffect(() => {
+    if (renaming) {
+      setValue(tag.name)
+      done.current = false
+    }
+  }, [renaming, tag.name])
+
+  if (renaming) {
+    const commit = () => {
+      if (done.current) return
+      done.current = true
+      onRename(value)
+    }
+    return (
+      <input
+        autoFocus
+        value={value}
+        onFocus={(e) => e.target.select()}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit()
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            done.current = true
+            onRenameCancel()
+          }
+        }}
+        style={{ width: `${Math.max(value.length, 2) + 4}em` }}
+        className="h-7 rounded-full border border-accent bg-surface-2 px-3 text-[13px] text-fg outline-none focus:ring-4 focus:ring-accent/20"
+      />
+    )
+  }
+
+  return (
+    <div
+      role="checkbox"
+      aria-checked={selected}
+      tabIndex={0}
+      onClick={onToggle}
+      onDoubleClick={canManage ? onRenameStart : undefined}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onToggle()
+        }
+      }}
+      title={canManage ? '单击选择，双击重命名' : undefined}
+      className={`group/chip inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border pl-3 text-[13px] transition-colors select-none ${
+        canManage ? 'pr-2' : 'pr-3'
+      } ${selected ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'}`}
+    >
+      {selected && <CheckIcon size={16} className="-ml-0.5 text-accent" />}
+      <span className="leading-5">{tag.name}</span>
+      {canManage && (
+        <div ref={btnWrap} className={`relative ${open ? 'block' : 'hidden group-hover/chip:block'}`}>
+          <button
+            type="button"
+            aria-label="标签操作"
+            onClick={(e) => {
+              e.stopPropagation()
+              setAnchor(open ? null : e.currentTarget.getBoundingClientRect())
+            }}
+            className="grid size-5 place-items-center rounded-full text-fg-3 transition-colors hover:bg-surface hover:text-fg"
+          >
+            <MoreHorizontal size={16} />
+          </button>
+          {anchor && (
+            <ActionMenu
+              anchor={{ kind: 'below', rect: anchor }}
+              title={tag.name}
+              width={132}
+              keep={btnWrap}
+              onClose={close}
+              actions={[
+                { label: '重命名', icon: <Pencil size={16} />, onSelect: onRenameStart },
+                { label: '删除标签', icon: <Trash2 size={16} />, danger: true, onSelect: onDelete },
+              ]}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 过滤面板内的行内快速添加输入框：回车添加，逗号 / 顿号 / 换行分隔可批量，失焦自动提交并收起，Esc 取消 */
+function InlineFilterAdd({ onSubmit, onClose }: { onSubmit: (names: string[]) => void; onClose: () => void }) {
+  const [value, setValue] = useState('')
+  const submit = () => {
+    const names = splitNames(value)
+    if (names.length) onSubmit(names)
+    setValue('')
+  }
+  return (
+    <div className="inline-flex h-7 items-center gap-1 rounded-full border border-accent bg-surface-2 pr-2 pl-3 ring-4 ring-accent/15">
+      <input
+        autoFocus
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') submit()
+          if (e.key === 'Escape') {
+            e.stopPropagation()
+            onClose()
+          }
+        }}
+        onBlur={() => {
+          submit()
+          onClose()
+        }}
+        placeholder="回车添加，逗号分隔可批量"
+        className="w-44 bg-transparent text-[13px] text-fg outline-none placeholder:text-fg-3"
+      />
+      <span className="rounded-xs bg-surface-3 px-1 text-[10px] text-fg-3">↵</span>
     </div>
   )
 }
