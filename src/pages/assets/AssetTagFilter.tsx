@@ -250,12 +250,18 @@ export function TagFilterPanel({
   mode,
   onApply,
   onClose,
+  heightClass = 'h-[400px]',
+  confirmLeave = false,
 }: {
   open: boolean
   applied: string[]
   mode: TagMatchMode
   onApply: (tags: string[], mode: TagMatchMode) => void
   onClose: () => void
+  /** 自定义面板高度（如弹窗内复用时适当调矮，默认 h-[400px]） */
+  heightClass?: string
+  /** 点击「管理标签」离开当前编辑页前是否弹出确认提醒 */
+  confirmLeave?: boolean
 }) {
   const { spaces } = useTagState()
   const curSpace = useCurrentSpace()
@@ -438,7 +444,7 @@ export function TagFilterPanel({
   )
 
   return (
-    <section aria-label="标签过滤面板" className="anim-fade-down flex h-[400px] flex-col rounded-lg bg-surface p-4">
+    <section aria-label="标签过滤面板" className={`anim-fade-down flex ${heightClass} flex-col rounded-lg bg-surface p-4`}>
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
         <div className="flex items-center gap-6">
@@ -457,13 +463,13 @@ export function TagFilterPanel({
               setDraftMode(h.mode)
             }}
           />
-          <ManageTagsLink />
+          <ManageTagsLink confirmLeave={confirmLeave} />
         </div>
       </div>
 
       {/* 面板主体：左侧不折叠标签组菜单 + 右侧平铺标签区；没有可用标签时为暂无标签空状态 */}
       {noTags ? (
-        <NoTagsState className="my-3 min-h-0 flex-1" />
+        <NoTagsState confirmLeave={confirmLeave} className="my-3 min-h-0 flex-1" />
       ) : (
       <div className="my-3 flex min-h-0 flex-1 gap-4">
         {/* 左侧：与标签管理一致的轻量标签组列表（不折叠，默认选中「全部标签」） */}
