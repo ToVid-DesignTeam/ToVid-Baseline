@@ -321,11 +321,8 @@ export function TagFilterPanel({
           {scopes.length > 1 ? (
             <ScopeTabs tabs={scopes.map((sc) => [SCOPE_NAME[sc], spaces[sc].tags.length] as [string, number])} value={tab} onChange={setTab} />
           ) : (
-            // 个人空间：只有个人标签，不显示切换
-            <span className="flex h-9 items-center gap-1.5 text-[14px] font-semibold">
-              {SCOPE_NAME[scope]}
-              <span className="num text-[12px] font-medium text-accent">{spaces[scope].tags.length}</span>
-            </span>
+            // 个人空间：只有个人标签，不显示切换，左上角为功能标题
+            <h3 className="flex h-9 items-center text-[14px] font-semibold">标签过滤</h3>
           )}
         </div>
         <div className="flex items-center gap-2">
