@@ -46,6 +46,7 @@ import {
 } from '@/aurora-kit'
 import { removeTagsAcrossAssets, renameTagAcrossAssets } from '@/pages/assets/store'
 import { removeTagsAcrossWorks, renameTagAcrossWorks } from '@/pages/works/store'
+import { useCurrentSpace } from '@/app/user'
 import {
   METRICS,
   METRIC_ORDER,
@@ -114,11 +115,17 @@ const splitNames = (raw: string) =>
  */
 export default function TagsSection() {
   const { spaces, rules } = useTagState()
-  // 个人空间只有个人标签与数据标签；企业空间另有公共标签
+  const curSpace = useCurrentSpace()
+  // 企业子账号（创作者）：在标签管理页仅可管理个人标签，不支持管理公共标签与数据标签（但仍可在资产库与我的作品中使用与筛选）
+  const isSubAccount = curSpace.kind === 'enterprise' && curSpace.role !== '管理员'
+  // 个人空间：个人标签 + 数据标签；企业管理员：公共标签 + 个人标签 + 数据标签；企业子账号：仅个人标签
   const scopes = useTagScopes()
-  const [picked, setTab] = useState<TagTab>(scopes[0])
-  const tab: TagTab = picked !== 'data' && !scopes.includes(picked) ? scopes[0] : picked
-  const types = TYPES.filter((t) => t.key === 'data' || scopes.includes(t.key))
+  const allowed: TagTab[] = isSubAccount ? ['personal'] : [...scopes, 'data']
+  const [picked, setTab] = useState<TagTab>(allowed[0])
+  const tab: TagTab = allowed.includes(picked) ? picked : allowed[0]
+  const types = TYPES.filter((t) => allowed.includes(t.key))
+  const manualTypes = types.filter((t) => t.cluster === 'manual')
+  const autoTypes = types.filter((t) => t.cluster === 'auto')
   const counts: Record<TagTab, number> = {
     public: spaces.public.tags.length,
     personal: spaces.personal.tags.length,
@@ -127,20 +134,30 @@ export default function TagsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 顶部标签类型切换器：手动打标（企业空间：公共 / 个人；个人空间：仅个人）+ 自动打标（数据标签） */}
+      {/* 顶部标签类型切换器：手动打标（企业管理员：公共 / 个人；个人空间与企业子账号：仅个人）+ 自动打标（企业子账号隐藏） */}
       <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap items-stretch gap-3">
-          <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
-            {types.filter((t) => t.cluster === 'manual').map((t) => (
-              <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-            ))}
-          </ScopeCluster>
-          <ScopeCluster label="自动打标" hint="系统按规则计算">
-            {types.filter((t) => t.cluster === 'auto').map((t) => (
-              <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-            ))}
-          </ScopeCluster>
+          {manualTypes.length > 0 && (
+            <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
+              {manualTypes.map((t) => (
+                <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+              ))}
+            </ScopeCluster>
+          )}
+          {autoTypes.length > 0 && (
+            <ScopeCluster label="自动打标" hint="系统按规则计算">
+              {autoTypes.map((t) => (
+                <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+              ))}
+            </ScopeCluster>
+          )}
         </div>
+        {isSubAccount && (
+          <div className="flex items-center gap-2 self-center rounded-md bg-surface-2 px-3.5 py-2.5 text-[12px] text-fg-2">
+            <Info size={16} className="shrink-0 text-fg-3" />
+            <span>公共标签与数据标签由企业管理员统一管理，你仍可在资产库和我的作品中使用与筛选。</span>
+          </div>
+        )}
       </div>
 
       {tab === 'data' ? (
