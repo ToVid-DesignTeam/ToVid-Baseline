@@ -151,8 +151,8 @@ export default function AssetsPage() {
   const folders = list.filter((a) => a.kind === 'folder')
   const fq = folderQ.trim().toLowerCase()
   const shownFolders = fq ? folders.filter((a) => a.name.toLowerCase().includes(fq)) : folders
-  // 一行的文件夹数：与下方资产瀑布流同一分列规则（每列 ≥ 232、最多 5 列、间距 16），文件夹与资产卡片列宽一致、左右对齐
-  const perRow = folderW ? Math.max(1, Math.min(5, Math.floor((folderW + 16) / 248))) : 4
+  // 一行的文件夹数：文件夹比资产卡片更紧凑（每列 ≥ 176、最多 8 列、间距 16），网格始终铺满内容区宽度，左右与页面对齐、不留大块空白
+  const perRow = folderW ? Math.max(1, Math.min(8, Math.floor((folderW + 16) / 192))) : 6
   const folderOverflow = shownFolders.length > perRow
   // 正在重命名的文件夹（如刚新建）不在第一行时自动展开，保证可见；搜索时显示全部匹配结果
   const renamingHidden = !!renaming && shownFolders.findIndex((a) => a.id === renaming) >= perRow
@@ -303,7 +303,7 @@ export default function AssetsPage() {
               </div>
               {folders.length ? (
                 shownFolders.length ? (
-                  // 与资产卡片同列数、同列宽的网格：收起时只渲染第一行，展开后显示全部（不再横向滚动）
+                  // 铺满内容区的等宽网格：收起时只渲染第一行，展开后显示全部（不再横向滚动）
                   <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
                     {visibleFolders.map((a) => (
                       <div key={a.id} className="min-w-0">
@@ -339,9 +339,11 @@ export default function AssetsPage() {
                   <div className="grid h-28 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">没有找到包含「{folderQ.trim()}」的文件夹</div>
                 )
               ) : (
-                // 文件夹区为空：新建文件夹占位卡片（与文件夹卡片同宽同比例），点击即新建
-                <div className="w-60">
-                  <AssetCard media={<NewFolderArt root={loc.root} sub={`点击新建文件夹，分类整理${root.item}`} />} title={null} ratio="5 / 4" onOpen={newFolder} />
+                // 文件夹区为空：新建文件夹占位卡片（放在同一网格的第一格，与文件夹卡片同宽同比例），点击即新建
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
+                  <div className="min-w-0">
+                    <AssetCard media={<NewFolderArt root={loc.root} sub={`点击新建文件夹，分类整理${root.item}`} />} title={null} ratio="5 / 4" onOpen={newFolder} />
+                  </div>
                 </div>
               )}
             </section>
