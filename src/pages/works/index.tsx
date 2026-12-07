@@ -14,8 +14,12 @@ import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } fr
 
 type WorkFilterDim = FilterDim & { single?: boolean }
 
-/** 一级列表筛选维度：作品来源（含画布 / 一键梦工厂产出）+ 通用视频维度 */
-const DIMS: FilterDim[] = [{ key: 'source', label: '作品来源', options: [...SOURCES.map((s) => s.name), '画布', '一键梦工厂'] }, ...MEDIA_DIMS]
+/** 一级列表筛选维度：来源（含画布 / 一键梦工厂产出）+ 通用视频维度（本页将「视频比例 / 视频类型」简写为「比例 / 类型」） */
+const WORK_DIM_LABEL: Record<string, string> = { ratio: '比例', type: '类型' }
+const DIMS: FilterDim[] = [
+  { key: 'source', label: '来源', options: [...SOURCES.map((s) => s.name), '画布', '一键梦工厂'] },
+  ...MEDIA_DIMS.map((d) => (WORK_DIM_LABEL[d.key] ? { ...d, label: WORK_DIM_LABEL[d.key] } : d)),
+]
 /** 视频的筛选元数据：时长 / 分辨率 / 比例取自作品本身，视频类型暂按示例映射 */
 const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, VIDEO_TYPES) })
 
