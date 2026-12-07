@@ -1591,13 +1591,16 @@ export function AssetTagDrawer({
             </span>
             {aiRunning && <Tag tone="accent">AI 打标签进行中</Tag>}
           </div>
-          <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
-            <UnderlineTabs
-              tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
-              value={tab}
-              onChange={setTab}
-            />
-          </div>
+          {/* 公共 / 个人标签切换：仅企业空间显示（个人空间只有个人标签，不显示选项卡） */}
+          {scopes.length > 1 && (
+            <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
+              <UnderlineTabs
+                tabs={scopes.map((sc) => `${SCOPE_NAME[sc]} ${spaces[sc].tags.length}`)}
+                value={tab}
+                onChange={setTab}
+              />
+            </div>
+          )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
               <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
