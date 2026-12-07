@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { ASSET_TONE, AssetCard, AssetThumb, AutoGrid, Btn, Eye, Folder, FolderOpen, Inbox, Modal, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
+import { ASSET_TONE, AssetCard, AssetThumb, AutoGrid, Btn, Eye, Folder, FolderOpen, Modal, SortAction, Tag, TreeGroup, TreeRow, X } from '@/aurora-kit'
 import { DirSearch, PickerEmpty, useTreeOpen } from '@/components/MaterialPicker'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { CardTagBar } from '@/pages/assets/AssetTagDrawer'
@@ -8,8 +8,6 @@ import InlineSearch from '@/pages/assets/InlineSearch'
 import { PreviewModal } from '@/pages/assets/Modals'
 import { ancestors, countFiles, foldersOf, isWithin, pinFirst, rootOf, useAssets, type Asset } from '@/pages/assets/store'
 import { useValidTagNames } from '@/pages/profile/tagStore'
-
-const UNGROUPED_DIR = '__ungrouped__'
 
 const productSubOf = (a: Asset) => {
   const head = [a.brand, a.category?.[1] ?? '未分类', a.price != null ? `¥${a.price}` : null].filter(Boolean).join(' · ')
@@ -58,7 +56,7 @@ function PickerBody({
 }) {
   const { items } = useAssets()
   const validTagNames = useValidTagNames()
-  // loc: null = 商品库（全部商品）；UNGROUPED_DIR = 未归档商品；其余 = 文件夹 id
+  // loc: null = 全部商品；其余 = 文件夹 id
   const [loc, setLoc] = useState<string | null>(null)
   const tree = useTreeOpen(['product'])
   const [dirQ, setDirQ] = useState('')
@@ -72,13 +70,13 @@ function PickerBody({
 
   // 当前选中的文件夹被删除时回到「商品库」全部商品
   useEffect(() => {
-    if (loc && loc !== UNGROUPED_DIR && !items.some((a) => a.id === loc && !a.deletedAt)) setLoc(null)
+    if (loc && !items.some((a) => a.id === loc && !a.deletedAt)) setLoc(null)
   }, [items, loc])
 
   const go = (id: string | null) => {
     setLoc(id)
     setQ('')
-    if (id && id !== UNGROUPED_DIR) {
+    if (id) {
       tree.reveal(
         ancestors(items, id)
           .slice(0, -1)
@@ -87,8 +85,7 @@ function PickerBody({
     }
   }
 
-  const isUngrouped = loc === UNGROUPED_DIR
-  const trail = !loc || isUngrouped ? [] : ancestors(items, loc)
+  const trail = loc ? ancestors(items, loc) : []
   const kw = q.trim().toLowerCase()
   const tagFiltering = tagFilters.length > 0
 
@@ -105,19 +102,12 @@ function PickerBody({
     [items],
   )
 
-  const ungroupedCount = useMemo(() => allProducts.filter((a) => a.parent === null).length, [allProducts])
-
   // 右侧展示的商品列表（不显示文件夹）：
-  // - 商品库（loc === null）：显示全部商品（含文件夹内）
-  // - 未归档商品（loc === UNGROUPED_DIR）：仅显示 parent === null 的商品
+  // - 全部商品（loc === null）：显示全部商品（含文件夹内）
   // - 指定文件夹：显示该文件夹及子文件夹下的全部商品
   const products = useMemo(() => {
     const cmp = sorter<Asset>(sort, dir, () => 0)
-    const base = isUngrouped
-      ? allProducts.filter((a) => a.parent === null)
-      : loc
-        ? allProducts.filter((a) => isWithin(items, a.parent, loc))
-        : allProducts
+    const base = loc ? allProducts.filter((a) => isWithin(items, a.parent, loc)) : allProducts
     return base
       .filter((a) => {
         if (kw) {
@@ -130,9 +120,9 @@ function PickerBody({
         return true
       })
       .sort((a, b) => pinFirst(a, b) || cmp(a, b))
-  }, [items, allProducts, isUngrouped, loc, kw, tagFiltering, tagFilters, tagMode, sort, dir])
+  }, [items, allProducts, loc, kw, tagFiltering, tagFilters, tagMode, sort, dir])
 
-  const path = isUngrouped ? ['商品库', '未归档商品'] : ['商品库', ...trail.map((a) => a.name)]
+  const path = ['全部商品', ...trail.map((a) => a.name)]
   const picked = pickedId ? (allProducts.find((a) => a.id === pickedId) ?? null) : null
   const curLabel = path[path.length - 1]
 
@@ -171,7 +161,6 @@ function PickerBody({
               items={items}
               loc={loc}
               allCount={allProducts.length}
-              ungroupedCount={ungroupedCount}
               open={tree.open}
               q={dirQ}
               onGo={go}
@@ -255,7 +244,7 @@ function PickerBody({
             </AutoGrid>
           ) : (
             <PickerEmpty>
-              {kw || tagFiltering ? '没有找到符合条件的商品' : isUngrouped ? '暂无未归档商品' : '这个文件夹里还没有商品'}
+              {kw || tagFiltering ? '没有找到符合条件的商品' : '这个文件夹里还没有商品'}
             </PickerEmpty>
           )}
         </main>
@@ -288,12 +277,11 @@ function PickerBody({
   )
 }
 
-/** 左侧商品库目录树：「商品库」（全部）+ 文件夹分支 + 底部「未归档商品」菜单 */
+/** 左侧商品库目录树：「全部商品」+ 文件夹分支 */
 function ProductDirTree({
   items,
   loc,
   allCount,
-  ungroupedCount,
   open,
   q,
   onGo,
@@ -302,7 +290,6 @@ function ProductDirTree({
   items: Asset[]
   loc: string | null
   allCount: number
-  ungroupedCount: number
   open: Set<string>
   q: string
   onGo: (id: string | null) => void
@@ -351,40 +338,24 @@ function ProductDirTree({
 
   const root = rootOf('product')
   const rootOpen = kids(null).length > 0 && (!!hits || open.has('product'))
-  const showUngrouped = !kw || '未归档商品'.includes(kw)
 
   return (
-    <div role="tree" aria-label="商品库目录" className="flex h-full flex-col justify-between gap-2">
-      <div className="space-y-1">
-        <TreeRow
-          depth={0}
-          open={rootOpen}
-          expandable={kids(null).length > 0}
-          selected={loc === null}
-          icon={<root.icon size={16} variant="solid" className={tone} />}
-          tail={countTail(allCount)}
-          onToggle={hits ? undefined : () => onToggle('product')}
-          onClick={() => onGo(null)}
-        >
-          <span className="font-semibold text-fg">全部商品</span>
-        </TreeRow>
-        {rootOpen && <TreeGroup depth={0}>{branch(null, 1)}</TreeGroup>}
-        {hits && hits.size === 0 && !showUngrouped && (
-          <div className="px-2 pt-2 text-[12px] text-fg-3">没有匹配「{q.trim()}」的目录</div>
-        )}
-      </div>
-      {showUngrouped && (
-        <div className="shrink-0 border-t border-line pt-2">
-          <TreeRow
-            depth={0}
-            selected={loc === UNGROUPED_DIR}
-            icon={<Inbox size={16} className="text-fg-3" />}
-            tail={countTail(ungroupedCount)}
-            onClick={() => onGo(UNGROUPED_DIR)}
-          >
-            未归档商品
-          </TreeRow>
-        </div>
+    <div role="tree" aria-label="商品库目录" className="space-y-1">
+      <TreeRow
+        depth={0}
+        open={rootOpen}
+        expandable={kids(null).length > 0}
+        selected={loc === null}
+        icon={<root.icon size={16} variant="solid" className={tone} />}
+        tail={countTail(allCount)}
+        onToggle={hits ? undefined : () => onToggle('product')}
+        onClick={() => onGo(null)}
+      >
+        <span className="font-semibold text-fg">全部商品</span>
+      </TreeRow>
+      {rootOpen && <TreeGroup depth={0}>{branch(null, 1)}</TreeGroup>}
+      {hits && hits.size === 0 && (
+        <div className="px-2 pt-2 text-[12px] text-fg-3">没有匹配「{q.trim()}」的目录</div>
       )}
     </div>
   )
