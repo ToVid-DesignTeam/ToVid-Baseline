@@ -5,7 +5,6 @@ import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { ASSET_CARD_EXTRA, cardRatio } from '@/pages/assets/AssetItem'
 import { CardTagBar } from '@/pages/assets/AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
-import { CreatorLine } from '@/pages/assets/creator'
 import InlineSearch from '@/pages/assets/InlineSearch'
 import { PreviewModal } from '@/pages/assets/Modals'
 import { ancestors, countFiles, foldersOf, isWithin, pinFirst, rootOf, useAssets, type Asset } from '@/pages/assets/store'
@@ -239,11 +238,8 @@ function PickerBody({
                             )}
                             <span className="truncate">{a.name}</span>
                           </span>
-                          <p className="mt-0.5 truncate text-[12px] text-fg-3" title={sub}>
-                            <span className="flex min-w-0 items-center justify-between gap-3">
-                              <CreatorLine a={a} />
-                              <span className="num min-w-0 truncate">{sub}</span>
-                            </span>
+                          <p className="num mt-0.5 truncate text-[12px] text-fg-3" title={sub}>
+                            {sub}
                           </p>
                           {cardTags.length > 0 && <CardTagBar tags={cardTags} rows={2} align="start" />}
                         </>
