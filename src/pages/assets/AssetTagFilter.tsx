@@ -546,7 +546,7 @@ export function TagFilterPanel({
         </aside>
 
         {/* 右侧：标签列表（支持快速添加、行内重命名与删除，样式与标签管理一致） */}
-        <div className="scroll-hover min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="scroll-hover min-h-0 flex-1 overflow-y-auto p-1">
           {visibleTags.length === 0 && !(canManage && !kw) ? (
             <div className="flex h-full min-h-36 flex-col items-center justify-center gap-2 text-fg-3">
               <Search size={20} />
@@ -563,13 +563,13 @@ export function TagFilterPanel({
             </div>
           ) : sections ? (
             // 「全部标签」：按标签组分段展示
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
               {sections.map((g) => (
                 <section
                   key={g.id}
                   aria-label={g.name}
                   {...dropProps(g.id)}
-                  className={`rounded-md transition-colors ${dropTarget === g.id ? 'bg-accent-soft/60 p-2 ring-1 ring-accent' : ''}`}
+                  className={`rounded-md px-2.5 py-2 transition-colors ${dropTarget === g.id ? 'bg-accent-soft/60 ring-1 ring-inset ring-accent' : ''}`}
                 >
                   <div className="group/sec mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
                     {g.id === UNGROUPED ? <Inbox size={16} /> : <Folder size={16} />}
