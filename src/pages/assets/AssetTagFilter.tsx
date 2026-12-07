@@ -327,7 +327,7 @@ export function TagFilterPanel({
             <h3 className="flex h-9 items-center text-[14px] font-semibold">标签过滤</h3>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-x-0 gap-y-2">
           <InlineSearch value={q} onChange={setQ} placeholder="搜索标签" />
           <HistoryMenu
             onPick={(h) => {
