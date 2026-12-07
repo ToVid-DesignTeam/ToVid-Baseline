@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { AppNav, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, type NavGroup } from './aurora-kit'
 import { GridLayout } from './aurora-kit/grid-kit'
 import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
@@ -5,16 +6,11 @@ import { navigate, useRoute, useSubPath } from './app/router'
 import NavAuto from './app/NavAuto'
 import UserAvatar from './app/UserAvatar'
 import { SearchEntry, SearchPalette } from './app/GlobalSearch'
-import { useSpaceId, useSpaceSwitching } from './app/user'
+import { useCurrentSpace, useSpaceId, useSpaceSwitching } from './app/user'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
 import { AiTagReviewPage, useHasAiTagReviewPage } from './pages/assets/AssetTagDrawer'
-
-const groups: NavGroup[] = navGroups.map((grp) => ({
-  ...grp,
-  items: routes.filter((r) => r.group === grp.id).map(({ id, label, en, icon }) => ({ id, label, en, icon })),
-}))
 
 /** 深色主题用浅色 LOGO，浅色主题用深色 LOGO */
 const LOGOS = {
@@ -31,6 +27,24 @@ export default function App() {
   const route = routes.find((r) => r.id === active)!
   const Page = route.component
   const space = useSpaceId()
+  const currentSpace = useCurrentSpace()
+  const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
+  // 企业空间管理员视角下，「我的作品」菜单名称显示为「所有作品」
+  const groups: NavGroup[] = useMemo(
+    () =>
+      navGroups.map((grp) => ({
+        ...grp,
+        items: routes
+          .filter((r) => r.group === grp.id)
+          .map(({ id, label, en, icon }) => ({
+            id,
+            label: id === 'works' && isEntAdmin ? '所有作品' : label,
+            en,
+            icon,
+          })),
+      })),
+    [isEntAdmin],
+  )
   const switching = useSpaceSwitching()
   if (FULLSCREEN.includes(active) && !hasAiReview)
     return (

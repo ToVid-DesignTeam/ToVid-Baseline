@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ActionBtn, BatchBar, Breadcrumb, ChevronDown, ConfirmModal, MasonryGrid, Menu, MenuItem, PageTitle, SearchAction, TopBar, Trash2, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
+import { useCurrentSpace, useUser } from '@/app/user'
 import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
 import { download } from '@/pages/assets/Modals'
+import { ME, MEMBERS } from '@/pages/assets/store'
 import { ProjectCard, ProjectHeader, WORK_CARD_EXTRA, WorkCard, WorkDetail, WorksTrash, workRatio } from './Parts'
 import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } from './store'
+
+type WorkFilterDim = FilterDim & { single?: boolean }
 
 /** 一级列表筛选维度：作品来源（含画布 / 一键梦工厂产出）+ 通用视频维度 */
 const DIMS: FilterDim[] = [{ key: 'source', label: '作品来源', options: [...SOURCES.map((s) => s.name), '画布', '一键梦工厂'] }, ...MEDIA_DIMS]
@@ -54,6 +58,10 @@ export default function WorksPage() {
 }
 
 function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; missing: boolean; list: Work[]; tag: TagFilter; setTag: (f: (t: TagFilter) => TagFilter) => void }) {
+  const currentSpace = useCurrentSpace()
+  const user = useUser()
+  const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
+  const worksTitle = isEntAdmin ? '所有作品' : '我的作品'
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
@@ -74,7 +82,12 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
     setAnalyze({ ...rows[k], name: w.name })
   }
 
-  const dims = DIMS
+  // 企业空间管理员：在筛选栏首位增加「人员」单选选择器（默认全部，可按人员名称切换筛选）
+  const creatorList = useMemo(() => [{ id: ME, name: user.name }, ...Object.entries(MEMBERS).map(([id, name]) => ({ id, name }))], [user.name])
+  const dims: WorkFilterDim[] = useMemo(
+    () => (isEntAdmin ? [{ key: 'creator', label: '人员', options: creatorList.map((c) => c.name), single: true }, ...DIMS] : DIMS),
+    [isEntAdmin, creatorList],
+  )
   const tagFilters = tag.tags
   const tagMatchMode = tag.mode
   const setTagFilters = (f: string[] | ((p: string[]) => string[])) => setTag((t) => ({ ...t, tags: typeof f === 'function' ? f(t.tags) : f }))
@@ -89,10 +102,19 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
   // 标签筛选时项目内命中的视频数（项目卡片上显示）
   const matchedOf = (p: Work) => childrenOf(list, p.id).filter(hitTags).length
   const shown = useMemo(() => {
-    // 页面顶部下拉字段筛选：无「同时满足」，所选下拉条件按「任意满足」生效；项目内任一视频符合即保留项目
-    const sysPairs = dims.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
+    // 人员筛选独立按 AND 生效；其余媒体维度按「任意满足」生效，项目内任一视频符合即保留项目
+    const pickedCreatorNames = isEntAdmin ? (filters.creator ?? []) : []
+    const pickedCreatorIds = pickedCreatorNames
+      .map((name) => creatorList.find((c) => c.name === name)?.id)
+      .filter((id): id is string => !!id)
+    const hitCreator = (w: Work) => {
+      if (!pickedCreatorIds.length) return true
+      if (pickedCreatorIds.includes(w.by ?? ME)) return true
+      return w.kind === 'folder' && childrenOf(list, w.id).some((c) => pickedCreatorIds.includes(c.by ?? ME))
+    }
+    const sysPairs = DIMS.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
     const hitDropdown = (w: Work) => {
-      if (!filtering) return true
+      if (!sysPairs.length) return true
       if (w.kind === 'folder') {
         const selfSource = sourceOf(w.source).name
         if (sysPairs.some(([k, opt]) => k === 'source' && opt === selfSource)) return true
@@ -105,13 +127,14 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
     return base
       .filter((w) => {
         if (kw && !w.name.toLowerCase().includes(kw) && w.id !== renaming) return false
+        if (!hitCreator(w)) return false
         if (!hitDropdown(w)) return false
         if (!tagFiltering) return true
         return w.kind === 'folder' ? childrenOf(list, w.id).some(hitTags) : hitTags(w)
       })
       // 类型：项目在前、独立作品在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, dims, kw, filters, filtering, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [list, folder, isEntAdmin, creatorList, kw, filters, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -156,9 +179,9 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       <TopBar
         left={
           folder ? (
-            <Breadcrumb path={['我的作品', folder.name]} onGo={() => navigate('works')} />
+            <Breadcrumb path={[worksTitle, folder.name]} onGo={() => navigate('works')} />
           ) : (
-            <PageTitle name="我的作品" />
+            <PageTitle name={worksTitle} />
           )
         }
         right={
@@ -216,7 +239,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
         <Empty>
           项目不存在或已被删除 ·{' '}
           <a href="#/works" className="text-accent hover:underline">
-            返回我的作品
+            返回{worksTitle}
           </a>
         </Empty>
       ) : shown.length ? (
@@ -274,7 +297,7 @@ function WorkFilterBar({
   total,
   unit,
 }: {
-  dims: FilterDim[]
+  dims: WorkFilterDim[]
   value: FilterValue
   onChange: (v: FilterValue) => void
   total: number
@@ -322,7 +345,7 @@ function WorkDimPicker({
   sel,
   onChange,
 }: {
-  d: FilterDim
+  d: WorkFilterDim
   sel: string[]
   onChange: (xs: string[]) => void
 }) {
@@ -343,6 +366,11 @@ function WorkDimPicker({
   }, [open])
 
   const pick = (o: string) => {
+    if (d.single) {
+      onChange(sel.includes(o) ? [] : [o])
+      setOpen(false)
+      return
+    }
     // 按选项顺序保存，多选时保持下拉展开，任意满足
     onChange(d.options.filter((x) => (x === o ? !sel.includes(o) : sel.includes(x))))
   }
@@ -370,7 +398,7 @@ function WorkDimPicker({
       </button>
       {open && (
         <Menu className="scroll-hover left-0 max-h-72 min-w-40 overflow-y-auto">
-          <div role="listbox" aria-label={d.label} aria-multiselectable>
+          <div role="listbox" aria-label={d.label} aria-multiselectable={!d.single || undefined}>
             <MenuItem on={!on} onClick={clear}>
               全部
             </MenuItem>

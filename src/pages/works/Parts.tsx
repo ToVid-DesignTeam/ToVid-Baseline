@@ -1,13 +1,41 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { AssetCard, AssetFolder, Box, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, Film, MediaBlank, MediaCard, MediaDetail, ModalBody, MoreMenu, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { useCurrentSpace, useSpace, useUser } from '@/app/user'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
 import { AssetTagDrawer, AssetTagSection, CardTagBar, DataTagBadges, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
 import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
-import { fmtDur, resOf } from '@/pages/assets/store'
+import { ME, MEMBERS, fmtDur, resOf } from '@/pages/assets/store'
 import { useValidTagNames } from '@/pages/profile/tagStore'
 import { fullTime, relTime } from '@/pages/assets/creator'
 import { childrenOf, countVideos, patchWork, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
+
+/** 作品卡片底部创建者与时间：企业空间显示「头像 名称 · 相对时间」，个人空间仅显示相对时间 */
+function WorkCreatorTime({ w }: { w: Work }) {
+  const team = useSpace() === 'enterprise'
+  const user = useUser()
+  const by = w.by ?? ME
+  const name = by === ME ? user.name : (MEMBERS[by] ?? '企业成员')
+  const avatar = by === ME ? user.avatar : undefined
+  return (
+    <span title={`${team ? `${name}创建于 ` : '创建于 '}${fullTime(w.createdAt)}`} className="flex min-w-0 items-center gap-x-1">
+      {team && (
+        <>
+          {avatar ? (
+            <img src={avatar} alt="" draggable={false} className="size-4 shrink-0 rounded-full object-cover" />
+          ) : (
+            <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-accent-soft text-[10px] leading-none font-semibold text-accent">
+              {name.slice(0, 1)}
+            </span>
+          )}
+          <span className="min-w-0 truncate">{name}</span>
+          <span aria-hidden className="-mx-0.5">·</span>
+        </>
+      )}
+      <span className="num shrink-0">{relTime(w.createdAt)}</span>
+    </span>
+  )
+}
 
 export const SourceTag = ({ w }: { w: Work }) => {
   const s = sourceOf(w.source)
@@ -106,9 +134,7 @@ export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onR
             {/* 标题下方一行：左侧创建时间（悬浮显示完整时间），右侧规格 */}
             <p className="mt-0.5 truncate text-[12px] text-fg-3">
               <span className="flex min-w-0 items-center justify-between gap-3">
-                <span title={`创建于 ${fullTime(w.createdAt)}`} className="num shrink-0">
-                  {relTime(w.createdAt)}
-                </span>
+                <WorkCreatorTime w={w} />
                 <span className="num min-w-0 truncate">{subOf(w, list)}</span>
               </span>
             </p>
@@ -188,9 +214,7 @@ export function ProjectCard({ w, list, selected, selecting, renaming, onSelect, 
                 {matched !== undefined ? (
                   <span className="num shrink-0 font-medium text-accent">{matched} 个视频匹配</span>
                 ) : (
-                  <span title={`创建于 ${fullTime(w.createdAt)}`} className="num shrink-0">
-                    {relTime(w.createdAt)}
-                  </span>
+                  <WorkCreatorTime w={w} />
                 )}
                 <span className="num min-w-0 truncate">{spec}</span>
               </span>
@@ -249,6 +273,8 @@ const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-war
 /** 视频详情：规范组件多媒体详情弹窗 MediaDetail —— 来源卡片（创作模块）+ 分辨率 / 时长指标；主操作为下载 */
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
+  const currentSpace = useCurrentSpace()
+  const worksTitle = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员' ? '所有作品' : '我的作品'
   const [last, setLast] = useState(w)
   const [tagging, setTagging] = useState(false)
   useEffect(() => void (w && setLast(w)), [w])
@@ -312,7 +338,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         h: it.h,
         duration: it.duration,
         format: 'MP4',
-        sourceName: `我的作品 · ${src.name}`,
+        sourceName: `${worksTitle} · ${src.name}`,
         sourceSub: folder ? `任务文件夹 · ${folder.name}` : '一级作品列表',
         createdAt: it.createdAt,
         updatedAt: it.updatedAt,
@@ -329,13 +355,15 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
 /** 回收站 */
 export function WorksTrash({ open, onClose }: { open: boolean; onClose: () => void }) {
   const list = useWorks()
+  const currentSpace = useCurrentSpace()
+  const worksTitle = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员' ? '所有作品' : '我的作品'
   const trash = trashOf(list)
   const [purging, setPurging] = useState<Work[] | null>(null)
   return (
     <>
       <Drawer open={open} onClose={onClose} side="right" label="回收站">
         <TitleHead
-          title="回收站 · 我的作品"
+          title={`回收站 · ${worksTitle}`}
           right={
             trash.length > 0 && (
               <Btn v="ghost" s="sm" className="text-danger" onClick={() => setPurging(trash)}>
