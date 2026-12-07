@@ -134,31 +134,32 @@ export default function TagsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 顶部标签类型切换器：手动打标（企业管理员：公共 / 个人；个人空间与企业子账号：仅个人）+ 自动打标（企业子账号隐藏） */}
-      <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
-        <div className="flex flex-wrap items-stretch gap-3">
-          {manualTypes.length > 0 && (
-            <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
-              {manualTypes.map((t) => (
-                <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-              ))}
-            </ScopeCluster>
-          )}
-          {autoTypes.length > 0 && (
-            <ScopeCluster label="自动打标" hint="系统按规则计算">
-              {autoTypes.map((t) => (
-                <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-              ))}
-            </ScopeCluster>
-          )}
+      {/* 企业子账号：不展示顶部类型切换模块，仅在顶部保留权限说明；个人空间与企业管理员展示标签类型切换器 */}
+      {isSubAccount ? (
+        <div className="flex items-center gap-2 rounded-lg bg-surface px-4 py-3 text-[12px] text-fg-2 shadow-[var(--shadow-card)]">
+          <Info size={16} className="shrink-0 text-fg-3" />
+          <span>只支持个人标签的管理，公共标签与数据标签由企业管理员统一管理，你仍可在资产库和我的作品中使用与筛选。</span>
         </div>
-        {isSubAccount && (
-          <div className="flex items-center gap-2 self-center rounded-md bg-surface-2 px-3.5 py-2.5 text-[12px] text-fg-2">
-            <Info size={16} className="shrink-0 text-fg-3" />
-            <span>公共标签与数据标签由企业管理员统一管理，你仍可在资产库和我的作品中使用与筛选。</span>
+      ) : (
+        <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
+          <div className="flex flex-wrap items-stretch gap-3">
+            {manualTypes.length > 0 && (
+              <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
+                {manualTypes.map((t) => (
+                  <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+                ))}
+              </ScopeCluster>
+            )}
+            {autoTypes.length > 0 && (
+              <ScopeCluster label="自动打标" hint="系统按规则计算">
+                {autoTypes.map((t) => (
+                  <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+                ))}
+              </ScopeCluster>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {tab === 'data' ? (
         <DataTagPanel rules={rules} />
