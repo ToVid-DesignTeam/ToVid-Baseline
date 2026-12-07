@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, TagIcon, Trash2, X } from '@/aurora-kit'
 import InlineSearch from './InlineSearch'
-import ManageTagsLink from './ManageTagsLink'
+import ManageTagsLink, { NoTagsState } from './ManageTagsLink'
 import { SCOPE_NAME, UNGROUPED, useTagScopes, useTagState, useValidTagNames, type ManualScope } from '@/pages/profile/tagStore'
 
 export type TagMatchMode = 'any' | 'all'
@@ -262,6 +262,8 @@ export function TagFilterPanel({
 
   // 个人空间只有个人标签；企业空间为公共标签 + 个人标签
   const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
   const kw = q.trim().toLowerCase()
@@ -339,7 +341,10 @@ export function TagFilterPanel({
         </div>
       </div>
 
-      {/* 面板主体：左侧不折叠标签组菜单 + 右侧平铺标签区 */}
+      {/* 面板主体：左侧不折叠标签组菜单 + 右侧平铺标签区；没有可用标签时为暂无标签空状态 */}
+      {noTags ? (
+        <NoTagsState className="my-3 min-h-0 flex-1" />
+      ) : (
       <div className="my-3 flex min-h-0 flex-1 gap-4">
         {/* 左侧：与标签管理一致的轻量标签组列表（不折叠，默认选中「全部标签」） */}
         <aside
@@ -437,6 +442,8 @@ export function TagFilterPanel({
           )}
         </div>
       </div>
+
+      )}
 
       {/* 面板底部：已勾选预览 + 重置 + 一键过滤按钮 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">

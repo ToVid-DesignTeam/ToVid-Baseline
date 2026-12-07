@@ -4,7 +4,7 @@ import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, 
 import { METRICS, SCOPE_NAME, UNGROUPED, activeConditionOf, scopeText, useTagScopes, useValidTagNames, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
 import InlineSearch from './InlineSearch'
-import ManageTagsLink from './ManageTagsLink'
+import ManageTagsLink, { AiNeedsTagsTip, NoTagsState } from './ManageTagsLink'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
 /* =====================================================================
@@ -774,6 +774,8 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
 
   // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
   const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签，AI 打标签不可用
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const allPool = useMemo(() => {
     const list: AiRecItem[] = []
     ;scopes.forEach((sc) => {
@@ -1079,10 +1081,12 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                 </p>
               </div>
             </div>
-            <Btn v="secondary" s="sm" disabled={aiRunning} onClick={rerunAi}>
-              <RefreshCw size={16} className={aiRunning ? 'animate-spin' : ''} />
-              {aiRunning ? 'AI 打标签中…' : '不满意，重新 AI 打标签'}
-            </Btn>
+            <AiNeedsTagsTip on={noTags}>
+              <Btn v="secondary" s="sm" disabled={aiRunning || noTags} onClick={rerunAi}>
+                <RefreshCw size={16} className={aiRunning ? 'animate-spin' : ''} />
+                {aiRunning ? 'AI 打标签中…' : '不满意，重新 AI 打标签'}
+              </Btn>
+            </AiNeedsTagsTip>
           </div>
 
           {/* AI 重新打标签进行中工作面板 */}
@@ -1241,6 +1245,9 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
               </div>
             </div>
 
+            {noTags ? (
+              <NoTagsState className="min-h-0 flex-1" />
+            ) : (
             <div className="mt-3 flex min-h-0 flex-1 gap-4">
               <aside className="flex w-48 shrink-0 flex-col border-r border-line pr-3">
                 <button
@@ -1326,6 +1333,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                 )}
               </div>
             </div>
+            )}
           </div>
         </section>
       </div>
@@ -1409,6 +1417,8 @@ export function AssetTagDrawer({
 
   // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
   const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签，AI 打标签不可用
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
   const space = spaces[scope]
 
@@ -1612,15 +1622,17 @@ export function AssetTagDrawer({
             </div>
             <ManageTagsLink confirmLeave={controlled && !subject} />
             {allowAi && (
-              <Btn
-                v="primary"
-                className="!h-9"
-                disabled={aiRunning}
-                onClick={() => triggerAiTagging(!!aiDone)}
-              >
-                {aiRunning ? <Loader2 size={16} className="animate-spin" /> : aiDone ? <RefreshCw size={16} /> : <Sparkles size={16} />}
-                {aiRunning ? 'AI 打标签中…' : aiDone ? '重新 AI 打标签' : 'AI 打标签'}
-              </Btn>
+              <AiNeedsTagsTip on={noTags}>
+                <Btn
+                  v="primary"
+                  className="!h-9"
+                  disabled={aiRunning || noTags}
+                  onClick={() => triggerAiTagging(!!aiDone)}
+                >
+                  {aiRunning ? <Loader2 size={16} className="animate-spin" /> : aiDone ? <RefreshCw size={16} /> : <Sparkles size={16} />}
+                  {aiRunning ? 'AI 打标签中…' : aiDone ? '重新 AI 打标签' : 'AI 打标签'}
+                </Btn>
+              </AiNeedsTagsTip>
             )}
             <span className="mx-1 h-5 w-px bg-line-2" />
             <Btn v="ghost" s="sm" aria-label="关闭" onClick={handleClose} className="w-8 !px-0">
@@ -1630,6 +1642,10 @@ export function AssetTagDrawer({
         </header>
 
         {/* 主体区：左侧分组导航 + 右侧 AI 推荐与分组标签列表 */}
+        {/* 当前空间没有可用标签：显示暂无标签空状态（去创建 + AI 打标签前置说明） */}
+        {noTags ? (
+          <NoTagsState ai={allowAi} confirmLeave={controlled && !subject} className="min-h-0 flex-1" />
+        ) : (
         <div className="flex min-h-0 flex-1">
           {/* 左侧：标签组快速筛选 */}
           <aside
@@ -1921,6 +1937,7 @@ export function AssetTagDrawer({
             </div>
           </main>
         </div>
+        )}
 
         {/* 底部固定操作栏 */}
         <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
@@ -2016,6 +2033,8 @@ export function BatchTagDrawer({
 
   // 当前空间可用的标签范围：个人空间只有个人标签；企业空间为公共标签 + 个人标签
   const scopes = useTagScopes()
+  // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签，AI 打标签不可用
+  const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const allPool = useMemo(() => {
     const list: { name: string; scope: ManualScope; groupName: string }[] = []
     ;scopes.forEach((sc) => {
@@ -2201,26 +2220,29 @@ export function BatchTagDrawer({
               手动统一打标
               <span className="text-[11px] text-fg-3">同标签一键应用</span>
             </button>
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === 'ai'}
-              onClick={() => setMode('ai')}
-              className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors ${
-                mode === 'ai' ? 'bg-accent text-white shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg'
-              }`}
-            >
-              <Sparkles size={16} />
-              AI 独立打标
-              <span className={`text-[11px] ${mode === 'ai' ? 'text-white/80' : 'text-fg-3'}`}>逐个排队生成</span>
-            </button>
+            <AiNeedsTagsTip on={noTags}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === 'ai'}
+                disabled={noTags}
+                onClick={() => setMode('ai')}
+                className={`flex h-8 items-center gap-1.5 rounded-sm px-3 text-[13px] font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                  mode === 'ai' ? 'bg-accent text-white shadow-[var(--shadow-1)]' : 'text-fg-2 hover:text-fg disabled:hover:text-fg-2'
+                }`}
+              >
+                <Sparkles size={16} />
+                AI 独立打标
+                <span className={`text-[11px] ${mode === 'ai' ? 'text-white/80' : 'text-fg-3'}`}>逐个排队生成</span>
+              </button>
+            </AiNeedsTagsTip>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {mode === 'manual' ? (
               <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
             ) : (
-              <Btn v="secondary" s="sm" onClick={regenAllAi} disabled={hasPendingAi}>
+              <Btn v="secondary" s="sm" onClick={regenAllAi} disabled={hasPendingAi || noTags}>
                 <RefreshCw size={16} className={hasPendingAi ? 'animate-spin' : ''} />
                 全部重新生成
               </Btn>
@@ -2233,8 +2255,10 @@ export function BatchTagDrawer({
           </div>
         </header>
 
-        {/* ================= 模式 A：手动统一打标 ================= */}
-        {mode === 'manual' ? (
+        {/* 当前空间没有可用标签：两种模式都显示暂无标签空状态 */}
+        {noTags ? (
+          <NoTagsState ai className="min-h-0 flex-1" />
+        ) : /* ================= 模式 A：手动统一打标 ================= */ mode === 'manual' ? (
           <>
             <div className="flex min-h-0 flex-1">
               {/* 左侧：公共 / 个人切换 + 标签组导航 */}
