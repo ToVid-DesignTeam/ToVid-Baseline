@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ActionBtn, ActionMenu, Btn, CheckIcon, ConfirmModal, Folder, History, Inbox, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, TagIcon, Trash2, X, toast } from '@/aurora-kit'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent, type ReactNode } from 'react'
+import { ActionBtn, ActionMenu, Btn, CheckIcon, ConfirmModal, Folder, FolderInput, History, Inbox, LayoutGrid, MoreHorizontal, Pencil, Plus, Search, TagIcon, Trash2, X, toast } from '@/aurora-kit'
 import { useCurrentSpace } from '@/app/user'
 import { removeTagsAcrossAssets, renameTagAcrossAssets } from '@/pages/assets/store'
+import { DeleteGroupModal, GroupNameModal, MoveModal } from '@/pages/profile/Tags'
 import { removeTagsAcrossWorks, renameTagAcrossWorks } from '@/pages/works/store'
 import InlineSearch from './InlineSearch'
 import ManageTagsLink, { NoTagsState } from './ManageTagsLink'
@@ -266,6 +267,10 @@ export function TagFilterPanel({
   const [addingIn, setAddingIn] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TagItem | null>(null)
+  const [moving, setMoving] = useState<TagItem | null>(null)
+  const [groupModal, setGroupModal] = useState<{ type: 'create' } | { type: 'rename' | 'delete'; groupId: string } | null>(null)
+  const [draggingId, setDraggingId] = useState<string | null>(null)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
 
   // 每次展开或外部已生效标签变化时同步草稿状态
   useEffect(() => {
@@ -278,6 +283,8 @@ export function TagFilterPanel({
     setGroupFilter('all')
     setAddingIn(null)
     setRenaming(null)
+    setMoving(null)
+    setGroupModal(null)
   }, [tab])
 
   // 个人空间只有个人标签；企业空间为公共标签 + 个人标签
@@ -321,6 +328,35 @@ export function TagFilterPanel({
   const ungroupedCount = counts.get(UNGROUPED) ?? 0
   const groupName = (gid: string) => (gid === UNGROUPED ? '未分组' : (space.groups.find((g) => g.id === gid)?.name ?? '未分组'))
   const tagExists = (name: string, exceptId?: string) => space.tags.some((t) => t.name === name && t.id !== exceptId)
+  const groupExists = (name: string, exceptId?: string) => name === '未分组' || space.groups.some((g) => g.name === name && g.id !== exceptId)
+
+  const moveTag = (tag: TagItem, gid: string) => {
+    if (tag.groupId === gid) return
+    updateSpace(scope, (s) => ({ ...s, tags: s.tags.map((t) => (t.id === tag.id ? { ...t, groupId: gid } : t)) }))
+    toast.success(`已将「${tag.name}」移动到「${groupName(gid)}」`)
+  }
+
+  const dropProps = (gid: string) =>
+    canManage
+      ? {
+          onDragOver: (e: DragEvent) => {
+            if (!draggingId) return
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+            if (dropTarget !== gid) setDropTarget(gid)
+          },
+          onDragLeave: (e: DragEvent) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropTarget((t) => (t === gid ? null : t))
+          },
+          onDrop: (e: DragEvent) => {
+            e.preventDefault()
+            const tag = space.tags.find((t) => t.id === draggingId)
+            setDraggingId(null)
+            setDropTarget(null)
+            if (tag) moveTag(tag, gid)
+          },
+        }
+      : {}
 
   const addTags = (names: string[], gid: string) => {
     const fresh = names.filter((n) => !tagExists(n))
@@ -382,11 +418,22 @@ export function TagFilterPanel({
       selected={draft.includes(t.name)}
       canManage={canManage}
       renaming={renaming === t.id}
+      dragging={draggingId === t.id}
       onToggle={() => toggle(t.name)}
       onRenameStart={() => setRenaming(t.id)}
       onRename={(v) => renameTag(t, v)}
       onRenameCancel={() => setRenaming(null)}
+      onMove={() => setMoving(t)}
       onDelete={() => setDeleting(t)}
+      onDragStart={(e) => {
+        setDraggingId(t.id)
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', t.id)
+      }}
+      onDragEnd={() => {
+        setDraggingId(null)
+        setDropTarget(null)
+      }}
     />
   )
 
@@ -438,8 +485,21 @@ export function TagFilterPanel({
             </span>
           </button>
 
-          <div className="mt-2.5 mb-1 px-2.5 text-[12px] font-semibold text-fg-3">
-            标签组 · <span className="num">{space.groups.length}</span>
+          <div className="mt-2.5 mb-1 flex items-center justify-between pr-1 pl-2.5">
+            <span className="text-[12px] font-semibold text-fg-3">
+              标签组 · <span className="num">{space.groups.length}</span>
+            </span>
+            {canManage && (
+              <button
+                type="button"
+                title="新建标签组"
+                aria-label="新建标签组"
+                onClick={() => setGroupModal({ type: 'create' })}
+                className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
+              >
+                <Plus size={16} />
+              </button>
+            )}
           </div>
 
           <div className="scroll-hover min-h-0 flex-1 space-y-0.5 overflow-y-auto">
@@ -447,35 +507,40 @@ export function TagFilterPanel({
               const on = groupFilter === g.id
               const n = counts.get(g.id) ?? 0
               return (
-                <button
+                <FilterGroupItem
                   key={g.id}
-                  type="button"
+                  icon={<Folder size={16} />}
+                  label={g.name}
+                  count={n}
+                  active={on}
+                  dropping={dropTarget === g.id}
                   onClick={() => setGroupFilter(g.id)}
-                  className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
-                    on ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
-                  }`}
-                >
-                  <Folder size={16} className={on ? 'text-accent' : 'text-fg-3'} />
-                  <span className="flex-1 truncate">{g.name}</span>
-                  <span className={`num text-[12px] ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
-                </button>
+                  menu={
+                    canManage
+                      ? [
+                          { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => (setGroupFilter(g.id), setAddingIn(g.id)) },
+                          { label: '重命名标签组', icon: <Pencil size={16} />, onClick: () => setGroupModal({ type: 'rename', groupId: g.id }) },
+                          { label: '删除标签组', icon: <Trash2 size={16} />, danger: true, onClick: () => setGroupModal({ type: 'delete', groupId: g.id }) },
+                        ]
+                      : undefined
+                  }
+                  {...dropProps(g.id)}
+                />
               )
             })}
           </div>
 
-          {(ungroupedCount > 0 || groupFilter === UNGROUPED) && (
+          {(ungroupedCount > 0 || groupFilter === UNGROUPED || (canManage && !!draggingId)) && (
             <div className="mt-1.5 shrink-0 border-t border-line pt-1.5">
-              <button
-                type="button"
+              <FilterGroupItem
+                icon={<Inbox size={16} />}
+                label="未分组"
+                count={ungroupedCount}
+                active={groupFilter === UNGROUPED}
+                dropping={dropTarget === UNGROUPED}
                 onClick={() => setGroupFilter(UNGROUPED)}
-                className={`flex h-8 w-full items-center gap-2 rounded-sm px-2.5 text-left text-[13px] transition-colors ${
-                  groupFilter === UNGROUPED ? 'bg-accent-soft font-semibold text-accent' : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
-                }`}
-              >
-                <Inbox size={16} className={groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'} />
-                <span className="flex-1 truncate">未分组</span>
-                <span className={`num text-[12px] ${groupFilter === UNGROUPED ? 'text-accent' : 'text-fg-3'}`}>{ungroupedCount}</span>
-              </button>
+                {...dropProps(UNGROUPED)}
+              />
             </div>
           )}
         </aside>
@@ -500,11 +565,38 @@ export function TagFilterPanel({
             // 「全部标签」：按标签组分段展示
             <div className="flex flex-col gap-4">
               {sections.map((g) => (
-                <section key={g.id} aria-label={g.name}>
-                  <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
+                <section
+                  key={g.id}
+                  aria-label={g.name}
+                  {...dropProps(g.id)}
+                  className={`rounded-md transition-colors ${dropTarget === g.id ? 'bg-accent-soft/60 p-2 ring-1 ring-accent' : ''}`}
+                >
+                  <div className="group/sec mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
                     {g.id === UNGROUPED ? <Inbox size={16} /> : <Folder size={16} />}
                     {g.name}
                     <span className="num font-normal">{g.tags.length}</span>
+                    {canManage && g.id !== UNGROUPED && (
+                      <span className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
+                        <button
+                          type="button"
+                          title="重命名标签组"
+                          aria-label="重命名标签组"
+                          onClick={() => setGroupModal({ type: 'rename', groupId: g.id })}
+                          className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-2 hover:text-fg"
+                        >
+                          <Pencil size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          title="删除标签组"
+                          aria-label="删除标签组"
+                          onClick={() => setGroupModal({ type: 'delete', groupId: g.id })}
+                          className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-2 hover:text-danger"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </span>
+                    )}
                   </div>
                   <div className="flex flex-wrap content-start items-start gap-2">
                     {g.tags.map(tagChip)}
@@ -535,6 +627,81 @@ export function TagFilterPanel({
           onConfirm={() => {
             deleteTag(deleting)
             setDeleting(null)
+          }}
+        />
+      )}
+
+      {(groupModal?.type === 'create' || groupModal?.type === 'rename') && (
+        <GroupNameModal
+          initial={groupModal.type === 'rename' ? groupName(groupModal.groupId) : ''}
+          mode={groupModal.type}
+          exists={(n) => groupExists(n, groupModal.type === 'rename' ? groupModal.groupId : undefined)}
+          onClose={() => setGroupModal(null)}
+          onSubmit={(name) => {
+            if (groupModal.type === 'create') {
+              const id = uid('g')
+              updateSpace(scope, (s) => ({ ...s, groups: [...s.groups, { id, name }] }))
+              setGroupFilter(id)
+              toast.success(`已创建标签组「${name}」`)
+            } else {
+              const id = groupModal.groupId
+              updateSpace(scope, (s) => ({ ...s, groups: s.groups.map((g) => (g.id === id ? { ...g, name } : g)) }))
+              toast.success('标签组已重命名')
+            }
+            setGroupModal(null)
+          }}
+        />
+      )}
+
+      {groupModal?.type === 'delete' && (
+        <DeleteGroupModal
+          name={groupName(groupModal.groupId)}
+          count={counts.get(groupModal.groupId) ?? 0}
+          isPublic={scope === 'public'}
+          onClose={() => setGroupModal(null)}
+          onSubmit={(delMode) => {
+            const id = groupModal.groupId
+            const name = groupName(id)
+            if (delMode === 'delete') {
+              const names = space.tags.filter((t) => t.groupId === id).map((t) => t.name)
+              if (names.length) {
+                removeTagsAcrossAssets(names)
+                removeTagsAcrossWorks(names)
+                setDraft((prev) => prev.filter((x) => !names.includes(x)))
+                const nextApplied = applied.filter((x) => !names.includes(x))
+                if (nextApplied.length !== applied.length) onApply(nextApplied, mode)
+              }
+            }
+            updateSpace(scope, (s) => ({
+              groups: s.groups.filter((g) => g.id !== id),
+              tags: delMode === 'delete' ? s.tags.filter((t) => t.groupId !== id) : s.tags.map((t) => (t.groupId === id ? { ...t, groupId: UNGROUPED } : t)),
+            }))
+            if (groupFilter === id) setGroupFilter('all')
+            toast.success(`已删除标签组「${name}」`)
+            setGroupModal(null)
+          }}
+        />
+      )}
+
+      {moving && (
+        <MoveModal
+          tags={[moving]}
+          groups={[...space.groups, { id: UNGROUPED, name: '未分组' }]}
+          counts={counts}
+          groupExists={(n) => groupExists(n)}
+          onClose={() => setMoving(null)}
+          onSubmit={(target) => {
+            if (target.newName) {
+              const id = uid('g')
+              updateSpace(scope, (s) => ({
+                groups: [...s.groups, { id, name: target.newName! }],
+                tags: s.tags.map((t) => (t.id === moving.id ? { ...t, groupId: id } : t)),
+              }))
+              toast.success(`已新建标签组「${target.newName}」并移入「${moving.name}」`)
+            } else {
+              moveTag(moving, target.id)
+            }
+            setMoving(null)
           }}
         />
       )}
@@ -651,27 +818,35 @@ export function AppliedTagBar({
   )
 }
 
-/** 过滤面板内的标签胶囊：单击选中过滤；可管理时支持双击重命名，悬浮右侧出现更多操作（重命名 / 删除） */
+/** 过滤面板内的标签胶囊：单击选中过滤；可管理时支持双击重命名、拖拽移动分组，悬浮右侧出现更多操作（重命名 / 移动到标签组 / 删除） */
 function FilterTagChip({
   tag,
   selected,
   canManage,
   renaming,
+  dragging,
   onToggle,
   onRenameStart,
   onRename,
   onRenameCancel,
+  onMove,
   onDelete,
+  onDragStart,
+  onDragEnd,
 }: {
   tag: TagItem
   selected: boolean
   canManage: boolean
   renaming: boolean
+  dragging: boolean
   onToggle: () => void
   onRenameStart: () => void
   onRename: (name: string) => void
   onRenameCancel: () => void
+  onMove: () => void
   onDelete: () => void
+  onDragStart: (e: DragEvent) => void
+  onDragEnd: () => void
 }) {
   const [value, setValue] = useState(tag.name)
   const [anchor, setAnchor] = useState<DOMRect | null>(null)
@@ -719,6 +894,9 @@ function FilterTagChip({
       role="checkbox"
       aria-checked={selected}
       tabIndex={0}
+      draggable={canManage}
+      onDragStart={canManage ? onDragStart : undefined}
+      onDragEnd={canManage ? onDragEnd : undefined}
       onClick={onToggle}
       onDoubleClick={canManage ? onRenameStart : undefined}
       onKeyDown={(e) => {
@@ -730,7 +908,7 @@ function FilterTagChip({
       title={canManage ? '单击选择，双击重命名' : undefined}
       className={`group/chip inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border pl-3 text-[13px] transition-colors select-none ${
         canManage ? 'pr-2' : 'pr-3'
-      } ${selected ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'}`}
+      } ${selected ? 'border-accent bg-accent-soft font-medium text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'} ${dragging ? 'opacity-40' : ''}`}
     >
       {selected && <CheckIcon size={16} className="-ml-0.5 text-accent" />}
       <span className="leading-5">{tag.name}</span>
@@ -751,13 +929,85 @@ function FilterTagChip({
             <ActionMenu
               anchor={{ kind: 'below', rect: anchor }}
               title={tag.name}
-              width={132}
+              width={148}
               keep={btnWrap}
               onClose={close}
               actions={[
                 { label: '重命名', icon: <Pencil size={16} />, onSelect: onRenameStart },
+                { label: '移动到标签组', icon: <FolderInput size={16} />, onSelect: onMove },
                 { label: '删除标签', icon: <Trash2 size={16} />, danger: true, onSelect: onDelete },
               ]}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** 过滤面板左侧标签组行：支持拖放标签移入（高亮提示）与悬浮操作菜单（在此组新增标签 / 重命名 / 删除） */
+function FilterGroupItem({
+  icon,
+  label,
+  count,
+  active,
+  dropping,
+  onClick,
+  menu,
+  ...drop
+}: {
+  icon: ReactNode
+  label: string
+  count: number
+  active: boolean
+  dropping?: boolean
+  onClick: () => void
+  menu?: { label: string; icon?: ReactNode; danger?: boolean; onClick: () => void }[]
+  onDragOver?: (e: DragEvent) => void
+  onDragLeave?: (e: DragEvent) => void
+  onDrop?: (e: DragEvent) => void
+}) {
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const btnWrap = useRef<HTMLDivElement>(null)
+  const open = !!anchor
+  const close = useCallback(() => setAnchor(null), [])
+
+  return (
+    <div
+      {...drop}
+      onClick={onClick}
+      className={`group/nav relative flex h-8 cursor-pointer items-center gap-2 rounded-sm pr-1.5 pl-2.5 text-[13px] transition-colors ${
+        dropping
+          ? 'bg-accent-soft text-accent ring-2 ring-inset ring-accent'
+          : active
+            ? 'bg-accent-soft font-semibold text-accent'
+            : 'text-fg-2 hover:bg-surface-2 hover:text-fg'
+      }`}
+    >
+      <span className={`shrink-0 ${active || dropping ? 'text-accent' : 'text-fg-3'}`}>{icon}</span>
+      <span className="flex-1 truncate">{label}</span>
+      <span className={`num min-w-5 text-center text-[12px] ${active ? 'text-accent' : 'text-fg-3'} ${menu ? (open ? 'hidden' : 'group-hover/nav:hidden') : ''}`}>{count}</span>
+      {menu && (
+        <div ref={btnWrap} className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
+          <button
+            type="button"
+            aria-label="标签组操作"
+            onClick={(e) => {
+              e.stopPropagation()
+              setAnchor(open ? null : e.currentTarget.getBoundingClientRect())
+            }}
+            className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
+          >
+            <MoreHorizontal size={16} />
+          </button>
+          {anchor && (
+            <ActionMenu
+              anchor={{ kind: 'below', rect: anchor }}
+              title={label}
+              width={168}
+              keep={btnWrap}
+              onClose={close}
+              actions={menu.map((m) => ({ label: m.label, icon: m.icon, danger: m.danger, onSelect: m.onClick }))}
             />
           )}
         </div>

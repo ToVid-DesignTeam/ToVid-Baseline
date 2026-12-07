@@ -990,7 +990,7 @@ function CreateTagsModal({
   )
 }
 
-function GroupNameModal({
+export function GroupNameModal({
   initial,
   mode,
   exists,
@@ -1036,7 +1036,7 @@ function GroupNameModal({
   )
 }
 
-function DeleteGroupModal({
+export function DeleteGroupModal({
   name,
   count,
   isPublic,
@@ -1099,7 +1099,7 @@ function DeleteGroupModal({
   )
 }
 
-function MoveModal({
+export function MoveModal({
   tags,
   groups,
   counts,
