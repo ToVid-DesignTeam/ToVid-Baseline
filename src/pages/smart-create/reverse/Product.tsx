@@ -1,4 +1,4 @@
-import { useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { ChevronLeft, ChevronRight, Eye, FileText, WxProductLibrary, X } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { PreviewModal } from '@/pages/assets/Modals'
@@ -28,16 +28,7 @@ const descOf = (p: Asset) => p.desc ?? [p.category?.join(' · '), p.crowd && `�
  * 已选 — 左侧商品图（左右切换）、中间名称 / 标签 / 描述、右侧竖分割线 + 附件列表（眼睛预览 · 文件名 · 大小）；
  *   点击卡片任意区域重新打开商品选择，悬停时右上角浮出 × 取消选择（卡片内的切换 / 预览按钮不触发重新选择）。
  */
-export function ProductCard({
-  value,
-  onChange,
-  picker,
-}: {
-  value: Asset | null
-  onChange: (p: Asset | null) => void
-  /** 自定义商品选择弹窗（缺省使用全站通用的 MaterialPickerModal） */
-  picker?: (opts: { open: boolean; value: Asset | null; onClose: () => void; onPick: (p: Asset) => void }) => ReactNode
-}) {
+export function ProductCard({ value, onChange }: { value: Asset | null; onChange: (p: Asset | null) => void }) {
   const [picking, setPicking] = useState(false)
   const [preview, setPreview] = useState<Asset | null>(null)
   return (
@@ -55,30 +46,18 @@ export function ProductCard({
           <span className="mt-2 text-[13px] text-fg-3">从商品库选择商品，脚本将根据商品进行创作</span>
         </button>
       )}
-      {picker ? (
-        picker({
-          open: picking,
-          value,
-          onClose: () => setPicking(false),
-          onPick: (p) => {
-            setPicking(false)
-            onChange(p)
-          },
-        })
-      ) : (
-        /* 选择器不会自行关闭：单选回调里显式关闭并取首项 */
-        <MaterialPickerModal
-          open={picking}
-          onClose={() => setPicking(false)}
-          kind="product"
-          root="product"
-          title="选择商品"
-          onPick={(list) => {
-            setPicking(false)
-            if (list[0]) onChange(list[0])
-          }}
-        />
-      )}
+      {/* 选择器不会自行关闭：单选回调里显式关闭并取首项 */}
+      <MaterialPickerModal
+        open={picking}
+        onClose={() => setPicking(false)}
+        kind="product"
+        root="product"
+        title="选择商品"
+        onPick={(list) => {
+          setPicking(false)
+          if (list[0]) onChange(list[0])
+        }}
+      />
       <PreviewModal a={preview} onClose={() => setPreview(null)} />
     </>
   )

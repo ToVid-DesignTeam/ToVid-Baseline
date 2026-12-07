@@ -3,7 +3,6 @@ import { Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, Underl
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
 import { ProductCard } from '../reverse/Product'
-import { ProductPickerModal } from './ProductPickerModal'
 import { Segmented, Settings } from './Settings'
 import { DEFAULT_PARAMS, STYLES, STYLE_TABS, draftShots, parseShots, styleCover, type Params, type Shot, type Style } from './data'
 
@@ -231,11 +230,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         <Segmented label="脚本来源" options={MODES} value={mode} onChange={setMode} />
       </div>
       {/* 选择商品时自动带入产品名称（已填写则不覆盖） */}
-      <ProductCard
-        value={product}
-        onChange={(p) => (setProduct(p), p && !productName.trim() && setProductName(p.name))}
-        picker={(opts) => <ProductPickerModal {...opts} />}
-      />
+      <ProductCard value={product} onChange={(p) => (setProduct(p), p && !productName.trim() && setProductName(p.name))} />
     </>
   )
   // 底部设置：两种模式结构一致（Settings 位置不变，切换模式时保持挂载，进行中的生图 / 已选风格图不丢失）
