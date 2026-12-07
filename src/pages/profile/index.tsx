@@ -27,9 +27,9 @@ const MENU: { id: ProfileSection; name: string; page: () => ReactNode }[] = [
 export default function ProfilePage() {
   const section = useProfileSection()
   const space = useCurrentSpace()
-  // 企业空间下仅管理员可见「团队管理」，子账号（创作者）隐藏该栏目并禁止落入团队管理页
-  const hideTeam = space.kind === 'enterprise' && space.role !== '管理员'
-  const menu = hideTeam ? MENU.filter((m) => m.id !== 'team') : MENU
+  // 仅企业空间管理员可见「团队管理」，个人空间与企业子账号均隐藏该栏目并禁止落入团队管理页
+  const showTeam = space.kind === 'enterprise' && space.role === '管理员'
+  const menu = showTeam ? MENU : MENU.filter((m) => m.id !== 'team')
   const idx = Math.max(0, menu.findIndex((m) => m.id === section))
   const active = menu[idx]
   const pending = useQueue().filter((t) => t.status === 'running' || t.status === 'waiting').length
