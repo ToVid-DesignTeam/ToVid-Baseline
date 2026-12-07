@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, SearchAction, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -228,7 +228,7 @@ export default function AssetsPage() {
         left={<UnderlineTabs tabs={ROOT_TABS} value={ROOTS.indexOf(loc.root)} onChange={(i) => go({ root: ROOTS[i], folder: null })} />}
         right={
           <div className="flex shrink-0 items-center gap-2">
-            <SearchAction value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
+            <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
             <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
@@ -292,7 +292,7 @@ export default function AssetsPage() {
                 <span className="text-[14px] font-semibold">{loc.folder ? '子文件夹' : '我的文件夹'}</span>
                 <span className="num text-[12px] text-fg-3">{fq ? `${shownFolders.length} / ${folders.length}` : folders.length}</span>
                 <div className="ml-auto flex items-center gap-[4px_0px] gap-x-[0px]">
-                  {folders.length > 0 && <InlineSearch key={`${loc.root}:${loc.folder ?? ''}`} value={folderQ} onChange={setFolderQ} placeholder="搜索文件夹" />}
+                  {folders.length > 0 && <InlineSearch key={`${loc.root}:${loc.folder ?? ''}`} surface="card" value={folderQ} onChange={setFolderQ} placeholder="搜索文件夹" />}
                   {folderOverflow && !fq && (
                     <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
                       {foldersExpanded ? '收起' : '展开'}
