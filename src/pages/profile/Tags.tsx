@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import TagGroupSelect from './TagGroupSelect'
 import {
+  ActionMenu,
   AutoGrid,
   BatchBar,
   Btn,
@@ -686,18 +687,14 @@ function GroupNavItem({
   onDragLeave?: (e: DragEvent) => void
   onDrop?: (e: DragEvent) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const down = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && setOpen(false)
-    document.addEventListener('pointerdown', down)
-    return () => document.removeEventListener('pointerdown', down)
-  }, [open])
+  // 更多操作菜单：以浮层渲染在所有容器上方（不受导航滚动区裁切），空间不足时自动翻转并限制在视口内
+  const [anchor, setAnchor] = useState<DOMRect | null>(null)
+  const open = !!anchor
+  const btnWrap = useRef<HTMLDivElement>(null)
+  const close = useCallback(() => setAnchor(null), [])
 
   return (
     <div
-      ref={ref}
       {...drop}
       onClick={onClick}
       className={`group/nav relative flex h-9 cursor-pointer items-center gap-2.5 rounded-sm pr-1.5 pl-2.5 text-[13px] transition-colors ${
@@ -708,32 +705,27 @@ function GroupNavItem({
       <span className="flex-1 truncate">{label}</span>
       <span className={`num min-w-6 text-center text-[12px] ${active ? 'text-accent' : 'text-fg-3'} ${menu ? 'group-hover/nav:hidden' : ''}`}>{count}</span>
       {menu && (
-        <div className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
+        <div ref={btnWrap} className={`relative ${open ? 'block' : 'hidden group-hover/nav:block'}`}>
           <button
             type="button"
-            onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
+            onClick={(e) => {
+              e.stopPropagation()
+              setAnchor(open ? null : e.currentTarget.getBoundingClientRect())
+            }}
             aria-label="标签组操作"
             className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg"
           >
             <MoreHorizontal size={16} />
           </button>
-          {open && (
-            <Menu className="right-0">
-              {menu.map((m) => (
-                <MenuItem
-                  key={m.label}
-                  onClick={() => {
-                    setOpen(false)
-                    m.onClick()
-                  }}
-                >
-                  <span className={`flex items-center gap-2 ${m.danger ? 'text-danger' : ''}`}>
-                    {m.icon}
-                    {m.label}
-                  </span>
-                </MenuItem>
-              ))}
-            </Menu>
+          {anchor && (
+            <ActionMenu
+              anchor={{ kind: 'below', rect: anchor }}
+              title={label}
+              width={168}
+              keep={btnWrap}
+              onClose={close}
+              actions={menu.map((m) => ({ label: m.label, icon: m.icon, danger: m.danger, onSelect: m.onClick }))}
+            />
           )}
         </div>
       )}
