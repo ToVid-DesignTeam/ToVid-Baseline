@@ -7,7 +7,7 @@ import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem, { ASSET_CARD_EXTRA, cardRatio } from './AssetItem'
 import { EmptyAssets, NewFolderArt } from './EmptyStates'
-import FolderSearch from './FolderSearch'
+import InlineSearch from './InlineSearch'
 import { BatchTagDrawer } from './AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
@@ -292,7 +292,7 @@ export default function AssetsPage() {
                 <span className="text-[14px] font-semibold">{loc.folder ? '子文件夹' : '我的文件夹'}</span>
                 <span className="num text-[12px] text-fg-3">{fq ? `${shownFolders.length} / ${folders.length}` : folders.length}</span>
                 <div className="ml-auto flex items-center gap-[4px_0px] gap-x-[0px]">
-                  {folders.length > 0 && <FolderSearch key={`${loc.root}:${loc.folder ?? ''}`} value={folderQ} onChange={setFolderQ} />}
+                  {folders.length > 0 && <InlineSearch key={`${loc.root}:${loc.folder ?? ''}`} value={folderQ} onChange={setFolderQ} placeholder="搜索文件夹" />}
                   {folderOverflow && !fq && (
                     <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
                       {foldersExpanded ? '收起' : '展开'}

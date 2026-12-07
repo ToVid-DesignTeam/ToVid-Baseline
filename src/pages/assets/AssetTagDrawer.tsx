@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
+import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
 import { METRICS, SCOPE_NAME, UNGROUPED, activeConditionOf, scopeText, useTagScopes, useValidTagNames, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
+import InlineSearch from './InlineSearch'
 import ManageTagsLink from './ManageTagsLink'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
@@ -1235,7 +1236,7 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                 onChange={setTab}
               />
               <div className="flex items-center gap-2">
-                <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+                <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
                 <ManageTagsLink />
               </div>
             </div>
@@ -1607,7 +1608,7 @@ export function AssetTagDrawer({
           )}
           <div className="ml-auto flex shrink-0 items-center gap-2">
             <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
-              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+              <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
             </div>
             <ManageTagsLink confirmLeave={controlled && !subject} />
             {allowAi && (
@@ -2217,7 +2218,7 @@ export function BatchTagDrawer({
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
             {mode === 'manual' ? (
-              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+              <InlineSearch value={query} onChange={setQuery} placeholder="搜索标签" />
             ) : (
               <Btn v="secondary" s="sm" onClick={regenAllAi} disabled={hasPendingAi}>
                 <RefreshCw size={16} className={hasPendingAi ? 'animate-spin' : ''} />

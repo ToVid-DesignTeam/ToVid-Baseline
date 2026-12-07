@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, X } from '@/aurora-kit'
+import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, TagIcon, Trash2, X } from '@/aurora-kit'
+import InlineSearch from './InlineSearch'
 import ManageTagsLink from './ManageTagsLink'
 import { SCOPE_NAME, UNGROUPED, useTagScopes, useTagState, useValidTagNames, type ManualScope } from '@/pages/profile/tagStore'
 
@@ -131,7 +132,7 @@ function HistoryMenu({ onPick }: { onPick: (h: TagHistoryEntry) => void }) {
         title="历史检索"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className={`grid size-9 place-items-center rounded-sm transition-colors ${open ? 'bg-accent-soft text-accent' : 'bg-surface text-fg-2 shadow-[var(--shadow-card)] hover:bg-surface-2 hover:text-fg'}`}
+        className={`grid size-8 place-items-center rounded-sm transition-colors ${open ? 'bg-accent-soft text-accent' : 'text-fg-2 hover:text-fg'}`}
       >
         <History size={16} />
       </button>
@@ -327,7 +328,7 @@ export function TagFilterPanel({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <SearchAction value={q} onChange={setQ} placeholder="搜索标签..." />
+          <InlineSearch value={q} onChange={setQ} placeholder="搜索标签" />
           <HistoryMenu
             onPick={(h) => {
               setDraft(h.tags)
