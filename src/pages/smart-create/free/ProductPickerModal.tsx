@@ -202,7 +202,7 @@ function PickerBody({
               keyOf={(a) => a.id}
               ratio={cardRatio}
               extra={ASSET_CARD_EXTRA}
-              min={200}
+              min={176}
               max={4}
               gap={16}
               render={(a) => {
