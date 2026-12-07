@@ -993,7 +993,8 @@ function GroupNameModal({
   return (
     <Modal open onClose={onClose} size="sm" label={mode === 'create' ? '新建标签组' : '重命名标签组'}>
       <TitleHead title={mode === 'create' ? '新建标签组' : '重命名标签组'} />
-      <ModalBody>
+      {/* 内容区底部留 4px 给输入框聚焦光圈（ring-4），外边距相应减为 20px，与按钮区总间距仍为 24px */}
+      <ModalBody className="!mb-5 !pb-1">
         <Field
           label="标签组名称"
           required
