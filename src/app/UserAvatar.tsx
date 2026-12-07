@@ -85,6 +85,13 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
   const left = beansLeft(beans)
   /** 空间列表展开：原地展开，下半部分（影豆 / 入口 / 退出）暂时让位 */
   const [list, setList] = useState(false)
+  // 展开空间列表前记录下方内容区（影豆 / 存储 / 入口等）的高度，空间列表沿用该高度，浮层高度保持一致
+  const bodyRef = useRef<HTMLDivElement>(null)
+  const [bodyH, setBodyH] = useState<number>()
+  const toggleList = () => {
+    if (!list) setBodyH(bodyRef.current?.offsetHeight)
+    setList((v) => !v)
+  }
   /** 企业空间里的创作者不能购买企业会员，不显示升级按钮 */
   const canBuy = cur.kind === 'personal' || cur.role === '管理员'
   const copyId = () => {
@@ -132,13 +139,14 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
         )}
       </div>
 
-      {/* 当前空间：点击原地展开空间列表 */}
-      <SpaceRow s={cur} open={list} onToggle={() => setList((v) => !v)} />
+      {/* 当前空间：点击原地展开空间列表（列表高度与原内容区一致，浮层整体高度不变） */}
+      <SpaceRow s={cur} open={list} onToggle={toggleList} />
 
       {list ? (
-        <SpaceList cur={cur} onPick={pick} />
+        <SpaceList cur={cur} onPick={pick} height={bodyH} />
       ) : (
-      <>
+      // flow-root：包含首个区块的上外边距，测得的高度即内容区实际占用高度
+      <div ref={bodyRef} className="flow-root">
       {/* 影豆信息 */}
       <div className="mt-2 rounded-md bg-surface-2 p-4">
         <div className="flex items-center gap-1.5">
@@ -222,7 +230,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; 
           退出登录
         </button>
       </div>
-      </>
+      </div>
       )}
     </div>,
     document.body,
@@ -380,14 +388,14 @@ function SpaceRow({ s, open, onToggle }: { s: SpaceInfo; open: boolean; onToggle
 }
 
 /** 空间列表（原地展开）：个人空间 / 我的企业（已过期企业同组，名称后带已过期标识）；选择即切换，不做二次确认 */
-function SpaceList({ cur, onPick }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void }) {
+function SpaceList({ cur, onPick, height }: { cur: SpaceInfo; onPick: (s: SpaceInfo) => void; /** 与原内容区一致的高度；内容不足时留白，超出时列表内滚动 */ height?: number }) {
   const all = useSpaces()
   const personal = all.filter((s) => s.kind === 'personal')
   const orgs = all.filter((s) => s.kind === 'enterprise')
   const item = (s: SpaceInfo) => <SpaceItem key={s.id} s={s} on={s.id === cur.id} onPick={() => onPick(s)} />
   return (
-    <div className="anim-fade-up mt-1">
-      <div role="listbox" aria-label="切换空间" className="scroll-hover max-h-[400px] overflow-y-auto">
+    <div className="anim-fade-up flex flex-col pt-1" style={height ? { height } : undefined}>
+      <div role="listbox" aria-label="切换空间" className={`scroll-hover overflow-y-auto ${height ? 'min-h-0 flex-1' : 'max-h-[400px]'}`}>
         <GroupLabel>个人空间</GroupLabel>
         {personal.map(item)}
         <GroupLabel>
