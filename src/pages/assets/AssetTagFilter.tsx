@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { ActionBtn, Btn, CheckIcon, Folder, History, Inbox, LayoutGrid, Search, SearchAction, TagIcon, Trash2, X } from '@/aurora-kit'
+import ManageTagsLink from './ManageTagsLink'
 import { SCOPE_NAME, UNGROUPED, useTagScopes, useTagState, useValidTagNames, type ManualScope } from '@/pages/profile/tagStore'
 
 export type TagMatchMode = 'any' | 'all'
@@ -333,6 +334,7 @@ export function TagFilterPanel({
               setDraftMode(h.mode)
             }}
           />
+          <ManageTagsLink />
         </div>
       </div>
 

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Breadcrumb, Btn, CalendarDays, CheckIcon, Clock, ConfirmModal, Drawer, Folder, History, Inbox, LayoutGrid, Loader2, Lock, Maximize, Monitor, Plus, RectangleHorizontal, RefreshCw, Ring, Search, SearchAction, Sparkles, Tag, TagIcon, TopBar, UnderlineTabs, X, notify, remind, toast } from '@/aurora-kit'
 import { METRICS, SCOPE_NAME, UNGROUPED, activeConditionOf, scopeText, useTagScopes, useValidTagNames, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type ManualScope, type SampleAsset } from '@/pages/profile/tagStore'
 import { MiniThumb, mediaOf } from './AssetItem'
+import ManageTagsLink from './ManageTagsLink'
 import { KIND_NAME, ancestors, fmtDur, patchAsset, resOf, rootOf, useAssets, type Asset } from './store'
 
 /* =====================================================================
@@ -1233,7 +1234,10 @@ export function AiTagReviewPage({ fromLabel }: { fromLabel: string }) {
                 value={tab}
                 onChange={setTab}
               />
-              <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+              <div className="flex items-center gap-2">
+                <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
+                <ManageTagsLink />
+              </div>
             </div>
 
             <div className="mt-3 flex min-h-0 flex-1 gap-4">
@@ -1605,6 +1609,7 @@ export function AssetTagDrawer({
             <div className={aiRunning ? 'pointer-events-none opacity-45 select-none' : ''}>
               <SearchAction value={query} onChange={setQuery} placeholder="搜索标签..." />
             </div>
+            <ManageTagsLink confirmLeave={controlled && !subject} />
             {allowAi && (
               <Btn
                 v="primary"
@@ -2219,6 +2224,7 @@ export function BatchTagDrawer({
                 全部重新生成
               </Btn>
             )}
+            <ManageTagsLink />
             <span className="mx-1 h-5 w-px bg-line-2" />
             <Btn v="ghost" s="sm" aria-label="关闭" onClick={onClose} className="w-8 !px-0">
               <X size={16} />
