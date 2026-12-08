@@ -457,12 +457,14 @@ export function TagFilterPanel({
         </div>
         <div className="flex items-center gap-x-0 gap-y-2">
           <InlineSearch value={q} onChange={setQ} placeholder="搜索标签" className="mr-1.5" />
-          <HistoryMenu
-            onPick={(h) => {
-              setDraft(h.tags)
-              setDraftMode(h.mode)
-            }}
-          />
+          {!readOnly && (
+            <HistoryMenu
+              onPick={(h) => {
+                setDraft(h.tags)
+                setDraftMode(h.mode)
+              }}
+            />
+          )}
           {!readOnly && <ManageTagsLink confirmLeave={confirmLeave} />}
         </div>
       </div>
