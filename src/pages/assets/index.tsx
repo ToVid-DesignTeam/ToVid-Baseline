@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -33,6 +33,9 @@ const NO_TAGS: string[] = []
  * 文件夹保持一行横向滚动，资产使用任务卡片结构的瀑布流（宽度一致，高度按资产原始比例）。
  */
 export default function AssetsPage() {
+  const pageRef = useRef<HTMLDivElement>(null)
+  const scrollHost = useRef<HTMLElement | null>(null)
+  const [showBackTop, setShowBackTop] = useState(false)
   const { items, clip } = useAssets()
   const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
   const [q, setQ] = useState('')
@@ -81,6 +84,22 @@ export default function AssetsPage() {
   const [uploading, setUploading] = useState(false)
   // 批量打标签抽屉
   const [batchTagging, setBatchTagging] = useState<Asset[] | null>(null)
+
+  // GridLayout owns the vertical scroller; reveal the shortcut after one viewport.
+  useEffect(() => {
+    let node = pageRef.current?.parentElement ?? null
+    while (node && !['auto', 'scroll'].includes(getComputedStyle(node).overflowY)) node = node.parentElement
+    if (!node) return
+    const scroller = node
+    scrollHost.current = scroller
+    const update = () => setShowBackTop(scroller.scrollTop > scroller.clientHeight)
+    scroller.addEventListener('scroll', update, { passive: true })
+    update()
+    return () => {
+      scroller.removeEventListener('scroll', update)
+      if (scrollHost.current === scroller) scrollHost.current = null
+    }
+  }, [])
 
   const root = rootOf(loc.root)
   const trail = ancestors(items, loc.folder)
@@ -223,7 +242,7 @@ export default function AssetsPage() {
   const path = [root.name, ...trail.map((a) => a.name)]
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
+    <div ref={pageRef} className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
       <TopBar
         left={<UnderlineTabs tabs={ROOT_TABS} value={ROOTS.indexOf(loc.root)} onChange={(i) => go({ root: ROOTS[i], folder: null })} />}
         right={
@@ -430,6 +449,22 @@ export default function AssetsPage() {
           )}
           </section>
       </main>
+
+      <Btn
+        v="secondary"
+        s="md"
+        type="button"
+        onClick={() => scrollHost.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="回到顶部"
+        title="回到顶部"
+        tabIndex={showBackTop ? 0 : -1}
+        aria-hidden={!showBackTop}
+        className={`fixed right-6 bottom-6 z-30 !size-11 !rounded-full !p-0 shadow-[var(--shadow-3)] transition-all ${
+          showBackTop ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
+        }`}
+      >
+        <ArrowUp size={20} />
+      </Btn>
 
       <MoveModal root={loc.root} ids={moving} onClose={() => (setMoving(null), setSel(new Set()))} />
       <MigrateModal root={loc.root} ids={migrating} onClose={() => (setMigrating(null), setSel(new Set()))} />
