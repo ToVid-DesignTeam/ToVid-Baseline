@@ -119,10 +119,10 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     return (
       // 将 bare 卡片的外扩与内边距移到本实例外壳，避免选中背景和实际卡片边界错位。
       <div
-        className={`group/c relative -m-2 min-w-0 rounded-xl p-2 transition-[background-color,box-shadow] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] [&>article>div:first-child]:transition-[box-shadow] ${
+        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
           selected
-            ? 'bg-accent-soft shadow-[var(--shadow-focus)] [&>article>div:first-child]:ring-2 [&>article>div:first-child]:ring-accent'
-            : 'hover:bg-surface/80'
+            ? 'rounded-lg bg-surface shadow-[var(--shadow-card)]'
+            : 'rounded-xl hover:bg-surface/80'
         }`}
         style={{ '--ar': cardRatio(a) } as CSSProperties}
       >
