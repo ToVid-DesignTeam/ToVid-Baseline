@@ -261,7 +261,7 @@ export default function AssetsPage() {
         left={<UnderlineTabs tabs={ROOT_TABS} value={ROOTS.indexOf(loc.root)} onChange={(i) => go({ root: ROOTS[i], folder: null })} />}
         right={
           <div className="flex shrink-0 items-center gap-2">
-            <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
+            <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${root.item}`} />
             <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
