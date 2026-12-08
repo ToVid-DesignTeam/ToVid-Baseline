@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, Dropdown, FilterAction, Plus, TagIcon, TopBar, UnderlineTabs, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -36,6 +36,8 @@ export default function AssetsPage() {
   const pageRef = useRef<HTMLDivElement>(null)
   const scrollHost = useRef<HTMLElement | null>(null)
   const [showBackTop, setShowBackTop] = useState(false)
+  const createMaterialRef = useRef<HTMLDivElement>(null)
+  const [createMaterialOpen, setCreateMaterialOpen] = useState(false)
   const { items, clip } = useAssets()
   const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
   const [q, setQ] = useState('')
@@ -100,6 +102,18 @@ export default function AssetsPage() {
       if (scrollHost.current === scroller) scrollHost.current = null
     }
   }, [])
+
+  useEffect(() => {
+    if (!createMaterialOpen) return
+    const close = (e: MouseEvent) => !createMaterialRef.current?.contains(e.target as Node) && setCreateMaterialOpen(false)
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setCreateMaterialOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [createMaterialOpen])
 
   const root = rootOf(loc.root)
   const trail = ancestors(items, loc.folder)
@@ -262,17 +276,28 @@ export default function AssetsPage() {
             </ActionBtn>
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
-              <Dropdown
-                icon={<Plus size={16} />}
-                label="新建素材"
-                options={['上传素材', 'AI生图', '在线录音']}
-                value="新建素材"
-                onChange={(action) => {
-                  if (action === '上传素材') withSpace(() => setUploading(true))()
-                  if (action === 'AI生图') withSpace(interrupt(() => setAiImage({})))()
-                  if (action === '在线录音') withSpace(interrupt(() => setRecording(true)))()
-                }}
-              />
+              <div ref={createMaterialRef} className="relative">
+                <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => setCreateMaterialOpen((open) => !open)}>
+                  新建素材
+                  <ChevronDown size={16} className={`transition-transform duration-200 ${createMaterialOpen ? 'rotate-180' : ''}`} />
+                </ActionBtn>
+                {createMaterialOpen && (
+                  <Menu className="right-0">
+                    <MenuItem onClick={() => (setCreateMaterialOpen(false), withSpace(() => setUploading(true))())}>
+                      <WxUploadAsset size={16} />
+                      上传素材
+                    </MenuItem>
+                    <MenuItem onClick={() => (setCreateMaterialOpen(false), withSpace(interrupt(() => setAiImage({})))())}>
+                      <WxAiImage size={16} />
+                      AI生图
+                    </MenuItem>
+                    <MenuItem onClick={() => (setCreateMaterialOpen(false), withSpace(interrupt(() => setRecording(true)))())}>
+                      <Mic size={16} />
+                      在线录音
+                    </MenuItem>
+                  </Menu>
+                )}
+              </div>
             ) : (
               <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={withSpace(interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))}>
                 新建{root.item}
