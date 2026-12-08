@@ -252,6 +252,7 @@ export function TagFilterPanel({
   onClose,
   heightClass = 'h-[400px]',
   confirmLeave = false,
+  readOnly = false,
 }: {
   open: boolean
   applied: string[]
@@ -260,6 +261,7 @@ export function TagFilterPanel({
   onClose: () => void
   heightClass?: string
   confirmLeave?: boolean
+  readOnly?: boolean
 }) {
   const { spaces } = useTagState()
   const curSpace = useCurrentSpace()
@@ -299,7 +301,7 @@ export function TagFilterPanel({
   const space = spaces[scope]
   const kw = q.trim().toLowerCase()
   // 企业子账号（创作者）不可管理公共标签，仅可管理个人标签；个人空间与企业管理员均可管理
-  const canManage = scope === 'personal' || !(curSpace.kind === 'enterprise' && curSpace.role !== '管理员')
+  const canManage = !readOnly && (scope === 'personal' || !(curSpace.kind === 'enterprise' && curSpace.role !== '管理员'))
 
   const counts = useMemo(() => {
     const m = new Map<string, number>()
@@ -455,19 +457,28 @@ export function TagFilterPanel({
         </div>
         <div className="flex items-center gap-x-0 gap-y-2">
           <InlineSearch value={q} onChange={setQ} placeholder="搜索标签" className="mr-1.5" />
-          <HistoryMenu
-            onPick={(h) => {
-              setDraft(h.tags)
-              setDraftMode(h.mode)
-            }}
-          />
-          <ManageTagsLink confirmLeave={confirmLeave} />
+          {!readOnly && (
+            <HistoryMenu
+              onPick={(h) => {
+                setDraft(h.tags)
+                setDraftMode(h.mode)
+              }}
+            />
+          )}
+          {!readOnly && <ManageTagsLink confirmLeave={confirmLeave} />}
         </div>
       </div>
 
       {/* 面板主体：左侧不折叠标签组菜单 + 右侧平铺标签区；没有可用标签时为暂无标签空状态 */}
       {noTags ? (
-        <NoTagsState confirmLeave={confirmLeave} className="my-3 min-h-0 flex-1" />
+        readOnly ? (
+          <div className="my-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-fg-3">
+            <TagIcon size={20} />
+            <span className="text-[13px]">暂无可用标签</span>
+          </div>
+        ) : (
+          <NoTagsState confirmLeave={confirmLeave} className="my-3 min-h-0 flex-1" />
+        )
       ) : (
       <div className="my-3 flex min-h-0 flex-1 gap-4">
         {/* 左侧：与标签管理一致的轻量标签组列表（不折叠，默认选中「全部标签」） */}

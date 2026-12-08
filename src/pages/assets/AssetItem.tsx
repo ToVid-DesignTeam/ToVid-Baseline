@@ -117,8 +117,15 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
     )
     return (
-      // 缩略区比例按资产原始尺寸覆盖任务卡片默认的 16:9（宽度不变，高度自适应），卡片样式保持不变
-      <div className={`group/c relative min-w-0 rounded-xl transition-colors [&>article>div:first-child]:aspect-[var(--ar)] ${selected ? 'bg-accent-soft' : ''}`} style={{ '--ar': cardRatio(a) } as CSSProperties}>
+      // 将 bare 卡片的外扩与内边距移到本实例外壳，避免选中背景和实际卡片边界错位。
+      <div
+        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
+          selected
+            ? 'rounded-lg bg-surface shadow-[var(--shadow-card)]'
+            : 'rounded-xl hover:bg-surface/80'
+        }`}
+        style={{ '--ar': cardRatio(a) } as CSSProperties}
+      >
         <MediaCard
           bare
           media={media}
@@ -146,14 +153,14 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
           moreTitle={a.name}
           onOpen={renaming ? undefined : selecting ? () => onSelect(!selected) : ops.open}
         />
-        {/* 悬浮控件与文件夹卡片一致：距卡片外缘 12px（卡片背景外扩 8px，故此处为 4px），复选自左滑入、更多操作自右滑入 */}
+        {/* 悬浮控件距卡片外缘 12px；复选自左滑入、更多操作自右滑入 */}
         <span
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-1 left-1 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected || selecting ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
+          className={`absolute top-3 left-3 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected || selecting ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
         >
           <Box on={selected} onClick={() => onSelect(!selected)} />
         </span>
-        <div className="absolute top-1 right-1 z-[1]">
+        <div className="absolute top-3 right-3 z-[1]">
           <MoreMenu place="left" title={a.name} actions={actions} width={168} />
         </div>
       </div>

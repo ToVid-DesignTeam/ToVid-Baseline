@@ -178,6 +178,7 @@ function PickerBody({
             mode={tagMode}
             heightClass="h-[312px]"
             confirmLeave
+            readOnly
             onApply={(tags, m) => {
               setTagFilters(tags)
               setTagMode(m)
@@ -212,7 +213,11 @@ function PickerBody({
                 return (
                   <div
                     onDoubleClick={() => confirm(a)}
-                    className={`group/c relative min-w-0 rounded-xl transition-colors [&>article>div:first-child]:aspect-[var(--ar)] ${selected ? 'bg-accent-soft' : ''}`}
+                    className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
+                      selected
+                        ? 'rounded-lg bg-surface shadow-[var(--shadow-card)]'
+                        : 'rounded-xl hover:bg-surface/80'
+                    }`}
                     style={{ '--ar': cardRatio(a) } as CSSProperties}
                   >
                     <MediaCard
@@ -249,7 +254,7 @@ function PickerBody({
                     />
                     <span
                       onClick={(e) => e.stopPropagation()}
-                      className={`absolute top-1 left-1 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
+                      className={`absolute top-3 left-3 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
                     >
                       <Box on={selected} onClick={() => setPickedId(selected ? null : a.id)} />
                     </span>
@@ -261,7 +266,7 @@ function PickerBody({
                         e.stopPropagation()
                         onPreview(a)
                       }}
-                      className="absolute top-1 right-1 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 text-fg-2 opacity-0 shadow-[var(--shadow-1)] transition-[opacity,color,background-color] duration-200 group-hover/c:opacity-100 hover:bg-surface-3 hover:text-fg focus-visible:opacity-100"
+                      className="absolute top-3 right-3 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 text-fg-2 opacity-0 shadow-[var(--shadow-1)] transition-[opacity,color,background-color] duration-200 group-hover/c:opacity-100 hover:bg-surface-3 hover:text-fg focus-visible:opacity-100"
                     >
                       <Eye size={15} />
                     </button>
