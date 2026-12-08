@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, Dropdown, FilterAction, Plus, TagIcon, TopBar, UnderlineTabs, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -262,17 +262,17 @@ export default function AssetsPage() {
             </ActionBtn>
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
-              <>
-                <ActionBtn icon={<Mic size={16} />} onClick={withSpace(interrupt(() => setRecording(true)))}>
-                  在线录音
-                </ActionBtn>
-                <ActionBtn icon={<WxAiImage size={16} />} onClick={withSpace(interrupt(() => setAiImage({})))}>
-                  AI生图
-                </ActionBtn>
-                <ActionBtn primary={ASSET_TONE.material.primary} icon={<WxUploadAsset size={16} />} onClick={withSpace(() => setUploading(true))}>
-                  上传素材
-                </ActionBtn>
-              </>
+              <Dropdown
+                icon={<Plus size={16} />}
+                label="新建素材"
+                options={['上传素材', 'AI生图', '在线录音']}
+                value="新建素材"
+                onChange={(action) => {
+                  if (action === '上传素材') withSpace(() => setUploading(true))()
+                  if (action === 'AI生图') withSpace(interrupt(() => setAiImage({})))()
+                  if (action === '在线录音') withSpace(interrupt(() => setRecording(true)))()
+                }}
+              />
             ) : (
               <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={withSpace(interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))}>
                 新建{root.item}
