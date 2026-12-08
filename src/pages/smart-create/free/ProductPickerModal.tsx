@@ -178,6 +178,7 @@ function PickerBody({
             mode={tagMode}
             heightClass="h-[312px]"
             confirmLeave
+            readOnly
             onApply={(tags, m) => {
               setTagFilters(tags)
               setTagMode(m)
