@@ -459,7 +459,7 @@ export default function AssetsPage() {
         title="回到顶部"
         tabIndex={showBackTop ? 0 : -1}
         aria-hidden={!showBackTop}
-        className={`fixed right-6 bottom-6 z-30 !size-11 !rounded-full !p-0 shadow-[var(--shadow-3)] transition-all ${
+        className={`fixed top-[746px] right-6 z-30 !size-11 !rounded-full !p-0 shadow-[var(--shadow-3)] transition-all ${
           showBackTop ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
         }`}
       >
