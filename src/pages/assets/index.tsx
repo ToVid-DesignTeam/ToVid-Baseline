@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -21,7 +21,7 @@ import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, mov
 const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
-const ROOTS: RootId[] = ['product', 'human', 'material']
+const ROOTS: RootId[] = ['product', 'material', 'human']
 const ROOT_TABS = ROOTS.map((id) => rootOf(id).name)
 type Loc = { root: RootId; folder: string | null }
 /** 未设置标签筛选时的稳定空数组（避免每次渲染生成新数组导致列表重算） */
@@ -33,6 +33,11 @@ const NO_TAGS: string[] = []
  * 文件夹保持一行横向滚动，资产使用任务卡片结构的瀑布流（宽度一致，高度按资产原始比例）。
  */
 export default function AssetsPage() {
+  const pageRef = useRef<HTMLDivElement>(null)
+  const scrollHost = useRef<HTMLElement | null>(null)
+  const [showBackTop, setShowBackTop] = useState(false)
+  const createMaterialRef = useRef<HTMLDivElement>(null)
+  const [createMaterialOpen, setCreateMaterialOpen] = useState(false)
   const { items, clip } = useAssets()
   const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
   const [q, setQ] = useState('')
@@ -46,9 +51,8 @@ export default function AssetsPage() {
   const [tagFilterMap, setTagFilterMap] = useState<Partial<Record<Loc['root'], { tags: string[]; mode: TagMatchMode }>>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
-  // 文件夹区：默认只显示一行（可展开全部）+ 按名称搜索文件夹；按容器宽度计算一行可放的数量
+  // 文件夹区：默认只显示一行（可展开全部）；按容器宽度计算一行可放的数量
   const [foldersOpen, setFoldersOpen] = useState(false)
-  const [folderQ, setFolderQ] = useState('')
   const [folderW, setFolderW] = useState(0)
   const folderRo = useRef<ResizeObserver | null>(null)
   const folderBox = useCallback((el: HTMLElement | null) => {
@@ -82,6 +86,34 @@ export default function AssetsPage() {
   // 批量打标签抽屉
   const [batchTagging, setBatchTagging] = useState<Asset[] | null>(null)
 
+  // GridLayout owns the vertical scroller; reveal the shortcut after one viewport.
+  useEffect(() => {
+    let node = pageRef.current?.parentElement ?? null
+    while (node && !['auto', 'scroll'].includes(getComputedStyle(node).overflowY)) node = node.parentElement
+    if (!node) return
+    const scroller = node
+    scrollHost.current = scroller
+    const update = () => setShowBackTop(scroller.scrollTop > scroller.clientHeight)
+    scroller.addEventListener('scroll', update, { passive: true })
+    update()
+    return () => {
+      scroller.removeEventListener('scroll', update)
+      if (scrollHost.current === scroller) scrollHost.current = null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!createMaterialOpen) return
+    const close = (e: MouseEvent) => !createMaterialRef.current?.contains(e.target as Node) && setCreateMaterialOpen(false)
+    const escape = (e: KeyboardEvent) => e.key === 'Escape' && setCreateMaterialOpen(false)
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [createMaterialOpen])
+
   const root = rootOf(loc.root)
   const trail = ancestors(items, loc.folder)
 
@@ -92,7 +124,6 @@ export default function AssetsPage() {
     setTypes([])
     setVoiceFilters({})
     setRenaming(null)
-    setFolderQ('')
     setFoldersOpen(false)
   }
   // 当前文件夹被删除 / 移走后回到根目录
@@ -120,10 +151,10 @@ export default function AssetsPage() {
   const list = useMemo(() => {
     const kinds = types.map((t) => TYPES[t])
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
-    // 标签筛选：范围为当前页面下的全部资产（含各级文件夹内；位于子文件夹时为该文件夹下全部层级），不含已删除文件夹内的资产
+    // 顶部搜索与标签筛选覆盖当前页面下的全部层级，不含已删除文件夹内的内容。
     const base =
-      tagFiltering
-        ? items.filter((a) => !a.deletedAt && a.root === loc.root && a.kind !== 'folder' && (loc.folder === null || isWithin(items, a.parent, loc.folder)) && ancestors(items, a.parent).every((x) => !x.deletedAt))
+      tagFiltering || kw
+        ? items.filter((a) => !a.deletedAt && a.root === loc.root && (loc.folder === null || isWithin(items, a.parent, loc.folder)) && ancestors(items, a.parent).every((x) => !x.deletedAt))
         : childrenOf(items, loc.root, loc.folder)
     return base
       // 衍生形象收纳在基底数字人卡片内，不单独展示
@@ -149,15 +180,13 @@ export default function AssetsPage() {
   // AI 生图中的卡片不参与选择
   const selectable = list.filter((a) => !a.gen)
   const folders = list.filter((a) => a.kind === 'folder')
-  const fq = folderQ.trim().toLowerCase()
-  const shownFolders = fq ? folders.filter((a) => a.name.toLowerCase().includes(fq)) : folders
   // 一行的文件夹数：文件夹比资产卡片更紧凑（每列 ≥ 176、最多 8 列、间距 16），网格始终铺满内容区宽度，左右与页面对齐、不留大块空白
   const perRow = folderW ? Math.max(1, Math.min(8, Math.floor((folderW + 16) / 192))) : 6
-  const folderOverflow = shownFolders.length > perRow
-  // 正在重命名的文件夹（如刚新建）不在第一行时自动展开，保证可见；搜索时显示全部匹配结果
-  const renamingHidden = !!renaming && shownFolders.findIndex((a) => a.id === renaming) >= perRow
-  const foldersExpanded = foldersOpen || !!fq || renamingHidden
-  const visibleFolders = foldersExpanded ? shownFolders : shownFolders.slice(0, perRow)
+  const folderOverflow = folders.length > perRow
+  // 正在重命名的文件夹（如刚新建）不在第一行时自动展开；顶部搜索时显示全部匹配结果。
+  const renamingHidden = !!renaming && folders.findIndex((a) => a.id === renaming) >= perRow
+  const foldersExpanded = foldersOpen || !!kw || renamingHidden
+  const visibleFolders = foldersExpanded ? folders : folders.slice(0, perRow)
   const assets = list.filter((a) => a.kind !== 'folder')
   const selecting = picked.length > 0
   // 选中项含系统文件夹（爆点切片）时，不可批量移动 / 剪切 / 删除 / 重命名
@@ -223,12 +252,12 @@ export default function AssetsPage() {
   const path = [root.name, ...trail.map((a) => a.name)]
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
+    <div ref={pageRef} className="flex min-w-0 flex-col gap-4 pb-6" style={{ gridColumn: '1 / -1' }}>
       <TopBar
         left={<UnderlineTabs tabs={ROOT_TABS} value={ROOTS.indexOf(loc.root)} onChange={(i) => go({ root: ROOTS[i], folder: null })} />}
         right={
           <div className="flex shrink-0 items-center gap-2">
-            <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${path[path.length - 1]}`} />
+            <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${root.item}`} />
             <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
@@ -243,17 +272,28 @@ export default function AssetsPage() {
             </ActionBtn>
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
-              <>
-                <ActionBtn icon={<Mic size={16} />} onClick={withSpace(interrupt(() => setRecording(true)))}>
-                  在线录音
+              <div ref={createMaterialRef} className="relative">
+                <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => setCreateMaterialOpen((open) => !open)}>
+                  新建素材
+                  <ChevronDown size={16} className={`transition-transform duration-200 ${createMaterialOpen ? 'rotate-180' : ''}`} />
                 </ActionBtn>
-                <ActionBtn icon={<WxAiImage size={16} />} onClick={withSpace(interrupt(() => setAiImage({})))}>
-                  AI生图
-                </ActionBtn>
-                <ActionBtn primary={ASSET_TONE.material.primary} icon={<WxUploadAsset size={16} />} onClick={withSpace(() => setUploading(true))}>
-                  上传素材
-                </ActionBtn>
-              </>
+                {createMaterialOpen && (
+                  <Menu className="right-0">
+                    <MenuItem onClick={() => (setCreateMaterialOpen(false), withSpace(() => setUploading(true))())}>
+                      <WxUploadAsset size={16} />
+                      上传素材
+                    </MenuItem>
+                    <MenuItem onClick={() => (setCreateMaterialOpen(false), withSpace(interrupt(() => setAiImage({})))())}>
+                      <WxAiImage size={16} />
+                      AI生图
+                    </MenuItem>
+                    <MenuItem onClick={() => (setCreateMaterialOpen(false), withSpace(interrupt(() => setRecording(true)))())}>
+                      <Mic size={16} />
+                      在线录音
+                    </MenuItem>
+                  </Menu>
+                )}
+              </div>
             ) : (
               <ActionBtn primary={ASSET_TONE[loc.root].primary} icon={<Plus size={16} />} onClick={withSpace(interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))}>
                 新建{root.item}
@@ -285,78 +325,6 @@ export default function AssetsPage() {
             onClear={() => setTagFilters([])}
           />
 
-          {!tagFiltering && !voiceFiltering && !kw && !types.length && (
-            <section ref={folderBox} className="flex min-w-0 flex-col gap-3">
-              {/* 左侧标题 + 数量；右侧文件夹搜索（仅图标，点击展开搜索框）+ 展开 / 收起（超出一行时显示） */}
-              <div className="flex h-9 items-center gap-2">
-                <span className="text-[14px] font-semibold">{loc.folder ? '子文件夹' : '我的文件夹'}</span>
-                <span className="num text-[12px] text-fg-3">{fq ? `${shownFolders.length} / ${folders.length}` : folders.length}</span>
-                <div className="ml-auto flex items-center gap-[4px_0px] gap-x-[0px]">
-                  {folders.length > 0 && <InlineSearch key={`${loc.root}:${loc.folder ?? ''}`} surface="card" value={folderQ} onChange={setFolderQ} placeholder="搜索文件夹" />}
-                  {folderOverflow && !fq && (
-                    <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
-                      {foldersExpanded ? '收起' : '展开'}
-                      {foldersExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                    </Btn>
-                  )}
-                </div>
-              </div>
-              {folders.length ? (
-                shownFolders.length ? (
-                  // 铺满内容区的等宽网格：收起时只渲染第一行，展开后显示全部（不再横向滚动）
-                  <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
-                    {visibleFolders.map((a) => (
-                      <div key={a.id} className="min-w-0">
-                        <AssetItem
-                          a={a}
-                          items={items}
-                          selected={sel.has(a.id)}
-                          selecting={selecting}
-                          renaming={renaming === a.id}
-                          onSelect={(on) => pick(a.id, on)}
-                          onRenamed={(v) => (setRenaming(null), v && rename(a.id, v))}
-                          drag={{
-                            count: dragIds(a.id).length,
-                            dimmed: dimGroup.includes(a.id) || cutIds.includes(a.id),
-                            canDrop: (id) => canDropTo(id, a.id, a.root),
-                            onDropIn: (id) => dropTo(id, a.id, a.root),
-                          }}
-                          ops={{
-                            open: () => go({ root: a.root, folder: a.id }),
-                            edit: () => editItem(a),
-                            move: interrupt(() => setMoving([a.id])),
-                            migrate: canMigrate ? interrupt(() => setMigrating([a.id])) : undefined,
-                            copy: () => doClip('copy', [a.id]),
-                            cut: () => doClip('cut', [a.id]),
-                            paste: canPaste ? () => doPaste(a.id) : undefined,
-                            remove: interrupt(() => setDeleting([a.id])),
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid h-28 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">没有找到包含「{folderQ.trim()}」的文件夹</div>
-                )
-              ) : (
-                // 文件夹区为空：新建文件夹占位卡片（放在同一网格的第一格，与文件夹卡片同宽同比例），点击即新建
-                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
-                  <div className="min-w-0">
-                    <AssetCard media={<NewFolderArt root={loc.root} sub={`点击新建文件夹，分类整理${root.item}`} />} title={null} ratio="5 / 4" onOpen={newFolder} />
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
-          <section className="flex min-w-0 flex-col gap-3">
-            <div className="flex items-center gap-2">
-              <span className="text-[14px] font-semibold">
-                {tagFiltering ? '筛选结果' : loc.folder ? '文件夹内容' : `未归档${root.item}`}
-              </span>
-              <span className="num text-[12px] text-fg-3">{assets.length}</span>
-            </div>
-          {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={assets.filter((a) => a.kind === 'voice').length} />}
           {selecting && (
             <div className="sticky top-[72px] z-20">
               <BatchBar
@@ -377,6 +345,74 @@ export default function AssetsPage() {
               />
             </div>
           )}
+
+          {!tagFiltering && !voiceFiltering && !types.length && (!kw || folders.length > 0) && (
+            <section ref={folderBox} className="flex min-w-0 flex-col gap-3">
+              {/* 左侧标题 + 数量；右侧展开 / 收起（超出一行时显示） */}
+              <div className="flex h-9 items-center gap-2">
+                <span className="text-[14px] font-semibold">{kw ? '匹配文件夹' : loc.folder ? '子文件夹' : '我的文件夹'}</span>
+                <span className="num text-[12px] text-fg-3">{folders.length}</span>
+                <div className="ml-auto flex items-center">
+                  {folderOverflow && !kw && (
+                    <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
+                      {foldersExpanded ? '收起' : '展开'}
+                      {foldersExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                    </Btn>
+                  )}
+                </div>
+              </div>
+              {folders.length ? (
+                // 铺满内容区的等宽网格：收起时只渲染第一行，展开或搜索时显示全部
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
+                  {visibleFolders.map((a) => (
+                    <div key={a.id} className="min-w-0">
+                      <AssetItem
+                        a={a}
+                        items={items}
+                        selected={sel.has(a.id)}
+                        selecting={selecting}
+                        renaming={renaming === a.id}
+                        onSelect={(on) => pick(a.id, on)}
+                        onRenamed={(v) => (setRenaming(null), v && rename(a.id, v))}
+                        drag={{
+                          count: dragIds(a.id).length,
+                          dimmed: dimGroup.includes(a.id) || cutIds.includes(a.id),
+                          canDrop: (id) => canDropTo(id, a.id, a.root),
+                          onDropIn: (id) => dropTo(id, a.id, a.root),
+                        }}
+                        ops={{
+                          open: () => go({ root: a.root, folder: a.id }),
+                          edit: () => editItem(a),
+                          move: interrupt(() => setMoving([a.id])),
+                          migrate: canMigrate ? interrupt(() => setMigrating([a.id])) : undefined,
+                          copy: () => doClip('copy', [a.id]),
+                          cut: () => doClip('cut', [a.id]),
+                          paste: canPaste ? () => doPaste(a.id) : undefined,
+                          remove: interrupt(() => setDeleting([a.id])),
+                        }}
+                      />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                // 文件夹区为空：新建文件夹占位卡片（放在同一网格的第一格，与文件夹卡片同宽同比例），点击即新建
+                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
+                  <div className="min-w-0">
+                    <AssetCard media={<NewFolderArt root={loc.root} sub={`点击新建文件夹，分类整理${root.item}`} />} title={null} ratio="5 / 4" onOpen={newFolder} />
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          <section className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[14px] font-semibold">
+                {tagFiltering ? '筛选结果' : kw ? `匹配${root.item}` : loc.folder ? '文件夹内容' : `未归档${root.item}`}
+              </span>
+              <span className="num text-[12px] text-fg-3">{assets.length}</span>
+            </div>
+          {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={assets.filter((a) => a.kind === 'voice').length} />}
           {assets.length ? (
             // 瀑布流：卡片宽度一致，缩略图按资产原始比例适应高度（列数规则同 AutoGrid）
             <MasonryGrid
@@ -429,6 +465,22 @@ export default function AssetsPage() {
           )}
           </section>
       </main>
+
+      <Btn
+        v="secondary"
+        s="md"
+        type="button"
+        onClick={() => scrollHost.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+        aria-label="回到顶部"
+        title="回到顶部"
+        tabIndex={showBackTop ? 0 : -1}
+        aria-hidden={!showBackTop}
+        className={`fixed top-[746px] right-6 z-30 !size-11 !rounded-full !p-0 shadow-[var(--shadow-3)] transition-all ${
+          showBackTop ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
+        }`}
+      >
+        <ArrowUp size={20} />
+      </Btn>
 
       <MoveModal root={loc.root} ids={moving} onClose={() => (setMoving(null), setSel(new Set()))} />
       <MigrateModal root={loc.root} ids={migrating} onClose={() => (setMigrating(null), setSel(new Set()))} />

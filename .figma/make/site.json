@@ -1,5 +1,5 @@
 {
-  "description": "An imported-project setup workspace that prepares and verifies deployment and preview configurations, helping teams validate projects before publishing.",
+  "description": "管理个人文件与素材，支持批量选择、标记、编辑、移动、复制和删除，帮助用户高效整理数字资产。",
   "robots": {
     "index": false
   },
