@@ -285,6 +285,27 @@ export default function AssetsPage() {
             onClear={() => setTagFilters([])}
           />
 
+          {selecting && (
+            <div className="sticky top-[72px] z-20">
+              <BatchBar
+                count={picked.length}
+                total={selectable.length}
+                onAll={(on) => setSel(new Set(on ? selectable.map((a) => a.id) : []))}
+                onInvert={() => setSel(new Set(selectable.filter((a) => !sel.has(a.id)).map((a) => a.id)))}
+                onClear={() => setSel(new Set())}
+                actions={[
+                  { label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) },
+                  { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1 || pickedLocked, onClick: () => (editItem(list.find((a) => a.id === picked[0])!), setSel(new Set())) },
+                  { label: '移动', icon: <WxMove size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMoving(picked)) },
+                  ...(canMigrate ? [{ label: '迁移到企业空间', icon: <Building2 size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMigrating(picked)) }] : []),
+                  { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
+                  { label: '剪切', icon: <WxCut size={16} />, disabled: pickedLocked, onClick: () => doClip('cut', picked) },
+                  { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: interrupt(() => setDeleting(picked)) },
+                ]}
+              />
+            </div>
+          )}
+
           {!tagFiltering && !voiceFiltering && !kw && !types.length && (
             <section ref={folderBox} className="flex min-w-0 flex-col gap-3">
               {/* 左侧标题 + 数量；右侧文件夹搜索（仅图标，点击展开搜索框）+ 展开 / 收起（超出一行时显示） */}
@@ -357,26 +378,6 @@ export default function AssetsPage() {
               <span className="num text-[12px] text-fg-3">{assets.length}</span>
             </div>
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={assets.filter((a) => a.kind === 'voice').length} />}
-          {selecting && (
-            <div className="sticky top-[72px] z-20">
-              <BatchBar
-                count={picked.length}
-                total={selectable.length}
-                onAll={(on) => setSel(new Set(on ? selectable.map((a) => a.id) : []))}
-                onInvert={() => setSel(new Set(selectable.filter((a) => !sel.has(a.id)).map((a) => a.id)))}
-                onClear={() => setSel(new Set())}
-                actions={[
-                  { label: '打标签', icon: <TagIcon size={16} />, disabled: !pickedAssets.length, onClick: () => setBatchTagging(pickedAssets) },
-                  { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1 || pickedLocked, onClick: () => (editItem(list.find((a) => a.id === picked[0])!), setSel(new Set())) },
-                  { label: '移动', icon: <WxMove size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMoving(picked)) },
-                  ...(canMigrate ? [{ label: '迁移到企业空间', icon: <Building2 size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMigrating(picked)) }] : []),
-                  { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
-                  { label: '剪切', icon: <WxCut size={16} />, disabled: pickedLocked, onClick: () => doClip('cut', picked) },
-                  { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: interrupt(() => setDeleting(picked)) },
-                ]}
-              />
-            </div>
-          )}
           {assets.length ? (
             // 瀑布流：卡片宽度一致，缩略图按资产原始比例适应高度（列数规则同 AutoGrid）
             <MasonryGrid
