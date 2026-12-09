@@ -75,7 +75,7 @@ const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typ
   {
     key: 'public',
     label: '公共标签',
-    desc: '全员可见 · 团队共建共享',
+    desc: '全员可见 · 管理员创建',
     hint: '公共标签对平台全部成员可见，新增、修改或删除会同步影响所有人。',
     icon: Globe,
     cluster: 'manual',
