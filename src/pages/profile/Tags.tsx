@@ -75,7 +75,7 @@ const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typ
   {
     key: 'public',
     label: '公共标签',
-    desc: '全员可见 · 团队共建共享',
+    desc: '全员可见 · 管理员创建',
     hint: '公共标签对平台全部成员可见，新增、修改或删除会同步影响所有人。',
     icon: Globe,
     cluster: 'manual',
@@ -91,7 +91,7 @@ const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typ
   {
     key: 'data',
     label: '数据标签',
-    desc: '系统按投放数据阈值自动打标',
+    desc: '全员可见 · 管理员创建',
     hint: '无需手动打标：素材的展示、点击或支付 ROI 达到设定阈值后，系统会自动为其打上对应标签。',
     icon: Zap,
     cluster: 'auto',
@@ -116,12 +116,14 @@ const splitNames = (raw: string) =>
 export default function TagsSection() {
   const { spaces, rules } = useTagState()
   const curSpace = useCurrentSpace()
-  // 企业子账号（创作者）：在标签管理页仅可管理个人标签，不支持管理公共标签与数据标签（但仍可在资产库与我的作品中使用与筛选）
+  // 企业子账号（创作者）：个人标签可管理，公共标签与数据标签仅可查看
   const isSubAccount = curSpace.kind === 'enterprise' && curSpace.role !== '管理员'
-  // 个人空间：个人标签 + 数据标签；企业管理员：公共标签 + 个人标签 + 数据标签；企业子账号：仅个人标签
+  const hasEmptyDataTags = isSubAccount && curSpace.id === 'shanhai'
+  // 个人空间：个人标签 + 数据标签；企业空间：公共标签 + 个人标签 + 数据标签
   const scopes = useTagScopes()
-  const allowed: TagTab[] = isSubAccount ? ['personal'] : [...scopes, 'data']
+  const allowed: TagTab[] = isSubAccount ? ['personal', 'public', 'data'] : [...scopes, 'data']
   const [picked, setTab] = useState<TagTab>(allowed[0])
+  const [showPermissionNotice, setShowPermissionNotice] = useState(true)
   const tab: TagTab = allowed.includes(picked) ? picked : allowed[0]
   const types = TYPES.filter((t) => allowed.includes(t.key))
   const manualTypes = types.filter((t) => t.cluster === 'manual')
@@ -129,42 +131,54 @@ export default function TagsSection() {
   const counts: Record<TagTab, number> = {
     public: spaces.public.tags.length,
     personal: spaces.personal.tags.length,
-    data: rules.length,
+    data: hasEmptyDataTags ? 0 : rules.length,
   }
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 企业子账号：不展示顶部类型切换模块，仅在顶部保留权限说明；个人空间与企业管理员展示标签类型切换器 */}
-      {isSubAccount ? (
+      {isSubAccount && showPermissionNotice && (
         <div className="flex items-center gap-2 rounded-lg bg-surface px-4 py-3 text-[12px] text-fg-2 shadow-[var(--shadow-card)]">
           <Info size={16} className="shrink-0 text-fg-3" />
-          <span>只支持个人标签的管理，公共标签与数据标签由企业管理员统一管理，你仍可在资产库和我的作品中使用与筛选。</span>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
-          <div className="flex flex-wrap items-stretch gap-3">
-            {manualTypes.length > 0 && (
-              <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
-                {manualTypes.map((t) => (
-                  <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-                ))}
-              </ScopeCluster>
-            )}
-            {autoTypes.length > 0 && (
-              <ScopeCluster label="自动打标" hint="系统按规则计算">
-                {autoTypes.map((t) => (
-                  <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
-                ))}
-              </ScopeCluster>
-            )}
-          </div>
+          <span className="flex-1">公共标签与数据标签仅供查看，只有企业管理员可以编辑；个人标签仍可自由管理。</span>
+          <Btn v="ghost" s="sm" aria-label="关闭权限提醒" onClick={() => setShowPermissionNotice(false)} className="shrink-0 !px-2">
+            <X size={16} />
+          </Btn>
         </div>
       )}
+      <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
+        <div className="flex flex-wrap items-stretch gap-3">
+          {manualTypes.length > 0 && (
+            <ScopeCluster label="手动打标" hint="由成员为素材选择标签">
+              {manualTypes.map((t) => (
+                <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+              ))}
+            </ScopeCluster>
+          )}
+          {autoTypes.length > 0 && (
+            <ScopeCluster label="自动打标" hint="系统按规则计算">
+              {autoTypes.map((t) => (
+                <ScopeCard key={t.key} item={t} count={counts[t.key]} active={tab === t.key} onClick={() => setTab(t.key)} />
+              ))}
+            </ScopeCluster>
+          )}
+        </div>
+      </div>
 
       {tab === 'data' ? (
-        <DataTagPanel rules={rules} />
+        <DataTagPanel
+          rules={hasEmptyDataTags ? [] : rules}
+          readOnly={isSubAccount}
+          emptyState={
+            hasEmptyDataTags
+              ? {
+                  title: '当前数据标签为空',
+                  desc: '数据标签需要管理员创建，请联系企业管理员',
+                }
+              : undefined
+          }
+        />
       ) : (
-        <ManualTagPanel key={tab} scope={tab} space={spaces[tab]} onUpdate={(fn) => updateSpace(tab, fn)} />
+        <ManualTagPanel key={tab} scope={tab} space={spaces[tab]} readOnly={isSubAccount && tab === 'public'} onUpdate={(fn) => updateSpace(tab, fn)} />
       )}
     </div>
   )
@@ -219,7 +233,17 @@ type ModalState =
   | { type: 'move'; ids: string[] }
   | { type: 'deleteTags'; ids: string[] }
 
-function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space: TagSpace; onUpdate: (fn: (s: TagSpace) => TagSpace) => void }) {
+function ManualTagPanel({
+  scope,
+  space,
+  readOnly = false,
+  onUpdate,
+}: {
+  scope: ManualScope
+  space: TagSpace
+  readOnly?: boolean
+  onUpdate: (fn: (s: TagSpace) => TagSpace) => void
+}) {
   const compact = useCompact()
   const [view, setView] = useState<string>('all')
   const [query, setQuery] = useState('')
@@ -367,16 +391,18 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
           <span className="text-[12px] font-semibold text-fg-3">
             标签组 · <span className="num">{space.groups.length}</span>
           </span>
-          <Tip label="新建标签组">
-            <button
-              type="button"
-              onClick={() => setModal({ type: 'createGroup' })}
-              aria-label="新建标签组"
-              className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
-            >
-              <Plus size={16} />
-            </button>
-          </Tip>
+          {!readOnly && (
+            <Tip label="新建标签组">
+              <button
+                type="button"
+                onClick={() => setModal({ type: 'createGroup' })}
+                aria-label="新建标签组"
+                className="grid size-6 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-accent-soft hover:text-accent"
+              >
+                <Plus size={16} />
+              </button>
+            </Tip>
+          )}
         </div>
         <div className="scroll-hover max-h-[calc(var(--app-vh)-320px)] space-y-0.5 overflow-y-auto pr-0">
           {space.groups.map((g) => (
@@ -389,12 +415,16 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
               dropping={dropTarget === g.id}
               className="w-[232px]"
               onClick={() => setView(g.id)}
-              menu={[
-                { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => setModal({ type: 'createTags', groupId: g.id }) },
-                { label: '重命名标签组', icon: <Pencil size={16} />, onClick: () => setModal({ type: 'renameGroup', groupId: g.id }) },
-                { label: '删除标签组', icon: <Trash2 size={16} />, danger: true, onClick: () => setModal({ type: 'deleteGroup', groupId: g.id }) },
-              ]}
-              {...dropProps(g.id)}
+              menu={
+                readOnly
+                  ? undefined
+                  : [
+                      { label: '在此组新增标签', icon: <Plus size={16} />, onClick: () => setModal({ type: 'createTags', groupId: g.id }) },
+                      { label: '重命名标签组', icon: <Pencil size={16} />, onClick: () => setModal({ type: 'renameGroup', groupId: g.id }) },
+                      { label: '删除标签组', icon: <Trash2 size={16} />, danger: true, onClick: () => setModal({ type: 'deleteGroup', groupId: g.id }) },
+                    ]
+              }
+              {...(readOnly ? {} : dropProps(g.id))}
             />
           ))}
           {space.groups.length === 0 && <p className="px-2 py-6 text-center text-[12px] text-fg-3">还没有标签组，点击右上角「新建」创建</p>}
@@ -407,7 +437,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
             active={view === UNGROUPED}
             dropping={dropTarget === UNGROUPED}
             onClick={() => setView(UNGROUPED)}
-            {...dropProps(UNGROUPED)}
+            {...(readOnly ? {} : dropProps(UNGROUPED))}
           />
         </div>
       </aside>
@@ -440,7 +470,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
               找到 <span className="num font-semibold text-fg">{visibleTags.length}</span> 个标签
             </span>
           )}
-          <div className="ml-auto flex items-center gap-2">
+          {!readOnly && <div className="ml-auto flex items-center gap-2">
             {!compact && (
               <span className="mr-2 flex items-center gap-1.5 text-[12px] text-fg-3">
                 <Move size={16} />
@@ -455,10 +485,10 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
               <Plus size={16} />
               新建标签
             </Btn>
-          </div>
+          </div>}
         </div>
 
-        {pickedIds.length > 0 && (
+        {!readOnly && pickedIds.length > 0 && (
           <div className="sticky top-[72px] z-20">
             <BatchBar
               count={pickedIds.length}
@@ -478,7 +508,9 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
           <div className="flex flex-col items-center justify-center gap-2 rounded-lg bg-surface py-20 text-center shadow-[var(--shadow-card)]">
             <Search size={24} className="text-fg-3" />
             <div className="text-[14px] font-semibold text-fg">{q ? `没有找到包含「${query.trim()}」的标签` : '当前分组还没有标签'}</div>
-            <div className="text-[12px] text-fg-3">{q ? '换个关键词试试，或直接新建这个标签' : '点击右上角「新建标签」或在组内快速添加'}</div>
+            <div className="text-[12px] text-fg-3">
+              {q ? (readOnly ? '换个关键词试试' : '换个关键词试试，或直接新建这个标签') : readOnly ? '当前分组暂无可查看的标签' : '点击右上角「新建标签」或在组内快速添加'}
+            </div>
             {q && (
               <Btn v="secondary" s="sm" className="mt-2" onClick={() => setQuery('')}>
                 清空搜索
@@ -495,7 +527,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
               return (
                 <div
                   key={key}
-                  {...dropProps(key)}
+                  {...(readOnly ? {} : dropProps(key))}
                   className={`group/sec rounded-lg bg-surface p-5 shadow-[var(--shadow-card)] transition-colors ${isOver ? 'bg-accent-soft ring-2 ring-inset ring-accent' : ''}`}
                 >
                   <div className="mb-3.5 flex items-center gap-2">
@@ -503,7 +535,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                     <h3 className="text-[15px] font-semibold text-fg">{groupName(key)}</h3>
                     <span className="num rounded-xs bg-surface-2 px-2 py-0.5 text-[12px] text-fg-2">{total}</span>
                     {isOver && <span className="text-[12px] font-medium text-accent">松开以移入此组</span>}
-                    <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
+                    {!readOnly && <div className="ml-auto flex items-center gap-1 opacity-0 transition-opacity group-hover/sec:opacity-100 focus-within:opacity-100">
                       {tags.length > 0 && (
                         <Btn
                           v="ghost"
@@ -533,7 +565,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                           </Tip>
                         </>
                       )}
-                    </div>
+                    </div>}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
@@ -542,6 +574,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                         key={tag.id}
                         tag={tag}
                         query={q}
+                        readOnly={readOnly}
                         selected={selected.has(tag.id)}
                         dragging={dragging.includes(tag.id)}
                         renaming={renaming === tag.id}
@@ -555,7 +588,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                         onDragEnd={onDragEnd}
                       />
                     ))}
-                    {addingIn === key ? (
+                    {!readOnly && (addingIn === key ? (
                       <InlineAdd onSubmit={(names) => addTags(names, key)} onClose={() => setAddingIn(null)} />
                     ) : (
                       !q && (
@@ -568,7 +601,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
                           {tags.length === 0 ? '添加标签，或将标签拖到此处' : '添加'}
                         </button>
                       )
-                    )}
+                    ))}
                   </div>
                 </div>
               )
@@ -578,7 +611,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
       </div>
 
       {/* 弹窗：批量新建标签 */}
-      {modal?.type === 'createTags' && (
+      {!readOnly && modal?.type === 'createTags' && (
         <CreateTagsModal
           groups={[...space.groups.map((g) => ({ id: g.id, name: g.name })), { id: UNGROUPED, name: '未分组' }]}
           defaultGroup={modal.groupId}
@@ -592,7 +625,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
         />
       )}
       {/* 弹窗：新建 / 重命名标签组 */}
-      {(modal?.type === 'createGroup' || modal?.type === 'renameGroup') && (
+      {!readOnly && (modal?.type === 'createGroup' || modal?.type === 'renameGroup') && (
         <GroupNameModal
           initial={modal.type === 'renameGroup' ? groupName(modal.groupId) : ''}
           mode={modal.type === 'createGroup' ? 'create' : 'rename'}
@@ -614,7 +647,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
         />
       )}
       {/* 弹窗：删除标签组 */}
-      {modal?.type === 'deleteGroup' && (
+      {!readOnly && modal?.type === 'deleteGroup' && (
         <DeleteGroupModal
           name={groupName(modal.groupId)}
           count={counts.get(modal.groupId) ?? 0}
@@ -640,7 +673,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
         />
       )}
       {/* 弹窗：移动标签到分组 */}
-      {modal?.type === 'move' && (
+      {!readOnly && modal?.type === 'move' && (
         <MoveModal
           tags={space.tags.filter((t) => modal.ids.includes(t.id))}
           groups={[...space.groups.map((g) => ({ id: g.id, name: g.name })), { id: UNGROUPED, name: '未分组' }]}
@@ -665,7 +698,7 @@ function ManualTagPanel({ scope, space, onUpdate }: { scope: ManualScope; space:
         />
       )}
       {/* 弹窗：确认删除标签 */}
-      {modal?.type === 'deleteTags' && (
+      {!readOnly && modal?.type === 'deleteTags' && (
         <ConfirmModal
           open
           onClose={() => setModal(null)}
@@ -767,6 +800,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 function TagChip({
   tag,
   query,
+  readOnly,
   selected,
   dragging,
   renaming,
@@ -781,6 +815,7 @@ function TagChip({
 }: {
   tag: TagItem
   query: string
+  readOnly: boolean
   selected: boolean
   dragging: boolean
   renaming: boolean
@@ -842,15 +877,15 @@ function TagChip({
   return (
     <div
       ref={menuRef}
-      draggable
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      onClick={onToggle}
-      onDoubleClick={onRenameStart}
-      title={`已用于 ${tag.usage} 个素材 · 单击选择，双击重命名`}
-      className={`group/chip relative inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border pr-1.5 pl-3 text-[13px] transition-colors select-none ${
+      draggable={!readOnly}
+      onDragStart={readOnly ? undefined : onDragStart}
+      onDragEnd={readOnly ? undefined : onDragEnd}
+      onClick={readOnly ? undefined : onToggle}
+      onDoubleClick={readOnly ? undefined : onRenameStart}
+      title={readOnly ? `已用于 ${tag.usage} 个素材 · 仅管理员可编辑` : `已用于 ${tag.usage} 个素材 · 单击选择，双击重命名`}
+      className={`group/chip relative inline-flex h-8 items-center gap-1.5 rounded-full border pr-1.5 pl-3 text-[13px] transition-colors select-none ${
         selected ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-surface-2 text-fg hover:border-accent/50 hover:bg-surface-3'
-      } ${dragging ? 'opacity-40' : ''}`}
+      } ${readOnly ? 'cursor-default' : 'cursor-pointer'} ${dragging ? 'opacity-40' : ''}`}
     >
       {selected && <CheckIcon size={16} className="-ml-0.5 text-accent" />}
       <span className="font-medium">
@@ -859,15 +894,17 @@ function TagChip({
       <span className={`num min-w-5 text-center text-[12px] ${menuOpen ? 'hidden' : 'group-hover/chip:hidden'} ${selected ? 'text-accent' : 'text-fg-3'}`}>
         {tag.usage}
       </span>
-      <button
-        type="button"
-        onClick={(e) => (e.stopPropagation(), setMenuOpen((o) => !o))}
-        aria-label="标签操作"
-        className={`size-5 place-items-center rounded-full text-fg-3 transition-colors hover:bg-surface hover:text-fg ${menuOpen ? 'grid' : 'hidden group-hover/chip:grid'}`}
-      >
-        <MoreHorizontal size={16} />
-      </button>
-      {menuOpen && (
+      {!readOnly && (
+        <button
+          type="button"
+          onClick={(e) => (e.stopPropagation(), setMenuOpen((o) => !o))}
+          aria-label="标签操作"
+          className={`size-5 place-items-center rounded-full text-fg-3 transition-colors hover:bg-surface hover:text-fg ${menuOpen ? 'grid' : 'hidden group-hover/chip:grid'}`}
+        >
+          <MoreHorizontal size={16} />
+        </button>
+      )}
+      {!readOnly && menuOpen && (
         <div onClick={(e) => e.stopPropagation()}>
           <Menu className="left-0">
             <MenuItem onClick={() => (setMenuOpen(false), onRenameStart())}>
@@ -1198,7 +1235,15 @@ const METRIC_ICON: Record<Metric, typeof Eye> = {
   roi: TrendingUp,
 }
 
-function DataTagPanel({ rules }: { rules: DataRule[] }) {
+function DataTagPanel({
+  rules,
+  readOnly = false,
+  emptyState,
+}: {
+  rules: DataRule[]
+  readOnly?: boolean
+  emptyState?: { title: string; desc: string }
+}) {
   const [editing, setEditing] = useState<DataRule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DataRule | null>(null)
   const usedMetrics = useMemo(
@@ -1259,7 +1304,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
             </span>
           )}
         </div>
-        {allMetricsUsed ? (
+        {!readOnly && (allMetricsUsed ? (
           <Tip label="全部阈值指标均已设置，不可继续增加">
             <span>
               <Btn v="primary" s="sm" disabled>
@@ -1273,7 +1318,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
             <Plus size={16} />
             新建数据标签
           </Btn>
-        )}
+        ))}
       </div>
 
       <AutoGrid min={260} max={3} gap={16}>
@@ -1281,6 +1326,7 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
           <RuleCard
             key={r.id}
             rule={r}
+            readOnly={readOnly}
             onToggle={(v) => {
               updateRules((rs) => rs.map((x) => (x.id === r.id ? { ...x, enabled: v, updatedAt: nowString() } : x)))
               toast.success(v ? `「${r.name}」已启用，将自动为达标素材打标` : `「${r.name}」已停用`)
@@ -1291,17 +1337,25 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
         ))}
       </AutoGrid>
       {rules.length === 0 && (
-        <button
-          type="button"
-          onClick={() => setEditing('new')}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-2 bg-surface py-10 text-[13px] font-medium text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
-        >
-          <Plus size={16} />
-          创建第一个数据标签，例如「爆款」
-        </button>
+        readOnly ? (
+          <div className="flex w-full flex-col items-center justify-center gap-2 rounded-lg bg-surface py-10 text-center shadow-[var(--shadow-card)]">
+            <TagIcon size={24} className="text-fg-3" />
+            <div className="text-[14px] font-semibold text-fg">{emptyState?.title ?? '暂无可查看的数据标签'}</div>
+            {emptyState?.desc && <div className="text-[12px] text-fg-3">{emptyState.desc}</div>}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEditing('new')}
+            className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-line-2 bg-surface py-10 text-[13px] font-medium text-fg-3 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent"
+          >
+            <Plus size={16} />
+            创建第一个数据标签，例如「爆款」
+          </button>
+        )
       )}
 
-      {editing && (
+      {!readOnly && editing && (
         <RuleDrawer
           rule={editing === 'new' ? null : editing}
           allRules={rules}
@@ -1320,19 +1374,21 @@ function DataTagPanel({ rules }: { rules: DataRule[] }) {
         />
       )}
 
-      <ConfirmModal
-        open={!!deleting}
-        onClose={() => setDeleting(null)}
-        title={`删除数据标签「${deleting?.name ?? ''}」`}
-        desc="删除后系统将停止自动打标，已命中的素材也会移除该标签。此操作不可恢复。"
-        confirm="确认删除"
-        onConfirm={() => {
-          if (!deleting) return
-          updateRules((rs) => rs.filter((x) => x.id !== deleting.id))
-          toast.success(`已删除数据标签「${deleting.name}」`)
-          setDeleting(null)
-        }}
-      />
+      {!readOnly && (
+        <ConfirmModal
+          open={!!deleting}
+          onClose={() => setDeleting(null)}
+          title={`删除数据标签「${deleting?.name ?? ''}」`}
+          desc="删除后系统将停止自动打标，已命中的素材也会移除该标签。此操作不可恢复。"
+          confirm="确认删除"
+          onConfirm={() => {
+            if (!deleting) return
+            updateRules((rs) => rs.filter((x) => x.id !== deleting.id))
+            toast.success(`已删除数据标签「${deleting.name}」`)
+            setDeleting(null)
+          }}
+        />
+      )}
 
     </div>
   )
@@ -1354,11 +1410,13 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
 
 function RuleCard({
   rule,
+  readOnly,
   onToggle,
   onEdit,
   onDelete,
 }: {
   rule: DataRule
+  readOnly: boolean
   onToggle: (v: boolean) => void
   onEdit: () => void
   onDelete: () => void
@@ -1383,7 +1441,7 @@ function RuleCard({
             {rule.enabled ? '自动打标中' : '已停用'}
           </span>
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        {!readOnly && <div className="flex shrink-0 items-center gap-1">
           <Tip label={rule.enabled ? '禁用' : '启用'}>
             <Switch on={rule.enabled} onChange={onToggle} />
           </Tip>
@@ -1398,7 +1456,7 @@ function RuleCard({
               <Trash2 size={16} />
             </Btn>
           </Tip>
-        </div>
+        </div>}
       </div>
 
       {/* 卡片中部：绑定阈值指标与达标数值区间 */}
