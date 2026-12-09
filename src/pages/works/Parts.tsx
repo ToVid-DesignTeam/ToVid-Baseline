@@ -270,6 +270,15 @@ export function ProjectHeader({ w, list, onDownload }: { w: Work; list: Work[]; 
 /** 作品来源主题色 → 图标文字色 */
 const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-warning', violet: 'text-violet', blue: 'text-blue', success: 'text-success' } as const
 
+const WORK_PREVIEW_VIDEOS = [
+  'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
+  'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4',
+  'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4',
+  'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4',
+  'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4',
+]
+const previewVideoOf = (w: Work) => WORK_PREVIEW_VIDEOS[[...w.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % WORK_PREVIEW_VIDEOS.length]
+
 /** 视频详情：规范组件多媒体详情弹窗 MediaDetail —— 来源卡片（创作模块）+ 分辨率 / 时长指标；主操作为下载 */
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
@@ -294,7 +303,20 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
       open={!!w}
       onClose={onClose}
       label={it.name}
-      media={<img key={it.id} src={big} alt={it.name} className="anim-fade-up size-full object-contain" />}
+      media={
+        <video
+          key={it.id}
+          src={previewVideoOf(it)}
+          poster={big}
+          autoPlay
+          muted
+          loop
+          playsInline
+          controls
+          preload="auto"
+          className="anim-fade-up size-full object-contain"
+        />
+      }
       title={it.name}
       meta={[{ icon: CalendarDays, text: `创建于 ${fmtTime(it.createdAt)}` }, edited && { icon: History, text: `更新于 ${fmtTime(it.updatedAt!)}` }]}
       source={{ icon: <src.icon size={20} className={TONE_TEXT[src.tone]} />, name: src.name, sub: folder ? `任务 · ${folder.name}` : '创作来源' }}
