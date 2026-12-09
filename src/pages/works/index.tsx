@@ -7,10 +7,10 @@ import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
-import { download } from '@/pages/assets/Modals'
 import { ME, MEMBERS } from '@/pages/assets/store'
 import { ProjectCard, ProjectHeader, WORK_CARD_EXTRA, WorkCard, WorkDetail, WorksTrash, workRatio } from './Parts'
 import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } from './store'
+import { downloadWorks } from './watermark'
 
 type WorkFilterDim = FilterDim & { single?: boolean }
 
@@ -156,10 +156,9 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       return x
     })
   const dl = (ids: string[]) => {
-    const items = list.filter((w) => ids.includes(w.id))
-    if (items.length === 1 && items[0].kind === 'video' && items[0].src) return download(items[0].src, items[0].name)
-    const n = items.reduce((c, w) => c + (w.kind === 'folder' ? childrenOf(list, w.id).length : 1), 0)
-    toast.success(`已开始下载 ${n} 个视频`)
+    // 项目展开为项目内视频；所有下载的视频均写入万象拓影水印
+    const videos = list.filter((w) => ids.includes(w.id)).flatMap((w) => (w.kind === 'folder' ? childrenOf(list, w.id) : [w]))
+    void downloadWorks(videos)
   }
   const cardProps = (w: Work) => ({
     w,

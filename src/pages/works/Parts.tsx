@@ -5,11 +5,12 @@ import { useCurrentSpace, useSpace, useUser } from '@/app/user'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
 import { AssetTagDrawer, AssetTagSection, CardTagBar, DataTagBadges, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
-import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
+import { fmtTime, ratioText } from '@/pages/assets/Modals'
 import { ME, MEMBERS, fmtDur, resOf } from '@/pages/assets/store'
 import { useValidTagNames } from '@/pages/profile/tagStore'
 import { fullTime, relTime } from '@/pages/assets/creator'
 import { childrenOf, countVideos, patchWork, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
+import { downloadWorks, watermarkLayout, workVideoOf } from './watermark'
 
 /** 作品卡片底部创建者与时间：企业空间显示「头像 名称 · 相对时间」，个人空间仅显示相对时间 */
 function WorkCreatorTime({ w }: { w: Work }) {
@@ -271,23 +272,18 @@ export function ProjectHeader({ w, list, onDownload }: { w: Work; list: Work[]; 
 /** 作品来源主题色 → 图标文字色 */
 const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-warning', violet: 'text-violet', blue: 'text-blue', success: 'text-success' } as const
 
-const WORK_PREVIEW_VIDEOS = [
-  'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4',
-  'https://interactive-examples.mdn.mozilla.net/media/cc0-videos/friday.mp4',
-  'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4',
-  'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4',
-  'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4',
-]
-const previewVideoOf = (w: Work) => WORK_PREVIEW_VIDEOS[[...w.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % WORK_PREVIEW_VIDEOS.length]
-
 /**
- * 万象拓影水印：深色毛玻璃胶囊 + 白色单色 Logo + 细白描边。
- * 胶囊底在浅色画面上提供暗衬，描边与白色 Logo 在深色画面上保持轮廓，背景模糊可压低彩色画面的干扰。
+ * 万象拓影水印（预览）：深色毛玻璃胶囊 + 白色单色 Logo + 细白描边。
+ * 尺寸、边距按画面短边等比计算（watermarkLayout），与下载视频中写入的水印一致。
  */
-function BrandWatermark({ compact }: { compact: boolean }) {
+function BrandWatermark({ w, h }: { w: number; h: number }) {
+  const L = watermarkLayout(w, h)
   return (
-    <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1.5 shadow-[var(--shadow-2)] ring-1 ring-white/25 backdrop-blur-md">
-      <BrandLogo height={compact ? 14 : 18} className="opacity-95 brightness-0 invert" />
+    <span
+      className="absolute flex items-center justify-center rounded-full bg-black/45 ring-1 ring-white/25 backdrop-blur-md"
+      style={{ left: L.x, top: L.y, width: L.width, height: L.height }}
+    >
+      <BrandLogo height={L.logoH} className="opacity-95 brightness-0 invert" />
     </span>
   )
 }
@@ -296,6 +292,7 @@ function BrandWatermark({ compact }: { compact: boolean }) {
 function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string; ratio: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [natural, setNatural] = useState(ratio)
+  const [paused, setPaused] = useState(false)
   const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -315,7 +312,7 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
   }, [natural])
 
   return (
-    <div ref={box} className="relative size-full">
+    <div ref={box} className="group/v relative size-full">
       <video
         src={src}
         poster={poster}
@@ -325,6 +322,8 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
         playsInline
         controls
         preload="auto"
+        onPlay={() => setPaused(false)}
+        onPause={() => setPaused(true)}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget
           if (v.videoWidth && v.videoHeight) setNatural(v.videoWidth / v.videoHeight)
@@ -332,11 +331,13 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
         className="anim-fade-up size-full object-contain"
       />
       {frame && (
-        // 不拦截点击；底部留出原生播放控件的高度，避免遮挡全屏 / 更多按钮
-        <div aria-hidden className="pointer-events-none absolute" style={frame}>
-          <span className="absolute right-3 bottom-14">
-            <BrandWatermark compact={frame.width < 480} />
-          </span>
+        // 不拦截点击；播放控件显示时（悬停 / 暂停）水印淡化，避免遮挡控件
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute transition-opacity duration-200 group-hover/v:opacity-40 ${paused ? 'opacity-40' : ''}`}
+          style={frame}
+        >
+          <BrandWatermark w={frame.width} h={frame.height} />
         </div>
       )}
     </div>
@@ -367,7 +368,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
       open={!!w}
       onClose={onClose}
       label={it.name}
-      media={<WatermarkedVideo key={it.id} src={previewVideoOf(it)} poster={big} ratio={it.w && it.h ? it.w / it.h : 9 / 16} />}
+      media={<WatermarkedVideo key={it.id} src={workVideoOf(it)} poster={big} ratio={it.w && it.h ? it.w / it.h : 9 / 16} />}
       title={it.name}
       meta={[{ icon: CalendarDays, text: `创建于 ${fmtTime(it.createdAt)}` }, edited && { icon: History, text: `更新于 ${fmtTime(it.updatedAt!)}` }]}
       source={{ icon: <src.icon size={20} className={TONE_TEXT[src.tone]} />, name: src.name, sub: folder ? `任务 · ${folder.name}` : '创作来源' }}
@@ -389,7 +390,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         />
       }
       primary={
-        <Btn disabled={!it.src} onClick={() => it.src && download(it.src, it.name)}>
+        <Btn onClick={() => void downloadWorks([it])}>
           <Download size={16} />
           下载
         </Btn>
