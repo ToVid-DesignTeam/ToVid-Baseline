@@ -118,6 +118,7 @@ export default function TagsSection() {
   const curSpace = useCurrentSpace()
   // 企业子账号（创作者）：个人标签可管理，公共标签与数据标签仅可查看
   const isSubAccount = curSpace.kind === 'enterprise' && curSpace.role !== '管理员'
+  const hasEmptyDataTags = isSubAccount && curSpace.id === 'shanhai'
   // 个人空间：个人标签 + 数据标签；企业空间：公共标签 + 个人标签 + 数据标签
   const scopes = useTagScopes()
   const allowed: TagTab[] = isSubAccount ? ['personal', 'public', 'data'] : [...scopes, 'data']
@@ -129,7 +130,7 @@ export default function TagsSection() {
   const counts: Record<TagTab, number> = {
     public: spaces.public.tags.length,
     personal: spaces.personal.tags.length,
-    data: rules.length,
+    data: hasEmptyDataTags ? 0 : rules.length,
   }
 
   return (
@@ -160,7 +161,18 @@ export default function TagsSection() {
       </div>
 
       {tab === 'data' ? (
-        <DataTagPanel rules={rules} readOnly={isSubAccount} />
+        <DataTagPanel
+          rules={hasEmptyDataTags ? [] : rules}
+          readOnly={isSubAccount}
+          emptyState={
+            hasEmptyDataTags
+              ? {
+                  title: '当前数据标签为空',
+                  desc: '数据标签需要管理员创建，请联系企业管理员',
+                }
+              : undefined
+          }
+        />
       ) : (
         <ManualTagPanel key={tab} scope={tab} space={spaces[tab]} readOnly={isSubAccount && tab === 'public'} onUpdate={(fn) => updateSpace(tab, fn)} />
       )}
@@ -1219,7 +1231,15 @@ const METRIC_ICON: Record<Metric, typeof Eye> = {
   roi: TrendingUp,
 }
 
-function DataTagPanel({ rules, readOnly = false }: { rules: DataRule[]; readOnly?: boolean }) {
+function DataTagPanel({
+  rules,
+  readOnly = false,
+  emptyState,
+}: {
+  rules: DataRule[]
+  readOnly?: boolean
+  emptyState?: { title: string; desc: string }
+}) {
   const [editing, setEditing] = useState<DataRule | 'new' | null>(null)
   const [deleting, setDeleting] = useState<DataRule | null>(null)
   const usedMetrics = useMemo(
@@ -1314,9 +1334,10 @@ function DataTagPanel({ rules, readOnly = false }: { rules: DataRule[]; readOnly
       </AutoGrid>
       {rules.length === 0 && (
         readOnly ? (
-          <div className="flex w-full items-center justify-center gap-2 rounded-lg bg-surface py-10 text-[13px] font-medium text-fg-3 shadow-[var(--shadow-card)]">
-            <TagIcon size={16} />
-            暂无可查看的数据标签
+          <div className="flex w-full flex-col items-center justify-center gap-2 rounded-lg bg-surface py-10 text-center shadow-[var(--shadow-card)]">
+            <TagIcon size={24} className="text-fg-3" />
+            <div className="text-[14px] font-semibold text-fg">{emptyState?.title ?? '暂无可查看的数据标签'}</div>
+            {emptyState?.desc && <div className="text-[12px] text-fg-3">{emptyState.desc}</div>}
           </div>
         ) : (
           <button
