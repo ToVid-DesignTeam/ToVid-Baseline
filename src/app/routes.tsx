@@ -56,7 +56,7 @@ export const routes: AppRoute[] = [
   { id: 'cockpit', en: 'Cockpit', group: 'deliver', label: '企业驾驶舱', icon: (p) => <LayoutDashboard {...p} />, component: CockpitPage },
   // 社区：电商智能体学院 · 电商技能商店· 精选作品
   { id: 'academy', en: 'Academy', group: 'community', label: '电商智能体学院', icon: (p) => <GraduationCap {...p} />, component: AcademyPage, container: 'constrained' },
-  { id: 'formula', en: 'Formula', group: 'community', label: '电商技能商店', icon: (p) => <Flame {...p} />, component: FormulaPage },
+  { id: 'formula', en: 'Formula', group: 'community', label: '爆款公式', icon: (p) => <Flame {...p} />, component: FormulaPage },
   { id: 'featured', en: 'Featured', group: 'community', label: '精选作品', icon: (p) => <WxFeaturedWorks {...p} />, component: FeaturedPage },
   // 不属于任何导航分组：仅通过用户卡片进入
   { id: 'profile', en: 'Profile', group: 'account', label: '个人中心', icon: () => null, component: ProfilePage, container: 'constrained', collapseNav: true },
