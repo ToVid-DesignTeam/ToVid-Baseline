@@ -316,7 +316,10 @@ export default function TwentyReasonsSection({ vp }: { vp: Viewport }) {
 
         {/* 当前维度的理由卡片矩阵（按组内数量自动采用 3×2、交付双大卡+通栏飞轮、3列或2列满格排布） */}
         {current.layout === 'delivery-bento' ? (
-          <GlowGrid key={current.id} className={`mt-10 grid gap-5 ${vp.mobile ? 'grid-cols-1' : 'grid-cols-12'}`}>
+          <GlowGrid
+            key={current.id}
+            className={`${vp.mobile ? 'mt-5 grid-cols-1' : 'mt-10 grid-cols-12'} grid gap-5`}
+          >
             {current.reasons.map((item, idx) => {
               const isFullRow = idx === 2
               return (
@@ -337,7 +340,7 @@ export default function TwentyReasonsSection({ vp }: { vp: Viewport }) {
         ) : (
           <GlowGrid
             key={current.id}
-            className={`mt-10 grid gap-5 ${
+            className={`${vp.mobile ? 'mt-5' : 'mt-10'} grid gap-5 ${
               vp.mobile ? 'grid-cols-1' : current.layout === 'grid-2' ? 'grid-cols-2' : 'grid-cols-3'
             }`}
           >
