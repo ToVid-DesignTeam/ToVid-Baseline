@@ -15,17 +15,17 @@ export const workVideoOf = (w: { id: string }) => WORK_VIDEOS[[...w.id].reduce((
 const LOGO_RATIO = 2624 / 758
 
 /**
- * 水印几何：全部按视频画面短边等比计算，不使用固定像素。
- * 预览（按屏幕上的画面尺寸）与下载导出（按视频原始分辨率）共用同一套比例，保证所见即所得。
+ * 水印使用统一固定规格，不再随视频比例或画面短边缩放。
+ * 预览统一使用适中的屏幕尺寸；下载导出统一使用同一组源视频像素尺寸。
  */
-export function watermarkLayout(w: number, h: number) {
-  const s = Math.min(w, h)
-  const logoH = s * 0.045
+export function watermarkLayout(w: number, h: number, mode: 'preview' | 'export' = 'preview') {
+  const preview = mode === 'preview'
+  const logoH = preview ? 26 : 36
   const padX = logoH * 0.55
   const padY = logoH * 0.35
   const width = logoH * LOGO_RATIO + padX * 2
   const height = logoH + padY * 2
-  const margin = s * 0.035
+  const margin = preview ? 16 : 24
   return {
     x: w - margin - width,
     y: h - margin - height,
@@ -36,8 +36,8 @@ export function watermarkLayout(w: number, h: number) {
     padX,
     padY,
     radius: height / 2,
-    stroke: Math.max(1, s * 0.0015),
-    blur: s * 0.012,
+    stroke: preview ? 1 : 2,
+    blur: preview ? 6 : 10,
   }
 }
 
@@ -65,7 +65,7 @@ function loadWhiteLogo() {
 
 /** 在画布上绘制水印：模糊背景 + 45% 黑色胶囊 + 25% 白色描边 + 95% 白色 Logo（与预览样式一致） */
 function drawWatermark(ctx: CanvasRenderingContext2D, w: number, h: number, frame: CanvasImageSource, logo: HTMLCanvasElement) {
-  const L = watermarkLayout(w, h)
+  const L = watermarkLayout(w, h, 'export')
   const pill = () => {
     ctx.beginPath()
     ctx.roundRect(L.x, L.y, L.width, L.height, L.radius)

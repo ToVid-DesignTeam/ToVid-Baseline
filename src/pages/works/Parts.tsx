@@ -274,10 +274,10 @@ const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-war
 
 /**
  * 万象拓影水印（预览）：深色毛玻璃胶囊 + 白色单色 Logo + 细白描边。
- * 尺寸、边距按画面短边等比计算（watermarkLayout），与下载视频中写入的水印一致。
+ * 所有视频使用统一的适中尺寸，不随视频比例或画面大小变化。
  */
 function BrandWatermark({ w, h }: { w: number; h: number }) {
-  const L = watermarkLayout(w, h)
+  const L = watermarkLayout(w, h, 'preview')
   return (
     <span
       className="absolute flex items-center justify-center rounded-full bg-black/45 ring-1 ring-white/25 backdrop-blur-md"
