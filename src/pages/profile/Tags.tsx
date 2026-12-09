@@ -91,7 +91,7 @@ const TYPES: { key: TagTab; label: string; desc: string; hint: string; icon: typ
   {
     key: 'data',
     label: '数据标签',
-    desc: '系统按投放数据阈值自动打标',
+    desc: '全员可见 · 管理员创建',
     hint: '无需手动打标：素材的展示、点击或支付 ROI 达到设定阈值后，系统会自动为其打上对应标签。',
     icon: Zap,
     cluster: 'auto',
