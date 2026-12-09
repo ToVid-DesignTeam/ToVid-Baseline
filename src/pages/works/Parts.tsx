@@ -1,4 +1,5 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import BrandLogo from '@/components/BrandLogo'
 import { AssetCard, AssetFolder, Box, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, Film, MediaBlank, MediaCard, MediaDetail, ModalBody, MoreMenu, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { useCurrentSpace, useSpace, useUser } from '@/app/user'
 import { InlineName } from '@/pages/canvas/Cards'
@@ -279,6 +280,69 @@ const WORK_PREVIEW_VIDEOS = [
 ]
 const previewVideoOf = (w: Work) => WORK_PREVIEW_VIDEOS[[...w.id].reduce((sum, char) => sum + char.charCodeAt(0), 0) % WORK_PREVIEW_VIDEOS.length]
 
+/**
+ * 万象拓影水印：深色毛玻璃胶囊 + 白色单色 Logo + 细白描边。
+ * 胶囊底在浅色画面上提供暗衬，描边与白色 Logo 在深色画面上保持轮廓，背景模糊可压低彩色画面的干扰。
+ */
+function BrandWatermark({ compact }: { compact: boolean }) {
+  return (
+    <span className="inline-flex items-center rounded-full bg-black/45 px-2.5 py-1.5 shadow-[var(--shadow-2)] ring-1 ring-white/25 backdrop-blur-md">
+      <BrandLogo height={compact ? 14 : 18} className="opacity-95 brightness-0 invert" />
+    </span>
+  )
+}
+
+/** 带水印的视频预览：按视频实际画面（object-contain 后的区域）定位水印，始终贴在画面右下角而非黑边上 */
+function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string; ratio: number }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [natural, setNatural] = useState(ratio)
+  const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => {
+      const W = el.clientWidth
+      const H = el.clientHeight
+      const width = Math.min(W, H * natural)
+      const height = width / natural
+      setFrame({ left: (W - width) / 2, top: (H - height) / 2, width, height })
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [natural])
+
+  return (
+    <div ref={box} className="relative size-full">
+      <video
+        src={src}
+        poster={poster}
+        autoPlay
+        muted
+        loop
+        playsInline
+        controls
+        preload="auto"
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget
+          if (v.videoWidth && v.videoHeight) setNatural(v.videoWidth / v.videoHeight)
+        }}
+        className="anim-fade-up size-full object-contain"
+      />
+      {frame && (
+        // 不拦截点击；底部留出原生播放控件的高度，避免遮挡全屏 / 更多按钮
+        <div aria-hidden className="pointer-events-none absolute" style={frame}>
+          <span className="absolute right-3 bottom-14">
+            <BrandWatermark compact={frame.width < 480} />
+          </span>
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** 视频详情：规范组件多媒体详情弹窗 MediaDetail —— 来源卡片（创作模块）+ 分辨率 / 时长指标；主操作为下载 */
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
@@ -303,20 +367,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
       open={!!w}
       onClose={onClose}
       label={it.name}
-      media={
-        <video
-          key={it.id}
-          src={previewVideoOf(it)}
-          poster={big}
-          autoPlay
-          muted
-          loop
-          playsInline
-          controls
-          preload="auto"
-          className="anim-fade-up size-full object-contain"
-        />
-      }
+      media={<WatermarkedVideo key={it.id} src={previewVideoOf(it)} poster={big} ratio={it.w && it.h ? it.w / it.h : 9 / 16} />}
       title={it.name}
       meta={[{ icon: CalendarDays, text: `创建于 ${fmtTime(it.createdAt)}` }, edited && { icon: History, text: `更新于 ${fmtTime(it.updatedAt!)}` }]}
       source={{ icon: <src.icon size={20} className={TONE_TEXT[src.tone]} />, name: src.name, sub: folder ? `任务 · ${folder.name}` : '创作来源' }}
