@@ -292,7 +292,6 @@ function BrandWatermark({ w, h }: { w: number; h: number }) {
 function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string; ratio: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [natural, setNatural] = useState(ratio)
-  const [paused, setPaused] = useState(false)
   const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
 
   useLayoutEffect(() => {
@@ -312,7 +311,7 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
   }, [natural])
 
   return (
-    <div ref={box} className="group/v relative size-full">
+    <div ref={box} className="relative size-full">
       <video
         src={src}
         poster={poster}
@@ -322,8 +321,6 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
         playsInline
         controls
         preload="auto"
-        onPlay={() => setPaused(false)}
-        onPause={() => setPaused(true)}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget
           if (v.videoWidth && v.videoHeight) setNatural(v.videoWidth / v.videoHeight)
@@ -331,12 +328,8 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
         className="anim-fade-up size-full object-contain"
       />
       {frame && (
-        // 不拦截点击；播放控件显示时（悬停 / 暂停）水印淡化，避免遮挡控件
-        <div
-          aria-hidden
-          className={`pointer-events-none absolute transition-opacity duration-200 group-hover/v:opacity-40 ${paused ? 'opacity-40' : ''}`}
-          style={frame}
-        >
+        // 不拦截点击，水印在悬停、暂停和播放时均保持一致
+        <div aria-hidden className="pointer-events-none absolute" style={frame}>
           <BrandWatermark w={frame.width} h={frame.height} />
         </div>
       )}
