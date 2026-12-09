@@ -123,6 +123,7 @@ export default function TagsSection() {
   const scopes = useTagScopes()
   const allowed: TagTab[] = isSubAccount ? ['personal', 'public', 'data'] : [...scopes, 'data']
   const [picked, setTab] = useState<TagTab>(allowed[0])
+  const [showPermissionNotice, setShowPermissionNotice] = useState(true)
   const tab: TagTab = allowed.includes(picked) ? picked : allowed[0]
   const types = TYPES.filter((t) => allowed.includes(t.key))
   const manualTypes = types.filter((t) => t.cluster === 'manual')
@@ -135,10 +136,13 @@ export default function TagsSection() {
 
   return (
     <div className="flex flex-col gap-4">
-      {isSubAccount && (
+      {isSubAccount && showPermissionNotice && (
         <div className="flex items-center gap-2 rounded-lg bg-surface px-4 py-3 text-[12px] text-fg-2 shadow-[var(--shadow-card)]">
           <Info size={16} className="shrink-0 text-fg-3" />
-          <span>公共标签与数据标签仅供查看，只有企业管理员可以编辑；个人标签仍可自由管理。</span>
+          <span className="flex-1">公共标签与数据标签仅供查看，只有企业管理员可以编辑；个人标签仍可自由管理。</span>
+          <Btn v="ghost" s="sm" aria-label="关闭权限提醒" onClick={() => setShowPermissionNotice(false)} className="shrink-0 !px-2">
+            <X size={16} />
+          </Btn>
         </div>
       )}
       <div className="flex flex-wrap items-stretch justify-between gap-4 rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
