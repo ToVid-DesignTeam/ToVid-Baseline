@@ -1,14 +1,16 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import BrandLogo from '@/components/BrandLogo'
 import { AssetCard, AssetFolder, Box, Btn, CalendarDays, Clock, ConfirmModal, Download, History, Maximize, Monitor, RectangleHorizontal, Drawer, Eye, Film, MediaBlank, MediaCard, MediaDetail, ModalBody, MoreMenu, RotateCcw, Tag, TitleHead, Trash2, WxAnalyze, WxDelete, WxExport, WxOpen, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { useCurrentSpace, useSpace, useUser } from '@/app/user'
 import { InlineName } from '@/pages/canvas/Cards'
 import qianchuanLogo from './qianchuan.svg'
 import { AssetTagDrawer, AssetTagSection, CardTagBar, DataTagBadges, PendingAiTagBadge } from '@/pages/assets/AssetTagDrawer'
-import { download, fmtTime, ratioText } from '@/pages/assets/Modals'
+import { fmtTime, ratioText } from '@/pages/assets/Modals'
 import { ME, MEMBERS, fmtDur, resOf } from '@/pages/assets/store'
 import { useValidTagNames } from '@/pages/profile/tagStore'
 import { fullTime, relTime } from '@/pages/assets/creator'
 import { childrenOf, countVideos, patchWork, purge, restore, sourceOf, trashOf, useWorks, type Work } from './store'
+import { downloadWorks, watermarkLayout, workVideoOf } from './watermark'
 
 /** 作品卡片底部创建者与时间：企业空间显示「头像 名称 · 相对时间」，个人空间仅显示相对时间 */
 function WorkCreatorTime({ w }: { w: Work }) {
@@ -270,6 +272,71 @@ export function ProjectHeader({ w, list, onDownload }: { w: Work; list: Work[]; 
 /** 作品来源主题色 → 图标文字色 */
 const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-warning', violet: 'text-violet', blue: 'text-blue', success: 'text-success' } as const
 
+/**
+ * 万象拓影水印（预览）：深色毛玻璃胶囊 + 白色单色 Logo + 细白描边。
+ * 所有视频使用统一的适中尺寸，不随视频比例或画面大小变化。
+ */
+function BrandWatermark({ w, h }: { w: number; h: number }) {
+  const L = watermarkLayout(w, h, 'preview')
+  return (
+    <span
+      className="absolute flex items-center justify-center rounded-full bg-black/45 ring-1 ring-white/25 backdrop-blur-md"
+      style={{ left: L.x, top: L.y, width: L.width, height: L.height }}
+    >
+      <BrandLogo height={L.logoH} className="opacity-95 brightness-0 invert" />
+    </span>
+  )
+}
+
+/** 带水印的视频预览：按视频实际画面（object-contain 后的区域）定位水印，始终贴在画面右下角而非黑边上 */
+function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string; ratio: number }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [natural, setNatural] = useState(ratio)
+  const [frame, setFrame] = useState<{ left: number; top: number; width: number; height: number } | null>(null)
+
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => {
+      const W = el.clientWidth
+      const H = el.clientHeight
+      const width = Math.min(W, H * natural)
+      const height = width / natural
+      setFrame({ left: (W - width) / 2, top: (H - height) / 2, width, height })
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [natural])
+
+  return (
+    <div ref={box} className="relative size-full">
+      <video
+        src={src}
+        poster={poster}
+        autoPlay
+        muted
+        loop
+        playsInline
+        controls
+        preload="auto"
+        onLoadedMetadata={(e) => {
+          const v = e.currentTarget
+          if (v.videoWidth && v.videoHeight) setNatural(v.videoWidth / v.videoHeight)
+        }}
+        className="anim-fade-up size-full object-contain"
+      />
+      {frame && (
+        // 不拦截点击，水印在悬停、暂停和播放时均保持一致
+        <div aria-hidden className="pointer-events-none absolute" style={frame}>
+          <BrandWatermark w={frame.width} h={frame.height} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /** 视频详情：规范组件多媒体详情弹窗 MediaDetail —— 来源卡片（创作模块）+ 分辨率 / 时长指标；主操作为下载 */
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
@@ -294,7 +361,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
       open={!!w}
       onClose={onClose}
       label={it.name}
-      media={<img key={it.id} src={big} alt={it.name} className="anim-fade-up size-full object-contain" />}
+      media={<WatermarkedVideo key={it.id} src={workVideoOf(it)} poster={big} ratio={it.w && it.h ? it.w / it.h : 9 / 16} />}
       title={it.name}
       meta={[{ icon: CalendarDays, text: `创建于 ${fmtTime(it.createdAt)}` }, edited && { icon: History, text: `更新于 ${fmtTime(it.updatedAt!)}` }]}
       source={{ icon: <src.icon size={20} className={TONE_TEXT[src.tone]} />, name: src.name, sub: folder ? `任务 · ${folder.name}` : '创作来源' }}
@@ -316,7 +383,7 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
         />
       }
       primary={
-        <Btn disabled={!it.src} onClick={() => it.src && download(it.src, it.name)}>
+        <Btn onClick={() => void downloadWorks([it])}>
           <Download size={16} />
           下载
         </Btn>
