@@ -39,7 +39,7 @@ export default function AssetsPage() {
   const createMaterialRef = useRef<HTMLDivElement>(null)
   const [createMaterialOpen, setCreateMaterialOpen] = useState(false)
   const { items, clip } = useAssets()
-  const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
+  const [loc, setLoc] = useState<Loc>({ root: 'material', folder: null })
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
