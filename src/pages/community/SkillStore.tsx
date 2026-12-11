@@ -65,28 +65,15 @@ export default function SkillStorePage() {
       </header>
 
       <div className="relative grid gap-12" style={{ gridColumn: '1 / -1' }}>
-        {(tab === 0 ? CATS : [CATS[tab - 1]]).map((c) => {
-          const items = list.filter((s) => s.cat === c.id)
-          if (!items.length && tab === 0) return null
-          return (
-            <section key={c.id} className="anim-fade-up grid gap-4">
-              {tab === 0 && (
-                <h2 className="flex items-center gap-2 text-[20px] font-bold tracking-[-0.02em] text-fg">
-                  <span className="grid size-8 place-items-center rounded-sm bg-accent-soft text-accent"><c.icon size={20} /></span>
-                  {c.q}
-                </h2>
-              )}
-              {items.length ? (
-                <AutoGrid min={240} max={4}>
-                  {items.map((s) => <SkillCard key={s.id} s={s} />)}
-                </AutoGrid>
-              ) : (
-                <Empty />
-              )}
-            </section>
-          )
-        })}
-        {tab === 0 && !list.length && <Empty />}
+        {list.some((s) => s.stats && (tab === 0 || s.cat === CATS[tab - 1].id)) ? (
+          <AutoGrid min={240} max={4}>
+            {list
+              .filter((s) => s.stats && (tab === 0 || s.cat === CATS[tab - 1].id))
+              .map((s) => <SkillCard key={s.id} s={s} />)}
+          </AutoGrid>
+        ) : (
+          <Empty />
+        )}
       </div>
     </div>
   )
