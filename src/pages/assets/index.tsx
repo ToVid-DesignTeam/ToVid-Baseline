@@ -21,7 +21,7 @@ import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, mov
 const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
-const ROOTS: RootId[] = ['product', 'material', 'human']
+const ROOTS: RootId[] = ['material', 'product', 'human']
 const ROOT_TABS = ROOTS.map((id) => rootOf(id).name)
 type Loc = { root: RootId; folder: string | null }
 /** 未设置标签筛选时的稳定空数组（避免每次渲染生成新数组导致列表重算） */
