@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { ASSET_TONE, DropZone, Folder, FolderOpen, Pin, TreeGroup, TreeRow } from '@/aurora-kit'
+import { ASSET_TONE, Btn, DropZone, Folder, FolderOpen, Pin, TreeGroup, TreeRow, WxNewFolder } from '@/aurora-kit'
 import { ancestors, foldersOf, pinFirst, rootOf, type Asset, type RootId } from './store'
 
 export type Loc = { root: RootId; folder: string | null }
@@ -27,6 +27,7 @@ export default function FolderTree({
   q,
   onGo,
   onToggle,
+  onNewFolder,
   canDrop,
   onDrop,
 }: {
@@ -36,6 +37,7 @@ export default function FolderTree({
   q: string
   onGo: (l: Loc) => void
   onToggle: (id: string, on?: boolean) => void
+  onNewFolder: () => void
   canDrop: (dragId: string, to: Loc) => boolean
   onDrop: (dragId: string, to: Loc) => void
 }) {
@@ -60,7 +62,7 @@ export default function FolderTree({
   )
   const branch = (parent: string | null, depth: number): ReactNode =>
     children(parent)
-      .sort((a, b) => pinFirst(a, b) || a.name.localeCompare(b.name, 'zh'))
+      .sort((a, b) => b.createdAt - a.createdAt || pinFirst(a, b) || a.name.localeCompare(b.name, 'zh'))
       .map((folder) => {
         const hasChildren = children(folder.id).length > 0
         const expanded = hasChildren && (!!hits || open.has(folder.id))
@@ -101,6 +103,21 @@ export default function FolderTree({
           expandable={children(null).length > 0}
           selected={loc.folder === null}
           icon={<root.icon size={16} variant="solid" className={tone} />}
+          tail={
+            <Btn
+              v="ghost"
+              s="sm"
+              className="!size-7 !p-0"
+              aria-label="新建文件夹"
+              title="新建文件夹"
+              onClick={(event) => {
+                event.stopPropagation()
+                onNewFolder()
+              }}
+            >
+              <WxNewFolder size={16} />
+            </Btn>
+          }
           onToggle={hits ? undefined : () => onToggle(loc.root)}
           onClick={() => {
             onGo({ root: loc.root, folder: null })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -213,9 +213,9 @@ export default function AssetsPage() {
     setQ('')
     setTypes([])
     setVoiceFilters({})
-    const id = createFolder(loc.root, loc.folder)
-    setTreeOpen((open) => new Set([...open, loc.root, ...(loc.folder ? [loc.folder] : [])]))
-    go({ root: loc.root, folder: id })
+    createFolder(loc.root, null)
+    setTreeOpen((open) => new Set([...open, loc.root]))
+    go({ root: loc.root, folder: null })
   }
   /** 当前资产库的主操作：素材库上传素材；商品库 / 数字人新建（存储空间已满时拦截） */
   const primaryAction = withSpace(material ? () => setUploading(true) : interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))
@@ -259,9 +259,6 @@ export default function AssetsPage() {
                 粘贴
               </ActionBtn>
             )}
-            <ActionBtn icon={<WxNewFolder size={16} />} onClick={newFolder}>
-              新建文件夹
-            </ActionBtn>
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
               <div ref={createMaterialRef} className="relative">
@@ -308,6 +305,7 @@ export default function AssetsPage() {
               q={dirQ}
               onGo={go}
               onToggle={toggleTree}
+              onNewFolder={newFolder}
               canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
               onDrop={(id, to) => dropTo(id, to.folder, to.root)}
             />
