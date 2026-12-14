@@ -332,13 +332,17 @@ export function copy(ids: string[], parent: string | null) {
     return { ...s, items: [...out, ...s.items] }
   })
 }
-/** 删除：移入回收站（子级随文件夹一起隐藏；衍生形象随基底数字人一起删除） */
+/** 永久删除：文件夹递归删除全部内容；基底数字人连同衍生形象一起删除 */
 export function remove(ids: string[]) {
-  const now = Date.now()
   set((s) => {
     const lock = lockedIds(s.items)
-    const all = withDerived(s.items, ids).filter((id) => !lock.has(id))
-    return { ...s, items: s.items.map((a) => (all.includes(a.id) && alive(a) ? { ...a, deletedAt: now } : a)) }
+    const removable = withDerived(s.items, ids).filter((id) => !lock.has(id))
+    const all = new Set(removable.flatMap((id) => [id, ...descendants(s.items, id)]))
+    return {
+      ...s,
+      items: s.items.filter((a) => !all.has(a.id)),
+      clip: s.clip?.ids.some((id) => all.has(id)) ? null : s.clip,
+    }
   })
 }
 /** 恢复：原位置已不存在时恢复到根目录；同批删除的衍生形象一起恢复 */

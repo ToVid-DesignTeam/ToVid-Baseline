@@ -182,6 +182,17 @@ export default function AssetsPage() {
   const selecting = picked.length > 0
   // 选中项含系统文件夹（爆点切片）时，不可批量移动 / 剪切 / 删除 / 重命名
   const pickedLocked = picked.some((id) => list.find((a) => a.id === id)?.locked)
+  const deletingItems = deleting ? items.filter((a) => deleting.includes(a.id)) : []
+  const deletingFolder = deletingItems.some((a) => a.kind === 'folder')
+  const deletingDesc = !deleting
+    ? ''
+    : deleting.length > 1
+      ? deletingFolder
+        ? `选中的 ${deleting.length} 项及文件夹内的所有内容都将被永久删除，删除后无法恢复。`
+        : `选中的 ${deleting.length} 项都将被永久删除，删除后无法恢复。`
+      : deletingFolder
+        ? `文件夹「${deletingItems[0]?.name ?? ''}」及其中的所有内容都将被永久删除，删除后无法恢复。`
+        : `「${deletingItems[0]?.name ?? ''}」将被永久删除，删除后无法恢复。`
 
   useEffect(() => {
     if (!selecting) return
@@ -471,13 +482,13 @@ export default function AssetsPage() {
       <ConfirmModal
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="移至回收站？"
-        desc={deleting && deleting.length > 1 ? `选中的 ${deleting.length} 项将移至回收站，可在回收站中恢复。` : `「${items.find((a) => a.id === deleting?.[0])?.name ?? ''}」将移至回收站，可在回收站中恢复。`}
+        title="确定删除吗？"
+        desc={deletingDesc}
         confirm="删除"
         onConfirm={() => {
           remove(deleting!)
           setSel(new Set())
-          toast.success(`已将 ${deleting!.length} 项移至回收站`)
+          toast.success(deleting!.length > 1 ? `已删除 ${deleting!.length} 项` : '已删除')
         }}
       />
     </div>
