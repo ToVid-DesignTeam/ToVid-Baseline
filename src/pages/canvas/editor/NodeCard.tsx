@@ -1177,7 +1177,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </div>
           )}
           {/* 图片 / 数字人：暂不支持选择模型，只读显示当前底层模型（样式同模型选择按钮，无交互） */}
-          {FIXED_BASE[n.type] && <BaseModelLabel name={FIXED_BASE[n.type]!} />}
+          {FIXED_BASE[n.type] && n.type !== 'avatar' && <BaseModelLabel name={FIXED_BASE[n.type]!} />}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${t.cost} 影豆`}>
