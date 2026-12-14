@@ -331,10 +331,11 @@ export function UploadMaterialModal({ open, parent, place, onClose, onDone }: { 
   const finish = () => {
     if (unnamed || untagged) return
     const added = addAssets(
-      done.map(({ meta, media, name, desc, speech, audioAs, voiceTags, tags }) => ({
+      done.map(({ meta, media, size, name, desc, speech, audioAs, voiceTags, tags }) => ({
         ...meta!,
         root: 'material' as const,
         parent,
+        size,
         name: name.trim(),
         desc: desc.trim() || undefined,
         tags: tags.length ? tags : undefined,

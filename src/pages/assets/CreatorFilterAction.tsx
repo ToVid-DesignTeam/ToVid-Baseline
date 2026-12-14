@@ -51,7 +51,7 @@ export default function CreatorFilterAction({
   return (
     <div ref={wrap} className="relative">
       <ActionBtn icon={<Users size={16} />} active={open || value.length > 0} onClick={launch}>
-        人员{value.length > 0 && <span className="num">· {value.length}</span>}
+        创建人{value.length > 0 && <span className="num">· {value.length}</span>}
       </ActionBtn>
       {open && (
         <Menu className="right-0 w-64 !p-2">

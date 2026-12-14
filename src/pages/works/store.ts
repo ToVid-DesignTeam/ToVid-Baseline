@@ -130,6 +130,9 @@ export const removeTagsAcrossWorks = (names: string[]) => {
   const rm = new Set(names)
   set((s) => s.map((w) => (w.tags?.some((t) => rm.has(t)) ? { ...w, tags: w.tags.filter((t) => !rm.has(t)) } : w)))
 }
+/** 是否全部由当前账号创建：删除项目会一并移除其中的视频，项目内视频也须是自己的 */
+export const ownsRemoval = (list: Work[], ids: string[]) =>
+  list.every((w) => !(ids.includes(w.id) || (w.parent && ids.includes(w.parent))) || (w.by ?? ME) === ME)
 /** 删除：移入回收站（文件夹内视频随文件夹一起隐藏） */
 export const remove = (ids: string[]) => set((s) => s.map((w) => (ids.includes(w.id) ? { ...w, deletedAt: Date.now() } : w)))
 /** 恢复：所在文件夹已删除时恢复到一级列表 */

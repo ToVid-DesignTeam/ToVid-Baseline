@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BatchBar, Breadcrumb, ChevronDown, ConfirmModal, MasonryGrid, Menu, MenuItem, PageTitle, SearchAction, TopBar, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { useCurrentSpace, useUser } from '@/app/user'
+import { OTHERS_DELETE_TIP, useCanManageAll, useCurrentSpace, useUser } from '@/app/user'
 import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
@@ -9,7 +9,7 @@ import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
 import { ME, MEMBERS } from '@/pages/assets/store'
 import { ProjectCard, ProjectHeader, WORK_CARD_EXTRA, WorkCard, WorkDetail, WorksTrash, workRatio } from './Parts'
-import { SOURCES, childrenOf, remove, rename, sourceOf, useWorks, type Work } from './store'
+import { SOURCES, childrenOf, ownsRemoval, remove, rename, sourceOf, useWorks, type Work } from './store'
 import { downloadWorks } from './watermark'
 
 type WorkFilterDim = FilterDim & { single?: boolean }
@@ -75,6 +75,10 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
   const [preview, setPreview] = useState<Work | null>(null)
   const [deleting, setDeleting] = useState<string[] | null>(null)
   const [trash, setTrash] = useState(false)
+  // 删除权限：企业创作者只能删除自己创建的作品（项目需其中视频也都是自己的）
+  const canManageAll = useCanManageAll()
+  const canDelete = (ids: string[]) => canManageAll || ownsRemoval(list, ids)
+  const askDelete = (ids: string[]) => (canDelete(ids) ? setDeleting(ids) : toast.warning(OTHERS_DELETE_TIP))
   // 素材分析：复用投放罗盘的素材分析抽屉（演示：取默认千川账户近 7 天数据，按作品名称稳定对应一条素材）
   const compass = useCompass()
   const today = todayNo()
@@ -172,7 +176,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       open: () => (w.kind === 'folder' ? navigate(`works/${w.id}`) : setPreview(w)),
       rename: () => setRenaming(w.id),
       download: () => dl([w.id]),
-      remove: () => setDeleting([w.id]),
+      remove: canDelete([w.id]) ? () => setDeleting([w.id]) : undefined,
       analyze: () => openAnalysis(w),
     },
   })
@@ -229,7 +233,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
             actions={[
               { label: '编辑', icon: <WxEdit size={16} />, disabled: picked.length > 1, onClick: () => (setRenaming(picked[0]), setSel(new Set())) },
               { label: '下载', icon: <WxExport size={16} />, onClick: () => dl(picked) },
-              { label: '删除', icon: <WxDelete size={16} />, danger: true, onClick: () => setDeleting(picked) },
+              { label: '删除', icon: <WxDelete size={16} />, danger: true, onClick: () => askDelete(picked) },
             ]}
           />
         </div>
@@ -276,6 +280,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
         desc={deleting && deleting.length > 1 ? `选中的 ${deleting.length} 项将移至回收站，可在回收站中恢复。` : `「${list.find((w) => w.id === deleting?.[0])?.name ?? ''}」将移至回收站，可在回收站中恢复。`}
         confirm="删除"
         onConfirm={() => {
+          if (!canDelete(deleting!)) return void toast.warning(OTHERS_DELETE_TIP)
           remove(deleting!)
           setSel(new Set())
           toast.success(`已将 ${deleting!.length} 项移至回收站`)

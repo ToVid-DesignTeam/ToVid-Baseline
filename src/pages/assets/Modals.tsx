@@ -5,7 +5,7 @@ import { useSpace } from '@/app/user'
 import { CreatorChip, verbOf } from './creator'
 import { entChildren, entCreate, entPath, entReceive, useEntFolders } from './enterprise'
 import { AssetTagDrawer, AssetTagSection } from './AssetTagDrawer'
-import { KIND_NAME, SYSTEM, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
+import { KIND_NAME, SYSTEM, addAssets, countFiles, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
 
 export const fmtTime = (t: number) => {
   const d = new Date(t)
@@ -219,6 +219,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
     return () => window.removeEventListener('keydown', onKey)
   })
   if (!it) return null
+  if (it.kind === 'folder') return <FolderPreview folder={it} items={items} open={!!a} onClose={onClose} />
   const root = rootOf(it.root)
   const folders = ancestors(items, it.parent).map((x) => x.name)
   const derived = it.kind === 'human' ? derivedOf(items, it.id) : []
@@ -344,6 +345,51 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
     />
     <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />
     </>
+  )
+}
+
+/** 文件夹详情：内容字段参考线上信息结构，使用普通信息弹窗，不显示媒体预览区。 */
+function FolderPreview({ folder, items, open, onClose }: { folder: Asset; items: Asset[]; open: boolean; onClose: () => void }) {
+  const root = rootOf(folder.root)
+  const path = [root.name, ...ancestors(items, folder.parent).map((item) => item.name)].join(' / ')
+  const files = items.filter((item) => !item.deletedAt && item.kind !== 'folder' && !item.base && item.root === folder.root && isWithin(items, item.parent, folder.id))
+  const knownSize = files.reduce((sum, item) => sum + (item.size ?? 0), 0)
+  const totalSize = files.length === 0 ? '0 KB' : files.every((item) => item.size !== undefined) ? fmtBytes(knownSize) : '—'
+  return (
+    <Modal open={open} onClose={onClose} size="sm" label={`${folder.name}文件夹详情`}>
+      <TitleHead title="文件夹详情" />
+      <ModalBody>
+        <div className="grid grid-cols-2 gap-3">
+          <FolderField label="文件夹名称" wide>
+            {folder.name}
+          </FolderField>
+          <FolderField label="位置" wide>
+            {path}
+          </FolderField>
+          <FolderField label="格式">文件夹</FolderField>
+          <FolderField label={`包含${root.item}`}>{countFiles(items, folder)} 个</FolderField>
+          <FolderField label="总大小">{totalSize}</FolderField>
+          <FolderField label="创建者">
+            <CreatorChip a={folder} />
+          </FolderField>
+          <FolderField label="创建时间" wide>
+            <span className="num">{fmtTime(folder.createdAt)}</span>
+          </FolderField>
+        </div>
+      </ModalBody>
+      <ModalFoot>
+        <Btn onClick={onClose}>关闭</Btn>
+      </ModalFoot>
+    </Modal>
+  )
+}
+
+function FolderField({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={`min-w-0 rounded-md bg-surface-2 p-3 ${wide ? 'col-span-2' : ''}`}>
+      <span className="block text-[12px] text-fg-3">{label}</span>
+      <span className="mt-1.5 block min-w-0 truncate text-[14px] font-medium text-fg">{children}</span>
+    </div>
   )
 }
 

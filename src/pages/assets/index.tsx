@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, FolderInput, MasonryGrid, BatchBar, ConfirmModal, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import AssetDragLayer from './AssetDragLayer'
+import { useAssetDragState } from './drag'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -14,10 +16,10 @@ import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
-import { HAS_ENTERPRISE, useCurrentSpace, useUser } from '@/app/user'
+import { HAS_ENTERPRISE, OTHERS_DELETE_TIP, useCanManageAll, useCurrentSpace, useUser } from '@/app/user'
 import { EditModal, MigrateModal, MoveModal, PreviewModal, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { ME, MEMBERS, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { ME, MEMBERS, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, ownsRemoval, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 import CreatorFilterAction, { type CreatorOption } from './CreatorFilterAction'
 
 const TYPES: Record<string, Kind> = { 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
@@ -193,6 +195,10 @@ export default function AssetsPage() {
   const selecting = picked.length > 0
   // 选中项含系统文件夹（爆点切片）时，不可批量移动 / 剪切 / 删除 / 重命名
   const pickedLocked = picked.some((id) => list.find((a) => a.id === id)?.locked)
+  // 删除权限：企业创作者只能删除自己创建的内容（含文件夹内全部内容、数字人衍生形象）
+  const canManageAll = useCanManageAll()
+  const canDelete = (ids: string[]) => canManageAll || ownsRemoval(items, ids)
+  const askDelete = (ids: string[]) => (canDelete(ids) ? interrupt(() => setDeleting(ids))() : toast.warning(OTHERS_DELETE_TIP))
   const deletingItems = deleting ? items.filter((a) => deleting.includes(a.id)) : []
   const deletingFolder = deletingItems.some((a) => a.kind === 'folder')
   const deletingDesc = !deleting
@@ -245,15 +251,21 @@ export default function AssetsPage() {
   /** 当前资产库的主操作：素材库上传素材；商品库 / 数字人新建（存储空间已满时拦截） */
   const primaryAction = withSpace(material ? () => setUploading(true) : interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))
   // 拖拽移动：拖动已选中的卡片时整组移动，否则只移动该卡片
-  const drag = useAssetDrag()
+  const drag = useAssetDragState()
   // 系统文件夹不可拖动，整组拖动时自动排除
   const dragIds = (id: string) => (picked.includes(id) ? picked : [id]).filter((x) => !items.find((a) => a.id === x)?.locked)
   const dimGroup = drag.id && picked.includes(drag.id) ? picked : []
-  const canDropTo = (id: string, target: string | null, root: RootId) => {
+  /** 不可放置原因：空字符串表示可以放置 */
+  const dropBlock = (id: string, target: string | null, root: RootId) => {
     const ids = dragIds(id)
     const list = items.filter((a) => ids.includes(a.id))
-    return list.length > 0 && list.every((a) => a.root === root && a.id !== target && !isWithin(items, target, a.id)) && list.some((a) => a.parent !== target)
+    if (!list.length) return '无法移动'
+    if (list.some((a) => a.root !== root)) return '不能跨资产库移动'
+    if (list.some((a) => a.id === target || isWithin(items, target, a.id))) return '不能移入自身'
+    if (list.every((a) => a.parent === target)) return '已在此文件夹中'
+    return ''
   }
+  const canDropTo = (id: string, target: string | null, root: RootId) => !dropBlock(id, target, root)
   const dropTo = (id: string, target: string | null, root: RootId) => {
     if (!canDropTo(id, target, root)) return
     const ids = dragIds(id).filter((x) => items.find((a) => a.id === x)?.parent !== target)
@@ -312,11 +324,21 @@ export default function AssetsPage() {
       />
 
       <main className="grid min-w-0 grid-cols-[240px_minmax(0,1fr)] items-start gap-4">
-        <aside className="sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+        <aside className={`sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface transition-shadow duration-300 ease-[var(--ease-ui8)] ${drag.id ? 'shadow-[var(--shadow-focus)]' : 'shadow-[var(--shadow-card)]'}`}>
           <div className="shrink-0 px-3 pt-3 pb-2">
             <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
           </div>
-          <nav aria-label={`${root.name}文件夹菜单`} className="scroll-hover min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {/* 拖拽进行中：提示放置方式，目录面板以聚焦光环标出可放置区域 */}
+          {drag.id && (
+            <div role="status" className="anim-fade-down mx-3 mb-2 flex shrink-0 items-start gap-2 rounded-sm bg-accent-soft px-3 py-2 text-[12px] leading-5 text-fg-2">
+              <FolderInput size={16} className="mt-0.5 shrink-0 text-accent" />
+              <span>
+                拖到目标文件夹上松开，移动 <span className="num font-semibold text-fg">{drag.count}</span> 项
+                <span className="block text-fg-3">悬停可展开子文件夹 · Esc 取消</span>
+              </span>
+            </div>
+          )}
+          <nav data-asset-drop-scroll aria-label={`${root.name}文件夹菜单`} className="scroll-hover min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             <FolderTree
               items={items}
               loc={loc}
@@ -327,13 +349,16 @@ export default function AssetsPage() {
               onToggle={toggleTree}
               onNewFolder={newFolder}
               onRenamed={(id, name) => (setRenaming(null), name && rename(id, name))}
+              onDetail={(folder) => setPreview(folder)}
               onCopy={(folder) => doClip('copy', [folder.id])}
+              onCut={(folder) => doClip('cut', [folder.id])}
               onPaste={(folder) => doPaste(folder?.id ?? null)}
               onMove={(folder) => interrupt(() => setMoving([folder.id]))()}
               onRename={(folder) => interrupt(() => setRenaming(folder.id))()}
-              onDelete={(folder) => interrupt(() => setDeleting([folder.id]))()}
+              onDelete={(folder) => askDelete([folder.id])}
+              canDelete={(folder) => canDelete([folder.id])}
               canPaste={canPaste}
-              canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
+              dropBlock={(id, to) => dropBlock(id, to.folder, to.root)}
               onDrop={(id, to) => dropTo(id, to.folder, to.root)}
             />
           </nav>
@@ -371,7 +396,7 @@ export default function AssetsPage() {
                   ...(canMigrate ? [{ label: '迁移到企业空间', icon: <Building2 size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMigrating(picked)) }] : []),
                   { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
                   { label: '剪切', icon: <WxCut size={16} />, disabled: pickedLocked, onClick: () => doClip('cut', picked) },
-                  { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: interrupt(() => setDeleting(picked)) },
+                  { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: () => askDelete(picked) },
                 ]}
               />
             </div>
@@ -446,7 +471,7 @@ export default function AssetsPage() {
                     download: a.root === 'material' && a.kind !== 'folder' ? () => downloadAsset(a) : undefined,
                     derive: a.kind === 'human' ? interrupt(() => setHuman({ mode: 'derive', base: a })) : undefined,
                     regen: a.kind === 'human' ? interrupt(() => setRegen(a)) : a.root === 'material' && a.kind === 'image' && a.src ? interrupt(() => setAiImage({ from: a })) : undefined,
-                    remove: interrupt(() => setDeleting([a.id])),
+                    remove: canDelete([a.id]) ? interrupt(() => setDeleting([a.id])) : undefined,
                   }}
                 />
               )}
@@ -462,6 +487,8 @@ export default function AssetsPage() {
         </div>
       </main>
 
+      <AssetDragLayer />
+
       <Btn
         v="secondary"
         s="md"
@@ -471,7 +498,7 @@ export default function AssetsPage() {
         title="回到顶部"
         tabIndex={showBackTop ? 0 : -1}
         aria-hidden={!showBackTop}
-        className={`fixed top-[746px] right-6 z-30 !size-11 !rounded-full !p-0 shadow-[var(--shadow-3)] transition-all ${
+        className={`fixed right-6 bottom-10 z-30 !size-11 !rounded-full !p-0 shadow-[var(--shadow-3)] transition-all ${
           showBackTop ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-3 opacity-0'
         }`}
       >
@@ -498,6 +525,7 @@ export default function AssetsPage() {
         desc={deletingDesc}
         confirm="删除"
         onConfirm={() => {
+          if (!canDelete(deleting!)) return void toast.warning(OTHERS_DELETE_TIP)
           remove(deleting!)
           setSel(new Set())
           toast.success(deleting!.length > 1 ? `已删除 ${deleting!.length} 项` : '已删除')

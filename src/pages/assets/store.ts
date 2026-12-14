@@ -19,6 +19,8 @@ export type Asset = {
   src?: string
   /** 本地上传的视频 / 音频文件地址 */
   file?: string
+  /** 原始文件大小（字节） */
+  size?: number
   w?: number
   h?: number
   /** 秒 */
@@ -275,6 +277,11 @@ export function countFiles(items: Asset[], folder: Asset): number {
 const descendants = (items: Asset[], id: string): string[] => items.filter((a) => a.parent === id).flatMap((c) => [c.id, ...descendants(items, c.id)])
 /** a 是否为 b 本身或其子孙（用于禁止把文件夹移入自身） */
 export const isWithin = (items: Asset[], a: string | null, b: string) => !!a && (a === b || ancestors(items, a).some((x) => x.id === b))
+/** 是否全部由当前账号创建：删除会一并移除的衍生形象、文件夹内全部内容也须是自己的 */
+export function ownsRemoval(items: Asset[], ids: string[]) {
+  const all = new Set(withDerived(items, ids).flatMap((id) => [id, ...descendants(items, id)]))
+  return items.every((a) => !all.has(a.id) || (a.by ?? ME) === ME)
+}
 
 /* ================= 操作 ================= */
 const uniq = (items: Asset[], root: RootId, parent: string | null, name: string) => {

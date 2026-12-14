@@ -152,6 +152,15 @@ export function useCurrentSpace() {
   const list = useSpaces()
   return list.find((s) => s.id === id) ?? list[0]
 }
+/**
+ * 内容管理权限：个人空间与企业管理员可删除全部内容；企业创作者只能删除自己创建的内容。
+ * 资产库（素材 / 商品 / 数字人）与作品共用。
+ */
+export function useCanManageAll() {
+  const s = useCurrentSpace()
+  return s.kind !== 'enterprise' || s.role === '管理员'
+}
+export const OTHERS_DELETE_TIP = '仅管理员可删除其他成员上传的内容'
 export const useSpaceSwitching = () => useSyncExternalStore(subSpace, () => switching)
 let timer = 0
 /**

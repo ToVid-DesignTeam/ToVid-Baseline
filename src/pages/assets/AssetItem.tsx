@@ -1,9 +1,10 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
-import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Move, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useValidTagNames } from '@/pages/profile/tagStore'
 import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { CreatorLine } from './creator'
+import { startAssetDrag, useAssetDragState } from './drag'
 import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
@@ -67,7 +68,7 @@ export function mediaOf(a: Asset): ReactNode {
 const ico = (I: typeof WxOpen) => <I size={16} className="text-fg-3" />
 
 /** 卡片操作：paste 仅在剪贴板可粘贴时传入；download 仅素材库文件；derive 仅数字人；regen 数字人 / 素材库图片 */
-export type ItemOps = { open: () => void; edit: () => void; move: () => void; /** 迁移到企业空间（个人空间且已加入企业时提供） */ migrate?: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; remove: () => void }
+export type ItemOps = { open: () => void; edit: () => void; move: () => void; /** 迁移到企业空间（个人空间且已加入企业时提供） */ migrate?: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; /** 无删除权限时不传（企业创作者不能删除他人内容） */ remove?: () => void }
 export type ItemDrag = { count: number; dimmed: boolean; canDrop: (dragId: string) => boolean; onDropIn: (dragId: string) => void }
 
 /** 标题前状态标签：系统文件夹「置顶」· 视频「已拆解」（accent）· 数字人「N衍生」（数字人主题色 blue） */
@@ -80,6 +81,7 @@ function badgeOf(a: Asset, items: Asset[]) {
 }
 
 export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag, view = 'asset' }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag; view?: 'asset' | 'task' }) {
+  const dragState = useAssetDragState()
   // 当前空间可用的标签（个人空间只有个人标签）
   const validTagNames = useValidTagNames()
   if (a.gen) return <GenCard a={a} items={items} />
@@ -107,23 +109,43 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     ...(ops.derive ? [{ label: '形象衍生', icon: ico(Sparkles), group: 'edit', onSelect: ops.derive }] : []),
     ...(image ? [] : regen),
     ...(ops.download ? [{ label: `下载${KIND_NAME[a.kind]}`, icon: ico(Download), group: 'edit', onSelect: ops.download }] : []),
-    { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
+    ...(ops.remove ? [{ label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove }] : []),
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   if (view === 'task' && !folder) {
-    const media = a.src ? (
+    const draggable = !!drag && !renaming && !lock
+    const dragging = dragState.id === a.id
+    const thumb = a.kind === 'video' ? (
+      <div className="grid size-full place-items-center">
+        <AssetThumb src={a.src} videoSrc={a.src ? undefined : a.file} alt={a.name} ratio={cardRatio(a)} area={cardRatio(a)} video />
+      </div>
+    ) : a.src ? (
       <img src={a.src} alt={a.name} loading="lazy" draggable={false} className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover/c:scale-[1.04]" />
     ) : (
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
     )
+    const media = (
+      <div className={`relative size-full ${draggable ? 'cursor-grab' : ''}`}>
+        {thumb}
+        {/* 可拖拽提示：悬浮卡片时出现在缩略图左下角；拖拽进行中隐藏 */}
+        {draggable && (
+          <span className={`pointer-events-none absolute bottom-2 left-2 flex h-6 items-center gap-1 rounded-full bg-[var(--glass)] px-2 text-[11px] font-medium text-fg shadow-[var(--shadow-1)] backdrop-blur-md transition-[opacity,translate] duration-300 ease-[var(--ease-ui8)] ${dragState.id ? 'opacity-0' : 'translate-y-1 opacity-0 group-hover/c:translate-y-0 group-hover/c:opacity-100'}`}>
+            <Move size={16} />
+            拖动到文件夹
+          </span>
+        )}
+      </div>
+    )
     return (
       // 将 bare 卡片的外扩与内边距移到本实例外壳，避免选中背景和实际卡片边界错位。
       <div
-        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
+        onPointerDown={draggable ? (e) => startAssetDrag(e, a, drag?.count ?? 1) : undefined}
+        onDragStart={(e) => e.preventDefault()}
+        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow,opacity,scale] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
           selected
             ? 'rounded-lg bg-surface shadow-[var(--shadow-card)]'
             : 'rounded-xl hover:bg-surface/80'
-        }`}
+        } ${dragging ? 'scale-[0.97] opacity-40' : drag?.dimmed ? 'opacity-40' : ''}`}
         style={{ '--ar': cardRatio(a) } as CSSProperties}
       >
         <MediaCard
@@ -155,12 +177,13 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
         />
         {/* 悬浮控件距卡片外缘 12px；复选自左滑入、更多操作自右滑入 */}
         <span
+          data-no-drag
           onClick={(e) => e.stopPropagation()}
           className={`absolute top-3 left-3 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected || selecting ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
         >
           <Box on={selected} onClick={() => onSelect(!selected)} />
         </span>
-        <div className="absolute top-3 right-3 z-[1]">
+        <div data-no-drag className="absolute top-3 right-3 z-[1]">
           <MoreMenu place="left" title={a.name} actions={actions} width={168} />
         </div>
       </div>
