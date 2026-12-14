@@ -122,14 +122,17 @@ function Empty() {
 function SkillCard({ s }: { s: Skill }) {
   const [preview, setPreview] = useState<Example | null>(null)
   if (!s.examples) return null
+  const category = CATS.find((c) => c.id === s.cat)!
+  const tone: Record<Cat, 'accent' | 'success' | 'blue' | 'violet'> = {
+    open: 'accent',
+    trust: 'success',
+    dialog: 'blue',
+    talk: 'violet',
+  }
 
   return (
     <article className="anim-fade-up flex min-w-0 flex-col rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
-      <div className="flex flex-wrap gap-1.5">
-        {s.tags.slice(0, 2).map((t) => (
-          <Tag key={t} tone={t === '爆款公式' ? 'accent' : 'neutral'}>{t}</Tag>
-        ))}
-      </div>
+      <div className="flex"><Tag tone={tone[s.cat]}>{category.tab}</Tag></div>
       <div className="mt-3">
         <h2 className="text-[18px] font-bold tracking-[-0.02em] text-fg">{s.name}</h2>
         <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-fg-2">{s.desc}</p>
