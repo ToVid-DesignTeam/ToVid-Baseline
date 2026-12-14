@@ -156,15 +156,17 @@ export default function FolderTree({
               <Btn
                 v="ghost"
                 s="sm"
-                className="!size-7 !p-0"
+                className="group/tip relative !size-7 !p-0"
                 aria-label="新建文件夹"
-                title="新建文件夹"
                 onClick={(event) => {
                   event.stopPropagation()
                   onNewFolder(null)
                 }}
               >
                 <WxNewFolder size={16} />
+                <span role="tooltip" className="pointer-events-none invisible absolute top-full right-0 z-30 mt-1.5 translate-y-1 rounded-xs bg-surface-3 px-2 py-1 text-[11px] font-medium whitespace-nowrap text-fg opacity-0 shadow-[var(--shadow-md)] transition-[opacity,translate] group-hover/tip:visible group-hover/tip:translate-y-0 group-hover/tip:opacity-100 group-focus-visible/tip:visible group-focus-visible/tip:translate-y-0 group-focus-visible/tip:opacity-100">
+                  新建文件夹
+                </span>
               </Btn>
             </span>
           }
