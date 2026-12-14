@@ -136,8 +136,8 @@ function SkillCard({ s }: { s: Skill }) {
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        {s.examples.map((example, index) => (
-          <ExampleVideo key={example.id} example={example} index={index} onPreview={() => setPreview(example)} />
+        {s.examples.map((example) => (
+          <ExampleVideo key={example.id} example={example} onPreview={() => setPreview(example)} />
         ))}
       </div>
 
@@ -158,7 +158,7 @@ function SkillCard({ s }: { s: Skill }) {
   )
 }
 
-function ExampleVideo({ example, index, onPreview }: { example: Example; index: number; onPreview: () => void }) {
+function ExampleVideo({ example, onPreview }: { example: Example; onPreview: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [hovered, setHovered] = useState(false)
   const enter = () => {
@@ -188,9 +188,6 @@ function ExampleVideo({ example, index, onPreview }: { example: Example; index: 
       <img src={example.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
       <video ref={video} src={example.video} muted loop playsInline preload="none" className={`absolute inset-0 size-full object-cover transition-opacity duration-300 ${hovered ? 'opacity-100' : 'opacity-0'}`} />
       <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-bg/85 to-transparent" />
-      <span className="absolute top-2 left-2 rounded-xs bg-[var(--glass)] px-2 py-1 text-[11px] font-semibold text-fg shadow-[var(--shadow-1)] backdrop-blur-md">
-        热门案例 {index + 1}
-      </span>
       <span className="absolute inset-0 grid place-items-center">
         <span className="grid size-10 place-items-center rounded-full bg-[var(--glass)] text-fg shadow-[var(--shadow-2)] backdrop-blur-md transition-transform duration-200 group-hover/v:scale-110">
           <Play size={20} variant="solid" />
