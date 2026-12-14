@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction, nn, useCompact } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction, cols, useCompact } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -296,8 +296,8 @@ export default function AssetsPage() {
         }
       />
 
-      <main className="g-row min-w-0 items-start">
-        <aside style={nn(5, 6, compact)} className="sticky top-20 flex min-h-96 max-h-screen min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+      <main style={cols(24, 24, compact)} className="min-w-0 items-start">
+        <aside style={{ gridColumn: `span ${compact ? 6 : 5}` }} className="sticky top-20 flex min-h-96 max-h-screen min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
           <div className="shrink-0 px-3 pt-3 pb-2">
             <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
           </div>
@@ -314,7 +314,7 @@ export default function AssetsPage() {
             />
           </nav>
         </aside>
-        <div style={nn(19, 18, compact)} className="flex min-w-0 flex-col gap-6">
+        <div style={{ gridColumn: `span ${compact ? 18 : 19}` }} className="flex min-w-0 flex-col gap-6">
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
             open={tagFilterOpen}
