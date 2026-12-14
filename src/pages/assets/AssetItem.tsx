@@ -111,7 +111,11 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   if (view === 'task' && !folder) {
-    const media = a.src ? (
+    const media = a.kind === 'video' ? (
+      <div className="grid size-full place-items-center">
+        <AssetThumb src={a.src} videoSrc={a.src ? undefined : a.file} alt={a.name} ratio={cardRatio(a)} area={cardRatio(a)} video />
+      </div>
+    ) : a.src ? (
       <img src={a.src} alt={a.name} loading="lazy" draggable={false} className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover/c:scale-[1.04]" />
     ) : (
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
