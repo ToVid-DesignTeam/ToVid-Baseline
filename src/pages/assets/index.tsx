@@ -297,7 +297,7 @@ export default function AssetsPage() {
       />
 
       <main className="g-row min-w-0 items-start">
-        <aside style={nn(5, 24, compact)} className="sticky top-20 flex min-h-96 max-h-screen min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+        <aside style={nn(5, 6, compact)} className="sticky top-20 flex min-h-96 max-h-screen min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
           <div className="shrink-0 px-3 pt-3 pb-2">
             <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
           </div>
@@ -314,7 +314,7 @@ export default function AssetsPage() {
             />
           </nav>
         </aside>
-        <div style={nn(19, 24, compact)} className="flex min-w-0 flex-col gap-6">
+        <div style={nn(19, 18, compact)} className="flex min-w-0 flex-col gap-6">
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
             open={tagFilterOpen}
