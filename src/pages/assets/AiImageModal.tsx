@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Btn, CreditBtn, Drawer, FIELD_GAP, Field, Modal, ModalBody, ModalFoot, TabHead, UploadIcon, WxMaterialLibrary, X, toast } from '@/aurora-kit'
 import { useLibraryBrowser, type PickerFilter } from '@/components/MaterialPicker'
+import BaseModelLabel from '@/components/BaseModelLabel'
 import { Sheet } from './CreateHumanModal'
 import { readMaterial } from './Modals'
 import { startAiImage, uid, type Asset, type Kind } from './store'
@@ -95,7 +96,7 @@ export default function AiImageModal({
           />
           {img2img && <RefPicker value={ref} onChange={setRef} onLibrary={() => setLib(true)} />}
         </ModalBody>
-        <ModalFoot note={`生成后保存至「${place}」`}>
+        <ModalFoot note={<BaseModelLabel name="GPT image 2.5" />}>
           <Btn v="ghost" onClick={onClose}>
             取消
           </Btn>
