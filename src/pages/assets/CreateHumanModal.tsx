@@ -34,7 +34,14 @@ const CREATE_MODES = MODES.filter((m) => m.id === 'image' || m.id === 'derive')
 const TEXT_PLACEHOLDER = MODES[0].placeholder
 const GENDERS = ['女', '男']
 const AGES = ['少年', '青年', '中年', '老年']
-const LOOKS = ['写实', '3D', '卡通', '国风']
+const HUMAN_TYPES = ['真人', '动漫角色', '动物', '其他']
+/** 兼容历史数字人的旧风格值：写实归为真人，3D / 卡通 / 国风归为动漫角色。 */
+const humanTypeOf = (value?: string) => {
+  if (HUMAN_TYPES.includes(value ?? '')) return value!
+  if (value === '写实') return '真人'
+  if (value === '3D' || value === '卡通' || value === '国风') return '动漫角色'
+  return '其他'
+}
 const MAX_REFS = 3
 /** 模拟生成耗时（毫秒） */
 const GEN_MS = 2400
@@ -47,7 +54,7 @@ const HUMAN_KINDS: Exclude<Kind, 'folder'>[] = ['human']
 const REF_KINDS: Exclude<Kind, 'folder'>[] = ['image', 'video']
 const REF_FILTER: PickerFilter = { groups: { 类型: ['图片', '视频'] }, test: (a, v) => v.includes(KIND_NAME[a.kind]) }
 
-const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '写实', voice: null, refs: [], base: null, result: null, tries: 0, tags: [] })
+const blank = (): Form => ({ name: '', desc: '', gender: '女', age: '青年', look: '真人', voice: null, refs: [], base: null, result: null, tries: 0, tags: [] })
 /** 衍生形象名称：「基底数字人名称 · 衍生数字人名称」 */
 export const derivedName = (base: string, name: string) => `${base} · ${name}`
 /** 选择基底形象时排除衍生形象（衍生只基于基底数字人） */
@@ -66,7 +73,7 @@ function backfill(t: Asset, voices: Asset[]): Form {
     desc: t.desc ?? `${t.name}，${t.style ?? '亲和'}风格的数字人形象，正面半身，自然光，适合口播与直播讲解`,
     gender: p?.gender ?? (/男/.test(t.style ?? '') ? '男' : '女'),
     age: p?.age ?? '青年',
-    look: p?.look ?? '写实',
+    look: humanTypeOf(p?.look),
     voice: hit ? voiceOf(hit) : voiceName ? { id: `v:${t.id}`, name: voiceName, sub: t.lang } : null,
   }
 }
@@ -115,7 +122,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
   const [forms, setForms] = useState<Record<HumanMode, Form>>(() => ({
     text: blank(),
     image: blank(),
-    derive: initBase && initMode === 'derive' ? { ...blank(), base: initBase, ...(initBase.persona && { gender: initBase.persona.gender, age: initBase.persona.age, look: initBase.persona.look }) } : blank(),
+    derive: initBase && initMode === 'derive' ? { ...blank(), base: initBase, ...(initBase.persona && { gender: initBase.persona.gender, age: initBase.persona.age, look: humanTypeOf(initBase.persona.look) }) } : blank(),
     regen: target ? backfill(target, voices) : blank(),
   }))
   const [busy, setBusy] = useState<Partial<Record<HumanMode, number>>>({})
@@ -268,7 +275,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
               <div className="flex flex-col gap-3 rounded-md bg-surface-2 p-4">
                 <Pills label="性别" options={GENDERS} value={f.gender} onChange={(v) => patch({ gender: v })} />
                 <Pills label="年龄段" options={AGES} value={f.age} onChange={(v) => patch({ age: v })} />
-                <Pills label="风格" options={LOOKS} value={f.look} onChange={(v) => patch({ look: v })} />
+                <Pills label="类型" options={HUMAN_TYPES} value={f.look} onChange={(v) => patch({ look: v })} />
               </div>
 
               <Trigger
@@ -336,7 +343,7 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
         open={drawer === 'base'}
         onClose={() => setDrawer(null)}
         current={f.base}
-        onPick={(a) => patch({ base: a, ...(a.persona && { gender: a.persona.gender, age: a.persona.age, look: a.persona.look }), voice: f.voice ?? (voices.find((v) => v.name === a.style) ? voiceOf(voices.find((v) => v.name === a.style)!) : null), result: null }, 'derive')}
+        onPick={(a) => patch({ base: a, ...(a.persona && { gender: a.persona.gender, age: a.persona.age, look: humanTypeOf(a.persona.look) }), voice: f.voice ?? (voices.find((v) => v.name === a.style) ? voiceOf(voices.find((v) => v.name === a.style)!) : null), result: null }, 'derive')}
       />
       <RefDrawer open={drawer === 'refs'} onClose={() => setDrawer(null)} value={forms.image.refs} onConfirm={(refs) => patch({ refs }, 'image')} />
       <ConfirmModal open={leaving} onClose={() => setLeaving(false)} onConfirm={() => (setLeaving(false), onClose())} tone="warning" title={regenOnly ? '放弃本次重新生成？' : '放弃本次创建？'} desc={regenOnly ? '生成结果不会保存，原形象保持不变。' : '已填写的内容和生成结果不会保存。'} confirm="放弃" cancel="继续编辑" />
