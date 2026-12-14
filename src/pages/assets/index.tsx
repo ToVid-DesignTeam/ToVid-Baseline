@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction, cols, useCompact } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -34,7 +34,6 @@ const NO_TAGS: string[] = []
  * 文件夹保持一行横向滚动，资产使用任务卡片结构的瀑布流（宽度一致，高度按资产原始比例）。
  */
 export default function AssetsPage() {
-  const compact = useCompact()
   const pageRef = useRef<HTMLDivElement>(null)
   const scrollHost = useRef<HTMLElement | null>(null)
   const [showBackTop, setShowBackTop] = useState(false)
@@ -296,8 +295,8 @@ export default function AssetsPage() {
         }
       />
 
-      <main style={cols(24, 24, compact)} className="min-w-0 items-start">
-        <aside style={{ gridColumn: `span ${compact ? 6 : 5}` }} className="sticky top-20 flex min-h-96 max-h-screen min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+      <main className="grid min-w-0 grid-cols-[208px_minmax(0,1fr)] items-start gap-4">
+        <aside className="sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
           <div className="shrink-0 px-3 pt-3 pb-2">
             <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
           </div>
@@ -314,7 +313,7 @@ export default function AssetsPage() {
             />
           </nav>
         </aside>
-        <div style={{ gridColumn: `span ${compact ? 18 : 19}` }} className="flex min-w-0 flex-col gap-6">
+        <div className="flex min-w-0 flex-col gap-6">
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
             open={tagFilterOpen}
