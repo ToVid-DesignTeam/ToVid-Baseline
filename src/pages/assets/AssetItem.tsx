@@ -1,9 +1,10 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useValidTagNames } from '@/pages/profile/tagStore'
 import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { CreatorLine } from './creator'
+import { ASSET_DRAG_TYPE, setActiveAssetDrag } from './drag'
 import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
@@ -80,6 +81,7 @@ function badgeOf(a: Asset, items: Asset[]) {
 }
 
 export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag, view = 'asset' }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag; view?: 'asset' | 'task' }) {
+  const [nativeDragging, setNativeDragging] = useState(false)
   // 当前空间可用的标签（个人空间只有个人标签）
   const validTagNames = useValidTagNames()
   if (a.gen) return <GenCard a={a} items={items} />
@@ -111,6 +113,16 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   if (view === 'task' && !folder) {
+    const onDragStart = (event: DragEvent<HTMLDivElement>) => {
+      if (!drag || renaming || lock || (event.target as Element).closest('[data-no-drag], input, textarea, button')) {
+        event.preventDefault()
+        return
+      }
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setData(ASSET_DRAG_TYPE, a.id)
+      setActiveAssetDrag(a.id)
+      setNativeDragging(true)
+    }
     const media = a.kind === 'video' ? (
       <div className="grid size-full place-items-center">
         <AssetThumb src={a.src} videoSrc={a.src ? undefined : a.file} alt={a.name} ratio={cardRatio(a)} area={cardRatio(a)} video />
@@ -123,11 +135,17 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     return (
       // 将 bare 卡片的外扩与内边距移到本实例外壳，避免选中背景和实际卡片边界错位。
       <div
-        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
+        draggable={!!drag && !renaming && !lock}
+        onDragStart={onDragStart}
+        onDragEnd={() => {
+          setActiveAssetDrag('')
+          setNativeDragging(false)
+        }}
+        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow,opacity] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
           selected
             ? 'rounded-lg bg-surface shadow-[var(--shadow-card)]'
             : 'rounded-xl hover:bg-surface/80'
-        }`}
+        } ${nativeDragging || drag?.dimmed ? 'opacity-50' : ''}`}
         style={{ '--ar': cardRatio(a) } as CSSProperties}
       >
         <MediaCard
@@ -159,12 +177,13 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
         />
         {/* 悬浮控件距卡片外缘 12px；复选自左滑入、更多操作自右滑入 */}
         <span
+          data-no-drag
           onClick={(e) => e.stopPropagation()}
           className={`absolute top-3 left-3 z-[1] grid size-7 place-items-center rounded-xs bg-surface-2 [transition:opacity_300ms_var(--ease-ui8),translate_0s_linear_300ms] group-hover/c:[transition:opacity_300ms_linear,translate_300ms_linear] ${selected || selecting ? 'translate-x-0 opacity-100' : '-translate-x-3 opacity-0 group-hover/c:translate-x-0 group-hover/c:opacity-100 focus-within:translate-x-0 focus-within:opacity-100'}`}
         >
           <Box on={selected} onClick={() => onSelect(!selected)} />
         </span>
-        <div className="absolute top-3 right-3 z-[1]">
+        <div data-no-drag className="absolute top-3 right-3 z-[1]">
           <MoreMenu place="left" title={a.name} actions={actions} width={168} />
         </div>
       </div>

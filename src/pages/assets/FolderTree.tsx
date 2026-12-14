@@ -1,7 +1,8 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
 import { ASSET_TONE, Btn, DropZone, Eye, Folder, FolderOpen, MoreMenu, Pin, TreeGroup, TreeRow, WxCopy, WxCut, WxDelete, WxMove, WxNewFolder, WxPaste, WxRename, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { ancestors, foldersOf, pinFirst, rootOf, type Asset, type RootId } from './store'
+import { ASSET_DRAG_TYPE, getActiveAssetDrag } from './drag'
 
 export type Loc = { root: RootId; folder: string | null }
 
@@ -62,6 +63,7 @@ export default function FolderTree({
   canDrop: (dragId: string, to: Loc) => boolean
   onDrop: (dragId: string, to: Loc) => void
 }) {
+  const [nativeOver, setNativeOver] = useState<string | null>(null)
   const root = rootOf(loc.root)
   const tone = ASSET_TONE[loc.root].text
   const keyword = norm(q)
@@ -76,11 +78,36 @@ export default function FolderTree({
 
   const children = (parent: string | null) => foldersOf(items, loc.root, parent).filter((folder) => !hits || hits.has(folder.id))
   const rootOpen = children(null).length > 0 && (!!hits || open.has(loc.root))
-  const zone = (to: Loc, row: ReactNode) => (
-    <DropZone id={`tree:${to.root}:${to.folder ?? ''}`} accept={(id) => canDrop(id, to)} onDrop={(id) => onDrop(id, to)}>
-      {row}
-    </DropZone>
-  )
+  const zone = (to: Loc, row: ReactNode) => {
+    const zoneId = `tree:${to.root}:${to.folder ?? ''}`
+    const dragId = (event: DragEvent) => event.dataTransfer.getData(ASSET_DRAG_TYPE) || getActiveAssetDrag()
+    return (
+      <div
+        className={`rounded-sm transition-colors duration-150 ${nativeOver === zoneId ? 'bg-accent-soft' : ''}`}
+        onDragOver={(event) => {
+          const id = dragId(event)
+          if (!id || !canDrop(id, to)) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          setNativeOver(zoneId)
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setNativeOver((current) => (current === zoneId ? null : current))
+        }}
+        onDrop={(event) => {
+          const id = dragId(event)
+          setNativeOver(null)
+          if (!id || !canDrop(id, to)) return
+          event.preventDefault()
+          onDrop(id, to)
+        }}
+      >
+        <DropZone id={zoneId} accept={(id) => canDrop(id, to)} onDrop={(id) => onDrop(id, to)}>
+          {row}
+        </DropZone>
+      </div>
+    )
+  }
   const branch = (parent: string | null, depth: number): ReactNode =>
     children(parent)
       .sort((a, b) => b.createdAt - a.createdAt || pinFirst(a, b) || a.name.localeCompare(b.name, 'zh'))
