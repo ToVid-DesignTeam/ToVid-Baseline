@@ -7,11 +7,11 @@ import { TYPES, type NodeType } from './types'
 
 // 快速入口：对应画布中的节点类型，图标与颜色直接取节点类型定义（TYPES），与画布节点保持一致
 const QUICK: { id: TemplateId; title: string; type: NodeType }[] = [
-  { id: 'script', title: '生成脚本', type: 'script' },
-  { id: 't2i', title: '生成图片', type: 'image' },
-  { id: 'video', title: '生成视频', type: 'video' },
-  { id: 'audio', title: '生成音频', type: 'audio' },
-  { id: 'avatar', title: '生成数字人', type: 'avatar' },
+  { id: 't2i', title: '图片生成', type: 'image' },
+  { id: 'video', title: '视频生成', type: 'video' },
+  { id: 'audio', title: '音频生成', type: 'audio' },
+  { id: 'avatar', title: '数字人生成', type: 'avatar' },
+  { id: 'script', title: '脚本生成', type: 'script' },
 ]
 
 const open = (template?: TemplateId) => navigate(`canvas/edit/${createCanvas({ template })}`)
@@ -50,9 +50,9 @@ export default function CanvasHome() {
         </h1>
       </header>
 
-      {/* 按钮矩阵：新建画布独占一行 + 5 个快速入口一行排列，共享流光交互 */}
+      {/* 功能入口：左侧大入口 + 右侧上三下二，参考产品入口页的主次层级，共享流光交互 */}
       <GlowGrid className="g-row relative" radius={320}>
-        <button data-glow onClick={() => open()} className="group/t relative flex min-h-[184px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-6 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(24, 24, compact)}>
+        <button data-glow onClick={() => open()} className="group/t relative flex min-h-80 flex-col items-center justify-center overflow-hidden rounded-lg bg-surface p-6 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 24, compact)}>
           <AuroraBg speed={6} />
           <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
           <GlowLayers />
@@ -62,19 +62,23 @@ export default function CanvasHome() {
           <span className="relative text-[24px] font-bold tracking-[-0.02em]">新建画布</span>
           <span className="relative mt-1.5 text-[13px] text-fg-2">从空白画布开始，自由搭建节点工作流</span>
         </button>
-        {/* 5 个快速入口：24 栏无法五等分，以整行子网格（列距同栅格 16px）均分 */}
-        <div className="grid grid-cols-5 gap-4" style={{ gridColumn: '1 / -1' }}>
+        {/* 右侧 6 栏子网格：第一排每项 2 栏，第二排每项 3 栏 */}
+        <div className="grid min-h-80 grid-cols-6 grid-rows-2 gap-4" style={nn(12, 24, compact)}>
           {QUICK.map((q) => {
             const T = TYPES[q.type]
             return (
-              <button key={q.id} data-glow onClick={() => open(q.id)} className="group/t relative flex h-16 items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface px-4 shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]">
+              <button
+                key={q.id}
+                data-glow
+                onClick={() => open(q.id)}
+                className={`group/t relative flex min-h-0 flex-col items-center justify-center gap-3 overflow-hidden rounded-lg bg-surface p-4 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99] ${QUICK.indexOf(q) < 3 ? 'col-span-2' : 'col-span-3'}`}
+              >
                 {/* 淡渐变：取节点类型色自左上角向右下渐隐，提升入口视觉权重 */}
                 <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${T.color} 16%, transparent), color-mix(in srgb, ${T.color} 4%, transparent) 55%, transparent)` }} />
                 <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
                 <GlowLayers />
-                {/* 节点图标右上角带星标、主体画框偏下，上移 1px 并收紧文字行高以与汉字视觉中线对齐 */}
-                <T.icon size={22} className="relative -translate-y-px shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
-                <span className="relative truncate text-[15px] leading-none font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
+                <T.icon size={32} className="relative shrink-0 transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110" style={{ color: T.color }} />
+                <span className="relative truncate text-[15px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">{q.title}</span>
               </button>
             )
           })}
