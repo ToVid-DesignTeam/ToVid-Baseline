@@ -107,7 +107,7 @@ export default function FolderTree({
             if (!hits) onToggle(loc.root, true)
           }}
         >
-          <span className="font-semibold">{root.name}</span>
+          <span className="font-semibold">全部{root.item}</span>
         </TreeRow>,
       )}
       {rootOpen && <TreeGroup depth={0}>{branch(null, 1)}</TreeGroup>}
