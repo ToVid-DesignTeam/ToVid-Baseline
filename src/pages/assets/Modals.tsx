@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, WxNewFolder, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
+import { ASSET_TONE, AssetFolder, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, WxNewFolder, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { useSpace } from '@/app/user'
 import { CreatorChip, verbOf } from './creator'
@@ -219,6 +219,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
     return () => window.removeEventListener('keydown', onKey)
   })
   if (!it) return null
+  if (it.kind === 'folder') return <FolderPreview folder={it} items={items} open={!!a} onClose={onClose} />
   const root = rootOf(it.root)
   const folders = ancestors(items, it.parent).map((x) => x.name)
   const derived = it.kind === 'human' ? derivedOf(items, it.id) : []
@@ -226,7 +227,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
   // 3 核心数据矩阵：可量化的指标（数量不限，自动平铺）
   const res = it.w && it.h ? `${it.w}×${it.h}` : '—'
   const stats: Record<Asset['kind'], MediaStat[]> = {
-    folder: [{ icon: Folder, label: '内容数量', value: `${countFiles(items, it)} 项` }],
+    folder: [],
     video: [
       { icon: Monitor, label: '清晰度', value: it.w && it.h ? resOf(it.w, it.h) : '—' },
       { icon: Maximize, label: '分辨率', value: res },
@@ -320,8 +321,6 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             <DocList docs={it.docs ?? []} />
             <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
-        ) : it.kind === 'folder' ? (
-          `包含 ${countFiles(items, it)} 项内容，位于${folders.length ? `「${folders.join(' / ')}」` : `${root.name}根目录`}。`
         ) : (
           <>
             {it.desc || '暂无描述'}
@@ -329,7 +328,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
           </>
         )
       }
-      descLabel={product ? '商品类目' : it.kind === 'folder' ? '文件夹信息' : `${KIND_NAME[it.kind]}描述`}
+      descLabel={product ? '商品类目' : `${KIND_NAME[it.kind]}描述`}
       gallery={derived.length ? { title: '衍生形象', items: derived.map((d) => ({ src: d.src, name: d.name })) } : undefined}
       actions={
         it.kind === 'video' && it.analyzed
@@ -337,15 +336,47 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             [{ icon: <WxHitBreakdown size={16} />, label: '拆解报告', onClick: () => toast.info('拆解报告页面即将上线') }]
           : undefined
       }
-      primary={it.kind === 'folder' ? undefined : (
+      primary={
         <Btn disabled={!url} onClick={() => url && download(url, it.name)}>
           <Download size={16} />
           下载
         </Btn>
-      )}
+      }
     />
     <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />
     </>
+  )
+}
+
+/** 文件夹详情：内容字段参考线上信息结构，视觉沿用 Aurora Kit 多媒体详情弹窗。 */
+function FolderPreview({ folder, items, open, onClose }: { folder: Asset; items: Asset[]; open: boolean; onClose: () => void }) {
+  const root = rootOf(folder.root)
+  const path = [root.name, ...ancestors(items, folder.parent).map((item) => item.name)].join(' / ')
+  const files = items.filter((item) => !item.deletedAt && item.kind !== 'folder' && !item.base && item.root === folder.root && isWithin(items, item.parent, folder.id))
+  const knownSize = files.reduce((sum, item) => sum + (item.size ?? 0), 0)
+  const totalSize = files.length === 0 ? '0 KB' : files.every((item) => item.size !== undefined) ? fmtBytes(knownSize) : '—'
+  return (
+    <MediaDetail
+      open={open}
+      onClose={onClose}
+      label={`${folder.name}文件夹详情`}
+      heading="文件夹详情"
+      media={
+        <div className="grid size-full place-items-center">
+          <AssetFolder kind={folder.root} className="h-40" />
+        </div>
+      }
+      title={folder.name}
+      tags={['文件夹']}
+      details={[
+        ['位置', path],
+        ['格式', '文件夹'],
+        [`包含${root.item}`, `${countFiles(items, folder)} 个`],
+        ['总大小', totalSize],
+        ['创建者', <CreatorChip a={folder} />],
+        ['创建时间', <span className="num">{fmtTime(folder.createdAt)}</span>],
+      ]}
+    />
   )
 }
 

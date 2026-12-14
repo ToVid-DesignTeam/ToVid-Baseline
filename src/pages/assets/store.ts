@@ -19,6 +19,8 @@ export type Asset = {
   src?: string
   /** 本地上传的视频 / 音频文件地址 */
   file?: string
+  /** 原始文件大小（字节） */
+  size?: number
   w?: number
   h?: number
   /** 秒 */
