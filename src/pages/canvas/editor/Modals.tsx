@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, TitleHead, X, toast } from '@/aurora-kit'
 import { ModelCard } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
+import { HUMAN_AGES } from '@/components/humanOptions'
 import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, normalizePresets, presetsEqual, type Content, type NodePresets } from '../types'
 import { modelOpts } from './NodeCard'
 
@@ -266,7 +267,7 @@ export function NodePresetDrawer({
   }
   const avatarOpts = {
     gender: TYPES.avatar.params.find((p) => p.key === 'gender')?.options ?? ['女', '男'],
-    age: TYPES.avatar.params.find((p) => p.key === 'age')?.options ?? ['少年', '青年', '中年', '老年'],
+    age: TYPES.avatar.params.find((p) => p.key === 'age')?.options ?? [...HUMAN_AGES],
     humanType: TYPES.avatar.params.find((p) => p.key === 'humanType')?.options ?? ['真人', '动漫角色', '动物', '其他'],
   }
 

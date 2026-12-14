@@ -5,6 +5,7 @@ import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Fi
 import BaseModelLabel from '@/components/BaseModelLabel'
 import { VIDEO_MODELS } from '@/app/videoModels'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { humanAgeOf } from '@/components/humanOptions'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
@@ -978,7 +979,10 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   const t = TYPES[n.type]
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
-  const val = (k: string, o: string[]) => n.params[k] ?? o[0]
+  const val = (k: string, o: string[]) => {
+    const value = n.params[k] ?? o[0]
+    return n.type === 'avatar' && k === 'age' ? humanAgeOf(value) : value
+  }
   const summary = t.params.map((p) => val(p.key, p.options ?? [''])).join(' · ')
   // 浮层渲染后测量：下方放不下且上方更宽裕时向上展开
   const pop = useRef<HTMLDivElement>(null)

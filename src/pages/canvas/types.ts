@@ -1,6 +1,7 @@
 import { ArrowRightCircle, Bot, GitBranch, GitMerge, Shuffle, Zap, type LucideIcon } from '@/aurora-kit'
 import { NodeAudio, NodeAvatar, NodeImage, NodeScript, NodeText, NodeVideo } from './icons'
 import { DEFAULT_VIDEO_MODEL, VIDEO_MODELS } from '@/app/videoModels'
+import { HUMAN_AGES, humanAgeOf } from '@/components/humanOptions'
 
 /* ================= 数据模型 ================= */
 export type NodeType = 'text' | 'script' | 'image' | 'audio' | 'video' | 'avatar' | 'trigger' | 'agent' | 'condition' | 'transform' | 'output' | 'merge'
@@ -50,7 +51,7 @@ export const DEFAULT_NODE_PRESETS: NodePresets = {
   image: { ratio: '1:1', clarity: '1K' },
   audio: { lang: '中文', rate: '16 kHz', format: 'MP3' },
   video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: DEFAULT_VIDEO_MODEL.name },
-  avatar: { gender: '女', age: '青年', humanType: '真人' },
+  avatar: { gender: '女', age: '成年', humanType: '真人' },
 }
 
 /** 为旧画布补齐后来新增的预设字段。 */
@@ -59,7 +60,7 @@ export function normalizePresets(p?: NodePresets): NodePresets {
     image: { ...DEFAULT_NODE_PRESETS.image, ...p?.image },
     audio: { ...DEFAULT_NODE_PRESETS.audio, ...p?.audio },
     video: { ...DEFAULT_NODE_PRESETS.video, ...p?.video, model: p?.video?.model || DEFAULT_NODE_PRESETS.video.model },
-    avatar: { ...DEFAULT_NODE_PRESETS.avatar, ...p?.avatar },
+    avatar: { ...DEFAULT_NODE_PRESETS.avatar, ...p?.avatar, age: humanAgeOf(p?.avatar?.age) },
   }
 }
 
@@ -151,7 +152,7 @@ export const TYPES: Record<NodeType, TypeDef> = {
     modes: [{ id: 't2a', label: '文字生成' }, { id: 'i2a', label: '图片生成' }, { id: 'derive', label: '形象衍生' }],
     params: [
       { key: 'gender', label: '性别', options: ['女', '男'] },
-      { key: 'age', label: '年龄段', options: ['少年', '青年', '中年', '老年'] },
+      { key: 'age', label: '年龄段', options: [...HUMAN_AGES] },
       { key: 'humanType', label: '类型', options: ['真人', '动漫角色', '动物', '其他'] },
     ],
   },

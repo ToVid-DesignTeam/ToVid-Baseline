@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { createPortal } from 'react-dom'
 import { AudioWaveform, Btn, Maximize, Minus, Plus, Tag, X, toast } from '@/aurora-kit'
 import { VoiceDrawer, voiceOf, type Voice } from './CreateHumanModal'
+import { humanAgeOf } from '@/components/humanOptions'
 import { derivedOf, patchAsset, useAssets, type Asset } from './store'
 
 /**
@@ -167,7 +168,7 @@ function Family({ id, closing, onClose }: { id: string; closing: boolean; onClos
     return hit ? voiceOf(hit) : a.style ? { id: `v:${a.id}`, name: a.style, sub: a.lang } : null
   }
   const bind = (a: Asset, v: Voice) => {
-    patchAsset(a.id, { style: v.name, persona: { ...(a.persona ?? { gender: '女', age: '青年', look: '写实' }), voice: v.name } })
+    patchAsset(a.id, { style: v.name, persona: { ...(a.persona ?? { gender: '女', age: '成年', look: '写实' }), ...(a.persona && { age: humanAgeOf(a.persona.age) }), voice: v.name } })
     toast.success(`已将「${a.name}」的音色换绑为「${v.name}」`)
   }
   const anchor = (cid: string) => layout.pos.get(cid)!
