@@ -14,7 +14,7 @@ import { CLIPS, type Clip } from '@/pages/toolbox/hd/store'
 import { costOf } from '@/pages/toolbox/motion/store'
 import { renameCanvas, saveCanvas, saveNodePresets, useCanvasStore, wave } from '../store'
 import { EST_H, GRID, HEAD_H, NODE_W, bezier, bezierMid, nodeW, portPos, snap } from '../geometry'
-import { DEFAULT_NODE_PRESETS, TYPES, makeNode, presetsEqual, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodePresets, type NodeType, type VideoContent } from '../types'
+import { DEFAULT_NODE_PRESETS, TYPES, makeNode, normalizePresets, presetsEqual, uid, type CGroup, type CEdge, type CNode, type CanvasDoc, type Content, type NodePresets, type NodeType, type VideoContent } from '../types'
 import { NodePresetDrawer } from './Modals'
 import NodeCard, { hasContent, type NodeAction, type Pick } from './NodeCard'
 import { accepts, canLink, type LinkCheck } from '../rules'
@@ -283,7 +283,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
   const [nodes, setNodes] = useState<CNode[]>(doc.nodes)
   const [edges, setEdges] = useState<CEdge[]>(doc.edges)
   const [groups, setGroups] = useState<CGroup[]>(doc.groups ?? [])
-  const [presets, setPresets] = useState<NodePresets>(() => doc.presets ?? storePresets ?? DEFAULT_NODE_PRESETS)
+  const [presets, setPresets] = useState<NodePresets>(() => normalizePresets(doc.presets ?? storePresets ?? DEFAULT_NODE_PRESETS))
   const [presetOpen, setPresetOpen] = useState(false)
   const [view, setView] = useState<View>({ x: 0, y: 0, k: 1 })
   const [sel, setSel] = useState<string[]>([])
@@ -811,7 +811,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
     () =>
       nodes.filter(
         (n) =>
-          (n.type === 'image' || n.type === 'audio' || n.type === 'video') &&
+          (n.type === 'image' || n.type === 'audio' || n.type === 'video' || n.type === 'avatar') &&
           n.status === 'idle' &&
           !hasContent(n) &&
           !n.extract,
@@ -832,6 +832,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
           if (n.type === 'image') return { ...n, params: { ...n.params, ...next.image } }
           if (n.type === 'audio') return { ...n, params: { ...n.params, ...next.audio } }
           if (n.type === 'video') return { ...n, params: { ...n.params, ...next.video } }
+          if (n.type === 'avatar') return { ...n, params: { ...n.params, ...next.avatar } }
           return n
         }),
       )
@@ -1353,7 +1354,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                   )
                 })}
               </div>
-              {/* 空白画布快捷预设概览条：创建画布后第一时间查看并调整图片 / 视频 / 音频默认参数 */}
+              {/* 空白画布快捷预设概览条：创建画布后第一时间查看并调整生成节点默认参数 */}
               <div className="pointer-events-auto mt-3 flex justify-center" data-overlay onPointerDown={(e) => e.stopPropagation()}>
                 <button
                   type="button"
@@ -1367,6 +1368,8 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                   <span className="num text-fg-2">视频 {presets.video.duration}·{presets.video.ratio}·{presets.video.clarity}</span>
                   <span aria-hidden className="text-line-2">|</span>
                   <span className="num text-fg-2">音频 {presets.audio.lang}·{presets.audio.rate}·{presets.audio.format}</span>
+                  <span aria-hidden className="text-line-2">|</span>
+                  <span className="num text-fg-2">数字人 {presets.avatar.gender}·{presets.avatar.age}·{presets.avatar.humanType}</span>
                   <span className="ml-0.5 font-semibold text-accent group-hover/p:underline">设置预设</span>
                 </button>
               </div>
@@ -1462,7 +1465,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
           }
           right={
             <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-              {/* 常驻主入口：统一设置新建图片 / 音频 / 视频节点的默认参数，悬停可快速预览当前配置 */}
+              {/* 常驻主入口：统一设置新建生成节点的默认参数，悬停可快速预览当前配置 */}
               <div className="group/preset relative">
                 <button
                   type="button"
@@ -1508,6 +1511,13 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                         音频
                       </span>
                       <span className="num font-medium text-fg">{presets.audio.lang} · {presets.audio.rate} · {presets.audio.format}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 text-fg-2">
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full" style={{ background: TYPES.avatar.color }} />
+                        数字人
+                      </span>
+                      <span className="num font-medium text-fg">{presets.avatar.gender} · {presets.avatar.age} · {presets.avatar.humanType}</span>
                     </div>
                   </div>
                 </div>
