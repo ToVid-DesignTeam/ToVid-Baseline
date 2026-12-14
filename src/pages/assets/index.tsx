@@ -297,18 +297,22 @@ export default function AssetsPage() {
       />
 
       <main className="g-row min-w-0 items-start">
-        <aside style={nn(5, 24, compact)} className="sticky top-20 flex min-h-96 min-w-0 flex-col gap-3 rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
-          <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
-          <FolderTree
-            items={items}
-            loc={loc}
-            open={treeOpen}
-            q={dirQ}
-            onGo={go}
-            onToggle={toggleTree}
-            canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
-            onDrop={(id, to) => dropTo(id, to.folder, to.root)}
-          />
+        <aside style={nn(5, 24, compact)} className="sticky top-20 flex min-h-96 max-h-screen min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+          <div className="shrink-0 px-3 pt-3 pb-2">
+            <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
+          </div>
+          <nav aria-label={`${root.name}文件夹菜单`} className="scroll-hover min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+            <FolderTree
+              items={items}
+              loc={loc}
+              open={treeOpen}
+              q={dirQ}
+              onGo={go}
+              onToggle={toggleTree}
+              canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
+              onDrop={(id, to) => dropTo(id, to.folder, to.root)}
+            />
+          </nav>
         </aside>
         <div style={nn(19, 24, compact)} className="flex min-w-0 flex-col gap-6">
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
