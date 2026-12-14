@@ -292,7 +292,7 @@ export default function AssetsPage() {
         }
       />
 
-      <main className="grid min-w-0 grid-cols-[208px_minmax(0,1fr)] items-start gap-4">
+      <main className="grid min-w-0 grid-cols-[240px_minmax(0,1fr)] items-start gap-4">
         <aside className="sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
           <div className="shrink-0 px-3 pt-3 pb-2">
             <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
