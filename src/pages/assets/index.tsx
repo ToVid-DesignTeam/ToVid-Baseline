@@ -327,29 +327,6 @@ export default function AssetsPage() {
           </nav>
         </aside>
         <div className="flex min-w-0 flex-col gap-6">
-          {material && (
-            <div role="tablist" aria-label="素材类型" className="flex flex-wrap items-center gap-2">
-              {MATERIAL_TYPE_TABS.map((type) => {
-                const selected = type === '全部' ? types.length === 0 : types[0] === type
-                return (
-                  <Btn
-                    key={type}
-                    role="tab"
-                    aria-selected={selected}
-                    v={selected ? 'primary' : 'secondary'}
-                    s="sm"
-                    className="min-w-14 !rounded-full"
-                    onClick={() => {
-                      setTypes(type === '全部' ? [] : [type])
-                      if (type !== '音色') setVoiceFilters({})
-                    }}
-                  >
-                    {type}
-                  </Btn>
-                )
-              })}
-            </div>
-          )}
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
             open={tagFilterOpen}
@@ -395,6 +372,29 @@ export default function AssetsPage() {
               </span>
               <span className="num text-[12px] text-fg-3">{assets.length}</span>
             </div>
+          {material && (
+            <div role="tablist" aria-label="素材类型" className="flex flex-wrap items-center gap-2">
+              {MATERIAL_TYPE_TABS.map((type) => {
+                const selected = type === '全部' ? types.length === 0 : types[0] === type
+                return (
+                  <Btn
+                    key={type}
+                    role="tab"
+                    aria-selected={selected}
+                    v={selected ? 'primary' : 'secondary'}
+                    s="sm"
+                    className="min-w-14 !rounded-full"
+                    onClick={() => {
+                      setTypes(type === '全部' ? [] : [type])
+                      if (type !== '音色') setVoiceFilters({})
+                    }}
+                  >
+                    {type}
+                  </Btn>
+                )
+              })}
+            </div>
+          )}
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={assets.filter((a) => a.kind === 'voice').length} />}
           {assets.length ? (
             // 瀑布流：卡片宽度一致，缩略图按资产原始比例适应高度（列数规则同 AutoGrid）
