@@ -1,8 +1,8 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
-import { ASSET_TONE, Btn, DropZone, Eye, Folder, FolderOpen, MoreMenu, Pin, TreeGroup, TreeRow, WxCopy, WxCut, WxDelete, WxMove, WxNewFolder, WxPaste, WxRename, type CardAction } from '@/aurora-kit'
+import { useMemo, type ReactNode } from 'react'
+import { ASSET_TONE, Btn, Eye, Folder, FolderInput, FolderOpen, MoreMenu, Pin, TreeGroup, TreeRow, WxCopy, WxCut, WxDelete, WxMove, WxNewFolder, WxPaste, WxRename, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { ancestors, foldersOf, pinFirst, rootOf, type Asset, type RootId } from './store'
-import { ASSET_DRAG_TYPE, getActiveAssetDrag } from './drag'
+import { useAssetDragState, useDropTarget, type DropTarget } from './drag'
 
 export type Loc = { root: RootId; folder: string | null }
 
@@ -18,6 +18,34 @@ function Highlight({ text, keyword }: { text: string; keyword: string }) {
       <mark className="rounded-xs bg-accent/25 text-fg">{text.slice(index, index + keyword.length)}</mark>
       {text.slice(index + keyword.length)}
     </>
+  )
+}
+
+/**
+ * 目录行放置区域。拖拽进行中：可放置的行保持常态，不可放置的行降为 40% 透明度；
+ * 光标所在的可放置行抬起高亮（accent-soft + 聚焦光环）并在右侧显示「移到这里」；放置完成后短暂闪烁确认。
+ */
+function TreeDropZone({ id, children, ...target }: DropTarget & { id: string; children: ReactNode }) {
+  useDropTarget(id, target)
+  const drag = useAssetDragState()
+  const over = drag.over === id
+  const disabled = !!drag.id && !over && !!target.block(drag.id)
+  const flash = drag.flash === id
+  return (
+    <div
+      data-asset-drop={id}
+      className={`relative rounded-sm transition-[opacity,box-shadow] duration-200 ease-[var(--ease-ui8)] ${disabled ? 'opacity-40' : ''} ${
+        over ? 'z-[1] shadow-[var(--shadow-focus)] [&>[role=treeitem]]:!bg-accent-soft [&>[role=treeitem]]:!text-fg' : flash ? '[&>[role=treeitem]]:!bg-accent-soft' : ''
+      }`}
+    >
+      {children}
+      {over && (
+        <span className="anim-fade-up pointer-events-none absolute top-1/2 right-1.5 flex h-6 -translate-y-1/2 items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-semibold text-white shadow-[var(--shadow-glow)]">
+          <FolderInput size={16} />
+          移到这里
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -40,7 +68,7 @@ export default function FolderTree({
   onRename,
   onDelete,
   canPaste,
-  canDrop,
+  dropBlock,
   onDrop,
 }: {
   items: Asset[]
@@ -60,10 +88,10 @@ export default function FolderTree({
   onRename: (folder: Asset) => void
   onDelete: (folder: Asset) => void
   canPaste: boolean
-  canDrop: (dragId: string, to: Loc) => boolean
+  /** 返回不可放置原因，空字符串表示可以放置 */
+  dropBlock: (dragId: string, to: Loc) => string
   onDrop: (dragId: string, to: Loc) => void
 }) {
-  const [nativeOver, setNativeOver] = useState<string | null>(null)
   const root = rootOf(loc.root)
   const tone = ASSET_TONE[loc.root].text
   const keyword = norm(q)
@@ -78,36 +106,11 @@ export default function FolderTree({
 
   const children = (parent: string | null) => foldersOf(items, loc.root, parent).filter((folder) => !hits || hits.has(folder.id))
   const rootOpen = children(null).length > 0 && (!!hits || open.has(loc.root))
-  const zone = (to: Loc, row: ReactNode) => {
-    const zoneId = `tree:${to.root}:${to.folder ?? ''}`
-    const dragId = (event: DragEvent) => event.dataTransfer.getData(ASSET_DRAG_TYPE) || getActiveAssetDrag()
-    return (
-      <div
-        className={`rounded-sm transition-colors duration-150 ${nativeOver === zoneId ? 'bg-accent-soft' : ''}`}
-        onDragOver={(event) => {
-          const id = dragId(event)
-          if (!id || !canDrop(id, to)) return
-          event.preventDefault()
-          event.dataTransfer.dropEffect = 'move'
-          setNativeOver(zoneId)
-        }}
-        onDragLeave={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setNativeOver((current) => (current === zoneId ? null : current))
-        }}
-        onDrop={(event) => {
-          const id = dragId(event)
-          setNativeOver(null)
-          if (!id || !canDrop(id, to)) return
-          event.preventDefault()
-          onDrop(id, to)
-        }}
-      >
-        <DropZone id={zoneId} accept={(id) => canDrop(id, to)} onDrop={(id) => onDrop(id, to)}>
-          {row}
-        </DropZone>
-      </div>
-    )
-  }
+  const zone = (to: Loc, row: ReactNode, label: string, open?: () => void) => (
+    <TreeDropZone id={`tree:${to.root}:${to.folder ?? ''}`} label={label} block={(id) => dropBlock(id, to)} drop={(id) => onDrop(id, to)} open={open}>
+      {row}
+    </TreeDropZone>
+  )
   const branch = (parent: string | null, depth: number): ReactNode =>
     children(parent)
       .sort((a, b) => b.createdAt - a.createdAt || pinFirst(a, b) || a.name.localeCompare(b.name, 'zh'))
@@ -154,6 +157,8 @@ export default function FolderTree({
                 {renaming === folder.id ? <InlineName value={folder.name} onDone={(name) => onRenamed(folder.id, name)} className="text-[14px] font-medium" /> : <Highlight text={folder.name} keyword={keyword} />}
                 {folder.locked && <Pin size={12} aria-label="置顶" className="ml-1.5 inline-block align-[-1px] text-fg-3" />}
               </TreeRow>,
+              folder.name,
+              hasChildren && !expanded && !hits ? () => onToggle(folder.id, true) : undefined,
             )}
             {expanded && <TreeGroup depth={depth}>{branch(folder.id, depth + 1)}</TreeGroup>}
           </div>
@@ -212,6 +217,8 @@ export default function FolderTree({
         >
           <span className="font-semibold">全部{root.item}</span>
         </TreeRow>,
+        `全部${root.item}`,
+        children(null).length > 0 && !rootOpen && !hits ? () => onToggle(loc.root, true) : undefined,
       )}
       {rootOpen && <TreeGroup depth={0}>{branch(null, 1)}</TreeGroup>}
       {hits?.size === 0 && <div className="px-3 py-6 text-center text-[12px] text-fg-3">没有匹配的文件夹</div>}

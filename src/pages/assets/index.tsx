@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, FolderInput, MasonryGrid, BatchBar, ConfirmModal, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import AssetDragLayer from './AssetDragLayer'
+import { useAssetDragState } from './drag'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -245,15 +247,21 @@ export default function AssetsPage() {
   /** 当前资产库的主操作：素材库上传素材；商品库 / 数字人新建（存储空间已满时拦截） */
   const primaryAction = withSpace(material ? () => setUploading(true) : interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))
   // 拖拽移动：拖动已选中的卡片时整组移动，否则只移动该卡片
-  const drag = useAssetDrag()
+  const drag = useAssetDragState()
   // 系统文件夹不可拖动，整组拖动时自动排除
   const dragIds = (id: string) => (picked.includes(id) ? picked : [id]).filter((x) => !items.find((a) => a.id === x)?.locked)
   const dimGroup = drag.id && picked.includes(drag.id) ? picked : []
-  const canDropTo = (id: string, target: string | null, root: RootId) => {
+  /** 不可放置原因：空字符串表示可以放置 */
+  const dropBlock = (id: string, target: string | null, root: RootId) => {
     const ids = dragIds(id)
     const list = items.filter((a) => ids.includes(a.id))
-    return list.length > 0 && list.every((a) => a.root === root && a.id !== target && !isWithin(items, target, a.id)) && list.some((a) => a.parent !== target)
+    if (!list.length) return '无法移动'
+    if (list.some((a) => a.root !== root)) return '不能跨资产库移动'
+    if (list.some((a) => a.id === target || isWithin(items, target, a.id))) return '不能移入自身'
+    if (list.every((a) => a.parent === target)) return '已在此文件夹中'
+    return ''
   }
+  const canDropTo = (id: string, target: string | null, root: RootId) => !dropBlock(id, target, root)
   const dropTo = (id: string, target: string | null, root: RootId) => {
     if (!canDropTo(id, target, root)) return
     const ids = dragIds(id).filter((x) => items.find((a) => a.id === x)?.parent !== target)
@@ -312,11 +320,21 @@ export default function AssetsPage() {
       />
 
       <main className="grid min-w-0 grid-cols-[240px_minmax(0,1fr)] items-start gap-4">
-        <aside className="sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+        <aside className={`sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface transition-shadow duration-300 ease-[var(--ease-ui8)] ${drag.id ? 'shadow-[var(--shadow-focus)]' : 'shadow-[var(--shadow-card)]'}`}>
           <div className="shrink-0 px-3 pt-3 pb-2">
             <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
           </div>
-          <nav aria-label={`${root.name}文件夹菜单`} className="scroll-hover min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {/* 拖拽进行中：提示放置方式，目录面板以聚焦光环标出可放置区域 */}
+          {drag.id && (
+            <div role="status" className="anim-fade-down mx-3 mb-2 flex shrink-0 items-start gap-2 rounded-sm bg-accent-soft px-3 py-2 text-[12px] leading-5 text-fg-2">
+              <FolderInput size={16} className="mt-0.5 shrink-0 text-accent" />
+              <span>
+                拖到目标文件夹上松开，移动 <span className="num font-semibold text-fg">{drag.count}</span> 项
+                <span className="block text-fg-3">悬停可展开子文件夹 · Esc 取消</span>
+              </span>
+            </div>
+          )}
+          <nav data-asset-drop-scroll aria-label={`${root.name}文件夹菜单`} className="scroll-hover min-h-0 flex-1 overflow-y-auto px-2 pb-3">
             <FolderTree
               items={items}
               loc={loc}
@@ -335,7 +353,7 @@ export default function AssetsPage() {
               onRename={(folder) => interrupt(() => setRenaming(folder.id))()}
               onDelete={(folder) => interrupt(() => setDeleting([folder.id]))()}
               canPaste={canPaste}
-              canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
+              dropBlock={(id, to) => dropBlock(id, to.folder, to.root)}
               onDrop={(id, to) => dropTo(id, to.folder, to.root)}
             />
           </nav>
@@ -463,6 +481,8 @@ export default function AssetsPage() {
           </section>
         </div>
       </main>
+
+      <AssetDragLayer />
 
       <Btn
         v="secondary"

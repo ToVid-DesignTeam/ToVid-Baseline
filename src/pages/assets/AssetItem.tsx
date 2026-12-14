@@ -1,10 +1,10 @@
-import { useEffect, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
+import { AssetCard, AssetFolder, Box, Btn, Building2, CircleAlert, MediaCard, MoreMenu, Move, Tag, AssetGlyph, AssetThumb, AssetWave, AudioWaveform, Download, Eye, ProgressRing, RefreshCw, RotateCcw, Sparkles, WxAiImage, WxCancel, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxOpen, WxPaste, WxRename, toast, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { useValidTagNames } from '@/pages/profile/tagStore'
 import { CardTagBar, PendingAiTagBadge } from './AssetTagDrawer'
 import { CreatorLine } from './creator'
-import { ASSET_DRAG_TYPE, setActiveAssetDrag } from './drag'
+import { startAssetDrag, useAssetDragState } from './drag'
 import GlassFolder from './GlassFolder'
 import { KIND_NAME, cancelAiImage, countFiles, derivedOf, fmtDur, resOf, retryAiImage, rootOf, type Asset } from './store'
 
@@ -81,7 +81,7 @@ function badgeOf(a: Asset, items: Asset[]) {
 }
 
 export default function AssetItem({ a, items, selected, selecting, renaming, onSelect, onRenamed, ops, drag, view = 'asset' }: { a: Asset; items: Asset[]; selected: boolean; selecting: boolean; renaming: boolean; onSelect: (on: boolean) => void; onRenamed: (name: string | null) => void; ops: ItemOps; drag?: ItemDrag; view?: 'asset' | 'task' }) {
-  const [nativeDragging, setNativeDragging] = useState(false)
+  const dragState = useAssetDragState()
   // 当前空间可用的标签（个人空间只有个人标签）
   const validTagNames = useValidTagNames()
   if (a.gen) return <GenCard a={a} items={items} />
@@ -113,17 +113,9 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   if (view === 'task' && !folder) {
-    const onDragStart = (event: DragEvent<HTMLDivElement>) => {
-      if (!drag || renaming || lock || (event.target as Element).closest('[data-no-drag], input, textarea, button')) {
-        event.preventDefault()
-        return
-      }
-      event.dataTransfer.effectAllowed = 'move'
-      event.dataTransfer.setData(ASSET_DRAG_TYPE, a.id)
-      setActiveAssetDrag(a.id)
-      setNativeDragging(true)
-    }
-    const media = a.kind === 'video' ? (
+    const draggable = !!drag && !renaming && !lock
+    const dragging = dragState.id === a.id
+    const thumb = a.kind === 'video' ? (
       <div className="grid size-full place-items-center">
         <AssetThumb src={a.src} videoSrc={a.src ? undefined : a.file} alt={a.name} ratio={cardRatio(a)} area={cardRatio(a)} video />
       </div>
@@ -132,20 +124,28 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     ) : (
       <div className="grid size-full place-items-center">{mediaOf(a)}</div>
     )
+    const media = (
+      <div className={`relative size-full ${draggable ? 'cursor-grab' : ''}`}>
+        {thumb}
+        {/* 可拖拽提示：悬浮卡片时出现在缩略图左下角；拖拽进行中隐藏 */}
+        {draggable && (
+          <span className={`pointer-events-none absolute bottom-2 left-2 flex h-6 items-center gap-1 rounded-full bg-[var(--glass)] px-2 text-[11px] font-medium text-fg shadow-[var(--shadow-1)] backdrop-blur-md transition-[opacity,translate] duration-300 ease-[var(--ease-ui8)] ${dragState.id ? 'opacity-0' : 'translate-y-1 opacity-0 group-hover/c:translate-y-0 group-hover/c:opacity-100'}`}>
+            <Move size={16} />
+            拖动到文件夹
+          </span>
+        )}
+      </div>
+    )
     return (
       // 将 bare 卡片的外扩与内边距移到本实例外壳，避免选中背景和实际卡片边界错位。
       <div
-        draggable={!!drag && !renaming && !lock}
-        onDragStart={onDragStart}
-        onDragEnd={() => {
-          setActiveAssetDrag('')
-          setNativeDragging(false)
-        }}
-        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow,opacity] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
+        onPointerDown={draggable ? (e) => startAssetDrag(e, a, drag?.count ?? 1) : undefined}
+        onDragStart={(e) => e.preventDefault()}
+        className={`group/c relative -m-2 min-w-0 p-2 transition-[background-color,box-shadow,opacity,scale] duration-300 ease-[var(--ease-ui8)] [&>article]:!m-0 [&>article]:!p-0 [&>article]:hover:!bg-transparent [&>article>div:first-child]:aspect-[var(--ar)] ${
           selected
             ? 'rounded-lg bg-surface shadow-[var(--shadow-card)]'
             : 'rounded-xl hover:bg-surface/80'
-        } ${nativeDragging || drag?.dimmed ? 'opacity-50' : ''}`}
+        } ${dragging ? 'scale-[0.97] opacity-40' : drag?.dimmed ? 'opacity-40' : ''}`}
         style={{ '--ar': cardRatio(a) } as CSSProperties}
       >
         <MediaCard
