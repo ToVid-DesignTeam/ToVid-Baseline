@@ -52,7 +52,7 @@ export default function CanvasHome() {
 
       {/* 功能入口：左侧大入口 + 右侧上三下二，参考产品入口页的主次层级，共享流光交互 */}
       <GlowGrid className="g-row relative" radius={320}>
-        <button data-glow onClick={() => open()} className="group/t relative flex min-h-80 flex-col items-center justify-center overflow-hidden rounded-lg bg-surface p-6 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 24, compact)}>
+        <button data-glow onClick={() => open()} className="group/t relative flex min-h-80 flex-col items-center justify-center overflow-hidden rounded-lg bg-surface p-6 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 12, compact)}>
           <AuroraBg speed={6} />
           <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
           <GlowLayers />
@@ -63,7 +63,7 @@ export default function CanvasHome() {
           <span className="relative mt-1.5 text-[13px] text-fg-2">从空白画布开始，自由搭建节点工作流</span>
         </button>
         {/* 右侧 6 栏子网格：第一排每项 2 栏，第二排每项 3 栏 */}
-        <div className="grid min-h-80 grid-cols-6 grid-rows-2 gap-4" style={nn(12, 24, compact)}>
+        <div className="grid min-h-80 grid-cols-6 grid-rows-2 gap-4" style={nn(12, 12, compact)}>
           {QUICK.map((q) => {
             const T = TYPES[q.type]
             return (
