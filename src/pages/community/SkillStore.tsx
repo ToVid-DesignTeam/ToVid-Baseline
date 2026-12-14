@@ -83,7 +83,7 @@ export default function SkillStorePage() {
 
       <div className="relative grid gap-12" style={{ gridColumn: '1 / -1' }}>
         {list.some((s) => s.examples && (tab === 0 || s.cat === CATS[tab - 1].id)) ? (
-          <AutoGrid min={440} max={2}>
+          <AutoGrid min={340} max={3}>
             {list
               .filter((s) => s.examples && (tab === 0 || s.cat === CATS[tab - 1].id))
               .map((s) => <SkillCard key={s.id} s={s} />)}
