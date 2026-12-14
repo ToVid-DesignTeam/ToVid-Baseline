@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
-import { ASSET_TONE, Btn, DropZone, Folder, FolderOpen, Pin, TreeGroup, TreeRow, WxNewFolder } from '@/aurora-kit'
+import { ASSET_TONE, Btn, DropZone, Folder, FolderOpen, MoreMenu, Pin, TreeGroup, TreeRow, WxCopy, WxDelete, WxMove, WxNewFolder, WxPaste, WxRename, type CardAction } from '@/aurora-kit'
+import { InlineName } from '@/pages/canvas/Cards'
 import { ancestors, foldersOf, pinFirst, rootOf, type Asset, type RootId } from './store'
 
 export type Loc = { root: RootId; folder: string | null }
@@ -25,9 +26,17 @@ export default function FolderTree({
   loc,
   open,
   q,
+  renaming,
   onGo,
   onToggle,
   onNewFolder,
+  onRenamed,
+  onCopy,
+  onPaste,
+  onMove,
+  onRename,
+  onDelete,
+  canPaste,
   canDrop,
   onDrop,
 }: {
@@ -35,9 +44,17 @@ export default function FolderTree({
   loc: Loc
   open: Set<string>
   q: string
+  renaming: string | null
   onGo: (l: Loc) => void
   onToggle: (id: string, on?: boolean) => void
-  onNewFolder: () => void
+  onNewFolder: (parent: string | null) => void
+  onRenamed: (id: string, name: string | null) => void
+  onCopy: (folder: Asset) => void
+  onPaste: (folder: Asset | null) => void
+  onMove: (folder: Asset) => void
+  onRename: (folder: Asset) => void
+  onDelete: (folder: Asset) => void
+  canPaste: boolean
   canDrop: (dragId: string, to: Loc) => boolean
   onDrop: (dragId: string, to: Loc) => void
 }) {
@@ -68,8 +85,22 @@ export default function FolderTree({
         const expanded = hasChildren && (!!hits || open.has(folder.id))
         const selected = loc.folder === folder.id
         const Icon = expanded || selected ? FolderOpen : Folder
+        const icon = (node: ReactNode) => <span className="text-fg-3">{node}</span>
+        const actions: CardAction[] = folder.locked
+          ? [
+              { label: '复制', icon: icon(<WxCopy size={16} />), group: 'clip', onSelect: () => onCopy(folder) },
+              ...(canPaste ? [{ label: '粘贴到此文件夹', icon: icon(<WxPaste size={16} />), group: 'clip', onSelect: () => onPaste(folder) }] : []),
+            ]
+          : [
+              { label: '新建子文件夹', icon: icon(<WxNewFolder size={16} />), group: 'create', onSelect: () => onNewFolder(folder.id) },
+              { label: '复制', icon: icon(<WxCopy size={16} />), group: 'clip', onSelect: () => onCopy(folder) },
+              ...(canPaste ? [{ label: '粘贴到此文件夹', icon: icon(<WxPaste size={16} />), group: 'clip', onSelect: () => onPaste(folder) }] : []),
+              { label: '移动到', icon: icon(<WxMove size={16} />), group: 'organize', onSelect: () => onMove(folder) },
+              { label: '重命名', icon: icon(<WxRename size={16} />), group: 'organize', onSelect: () => onRename(folder) },
+              { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: () => onDelete(folder) },
+            ]
         return (
-          <div key={folder.id}>
+          <div key={folder.id} className="group/c">
             {zone(
               { root: loc.root, folder: folder.id },
               <TreeRow
@@ -78,13 +109,15 @@ export default function FolderTree({
                 expandable={hasChildren}
                 selected={selected}
                 icon={<Icon size={16} className={tone} />}
+                tail={<MoreMenu title={folder.name} actions={actions} width={168} />}
                 onToggle={hits ? undefined : () => onToggle(folder.id)}
                 onClick={() => {
+                  if (renaming === folder.id) return
                   onGo({ root: loc.root, folder: folder.id })
                   if (hasChildren && !hits) onToggle(folder.id, selected ? !expanded : true)
                 }}
               >
-                <Highlight text={folder.name} keyword={keyword} />
+                {renaming === folder.id ? <InlineName value={folder.name} onDone={(name) => onRenamed(folder.id, name)} className="text-[14px] font-medium" /> : <Highlight text={folder.name} keyword={keyword} />}
                 {folder.locked && <Pin size={12} aria-label="置顶" className="ml-1.5 inline-block align-[-1px] text-fg-3" />}
               </TreeRow>,
             )}
@@ -104,19 +137,36 @@ export default function FolderTree({
           selected={loc.folder === null}
           icon={<root.icon size={16} variant="solid" className={tone} />}
           tail={
-            <Btn
-              v="ghost"
-              s="sm"
-              className="!size-7 !p-0"
-              aria-label="新建文件夹"
-              title="新建文件夹"
-              onClick={(event) => {
-                event.stopPropagation()
-                onNewFolder()
-              }}
-            >
-              <WxNewFolder size={16} />
-            </Btn>
+            <span className="flex items-center">
+              {canPaste && (
+                <Btn
+                  v="ghost"
+                  s="sm"
+                  className="!size-7 !p-0"
+                  aria-label="粘贴到根目录"
+                  title="粘贴到根目录"
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onPaste(null)
+                  }}
+                >
+                  <WxPaste size={16} />
+                </Btn>
+              )}
+              <Btn
+                v="ghost"
+                s="sm"
+                className="!size-7 !p-0"
+                aria-label="新建文件夹"
+                title="新建文件夹"
+                onClick={(event) => {
+                  event.stopPropagation()
+                  onNewFolder(null)
+                }}
+              >
+                <WxNewFolder size={16} />
+              </Btn>
+            </span>
           }
           onToggle={hits ? undefined : () => onToggle(loc.root)}
           onClick={() => {

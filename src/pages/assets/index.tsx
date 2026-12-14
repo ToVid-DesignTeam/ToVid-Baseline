@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -208,14 +208,16 @@ export default function AssetsPage() {
   /** 编辑：素材库文件为表单弹窗；文件夹为行内重命名；数字人 / 商品暂为行内重命名（编辑弹窗后续补充） */
   const editItem = interrupt((a: Asset) => (a.locked ? undefined : a.root === 'material' && a.kind !== 'folder' ? setEditing(a) : setRenaming(a.id)))
   const doPaste = (parent: string | null) => toast.success(`已粘贴 ${paste(parent)} 项`)
-  const newFolder = () => {
+  const newFolder = (parent: string | null = null) => {
     clearCut()
     setQ('')
+    setDirQ('')
     setTypes([])
     setVoiceFilters({})
-    createFolder(loc.root, null)
-    setTreeOpen((open) => new Set([...open, loc.root]))
-    go({ root: loc.root, folder: null })
+    const id = createFolder(loc.root, parent)
+    setTreeOpen((open) => new Set([...open, loc.root, ...(parent ? [parent] : [])]))
+    go({ root: loc.root, folder: parent })
+    setRenaming(id)
   }
   /** 当前资产库的主操作：素材库上传素材；商品库 / 数字人新建（存储空间已满时拦截） */
   const primaryAction = withSpace(material ? () => setUploading(true) : interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))
@@ -254,11 +256,6 @@ export default function AssetsPage() {
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 取消「音色」类型时一并清空音色筛选 */}
             {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
-            {canPaste && (
-              <ActionBtn active icon={<WxPaste size={16} />} onClick={() => doPaste(loc.folder)}>
-                粘贴
-              </ActionBtn>
-            )}
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
               <div ref={createMaterialRef} className="relative">
@@ -303,9 +300,17 @@ export default function AssetsPage() {
               loc={loc}
               open={treeOpen}
               q={dirQ}
+              renaming={renaming}
               onGo={go}
               onToggle={toggleTree}
               onNewFolder={newFolder}
+              onRenamed={(id, name) => (setRenaming(null), name && rename(id, name))}
+              onCopy={(folder) => doClip('copy', [folder.id])}
+              onPaste={(folder) => doPaste(folder?.id ?? null)}
+              onMove={(folder) => interrupt(() => setMoving([folder.id]))()}
+              onRename={(folder) => interrupt(() => setRenaming(folder.id))()}
+              onDelete={(folder) => interrupt(() => setDeleting([folder.id]))()}
+              canPaste={canPaste}
               canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
               onDrop={(id, to) => dropTo(id, to.folder, to.root)}
             />
