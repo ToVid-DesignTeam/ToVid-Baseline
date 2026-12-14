@@ -132,7 +132,11 @@ export const TYPES: Record<NodeType, TypeDef> = {
     ins: IN, outs: OUT,
     models: ['万象数字人 2.0', '万象数字人 Lite'],
     modes: [{ id: 't2a', label: '文字生成' }, { id: 'i2a', label: '图片生成' }, { id: 'derive', label: '形象衍生' }],
-    params: [],
+    params: [
+      { key: 'gender', label: '性别', options: ['女', '男'] },
+      { key: 'age', label: '年龄段', options: ['少年', '青年', '中年', '老年'] },
+      { key: 'humanType', label: '类型', options: ['真人', '动漫角色', '动物', '其他'] },
+    ],
   },
   trigger: { label: '触发器', en: 'Trigger', icon: Zap, color: 'var(--warning)', tint: true, gen: false, cost: 0, ins: [], outs: OUT, models: [], params: [] },
   agent: {
