@@ -14,10 +14,11 @@ import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
-import { HAS_ENTERPRISE, useSpace } from '@/app/user'
+import { HAS_ENTERPRISE, useCurrentSpace, useUser } from '@/app/user'
 import { EditModal, MigrateModal, MoveModal, PreviewModal, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { ME, MEMBERS, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import CreatorFilterAction, { type CreatorOption } from './CreatorFilterAction'
 
 const TYPES: Record<string, Kind> = { 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
 const MATERIAL_TYPE_TABS = ['全部', ...Object.keys(TYPES)]
@@ -46,6 +47,7 @@ export default function AssetsPage() {
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
+  const [creatorIds, setCreatorIds] = useState<string[]>([])
   const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
   // 标签过滤器：面板展开态 + 各资产库分别记忆的已生效过滤标签与匹配方式（切换资产库不清空，切回时恢复）
   // 标签筛选面板：进入资产库默认展开，可收起
@@ -58,7 +60,14 @@ export default function AssetsPage() {
   const [moving, setMoving] = useState<string[] | null>(null)
   // 迁移到企业空间：仅个人空间下、且已加入企业时可用
   const [migrating, setMigrating] = useState<string[] | null>(null)
-  const canMigrate = useSpace() === 'personal' && HAS_ENTERPRISE
+  const currentSpace = useCurrentSpace()
+  const user = useUser()
+  const enterprise = currentSpace.kind === 'enterprise'
+  const canMigrate = !enterprise && HAS_ENTERPRISE
+  const creators: CreatorOption[] = useMemo(
+    () => [{ id: ME, name: user.name, avatar: user.avatar }, ...Object.entries(MEMBERS).map(([id, name]) => ({ id, name }))],
+    [user.name, user.avatar],
+  )
   // 存储空间已满：上传 / 生成 / 录音 / 新建前提醒清理不需要的内容
   const storageFull = useStorage().level === 'full'
   const withSpace = (f: () => void) => () => (storageFull ? toast.warning(STORAGE_FULL_TIP) : f())
@@ -142,6 +151,7 @@ export default function AssetsPage() {
   const setTagFilters = (f: string[] | ((prev: string[]) => string[])) => patchTagFilter((cur) => ({ tags: typeof f === 'function' ? f(cur.tags) : f }))
   const setTagMatchMode = (mode: TagMatchMode) => patchTagFilter(() => ({ mode }))
   const tagFiltering = tagFilters.length > 0
+  const creatorFiltering = enterprise && creatorIds.length > 0
   // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
   const voiceDir = material && types.includes('音色')
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
@@ -162,6 +172,7 @@ export default function AssetsPage() {
           a.kind !== 'folder' &&
           !a.base &&
           (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) &&
+          (!creatorFiltering || creatorIds.includes(a.by ?? ME)) &&
           (!kinds.length || kinds.includes(a.kind)) &&
           (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)) &&
           (!tagFiltering ||
@@ -171,7 +182,7 @@ export default function AssetsPage() {
                 : !!a.tags?.some((t) => tagFilters.includes(t))))),
       )
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters, tagMatchMode])
+  }, [items, loc, kw, types, creatorFiltering, creatorIds, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters, tagMatchMode])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
   // 选中项中的非文件夹资产（用于批量打标签）
@@ -264,6 +275,7 @@ export default function AssetsPage() {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${root.item}`} />
+            {enterprise && <CreatorFilterAction members={creators} value={creatorIds} onChange={setCreatorIds} />}
             <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
@@ -368,7 +380,7 @@ export default function AssetsPage() {
           <section className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
               <span className="text-[14px] font-semibold">
-                {tagFiltering ? '筛选结果' : kw ? `匹配${root.item}` : loc.folder ? items.find((a) => a.id === loc.folder)?.name ?? '文件夹内容' : `全部${root.item}`}
+                {tagFiltering || creatorFiltering ? '筛选结果' : kw ? `匹配${root.item}` : loc.folder ? items.find((a) => a.id === loc.folder)?.name ?? '文件夹内容' : `全部${root.item}`}
               </span>
               <span className="num text-[12px] text-fg-3">{assets.length}</span>
             </div>
@@ -439,7 +451,7 @@ export default function AssetsPage() {
                 />
               )}
             />
-          ) : tagFiltering || voiceFiltering || kw || types.length ? (
+          ) : tagFiltering || creatorFiltering || voiceFiltering || kw || types.length ? (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
               {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : `没有找到符合条件的${root.item}`}
             </div>
