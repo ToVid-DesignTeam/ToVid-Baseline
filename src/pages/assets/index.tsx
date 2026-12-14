@@ -1,27 +1,30 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, AssetCard, Btn, Building2, ChevronDown, ChevronUp, MasonryGrid, BatchBar, Breadcrumb, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxNewFolder, WxPaste, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
 import AiImageModal from './AiImageModal'
 import RecordModal from './RecordModal'
 import AssetItem, { ASSET_CARD_EXTRA, cardRatio } from './AssetItem'
-import { EmptyAssets, NewFolderArt } from './EmptyStates'
+import { EmptyAssets } from './EmptyStates'
 import InlineSearch from './InlineSearch'
+import FolderTree from './FolderTree'
 import { BatchTagDrawer } from './AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from './AssetTagFilter'
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
-import { HAS_ENTERPRISE, useSpace } from '@/app/user'
+import { HAS_ENTERPRISE, useCurrentSpace, useUser } from '@/app/user'
 import { EditModal, MigrateModal, MoveModal, PreviewModal, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { ME, MEMBERS, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import CreatorFilterAction, { type CreatorOption } from './CreatorFilterAction'
 
-const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
+const TYPES: Record<string, Kind> = { 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
+const MATERIAL_TYPE_TABS = ['全部', ...Object.keys(TYPES)]
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
-const ROOTS: RootId[] = ['product', 'material', 'human']
+const ROOTS: RootId[] = ['material', 'product', 'human']
 const ROOT_TABS = ROOTS.map((id) => rootOf(id).name)
 type Loc = { root: RootId; folder: string | null }
 /** 未设置标签筛选时的稳定空数组（避免每次渲染生成新数组导致列表重算） */
@@ -39,11 +42,12 @@ export default function AssetsPage() {
   const createMaterialRef = useRef<HTMLDivElement>(null)
   const [createMaterialOpen, setCreateMaterialOpen] = useState(false)
   const { items, clip } = useAssets()
-  const [loc, setLoc] = useState<Loc>({ root: 'product', folder: null })
+  const [loc, setLoc] = useState<Loc>({ root: 'material', folder: null })
   const [q, setQ] = useState('')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
   const [types, setTypes] = useState<string[]>([])
+  const [creatorIds, setCreatorIds] = useState<string[]>([])
   const [voiceFilters, setVoiceFilters] = useState<VoiceFilter>({})
   // 标签过滤器：面板展开态 + 各资产库分别记忆的已生效过滤标签与匹配方式（切换资产库不清空，切回时恢复）
   // 标签筛选面板：进入资产库默认展开，可收起
@@ -51,22 +55,19 @@ export default function AssetsPage() {
   const [tagFilterMap, setTagFilterMap] = useState<Partial<Record<Loc['root'], { tags: string[]; mode: TagMatchMode }>>>({})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
-  // 文件夹区：默认只显示一行（可展开全部）；按容器宽度计算一行可放的数量
-  const [foldersOpen, setFoldersOpen] = useState(false)
-  const [folderW, setFolderW] = useState(0)
-  const folderRo = useRef<ResizeObserver | null>(null)
-  const folderBox = useCallback((el: HTMLElement | null) => {
-    folderRo.current?.disconnect()
-    if (!el) return
-    const measure = () => setFolderW(el.clientWidth)
-    folderRo.current = new ResizeObserver(measure)
-    folderRo.current.observe(el)
-    measure()
-  }, [])
+  const [dirQ, setDirQ] = useState('')
+  const [treeOpen, setTreeOpen] = useState<Set<string>>(() => new Set(ROOTS))
   const [moving, setMoving] = useState<string[] | null>(null)
   // 迁移到企业空间：仅个人空间下、且已加入企业时可用
   const [migrating, setMigrating] = useState<string[] | null>(null)
-  const canMigrate = useSpace() === 'personal' && HAS_ENTERPRISE
+  const currentSpace = useCurrentSpace()
+  const user = useUser()
+  const enterprise = currentSpace.kind === 'enterprise'
+  const canMigrate = !enterprise && HAS_ENTERPRISE
+  const creators: CreatorOption[] = useMemo(
+    () => [{ id: ME, name: user.name, avatar: user.avatar }, ...Object.entries(MEMBERS).map(([id, name]) => ({ id, name }))],
+    [user.name, user.avatar],
+  )
   // 存储空间已满：上传 / 生成 / 录音 / 新建前提醒清理不需要的内容
   const storageFull = useStorage().level === 'full'
   const withSpace = (f: () => void) => () => (storageFull ? toast.warning(STORAGE_FULL_TIP) : f())
@@ -118,14 +119,20 @@ export default function AssetsPage() {
   const trail = ancestors(items, loc.folder)
 
   const go = (l: Loc) => {
+    setTreeOpen((open) => new Set([...open, l.root, ...ancestors(items, l.folder).map((a) => a.id)]))
     setLoc(l)
     setSel(new Set())
     setQ('')
     setTypes([])
     setVoiceFilters({})
     setRenaming(null)
-    setFoldersOpen(false)
   }
+  const toggleTree = (id: string, on?: boolean) =>
+    setTreeOpen((open) => {
+      const next = new Set(open)
+      ;(on ?? !next.has(id)) ? next.add(id) : next.delete(id)
+      return next
+    })
   // 当前文件夹被删除 / 移走后回到根目录
   useEffect(() => {
     if (loc.folder && !items.some((a) => a.id === loc.folder && !a.deletedAt)) go({ root: loc.root, folder: null })
@@ -144,6 +151,7 @@ export default function AssetsPage() {
   const setTagFilters = (f: string[] | ((prev: string[]) => string[])) => patchTagFilter((cur) => ({ tags: typeof f === 'function' ? f(cur.tags) : f }))
   const setTagMatchMode = (mode: TagMatchMode) => patchTagFilter(() => ({ mode }))
   const tagFiltering = tagFilters.length > 0
+  const creatorFiltering = enterprise && creatorIds.length > 0
   // 素材库顶部「筛选 · 类型」选中「音色」后显示音色筛选栏（任意目录）
   const voiceDir = material && types.includes('音色')
   // 有筛选条件时隐藏文件夹，只看符合条件的音色（同全部项目）
@@ -153,7 +161,7 @@ export default function AssetsPage() {
     const cmp = sorter<Asset>(sort, dir, (a) => KIND_ORDER.indexOf(a.kind))
     // 顶部搜索与标签筛选覆盖当前页面下的全部层级，不含已删除文件夹内的内容。
     const base =
-      tagFiltering || kw
+      tagFiltering || kw || loc.folder === null
         ? items.filter((a) => !a.deletedAt && a.root === loc.root && (loc.folder === null || isWithin(items, a.parent, loc.folder)) && ancestors(items, a.parent).every((x) => !x.deletedAt))
         : childrenOf(items, loc.root, loc.folder)
     return base
@@ -161,8 +169,10 @@ export default function AssetsPage() {
       // 音色筛选只作用于音色；同时选中其他类型时，其他类型照常显示
       .filter(
         (a) =>
+          a.kind !== 'folder' &&
           !a.base &&
           (!kw || a.name.toLowerCase().includes(kw) || a.id === renaming) &&
+          (!creatorFiltering || creatorIds.includes(a.by ?? ME)) &&
           (!kinds.length || kinds.includes(a.kind)) &&
           (!voiceFiltering || a.kind !== 'voice' || matchVoice(voiceFilters, a)) &&
           (!tagFiltering ||
@@ -172,25 +182,28 @@ export default function AssetsPage() {
                 : !!a.tags?.some((t) => tagFilters.includes(t))))),
       )
       .sort((a, b) => pinFirst(a, b) || Number(b.kind === 'folder') - Number(a.kind === 'folder') || cmp(a, b))
-  }, [items, loc, kw, types, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters, tagMatchMode])
+  }, [items, loc, kw, types, creatorFiltering, creatorIds, sort, dir, renaming, voiceFiltering, voiceFilters, tagFiltering, tagFilters, tagMatchMode])
   // 选中项只保留当前列表中可见的
   const picked = list.filter((a) => sel.has(a.id)).map((a) => a.id)
   // 选中项中的非文件夹资产（用于批量打标签）
   const pickedAssets = list.filter((a) => sel.has(a.id) && a.kind !== 'folder')
   // AI 生图中的卡片不参与选择
   const selectable = list.filter((a) => !a.gen)
-  const folders = list.filter((a) => a.kind === 'folder')
-  // 一行的文件夹数：文件夹比资产卡片更紧凑（每列 ≥ 176、最多 8 列、间距 16），网格始终铺满内容区宽度，左右与页面对齐、不留大块空白
-  const perRow = folderW ? Math.max(1, Math.min(8, Math.floor((folderW + 16) / 192))) : 6
-  const folderOverflow = folders.length > perRow
-  // 正在重命名的文件夹（如刚新建）不在第一行时自动展开；顶部搜索时显示全部匹配结果。
-  const renamingHidden = !!renaming && folders.findIndex((a) => a.id === renaming) >= perRow
-  const foldersExpanded = foldersOpen || !!kw || renamingHidden
-  const visibleFolders = foldersExpanded ? folders : folders.slice(0, perRow)
-  const assets = list.filter((a) => a.kind !== 'folder')
+  const assets = list
   const selecting = picked.length > 0
   // 选中项含系统文件夹（爆点切片）时，不可批量移动 / 剪切 / 删除 / 重命名
   const pickedLocked = picked.some((id) => list.find((a) => a.id === id)?.locked)
+  const deletingItems = deleting ? items.filter((a) => deleting.includes(a.id)) : []
+  const deletingFolder = deletingItems.some((a) => a.kind === 'folder')
+  const deletingDesc = !deleting
+    ? ''
+    : deleting.length > 1
+      ? deletingFolder
+        ? `选中的 ${deleting.length} 项及文件夹内的所有内容都将被永久删除，删除后无法恢复。`
+        : `选中的 ${deleting.length} 项都将被永久删除，删除后无法恢复。`
+      : deletingFolder
+        ? `文件夹「${deletingItems[0]?.name ?? ''}」及其中的所有内容都将被永久删除，删除后无法恢复。`
+        : `「${deletingItems[0]?.name ?? ''}」将被永久删除，删除后无法恢复。`
 
   useEffect(() => {
     if (!selecting) return
@@ -218,12 +231,16 @@ export default function AssetsPage() {
   /** 编辑：素材库文件为表单弹窗；文件夹为行内重命名；数字人 / 商品暂为行内重命名（编辑弹窗后续补充） */
   const editItem = interrupt((a: Asset) => (a.locked ? undefined : a.root === 'material' && a.kind !== 'folder' ? setEditing(a) : setRenaming(a.id)))
   const doPaste = (parent: string | null) => toast.success(`已粘贴 ${paste(parent)} 项`)
-  const newFolder = () => {
+  const newFolder = (parent: string | null = null) => {
     clearCut()
     setQ('')
+    setDirQ('')
     setTypes([])
     setVoiceFilters({})
-    setRenaming(createFolder(loc.root, loc.folder))
+    const id = createFolder(loc.root, parent)
+    setTreeOpen((open) => new Set([...open, loc.root, ...(parent ? [parent] : [])]))
+    go({ root: loc.root, folder: parent })
+    setRenaming(id)
   }
   /** 当前资产库的主操作：素材库上传素材；商品库 / 数字人新建（存储空间已满时拦截） */
   const primaryAction = withSpace(material ? () => setUploading(true) : interrupt(() => (loc.root === 'human' ? setHuman({ mode: 'image' }) : setCreating(true))))
@@ -258,18 +275,9 @@ export default function AssetsPage() {
         right={
           <div className="flex shrink-0 items-center gap-2">
             <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${root.item}`} />
+            {enterprise && <CreatorFilterAction members={creators} value={creatorIds} onChange={setCreatorIds} />}
             <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
-            {/* 取消「音色」类型时一并清空音色筛选 */}
-            {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
-            {canPaste && (
-              <ActionBtn active icon={<WxPaste size={16} />} onClick={() => doPaste(loc.folder)}>
-                粘贴
-              </ActionBtn>
-            )}
-            <ActionBtn icon={<WxNewFolder size={16} />} onClick={newFolder}>
-              新建文件夹
-            </ActionBtn>
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
               <div ref={createMaterialRef} className="relative">
@@ -303,11 +311,34 @@ export default function AssetsPage() {
         }
       />
 
-      <main className="flex min-w-0 flex-col gap-6">
-          {loc.folder && (
-            <Breadcrumb path={path} onGo={(d) => go({ root: loc.root, folder: d === 0 ? null : trail[d - 1].id })} />
-          )}
-
+      <main className="grid min-w-0 grid-cols-[240px_minmax(0,1fr)] items-start gap-4">
+        <aside className="sticky top-20 flex h-[calc(100dvh-6.5rem)] min-h-96 min-w-0 flex-col overflow-hidden rounded-lg bg-surface shadow-[var(--shadow-card)]">
+          <div className="shrink-0 px-3 pt-3 pb-2">
+            <InlineSearch value={dirQ} onChange={setDirQ} placeholder="搜索文件夹" className="!w-full" />
+          </div>
+          <nav aria-label={`${root.name}文件夹菜单`} className="scroll-hover min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+            <FolderTree
+              items={items}
+              loc={loc}
+              open={treeOpen}
+              q={dirQ}
+              renaming={renaming}
+              onGo={go}
+              onToggle={toggleTree}
+              onNewFolder={newFolder}
+              onRenamed={(id, name) => (setRenaming(null), name && rename(id, name))}
+              onCopy={(folder) => doClip('copy', [folder.id])}
+              onPaste={(folder) => doPaste(folder?.id ?? null)}
+              onMove={(folder) => interrupt(() => setMoving([folder.id]))()}
+              onRename={(folder) => interrupt(() => setRenaming(folder.id))()}
+              onDelete={(folder) => interrupt(() => setDeleting([folder.id]))()}
+              canPaste={canPaste}
+              canDrop={(id, to) => canDropTo(id, to.folder, to.root)}
+              onDrop={(id, to) => dropTo(id, to.folder, to.root)}
+            />
+          </nav>
+        </aside>
+        <div className="flex min-w-0 flex-col gap-6">
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
             open={tagFilterOpen}
@@ -346,72 +377,36 @@ export default function AssetsPage() {
             </div>
           )}
 
-          {!tagFiltering && !voiceFiltering && !types.length && (!kw || folders.length > 0) && (
-            <section ref={folderBox} className="flex min-w-0 flex-col gap-3">
-              {/* 左侧标题 + 数量；右侧展开 / 收起（超出一行时显示） */}
-              <div className="flex h-9 items-center gap-2">
-                <span className="text-[14px] font-semibold">{kw ? '匹配文件夹' : loc.folder ? '子文件夹' : '我的文件夹'}</span>
-                <span className="num text-[12px] text-fg-3">{folders.length}</span>
-                <div className="ml-auto flex items-center">
-                  {folderOverflow && !kw && (
-                    <Btn v="ghost" s="sm" aria-expanded={foldersExpanded} onClick={() => setFoldersOpen((o) => !o)}>
-                      {foldersExpanded ? '收起' : '展开'}
-                      {foldersExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                    </Btn>
-                  )}
-                </div>
-              </div>
-              {folders.length ? (
-                // 铺满内容区的等宽网格：收起时只渲染第一行，展开或搜索时显示全部
-                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
-                  {visibleFolders.map((a) => (
-                    <div key={a.id} className="min-w-0">
-                      <AssetItem
-                        a={a}
-                        items={items}
-                        selected={sel.has(a.id)}
-                        selecting={selecting}
-                        renaming={renaming === a.id}
-                        onSelect={(on) => pick(a.id, on)}
-                        onRenamed={(v) => (setRenaming(null), v && rename(a.id, v))}
-                        drag={{
-                          count: dragIds(a.id).length,
-                          dimmed: dimGroup.includes(a.id) || cutIds.includes(a.id),
-                          canDrop: (id) => canDropTo(id, a.id, a.root),
-                          onDropIn: (id) => dropTo(id, a.id, a.root),
-                        }}
-                        ops={{
-                          open: () => go({ root: a.root, folder: a.id }),
-                          edit: () => editItem(a),
-                          move: interrupt(() => setMoving([a.id])),
-                          migrate: canMigrate ? interrupt(() => setMigrating([a.id])) : undefined,
-                          copy: () => doClip('copy', [a.id]),
-                          cut: () => doClip('cut', [a.id]),
-                          paste: canPaste ? () => doPaste(a.id) : undefined,
-                          remove: interrupt(() => setDeleting([a.id])),
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                // 文件夹区为空：新建文件夹占位卡片（放在同一网格的第一格，与文件夹卡片同宽同比例），点击即新建
-                <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr))` }}>
-                  <div className="min-w-0">
-                    <AssetCard media={<NewFolderArt root={loc.root} sub={`点击新建文件夹，分类整理${root.item}`} />} title={null} ratio="5 / 4" onOpen={newFolder} />
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-
           <section className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
               <span className="text-[14px] font-semibold">
-                {tagFiltering ? '筛选结果' : kw ? `匹配${root.item}` : loc.folder ? '文件夹内容' : `未归档${root.item}`}
+                {tagFiltering || creatorFiltering ? '筛选结果' : kw ? `匹配${root.item}` : loc.folder ? items.find((a) => a.id === loc.folder)?.name ?? '文件夹内容' : `全部${root.item}`}
               </span>
               <span className="num text-[12px] text-fg-3">{assets.length}</span>
             </div>
+          {material && (
+            <div role="tablist" aria-label="素材类型" className="flex flex-wrap items-center gap-2">
+              {MATERIAL_TYPE_TABS.map((type) => {
+                const selected = type === '全部' ? types.length === 0 : types[0] === type
+                return (
+                  <Btn
+                    key={type}
+                    role="tab"
+                    aria-selected={selected}
+                    v={selected ? 'primary' : 'secondary'}
+                    s="sm"
+                    className="min-w-14 !rounded-full"
+                    onClick={() => {
+                      setTypes(type === '全部' ? [] : [type])
+                      if (type !== '音色') setVoiceFilters({})
+                    }}
+                  >
+                    {type}
+                  </Btn>
+                )
+              })}
+            </div>
+          )}
           {voiceDir && <VoiceFilterBar value={voiceFilters} onChange={setVoiceFilters} total={assets.filter((a) => a.kind === 'voice').length} />}
           {assets.length ? (
             // 瀑布流：卡片宽度一致，缩略图按资产原始比例适应高度（列数规则同 AutoGrid）
@@ -456,7 +451,7 @@ export default function AssetsPage() {
                 />
               )}
             />
-          ) : tagFiltering || voiceFiltering || kw || types.length ? (
+          ) : tagFiltering || creatorFiltering || voiceFiltering || kw || types.length ? (
             <div className="grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
               {tagFiltering ? `没有包含所选标签的${root.item}` : voiceFiltering ? '没有符合筛选条件的音色' : `没有找到符合条件的${root.item}`}
             </div>
@@ -464,6 +459,7 @@ export default function AssetsPage() {
             <EmptyAssets root={loc.root} inFolder={!!loc.folder} onAction={primaryAction} />
           )}
           </section>
+        </div>
       </main>
 
       <Btn
@@ -498,13 +494,13 @@ export default function AssetsPage() {
       <ConfirmModal
         open={!!deleting}
         onClose={() => setDeleting(null)}
-        title="移至回收站？"
-        desc={deleting && deleting.length > 1 ? `选中的 ${deleting.length} 项将移至回收站，可在回收站中恢复。` : `「${items.find((a) => a.id === deleting?.[0])?.name ?? ''}」将移至回收站，可在回收站中恢复。`}
+        title="确定删除吗？"
+        desc={deletingDesc}
         confirm="删除"
         onConfirm={() => {
           remove(deleting!)
           setSel(new Set())
-          toast.success(`已将 ${deleting!.length} 项移至回收站`)
+          toast.success(deleting!.length > 1 ? `已删除 ${deleting!.length} 项` : '已删除')
         }}
       />
     </div>
