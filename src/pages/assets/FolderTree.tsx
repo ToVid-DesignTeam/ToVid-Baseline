@@ -67,6 +67,7 @@ export default function FolderTree({
   onMove,
   onRename,
   onDelete,
+  canDelete,
   canPaste,
   dropBlock,
   onDrop,
@@ -87,6 +88,8 @@ export default function FolderTree({
   onMove: (folder: Asset) => void
   onRename: (folder: Asset) => void
   onDelete: (folder: Asset) => void
+  /** 是否有权删除该文件夹（企业创作者不能删除含他人内容的文件夹） */
+  canDelete: (folder: Asset) => boolean
   canPaste: boolean
   /** 返回不可放置原因，空字符串表示可以放置 */
   dropBlock: (dragId: string, to: Loc) => string
@@ -134,7 +137,7 @@ export default function FolderTree({
               ...(canPaste ? [{ label: '粘贴到此文件夹', icon: icon(<WxPaste size={16} />), group: 'clip', onSelect: () => onPaste(folder) }] : []),
               { label: '移动到', icon: icon(<WxMove size={16} />), group: 'organize', onSelect: () => onMove(folder) },
               { label: '重命名', icon: icon(<WxRename size={16} />), group: 'organize', onSelect: () => onRename(folder) },
-              { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: () => onDelete(folder) },
+              ...(canDelete(folder) ? [{ label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: () => onDelete(folder) }] : []),
             ]
         return (
           <div key={folder.id} className="group/c">

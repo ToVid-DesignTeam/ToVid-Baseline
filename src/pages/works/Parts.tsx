@@ -47,7 +47,7 @@ export const SourceTag = ({ w }: { w: Work }) => {
 export const subOf = (w: Work, list: Work[]) => (w.kind === 'folder' ? `${countVideos(list, w.id)} 个视频` : `${resOf(w.w, w.h)} | ${fmtDur(w.duration)}`)
 
 const ico = (I: typeof WxOpen) => <I size={16} className="text-fg-3" />
-export type WorkOps = { open: () => void; rename: () => void; download: () => void; remove: () => void; /** 素材分析（仅已关联千川数据的视频）：打开投放罗盘的素材分析抽屉 */ analyze?: () => void }
+export type WorkOps = { open: () => void; rename: () => void; download: () => void; /** 无删除权限时不传（企业创作者不能删除他人作品） */ remove?: () => void; /** 素材分析（仅已关联千川数据的视频）：打开投放罗盘的素材分析抽屉 */ analyze?: () => void }
 
 /** 千川角标：已在投放罗盘中关联千川投放数据的素材；千川品牌标识为多色，置于浅色底上保证辨识度 */
 function QianchuanMark() {
@@ -112,7 +112,7 @@ export function WorkCard({ w, list, selected, selecting, renaming, onSelect, onR
     ...(w.qianchuan && ops.analyze ? [{ label: '素材分析', icon: ico(WxAnalyze), group: 'view', onSelect: ops.analyze }] : []),
     { label: '重命名', icon: ico(WxRename), group: 'edit', onSelect: ops.rename },
     { label: '下载', icon: ico(WxExport), group: 'edit', onSelect: ops.download },
-    { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
+    ...(ops.remove ? [{ label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove }] : []),
   ]
   return (
     // 缩略区比例按视频原始尺寸覆盖任务卡片默认的 16:9（宽度不变，高度自适应）
@@ -174,7 +174,7 @@ export function ProjectCard({ w, list, selected, selecting, renaming, onSelect, 
     { label: '打开', icon: ico(WxOpen), group: 'view', onSelect: ops.open },
     { label: '重命名', icon: ico(WxRename), group: 'edit', onSelect: ops.rename },
     { label: '下载全部视频', icon: ico(WxExport), group: 'edit', onSelect: ops.download },
-    { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
+    ...(ops.remove ? [{ label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove }] : []),
   ]
   const tile = (k: Work, cls = '') => (
     <div key={k.id} className={`relative min-h-0 overflow-hidden ${cls}`}>

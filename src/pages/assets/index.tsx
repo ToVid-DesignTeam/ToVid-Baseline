@@ -16,10 +16,10 @@ import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '
 import CreateHumanModal, { RegenHumanModal } from './CreateHumanModal'
 import HumanFamilyModal from './HumanFamilyModal'
 import { CreateProductModal } from './CreateProductModal'
-import { HAS_ENTERPRISE, useCurrentSpace, useUser } from '@/app/user'
+import { HAS_ENTERPRISE, OTHERS_DELETE_TIP, useCanManageAll, useCurrentSpace, useUser } from '@/app/user'
 import { EditModal, MigrateModal, MoveModal, PreviewModal, downloadAsset } from './Modals'
 import { UploadMaterialModal } from './UploadMaterialModal'
-import { ME, MEMBERS, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
+import { ME, MEMBERS, ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, ownsRemoval, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 import CreatorFilterAction, { type CreatorOption } from './CreatorFilterAction'
 
 const TYPES: Record<string, Kind> = { 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
@@ -195,6 +195,10 @@ export default function AssetsPage() {
   const selecting = picked.length > 0
   // 选中项含系统文件夹（爆点切片）时，不可批量移动 / 剪切 / 删除 / 重命名
   const pickedLocked = picked.some((id) => list.find((a) => a.id === id)?.locked)
+  // 删除权限：企业创作者只能删除自己创建的内容（含文件夹内全部内容、数字人衍生形象）
+  const canManageAll = useCanManageAll()
+  const canDelete = (ids: string[]) => canManageAll || ownsRemoval(items, ids)
+  const askDelete = (ids: string[]) => (canDelete(ids) ? interrupt(() => setDeleting(ids))() : toast.warning(OTHERS_DELETE_TIP))
   const deletingItems = deleting ? items.filter((a) => deleting.includes(a.id)) : []
   const deletingFolder = deletingItems.some((a) => a.kind === 'folder')
   const deletingDesc = !deleting
@@ -351,7 +355,8 @@ export default function AssetsPage() {
               onPaste={(folder) => doPaste(folder?.id ?? null)}
               onMove={(folder) => interrupt(() => setMoving([folder.id]))()}
               onRename={(folder) => interrupt(() => setRenaming(folder.id))()}
-              onDelete={(folder) => interrupt(() => setDeleting([folder.id]))()}
+              onDelete={(folder) => askDelete([folder.id])}
+              canDelete={(folder) => canDelete([folder.id])}
               canPaste={canPaste}
               dropBlock={(id, to) => dropBlock(id, to.folder, to.root)}
               onDrop={(id, to) => dropTo(id, to.folder, to.root)}
@@ -391,7 +396,7 @@ export default function AssetsPage() {
                   ...(canMigrate ? [{ label: '迁移到企业空间', icon: <Building2 size={16} />, disabled: pickedLocked, onClick: interrupt(() => setMigrating(picked)) }] : []),
                   { label: '复制', icon: <WxCopy size={16} />, onClick: () => doClip('copy', picked) },
                   { label: '剪切', icon: <WxCut size={16} />, disabled: pickedLocked, onClick: () => doClip('cut', picked) },
-                  { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: interrupt(() => setDeleting(picked)) },
+                  { label: '删除', icon: <WxDelete size={16} />, danger: true, disabled: pickedLocked, onClick: () => askDelete(picked) },
                 ]}
               />
             </div>
@@ -466,7 +471,7 @@ export default function AssetsPage() {
                     download: a.root === 'material' && a.kind !== 'folder' ? () => downloadAsset(a) : undefined,
                     derive: a.kind === 'human' ? interrupt(() => setHuman({ mode: 'derive', base: a })) : undefined,
                     regen: a.kind === 'human' ? interrupt(() => setRegen(a)) : a.root === 'material' && a.kind === 'image' && a.src ? interrupt(() => setAiImage({ from: a })) : undefined,
-                    remove: interrupt(() => setDeleting([a.id])),
+                    remove: canDelete([a.id]) ? interrupt(() => setDeleting([a.id])) : undefined,
                   }}
                 />
               )}
@@ -520,6 +525,7 @@ export default function AssetsPage() {
         desc={deletingDesc}
         confirm="删除"
         onConfirm={() => {
+          if (!canDelete(deleting!)) return void toast.warning(OTHERS_DELETE_TIP)
           remove(deleting!)
           setSel(new Set())
           toast.success(deleting!.length > 1 ? `已删除 ${deleting!.length} 项` : '已删除')

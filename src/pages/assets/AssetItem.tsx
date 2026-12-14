@@ -68,7 +68,7 @@ export function mediaOf(a: Asset): ReactNode {
 const ico = (I: typeof WxOpen) => <I size={16} className="text-fg-3" />
 
 /** 卡片操作：paste 仅在剪贴板可粘贴时传入；download 仅素材库文件；derive 仅数字人；regen 数字人 / 素材库图片 */
-export type ItemOps = { open: () => void; edit: () => void; move: () => void; /** 迁移到企业空间（个人空间且已加入企业时提供） */ migrate?: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; remove: () => void }
+export type ItemOps = { open: () => void; edit: () => void; move: () => void; /** 迁移到企业空间（个人空间且已加入企业时提供） */ migrate?: () => void; copy: () => void; cut: () => void; paste?: () => void; download?: () => void; derive?: () => void; regen?: () => void; /** 无删除权限时不传（企业创作者不能删除他人内容） */ remove?: () => void }
 export type ItemDrag = { count: number; dimmed: boolean; canDrop: (dragId: string) => boolean; onDropIn: (dragId: string) => void }
 
 /** 标题前状态标签：系统文件夹「置顶」· 视频「已拆解」（accent）· 数字人「N衍生」（数字人主题色 blue） */
@@ -109,7 +109,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     ...(ops.derive ? [{ label: '形象衍生', icon: ico(Sparkles), group: 'edit', onSelect: ops.derive }] : []),
     ...(image ? [] : regen),
     ...(ops.download ? [{ label: `下载${KIND_NAME[a.kind]}`, icon: ico(Download), group: 'edit', onSelect: ops.download }] : []),
-    { label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove },
+    ...(ops.remove ? [{ label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove }] : []),
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
   if (view === 'task' && !folder) {
