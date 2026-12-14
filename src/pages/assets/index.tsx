@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, FilterAction, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
+import { ASSET_TONE, useAssetDrag, ActionBtn, ArrowUp, Btn, Building2, ChevronDown, MasonryGrid, BatchBar, ConfirmModal, Menu, MenuItem, Mic, Plus, TagIcon, TopBar, UnderlineTabs, WxAiImage, WxCopy, WxCut, WxDelete, WxEdit, WxMove, WxUploadAsset, toast, SortAction } from '@/aurora-kit'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { STORAGE_FULL_TIP, useStorage } from '@/app/storage'
 import VoiceFilterBar, { matchVoice, voiceFiltering as isVoiceFiltering, type VoiceFilter } from './VoiceFilterBar'
@@ -19,7 +19,8 @@ import { EditModal, MigrateModal, MoveModal, PreviewModal, downloadAsset } from 
 import { UploadMaterialModal } from './UploadMaterialModal'
 import { ancestors, childrenOf, clearCut, createFolder, derivedOf, isWithin, move, paste, pinFirst, remove, rename, rootOf, setClip, useAssets, type Asset, type Kind, type RootId } from './store'
 
-const TYPES: Record<string, Kind> = { 文件夹: 'folder', 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
+const TYPES: Record<string, Kind> = { 视频: 'video', 图片: 'image', 音频: 'audio', 音色: 'voice' }
+const MATERIAL_TYPE_TABS = ['全部', ...Object.keys(TYPES)]
 /** 「类型」排序顺序 */
 const KIND_ORDER: Kind[] = ['folder', 'video', 'image', 'audio', 'voice', 'human', 'product']
 const ROOTS: RootId[] = ['material', 'product', 'human']
@@ -254,8 +255,6 @@ export default function AssetsPage() {
             <InlineSearch size="md" surface="card" value={q} onChange={setQ} placeholder={`搜索${root.item}`} />
             <TagFilterBtn open={tagFilterOpen} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
-            {/* 取消「音色」类型时一并清空音色筛选 */}
-            {material && <FilterAction groups={{ 类型: Object.keys(TYPES) }} value={types} onChange={(t) => (setTypes(t), !t.includes('音色') && setVoiceFilters({}))} />}
             {/* 主操作：主按钮样式，颜色取当前资产库主题色 */}
             {material ? (
               <div ref={createMaterialRef} className="relative">
@@ -317,6 +316,29 @@ export default function AssetsPage() {
           </nav>
         </aside>
         <div className="flex min-w-0 flex-col gap-6">
+          {material && (
+            <div role="tablist" aria-label="素材类型" className="flex flex-wrap items-center gap-2">
+              {MATERIAL_TYPE_TABS.map((type) => {
+                const selected = type === '全部' ? types.length === 0 : types[0] === type
+                return (
+                  <Btn
+                    key={type}
+                    role="tab"
+                    aria-selected={selected}
+                    v={selected ? 'primary' : 'secondary'}
+                    s="sm"
+                    className="min-w-14 !rounded-full"
+                    onClick={() => {
+                      setTypes(type === '全部' ? [] : [type])
+                      if (type !== '音色') setVoiceFilters({})
+                    }}
+                  >
+                    {type}
+                  </Btn>
+                )
+              })}
+            </div>
+          )}
           {/* 标签筛选位于文件夹上方：筛选结果为当前页面下的全部资产（含文件夹内） */}
           <TagFilterPanel
             open={tagFilterOpen}
