@@ -327,7 +327,9 @@ export default function AssetsPage() {
               onToggle={toggleTree}
               onNewFolder={newFolder}
               onRenamed={(id, name) => (setRenaming(null), name && rename(id, name))}
+              onDetail={(folder) => setPreview(folder)}
               onCopy={(folder) => doClip('copy', [folder.id])}
+              onCut={(folder) => doClip('cut', [folder.id])}
               onPaste={(folder) => doPaste(folder?.id ?? null)}
               onMove={(folder) => interrupt(() => setMoving([folder.id]))()}
               onRename={(folder) => interrupt(() => setRenaming(folder.id))()}

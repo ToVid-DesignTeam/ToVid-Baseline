@@ -5,7 +5,7 @@ import { useSpace } from '@/app/user'
 import { CreatorChip, verbOf } from './creator'
 import { entChildren, entCreate, entPath, entReceive, useEntFolders } from './enterprise'
 import { AssetTagDrawer, AssetTagSection } from './AssetTagDrawer'
-import { KIND_NAME, SYSTEM, addAssets, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
+import { KIND_NAME, SYSTEM, addAssets, countFiles, derivedOf, editAsset, ancestors, fmtDur, foldersOf, isWithin, move, pinFirst, purge, resOf, restore, rootOf, trashOf, useAssets, type Asset, type RootId } from './store'
 
 export const fmtTime = (t: number) => {
   const d = new Date(t)
@@ -226,7 +226,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
   // 3 核心数据矩阵：可量化的指标（数量不限，自动平铺）
   const res = it.w && it.h ? `${it.w}×${it.h}` : '—'
   const stats: Record<Asset['kind'], MediaStat[]> = {
-    folder: [],
+    folder: [{ icon: Folder, label: '内容数量', value: `${countFiles(items, it)} 项` }],
     video: [
       { icon: Monitor, label: '清晰度', value: it.w && it.h ? resOf(it.w, it.h) : '—' },
       { icon: Maximize, label: '分辨率', value: res },
@@ -320,6 +320,8 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             <DocList docs={it.docs ?? []} />
             <AssetTagSection asset={it} onOpenDrawer={() => setTagging(true)} />
           </>
+        ) : it.kind === 'folder' ? (
+          `包含 ${countFiles(items, it)} 项内容，位于${folders.length ? `「${folders.join(' / ')}」` : `${root.name}根目录`}。`
         ) : (
           <>
             {it.desc || '暂无描述'}
@@ -327,7 +329,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
           </>
         )
       }
-      descLabel={product ? '商品类目' : `${KIND_NAME[it.kind]}描述`}
+      descLabel={product ? '商品类目' : it.kind === 'folder' ? '文件夹信息' : `${KIND_NAME[it.kind]}描述`}
       gallery={derived.length ? { title: '衍生形象', items: derived.map((d) => ({ src: d.src, name: d.name })) } : undefined}
       actions={
         it.kind === 'video' && it.analyzed
@@ -335,12 +337,12 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
             [{ icon: <WxHitBreakdown size={16} />, label: '拆解报告', onClick: () => toast.info('拆解报告页面即将上线') }]
           : undefined
       }
-      primary={
+      primary={it.kind === 'folder' ? undefined : (
         <Btn disabled={!url} onClick={() => url && download(url, it.name)}>
           <Download size={16} />
           下载
         </Btn>
-      }
+      )}
     />
     <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />
     </>

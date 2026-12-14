@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from 'react'
-import { ASSET_TONE, Btn, DropZone, Folder, FolderOpen, MoreMenu, Pin, TreeGroup, TreeRow, WxCopy, WxDelete, WxMove, WxNewFolder, WxPaste, WxRename, type CardAction } from '@/aurora-kit'
+import { ASSET_TONE, Btn, DropZone, Eye, Folder, FolderOpen, MoreMenu, Pin, TreeGroup, TreeRow, WxCopy, WxCut, WxDelete, WxMove, WxNewFolder, WxPaste, WxRename, type CardAction } from '@/aurora-kit'
 import { InlineName } from '@/pages/canvas/Cards'
 import { ancestors, foldersOf, pinFirst, rootOf, type Asset, type RootId } from './store'
 
@@ -31,7 +31,9 @@ export default function FolderTree({
   onToggle,
   onNewFolder,
   onRenamed,
+  onDetail,
   onCopy,
+  onCut,
   onPaste,
   onMove,
   onRename,
@@ -49,7 +51,9 @@ export default function FolderTree({
   onToggle: (id: string, on?: boolean) => void
   onNewFolder: (parent: string | null) => void
   onRenamed: (id: string, name: string | null) => void
+  onDetail: (folder: Asset) => void
   onCopy: (folder: Asset) => void
+  onCut: (folder: Asset) => void
   onPaste: (folder: Asset | null) => void
   onMove: (folder: Asset) => void
   onRename: (folder: Asset) => void
@@ -88,12 +92,15 @@ export default function FolderTree({
         const icon = (node: ReactNode) => <span className="text-fg-3">{node}</span>
         const actions: CardAction[] = folder.locked
           ? [
+              { label: '查看详情', icon: icon(<Eye size={16} />), group: 'view', onSelect: () => onDetail(folder) },
               { label: '复制', icon: icon(<WxCopy size={16} />), group: 'clip', onSelect: () => onCopy(folder) },
               ...(canPaste ? [{ label: '粘贴到此文件夹', icon: icon(<WxPaste size={16} />), group: 'clip', onSelect: () => onPaste(folder) }] : []),
             ]
           : [
+              { label: '查看详情', icon: icon(<Eye size={16} />), group: 'view', onSelect: () => onDetail(folder) },
               { label: '新建子文件夹', icon: icon(<WxNewFolder size={16} />), group: 'create', onSelect: () => onNewFolder(folder.id) },
               { label: '复制', icon: icon(<WxCopy size={16} />), group: 'clip', onSelect: () => onCopy(folder) },
+              { label: '剪切', icon: icon(<WxCut size={16} />), group: 'clip', onSelect: () => onCut(folder) },
               ...(canPaste ? [{ label: '粘贴到此文件夹', icon: icon(<WxPaste size={16} />), group: 'clip', onSelect: () => onPaste(folder) }] : []),
               { label: '移动到', icon: icon(<WxMove size={16} />), group: 'organize', onSelect: () => onMove(folder) },
               { label: '重命名', icon: icon(<WxRename size={16} />), group: 'organize', onSelect: () => onRename(folder) },
