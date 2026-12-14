@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Clapperboard, MessagesSquare, Mic, Play, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, Search, Tag, TopBar, UnderlineTabs, X, useGrid, WxHitReplicate } from '@/aurora-kit'
-import { navigate } from '@/app/router'
+import { Clapperboard, MessagesSquare, Mic, Play, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, Search, Tag, TopBar, UnderlineTabs, X, toast, useGrid, WxHitReplicate } from '@/aurora-kit'
 import { VideoPreview } from '@/pages/toolbox/hd/parts'
 
 /** 技能示例数据（临时数据，接入接口后替换） */
@@ -144,9 +143,9 @@ function SkillCard({ s }: { s: Skill }) {
         ))}
       </div>
 
-      <Btn v="primary" className="mt-4 w-full shadow-[var(--glow-accent)]" onClick={() => navigate('smart-create/batch')}>
+      <Btn v="primary" className="mt-4 w-full shadow-[var(--glow-accent)]" onClick={() => toast.info('编导产线即将上线')}>
         <WxHitReplicate size={16} variant="solid" />
-        用这个公式做同款
+        做同款
       </Btn>
 
       <VideoPreview
