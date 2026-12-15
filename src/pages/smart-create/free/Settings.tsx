@@ -30,7 +30,7 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -61,7 +61,7 @@ function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, 
           className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'}`}
           style={{ width }}
         >
-          <div style={{ height: "440px" }} className={bare ? '' : 'p-4'}>{children}</div>
+          <div style={{ height }} className={bare ? '' : 'p-4'}>{children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
@@ -357,7 +357,8 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
   return (
     <Pop
       key={panelVersion}
-      width={760}
+      width={620}
+      height={420}
       align="center"
       label="创意类型"
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
@@ -367,7 +368,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
         <div className="flex h-[32px] items-center justify-start ml-[0px] mr-[0px]">
           <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
         </div>
-        <div className="mt-4 flex min-h-0 flex-1 gap-4">
+        <div className="mt-4 flex min-h-0 flex-1 gap-x-3 gap-y-4">
           <div
             key={tab}
             onPointerLeave={() => setHovered(null)}
