@@ -76,7 +76,7 @@ export default function SkillStorePage() {
       {/* 标题区：同精选作品 */}
       <header className="anim-fade-up relative pt-10 pb-14 text-center">
         <h1 className="t-hero">
-          <span className="text-brand mr-6">电商视频</span>可直接复用的拍法与讲法配方
+          <span className="text-brand mr-6">爆款公式</span>可直接复用的拍法与讲法配方
         </h1>
       </header>
 
@@ -145,7 +145,7 @@ function SkillCard({ s }: { s: Skill }) {
 
       <Btn v="primary" className="mt-4 w-full shadow-[var(--glow-accent)]" onClick={() => toast.info('编导产线即将上线')}>
         <WxHitReplicate size={16} variant="solid" />
-        做同款
+        立即使用
       </Btn>
 
       <VideoPreview
