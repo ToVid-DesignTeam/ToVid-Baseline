@@ -405,13 +405,6 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
               />
               <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 <p className="text-[14px] leading-relaxed text-fg-2">{preview.intro}</p>
-                <div className="mt-3 flex items-center justify-between text-[12px]">
-                  <span className={value?.id === preview.id ? 'font-medium text-accent' : 'text-fg-3'}>{value?.id === preview.id ? '当前已使用' : '悬浮预览效果'}</span>
-                  <span className="flex items-center gap-1 font-medium text-fg-2">
-                    点击左侧使用
-                    <ArrowRight size={14} />
-                  </span>
-                </div>
               </div>
             </div>
           )}
