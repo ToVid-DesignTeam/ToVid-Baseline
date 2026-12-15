@@ -142,27 +142,52 @@ function DocCard({ file, onRemove }: { file: File; onRemove: () => void }) {
   )
 }
 
-/** 风格卡片：标题栏右侧常驻「使用」（将风格插入编辑器）；点击封面预览示例视频。卡片本身没有选中态 */
+/** 视频类型卡片：突出名称与类型介绍；点击内容查看详情，「使用」直接插入编辑器。 */
 function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPreview: () => void }) {
+  const desc = useRef<HTMLSpanElement>(null)
+  const [tip, setTip] = useState<DOMRect | null>(null)
+  const showTip = () => {
+    const el = desc.current
+    if (el && el.scrollHeight > el.clientHeight) setTip(el.getBoundingClientRect())
+  }
   return (
-    <article className="group overflow-hidden rounded-lg border border-line bg-surface transition-colors duration-200 hover:border-line-2">
-      <button type="button" onClick={onPreview} aria-label={`预览「${s.name}」示例视频`} className="relative block aspect-[4/3] w-full overflow-hidden bg-surface-2 outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-inset">
-        <img src={styleCover(s)} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover:scale-105" />
-        <span aria-hidden className="absolute inset-0 grid place-items-center bg-black/0 transition-colors duration-200 group-hover:bg-black/25">
-          <span className="grid size-10 scale-90 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:scale-100 group-hover:opacity-100">
-            <WxPlay size={18} variant="solid" />
+    <article className="group relative flex min-h-40 flex-col rounded-lg bg-surface shadow-[var(--shadow-card)] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:bg-surface-2 hover:shadow-[var(--shadow-2)]">
+      <button type="button" onClick={onPreview} aria-label={`查看「${s.name}」详情`} className="flex min-h-0 flex-1 flex-col p-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-accent/60 focus-visible:ring-inset">
+        <span className="flex items-center gap-3">
+          <span className="relative aspect-[4/3] w-16 shrink-0 overflow-hidden rounded-md bg-surface-3">
+            <img src={styleCover(s)} alt="" loading="lazy" className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover:scale-105" />
+            <span aria-hidden className="absolute inset-0 grid place-items-center bg-black/0 transition-colors duration-200 group-hover:bg-black/25">
+              <span className="grid size-7 scale-90 place-items-center rounded-full bg-black/55 text-white opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:scale-100 group-hover:opacity-100">
+                <WxPlay size={16} variant="solid" />
+              </span>
+            </span>
+          </span>
+          <span className="min-w-0">
+            <span className="block text-[16px] font-semibold text-fg">{s.name}</span>
+            <span className="mt-1 block text-[12px] font-medium text-accent">{s.cat}</span>
           </span>
         </span>
+        <span ref={desc} onPointerEnter={showTip} onPointerLeave={() => setTip(null)} className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-fg-2">
+          {s.intro}
+        </span>
       </button>
-      <div className="flex items-center gap-2 px-3 pt-2.5 pb-3">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold text-fg">{s.name}</div>
-          <div className="mt-0.5 truncate text-[12px] text-fg-3">{s.desc}</div>
-        </div>
-        <Btn v="secondary" s="sm" onClick={onUse} aria-label={`使用「${s.name}」风格`} className="shrink-0">
+      <div className="flex items-center justify-between px-3 pb-3">
+        <span className="text-[12px] text-fg-3">点击查看详情</span>
+        <Btn v="secondary" s="sm" onClick={onUse} aria-label={`使用「${s.name}」类型`} className="shrink-0">
           使用
         </Btn>
       </div>
+      {tip &&
+        createPortal(
+          <div
+            role="tooltip"
+            className="pointer-events-none fixed z-[80] w-72 -translate-y-full rounded-md bg-surface-3 p-3 text-[13px] leading-relaxed text-fg-2 shadow-[var(--shadow-4)]"
+            style={{ left: Math.max(16, Math.min(window.innerWidth - 304, tip.left)), top: tip.top - 8 }}
+          >
+            {s.intro}
+          </div>,
+          document.body,
+        )}
     </article>
   )
 }
