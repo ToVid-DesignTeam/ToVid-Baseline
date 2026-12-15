@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { AutoGrid, Btn, ChevronDown, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { ArrowRight, AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
@@ -229,7 +229,7 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
         </div>
         <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0 !bg-surface-2 text-fg-2 hover:!bg-surface-3 hover:text-fg">
           更多类型
-          <ChevronDown size={16} />
+          <ArrowRight size={16} className="rotate-90" />
         </Btn>
       </div>
     </div>
