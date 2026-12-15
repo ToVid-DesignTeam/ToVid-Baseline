@@ -299,7 +299,7 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
   const [tip, setTip] = useState<DOMRect | null>(null)
   const showTip = () => {
     const el = desc.current
-    if (el && el.scrollHeight > el.clientHeight) setTip(el.getBoundingClientRect())
+    if (el && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)) setTip(el.getBoundingClientRect())
   }
   return (
     <>
@@ -309,11 +309,11 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
         onPointerEnter={onPreview}
         onFocus={onPreview}
         aria-pressed={selected}
-        className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
+        className={`group flex w-full min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
       >
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[14px] font-semibold">{style.name}</span>
-          <span ref={desc} onPointerEnter={showTip} onPointerLeave={() => setTip(null)} className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-fg-3">
+        <span className="block min-w-0 flex-1 overflow-hidden">
+          <span className="block w-full truncate text-[14px] font-semibold">{style.name}</span>
+          <span ref={desc} onPointerEnter={showTip} onPointerLeave={() => setTip(null)} className="mt-1 block w-full truncate text-[12px] leading-relaxed text-fg-3">
             {style.intro}
           </span>
         </span>
@@ -378,7 +378,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
             className="min-h-0 w-72 shrink-0 overflow-x-hidden overflow-y-auto pr-1"
             style={{ WebkitMaskImage: maskImage, maskImage }}
           >
-            <div className="grid gap-1">
+            <div className="grid w-full min-w-0 gap-1">
               {list.map((style) => (
                 <CreativeTypeCard
                   key={style.id}
