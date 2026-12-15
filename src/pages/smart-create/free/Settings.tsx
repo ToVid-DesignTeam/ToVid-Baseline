@@ -372,11 +372,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
     >
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <div className="text-[14px] font-semibold text-fg">选择创意类型</div>
-          <div className="mt-1 text-[12px] text-fg-3">悬浮封面预览，点击卡片直接应用</div>
-        </div>
+      <div className="flex items-center justify-start">
         <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={setTab} />
       </div>
       <AutoGrid key={tab} min={208} max={3} gap={8} className="scroll-hover mt-4 max-h-[440px] overflow-y-auto pr-1">
