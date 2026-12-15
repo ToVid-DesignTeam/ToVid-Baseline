@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { createPortal } from 'react-dom'
 import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
@@ -295,42 +294,23 @@ export { CostRow }
 
 /** 创意类型列表项：悬浮时显示箭头并联动右侧预览，点击立即使用。 */
 function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { style: Style; selected: boolean; active: boolean; onPreview: () => void; onPick: () => void }) {
-  const desc = useRef<HTMLSpanElement>(null)
-  const [tip, setTip] = useState<DOMRect | null>(null)
-  const showTip = () => {
-    const el = desc.current
-    if (el && (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight)) setTip(el.getBoundingClientRect())
-  }
   return (
-    <>
-      <button
-        type="button"
-        onClick={onPick}
-        onPointerEnter={onPreview}
-        onFocus={onPreview}
-        aria-pressed={selected}
-        className={`group flex w-full min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
-      >
-        <span className="block min-w-0 flex-1 overflow-hidden">
-          <span className="block w-full truncate text-[14px] font-semibold">{style.name}</span>
-          <span ref={desc} onPointerEnter={showTip} onPointerLeave={() => setTip(null)} className="mt-1 block w-full truncate text-[12px] leading-relaxed text-fg-3">
-            {style.intro}
-          </span>
+    <button
+      type="button"
+      onClick={onPick}
+      onPointerEnter={onPreview}
+      onFocus={onPreview}
+      aria-pressed={selected}
+      className={`group flex w-full min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
+    >
+      <span className="block min-w-0 flex-1 overflow-hidden">
+        <span className="block w-full truncate text-[14px] font-semibold">{style.name}</span>
+        <span className="mt-1 block w-full truncate text-[12px] leading-relaxed text-fg-3">
+          {style.intro}
         </span>
-        <ArrowRight size={16} className={`shrink-0 transition-[opacity,transform] duration-200 ${active ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100'}`} />
-      </button>
-      {tip &&
-        createPortal(
-          <div
-            role="tooltip"
-            className="pointer-events-none fixed z-[80] w-72 -translate-y-full rounded-md bg-surface-3 p-3 text-[13px] leading-relaxed text-fg-2 shadow-[var(--shadow-4)]"
-            style={{ left: Math.max(16, Math.min(window.innerWidth - 304, tip.left)), top: tip.top - 8 }}
-          >
-            {style.intro}
-          </div>,
-          document.body,
-        )}
-    </>
+      </span>
+      <ArrowRight size={16} className={`shrink-0 transition-[opacity,transform] duration-200 ${active ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100'}`} />
+    </button>
   )
 }
 
