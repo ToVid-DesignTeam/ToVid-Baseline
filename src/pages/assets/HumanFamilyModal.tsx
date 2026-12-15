@@ -4,6 +4,7 @@ import { AudioWaveform, Btn, Maximize, Minus, Plus, Tag, X, toast } from '@/auro
 import { VoiceDrawer, voiceOf, type Voice } from './CreateHumanModal'
 import { humanAgeOf } from '@/components/humanOptions'
 import { derivedOf, patchAsset, useAssets, type Asset } from './store'
+import { CreatorChip } from './creator'
 
 /**
  * 衍生数字人详情（带衍生形象的数字人卡片点击打开）：超大弹窗，距视口四边 24px。
@@ -311,6 +312,12 @@ function HumanCard({ a, base, on, x, y, onClick, onVoice }: { a: Asset; base: bo
         <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-fg-3" title={a.desc}>
           {a.desc || '暂无描述'}
         </p>
+        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-[12px] text-fg-3">
+          <span className="shrink-0">创建人</span>
+          <span className="min-w-0 truncate text-fg-2">
+            <CreatorChip a={a} />
+          </span>
+        </div>
         {props.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {props.map((p, i) => (
