@@ -270,6 +270,7 @@ export function NodePresetDrawer({
     age: TYPES.avatar.params.find((p) => p.key === 'age')?.options ?? [...HUMAN_AGES],
     humanType: TYPES.avatar.params.find((p) => p.key === 'humanType')?.options ?? ['真人', '动漫角色', '动物', '其他'],
   }
+  const avatarHasDemographics = ['真人', '动漫角色'].includes(draft.avatar.humanType)
 
   const durNum = Number(durInput)
   const durInvalid = !durInput || durNum < lo || durNum > hi
@@ -529,28 +530,8 @@ export function NodePresetDrawer({
               <h4 className="text-[14px] font-bold text-fg">数字人节点</h4>
             </div>
             <span className="num rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
-              {draft.avatar.gender} · {draft.avatar.age} · {draft.avatar.humanType}
+              {avatarHasDemographics ? `${draft.avatar.humanType} · ${draft.avatar.gender} · ${draft.avatar.age}` : draft.avatar.humanType}
             </span>
-          </div>
-
-          <div>
-            <div className="mb-1.5 text-[12px] text-fg-2">性别</div>
-            <PresetSeg
-              label="数字人性别"
-              options={avatarOpts.gender}
-              value={draft.avatar.gender}
-              onChange={(gender) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, gender } }))}
-            />
-          </div>
-
-          <div>
-            <div className="mb-1.5 text-[12px] text-fg-2">年龄段</div>
-            <PresetSeg
-              label="数字人年龄段"
-              options={avatarOpts.age}
-              value={draft.avatar.age}
-              onChange={(age) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, age } }))}
-            />
           </div>
 
           <div>
@@ -562,6 +543,30 @@ export function NodePresetDrawer({
               onChange={(humanType) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, humanType } }))}
             />
           </div>
+
+          {avatarHasDemographics && (
+            <>
+              <div>
+                <div className="mb-1.5 text-[12px] text-fg-2">性别</div>
+                <PresetSeg
+                  label="数字人性别"
+                  options={avatarOpts.gender}
+                  value={draft.avatar.gender}
+                  onChange={(gender) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, gender } }))}
+                />
+              </div>
+
+              <div>
+                <div className="mb-1.5 text-[12px] text-fg-2">年龄段</div>
+                <PresetSeg
+                  label="数字人年龄段"
+                  options={avatarOpts.age}
+                  value={draft.avatar.age}
+                  onChange={(age) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, age } }))}
+                />
+              </div>
+            </>
+          )}
         </section>
       </ModalBody>
 
