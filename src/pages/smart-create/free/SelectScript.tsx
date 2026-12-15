@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { ArrowRight, AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
@@ -166,6 +166,70 @@ function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPre
   )
 }
 
+/** 输入框下方的视频类型快捷入口：缓慢循环滚动，交互时暂停；完整类型由右侧按钮跳转查看。 */
+function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; onUse: (s: Style) => void; onMore: () => void }) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const paused = useRef(false)
+  const quick = STYLES.slice(0, 8)
+  useEffect(() => {
+    const el = viewport.current
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let frame = 0
+    let last = performance.now()
+    const move = (now: number) => {
+      if (!paused.current) {
+        el.scrollLeft += (now - last) * 0.025
+        if (el.scrollLeft >= el.scrollWidth / 2) el.scrollLeft -= el.scrollWidth / 2
+      }
+      last = now
+      frame = requestAnimationFrame(move)
+    }
+    frame = requestAnimationFrame(move)
+    return () => cancelAnimationFrame(frame)
+  }, [])
+  const group = (copy: number) => (
+    <div key={copy} aria-hidden={copy === 1 || undefined} className="flex shrink-0 gap-2 pr-2">
+      {quick.map((s) => (
+        <Btn
+          key={`${copy}:${s.id}`}
+          v="ghost"
+          tabIndex={copy === 1 ? -1 : undefined}
+          aria-pressed={copy === 0 ? selected?.id === s.id : undefined}
+          onClick={() => onUse(s)}
+          className={`!h-11 w-44 shrink-0 !justify-start !p-1.5 ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-1 ring-inset ring-accent' : '!bg-surface-2'}`}
+        >
+          <img src={styleCover(s, 1, 64)} alt="" className="size-8 shrink-0 rounded-xs object-cover" />
+          <span className="min-w-0 truncate text-[13px]">{s.name}</span>
+        </Btn>
+      ))}
+    </div>
+  )
+  return (
+    <div className="mt-3">
+      <p className="mb-2 flex items-center gap-1.5 text-[12px] text-fg-3">
+        <Sparkles size={14} className="text-accent" />
+        选择视频类型，快速创作同款
+      </p>
+      <div className="flex items-center gap-2">
+        <div
+          ref={viewport}
+          onPointerEnter={() => (paused.current = true)}
+          onPointerLeave={() => (paused.current = false)}
+          onFocus={() => (paused.current = true)}
+          onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && (paused.current = false)}
+          className="min-w-0 flex-1 overflow-hidden"
+        >
+          <div className="flex w-max">{[0, 1].map(group)}</div>
+        </div>
+        <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0">
+          更多类型
+          <ArrowRight size={16} />
+        </Btn>
+      </div>
+    </div>
+  )
+}
+
 /** 上传 / 拖入脚本文档：TXT、MD 读取内容用于解析；DOCX、PDF 仅记录文件（演示中按商品与参数生成分幕） */
 function useScriptFile() {
   const input = useRef<HTMLInputElement>(null)
@@ -208,6 +272,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
   const editor = useRef<HTMLDivElement>(null)
+  const stylesSection = useRef<HTMLElement>(null)
   const up = useScriptFile()
   const gen = mode === 0
   const list = tab === 0 ? STYLES : STYLES.filter((s) => s.cat === STYLE_TABS[tab])
@@ -304,8 +369,10 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         {up.picker}
       </div>
 
+      {gen && <StyleQuickStrip selected={style} onUse={use} onMore={() => stylesSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />}
+
       {gen && (
-        <section aria-label="创作灵感" className="relative left-1/2 mt-10 -translate-x-1/2" style={{ width: grid.USABLE }}>
+        <section ref={stylesSection} aria-label="创作灵感" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
           <div className="flex items-end justify-between gap-4 border-b border-line">
             <span className="pb-2 text-[16px] font-semibold text-fg">视频类型</span>
             <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
