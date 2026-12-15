@@ -61,7 +61,7 @@ function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, 
           className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'}`}
           style={{ width }}
         >
-          <div className={bare ? '' : 'p-4'}>{children}</div>
+          <div style={{ height: "440px" }} className={bare ? '' : 'p-4'}>{children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
@@ -363,21 +363,27 @@ function CreativeTypeCard({ style, selected, onPick }: { style: Style; selected:
 /** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
 function CreativeTypeControl({ value, onChange }: { value: Style | null; onChange: (style: Style) => void }) {
   const [tab, setTab] = useState(0)
+  const [panelVersion, setPanelVersion] = useState(0)
   const list = tab === 0 ? STYLES : STYLES.filter((style) => style.cat === STYLE_TABS[tab])
+  const pick = (style: Style) => {
+    onChange(style)
+    setPanelVersion((version) => version + 1)
+  }
   return (
     <Pop
+      key={panelVersion}
       width={760}
       align="center"
       label="创意类型"
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
     >
-      <div className="flex items-center justify-start">
+      <div className="flex items-center justify-start h-[32px] ml-[0px] mr-[0px]">
         <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={setTab} />
       </div>
       <AutoGrid key={tab} min={208} max={3} gap={8} className="scroll-hover mt-4 max-h-[440px] overflow-y-auto pr-1">
         {list.map((style) => (
-          <CreativeTypeCard key={style.id} style={style} selected={value?.id === style.id} onPick={() => onChange(style)} />
+          <CreativeTypeCard key={style.id} style={style} selected={value?.id === style.id} onPick={() => pick(style)} />
         ))}
       </AutoGrid>
     </Pop>
