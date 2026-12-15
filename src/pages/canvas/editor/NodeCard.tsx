@@ -1007,7 +1007,13 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
         // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
         <div ref={pop} className={`anim-fade-up absolute left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line ${up ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'}`}>
           {/* 宽高比例排在清晰度之前；时长同自主创作为手动输入 */}
-          {[...t.params].sort((a, b) => (a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0)).map((p) => {
+          {[...t.params]
+            .sort((a, b) => {
+              if (n.type === 'avatar') return ['humanType', 'gender', 'age'].indexOf(a.key) - ['humanType', 'gender', 'age'].indexOf(b.key)
+              return a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0
+            })
+            .filter((p) => n.type !== 'avatar' || p.key === 'humanType' || ['真人', '动漫角色'].includes(val('humanType', ['真人', '动漫角色', '动物', '其他'])))
+            .map((p) => {
             const opts = p.options ?? []
             const cur = val(p.key, opts)
             if (p.key === 'duration') return <DurationField key={p.key} value={cur} onChange={(v) => onSet(p.key, v)} />
@@ -1038,7 +1044,7 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
                 )}
               </div>
             )
-          })}
+            })}
         </div>
       )}
     </div>
