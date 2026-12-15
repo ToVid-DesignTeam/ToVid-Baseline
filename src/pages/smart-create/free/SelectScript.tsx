@@ -227,7 +227,7 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
         >
           <div className="flex w-max">{[0, 1].map(group)}</div>
         </div>
-        <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0 !bg-surface-2 text-fg-2 hover:!bg-surface-3 hover:text-fg">
+        <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0 !rounded-md border border-line !bg-surface-2 text-fg-2 hover:!bg-surface-3 hover:text-fg">
           更多类型
           <ArrowRight size={16} className="rotate-90" />
         </Btn>
