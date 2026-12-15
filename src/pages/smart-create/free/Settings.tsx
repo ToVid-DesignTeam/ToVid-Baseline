@@ -30,7 +30,7 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; align?: 'left' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -55,7 +55,12 @@ function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, 
         <span className="font-medium text-fg">{summary}</span>
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
+        <div
+          role="dialog"
+          aria-label={label}
+          className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'}`}
+          style={{ width }}
+        >
           <div className={bare ? '' : 'p-4'}>{children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
@@ -362,7 +367,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
   return (
     <Pop
       width={760}
-      align="right"
+      align="center"
       label="创意类型"
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
