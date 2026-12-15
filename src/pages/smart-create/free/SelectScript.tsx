@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { ArrowRight, AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AutoGrid, Btn, ChevronDown, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
@@ -171,6 +171,16 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
   const viewport = useRef<HTMLDivElement>(null)
   const paused = useRef(false)
   const quick = STYLES.slice(0, 8)
+  const tones = [
+    '!bg-accent-soft ring-accent/45 hover:!bg-accent-soft',
+    '!bg-warning/10 ring-warning/40 hover:!bg-warning/15',
+    '!bg-blue/10 ring-blue/40 hover:!bg-blue/15',
+    '!bg-success/10 ring-success/40 hover:!bg-success/15',
+    '!bg-violet/10 ring-violet/40 hover:!bg-violet/15',
+    '!bg-pink/10 ring-pink/40 hover:!bg-pink/15',
+    '!bg-blue/10 ring-blue/40 hover:!bg-blue/15',
+    '!bg-warning/10 ring-warning/40 hover:!bg-warning/15',
+  ]
   useEffect(() => {
     const el = viewport.current
     if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -189,14 +199,14 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
   }, [])
   const group = (copy: number) => (
     <div key={copy} aria-hidden={copy === 1 || undefined} className="flex shrink-0 gap-2 pr-2">
-      {quick.map((s) => (
+      {quick.map((s, index) => (
         <Btn
           key={`${copy}:${s.id}`}
           v="ghost"
           tabIndex={copy === 1 ? -1 : undefined}
           aria-pressed={copy === 0 ? selected?.id === s.id : undefined}
           onClick={() => onUse(s)}
-          className={`!h-11 w-44 shrink-0 !justify-start !p-1.5 ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-1 ring-inset ring-accent' : '!bg-surface-2'}`}
+          className={`!h-11 w-44 shrink-0 !justify-start !p-1.5 ring-1 ring-inset ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-2 ring-accent' : tones[index]}`}
         >
           <img src={styleCover(s, 1, 64)} alt="" className="size-8 shrink-0 rounded-xs object-cover" />
           <span className="min-w-0 truncate text-[13px]">{s.name}</span>
@@ -221,9 +231,9 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
         >
           <div className="flex w-max">{[0, 1].map(group)}</div>
         </div>
-        <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0">
+        <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0 !bg-surface-2 text-fg-2 hover:!bg-surface-3 hover:text-fg">
           更多类型
-          <ArrowRight size={16} />
+          <ChevronDown size={16} />
         </Btn>
       </div>
     </div>
