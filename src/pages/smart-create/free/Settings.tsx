@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
+import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
@@ -393,7 +393,10 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
             </div>
           </div>
           {preview && (
-            <div style={{ boxShadow: "none", paddingLeft: "12px", paddingRight: "12px", paddingBottom: "12px", paddingTop: "12px" }} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
+            <div
+              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: '280px' }}
+              className="flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"
+            >
               <video
                 key={preview.id}
                 src={preview.video}
@@ -406,6 +409,9 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
               />
               <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 <p className="text-[12px] leading-relaxed text-fg-2">{preview.intro}</p>
+                <div className="mt-auto self-start pt-3">
+                  <Tag tone="neutral">{preview.cat}</Tag>
+                </div>
               </div>
             </div>
           )}
