@@ -35,12 +35,13 @@ function TreeDropZone({ id, children, ...target }: DropTarget & { id: string; ch
     <div
       data-asset-drop={id}
       className={`relative rounded-sm transition-[opacity,box-shadow] duration-200 ease-[var(--ease-ui8)] ${disabled ? 'opacity-40' : ''} ${
-        over ? 'z-[1] shadow-[var(--shadow-focus)] [&>[role=treeitem]]:!bg-accent-soft [&>[role=treeitem]]:!text-fg' : flash ? '[&>[role=treeitem]]:!bg-accent-soft' : ''
+        over ? 'z-[1] [&>[role=treeitem]]:!bg-accent-soft [&>[role=treeitem]]:!text-fg' : flash ? '[&>[role=treeitem]]:!bg-accent-soft' : ''
       }`}
     >
       {children}
+      {over && <span aria-hidden className="pointer-events-none absolute inset-0 z-10 rounded-sm ring-2 ring-inset ring-accent" />}
       {over && (
-        <span className="anim-fade-up pointer-events-none absolute top-1/2 right-1.5 flex h-6 -translate-y-1/2 items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-semibold text-white shadow-[var(--shadow-glow)]">
+        <span className="anim-fade-up pointer-events-none absolute top-1/2 right-1.5 z-20 flex h-6 -translate-y-1/2 items-center gap-1 rounded-full bg-accent px-2 text-[11px] font-semibold text-white shadow-[var(--shadow-glow)]">
           <FolderInput size={16} />
           移到这里
         </span>
