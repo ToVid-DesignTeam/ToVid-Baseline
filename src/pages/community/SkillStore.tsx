@@ -98,7 +98,10 @@ export default function SkillStorePage() {
 /** 分类较多时保持单行，通过两侧按钮横向翻页；选中项始终滚入可视区。 */
 function FormulaTabs({ tabs, value, onChange }: { tabs: string[]; value: number; onChange: (i: number) => void }) {
   const viewport = useRef<HTMLDivElement>(null)
-  const [edge, setEdge] = useState({ left: false, right: true })
+  const previewTabs = [...tabs, '开箱测评', '剧情演绎', '知识科普', '热点借势', '直播切片', 'UGC 种草']
+  const [active, setActive] = useState(value)
+  const [edge, setEdge] = useState({ left: false, right: false })
+  useEffect(() => setActive(value), [value])
   useEffect(() => {
     const el = viewport.current
     if (!el) return
@@ -111,32 +114,47 @@ function FormulaTabs({ tabs, value, onChange }: { tabs: string[]; value: number;
       ro.disconnect()
       el.removeEventListener('scroll', sync)
     }
-  }, [tabs.length])
+  }, [previewTabs.length])
   useEffect(() => {
-    viewport.current?.querySelectorAll<HTMLElement>('[role="tab"]')[value]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
-  }, [value])
+    viewport.current?.querySelectorAll<HTMLElement>('[role="tab"]')[active]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+  }, [active])
   const move = (dir: -1 | 1) => {
     const el = viewport.current
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.75, behavior: 'smooth' })
   }
+  const overflow = edge.left || edge.right
+  const maskImage =
+    edge.left && edge.right
+      ? 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg) 95%, transparent)'
+      : edge.left
+        ? 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg))'
+        : edge.right
+          ? 'linear-gradient(to right, var(--fg), var(--fg) 95%, transparent)'
+          : 'none'
+  const pick = (i: number) => {
+    setActive(i)
+    if (i < tabs.length) onChange(i)
+    else toast.info('演示分类，暂无内容')
+  }
   return (
-    <div className="flex w-full max-w-md items-center gap-1">
-      <Btn v="ghost" s="sm" disabled={!edge.left} aria-label="查看前面的分类" onClick={() => move(-1)} className="w-7 !px-0">
-        <ChevronLeft size={16} />
-      </Btn>
+    <div className="flex w-full min-w-0 items-center gap-1">
+      {overflow && (
+        <Btn v="ghost" s="sm" disabled={!edge.left} aria-label="查看前面的分类" onClick={() => move(-1)} className="w-7 !px-0">
+          <ChevronLeft size={16} />
+        </Btn>
+      )}
       <div
         ref={viewport}
         className="min-w-0 flex-1 overflow-x-auto"
-        style={{
-          WebkitMaskImage: 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg) 95%, transparent)',
-          maskImage: 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg) 95%, transparent)',
-        }}
+        style={{ WebkitMaskImage: maskImage, maskImage }}
       >
-        <UnderlineTabs tabs={tabs} value={value} onChange={onChange} />
+        <UnderlineTabs tabs={previewTabs} value={active} onChange={pick} />
       </div>
-      <Btn v="ghost" s="sm" disabled={!edge.right} aria-label="查看更多分类" onClick={() => move(1)} className="w-7 !px-0">
-        <ChevronRight size={16} />
-      </Btn>
+      {overflow && (
+        <Btn v="ghost" s="sm" disabled={!edge.right} aria-label="查看更多分类" onClick={() => move(1)} className="w-7 !px-0">
+          <ChevronRight size={16} />
+        </Btn>
+      )}
     </div>
   )
 }
