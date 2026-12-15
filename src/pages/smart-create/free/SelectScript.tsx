@@ -158,7 +158,7 @@ function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPre
           <div className="truncate text-[14px] font-semibold text-fg">{s.name}</div>
           <div className="mt-0.5 truncate text-[12px] text-fg-3">{s.desc}</div>
         </div>
-        <Btn v="ghost" s="sm" onClick={onUse} aria-label={`使用「${s.name}」风格`} className="shrink-0 text-accent">
+        <Btn v="secondary" s="sm" onClick={onUse} aria-label={`使用「${s.name}」风格`} className="shrink-0">
           使用
         </Btn>
       </div>
