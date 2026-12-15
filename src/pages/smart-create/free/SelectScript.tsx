@@ -362,7 +362,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} goal={gen} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />

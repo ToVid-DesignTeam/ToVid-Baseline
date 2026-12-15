@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { createPortal } from 'react-dom'
+import { AutoGrid, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
-import { DURATION_RANGE, GOALS, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
+import { DURATION_RANGE, RATIOS, RESOLUTIONS, STYLES, STYLE_TABS, ratioOf, styleCover, type Params, type Style, type StyleRef } from './data'
 
 /** AI 生成一张风格参考图消耗的影豆（演示值） */
 export const STYLE_IMAGE_COST = 50
@@ -29,7 +30,7 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; align?: 'left' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -54,7 +55,7 @@ function Pop({ icon, label, summary, width = 360, bare, footer, children }: { ic
         <span className="font-medium text-fg">{summary}</span>
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line" style={{ width }}>
+        <div role="dialog" aria-label={label} className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : 'left-0'}`} style={{ width }}>
           <div className={bare ? '' : 'p-4'}>{children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
@@ -287,8 +288,103 @@ const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? 
 export const costOf = (p: Params) => costPerSec(modelOf(p.model).id, p.resolution)
 export { CostRow }
 
-/** 对话框底部设置：选择模型 / 参数设置 / 视频风格 / 视频目标（goal 为 false 时不显示视频目标，用于已有脚本模式） */
-export function Settings({ value, onChange, goal }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; goal: boolean }) {
+/** 创意类型卡片：标题与介绍为主，封面悬浮播放示例，点击整卡立即使用。 */
+function CreativeTypeCard({ style, selected, onPick }: { style: Style; selected: boolean; onPick: () => void }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const desc = useRef<HTMLSpanElement>(null)
+  const [tip, setTip] = useState<DOMRect | null>(null)
+  const preview = () => void video.current?.play().catch(() => undefined)
+  const stop = () => {
+    const el = video.current
+    if (!el) return
+    el.pause()
+    if (el.readyState) el.currentTime = 0
+  }
+  const showTip = () => {
+    const el = desc.current
+    if (el && el.scrollHeight > el.clientHeight) setTip(el.getBoundingClientRect())
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={onPick}
+        aria-pressed={selected}
+        className={`group flex min-h-40 w-full flex-col rounded-md p-3 text-left shadow-[var(--shadow-card)] outline-none transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-[var(--shadow-2)] focus-visible:ring-2 focus-visible:ring-accent/60 ${selected ? 'bg-accent-soft ring-2 ring-accent' : 'bg-surface hover:bg-surface-3'}`}
+      >
+        <span className="flex items-start gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-fg">{style.name}</span>
+            <span className="mt-1 block text-[12px] font-medium text-accent">{style.cat}</span>
+          </span>
+          <span className="relative aspect-[4/3] w-16 shrink-0 overflow-hidden rounded-sm bg-surface-2">
+            <video
+              ref={video}
+              src={style.video}
+              poster={styleCover(style, 4 / 3, 240)}
+              muted
+              loop
+              playsInline
+              preload="metadata"
+              onPointerEnter={preview}
+              onPointerLeave={stop}
+              className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+            <span aria-hidden className="pointer-events-none absolute inset-0 grid place-items-center bg-black/20 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+              <Eye size={16} className="text-white" />
+            </span>
+          </span>
+        </span>
+        <span ref={desc} onPointerEnter={showTip} onPointerLeave={() => setTip(null)} className="mt-3 line-clamp-2 text-[13px] leading-relaxed text-fg-2">
+          {style.intro}
+        </span>
+        <span className={`mt-auto pt-3 text-[12px] font-medium ${selected ? 'text-accent' : 'text-fg-3'}`}>{selected ? '已使用' : '点击使用此类型'}</span>
+      </button>
+      {tip &&
+        createPortal(
+          <div
+            role="tooltip"
+            className="pointer-events-none fixed z-[80] w-72 -translate-y-full rounded-md bg-surface-3 p-3 text-[13px] leading-relaxed text-fg-2 shadow-[var(--shadow-4)]"
+            style={{ left: Math.max(16, Math.min(window.innerWidth - 304, tip.left)), top: tip.top - 8 }}
+          >
+            {style.intro}
+          </div>,
+          document.body,
+        )}
+    </>
+  )
+}
+
+/** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
+function CreativeTypeControl({ value, onChange }: { value: Style | null; onChange: (style: Style) => void }) {
+  const [tab, setTab] = useState(0)
+  const list = tab === 0 ? STYLES : STYLES.filter((style) => style.cat === STYLE_TABS[tab])
+  return (
+    <Pop
+      width={760}
+      align="right"
+      label="创意类型"
+      icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
+      summary={value?.name ?? '创意类型'}
+    >
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <div className="text-[14px] font-semibold text-fg">选择创意类型</div>
+          <div className="mt-1 text-[12px] text-fg-3">悬浮封面预览，点击卡片直接应用</div>
+        </div>
+        <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={setTab} />
+      </div>
+      <AutoGrid key={tab} min={208} max={3} gap={8} className="scroll-hover mt-4 max-h-[440px] overflow-y-auto pr-1">
+        {list.map((style) => (
+          <CreativeTypeCard key={style.id} style={style} selected={value?.id === style.id} onPick={() => onChange(style)} />
+        ))}
+      </AutoGrid>
+    </Pop>
+  )
+}
+
+/** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
+export function Settings({ value, onChange, style, onStyle }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -300,8 +396,7 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <StyleControl look={value.look} onLook={(look) => set({ look })} />
-      {goal && <Dropdown icon={<WxTarget size={15} className="text-fg-3" />} label="视频目标" options={GOALS} value={value.goal} onChange={(g) => set({ goal: g })} />}
+      <CreativeTypeControl value={style} onChange={onStyle} />
     </div>
   )
 }
