@@ -392,7 +392,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
             </div>
           </div>
           {preview && (
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
+            <div style={{ boxShadow: "none", paddingLeft: "12px", paddingRight: "12px", paddingBottom: "12px", paddingTop: "12px" }} className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
               <video
                 key={preview.id}
                 src={preview.video}
@@ -401,10 +401,10 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
                 muted
                 loop
                 playsInline
-                className="mx-auto aspect-video w-52 shrink-0 rounded-md bg-surface-2 object-cover"
+                className="mx-auto aspect-video shrink-0 rounded-md bg-surface-2 object-cover w-[260px]"
               />
               <div className="mt-4 flex min-h-0 flex-1 flex-col">
-                <p className="text-[14px] leading-relaxed text-fg-2">{preview.intro}</p>
+                <p className="text-[12px] leading-relaxed text-fg-2">{preview.intro}</p>
               </div>
             </div>
           )}
