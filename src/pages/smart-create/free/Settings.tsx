@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
@@ -294,21 +295,42 @@ export { CostRow }
 
 /** 创意类型列表项：悬浮时显示箭头并联动右侧预览，点击立即使用。 */
 function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { style: Style; selected: boolean; active: boolean; onPreview: () => void; onPick: () => void }) {
+  const desc = useRef<HTMLSpanElement>(null)
+  const [tip, setTip] = useState<DOMRect | null>(null)
+  const showTip = () => {
+    const el = desc.current
+    if (el && el.scrollHeight > el.clientHeight) setTip(el.getBoundingClientRect())
+  }
   return (
-    <button
-      type="button"
-      onClick={onPick}
-      onPointerEnter={onPreview}
-      onFocus={onPreview}
-      aria-pressed={selected}
-      className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
-    >
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-semibold">{style.name}</span>
-        <span className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-fg-3">{style.intro}</span>
-      </span>
-      <ArrowRight size={16} className={`shrink-0 transition-[opacity,transform] duration-200 ${active ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100'}`} />
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={onPick}
+        onPointerEnter={onPreview}
+        onFocus={onPreview}
+        aria-pressed={selected}
+        className={`group flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] font-semibold">{style.name}</span>
+          <span ref={desc} onPointerEnter={showTip} onPointerLeave={() => setTip(null)} className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-fg-3">
+            {style.intro}
+          </span>
+        </span>
+        <ArrowRight size={16} className={`shrink-0 transition-[opacity,transform] duration-200 ${active ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100'}`} />
+      </button>
+      {tip &&
+        createPortal(
+          <div
+            role="tooltip"
+            className="pointer-events-none fixed z-[80] w-72 -translate-y-full rounded-md bg-surface-3 p-3 text-[13px] leading-relaxed text-fg-2 shadow-[var(--shadow-4)]"
+            style={{ left: Math.max(16, Math.min(window.innerWidth - 304, tip.left)), top: tip.top - 8 }}
+          >
+            {style.intro}
+          </div>,
+          document.body,
+        )}
+    </>
   )
 }
 
@@ -317,8 +339,17 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
   const [tab, setTab] = useState(0)
   const [panelVersion, setPanelVersion] = useState(0)
   const [hovered, setHovered] = useState<Style | null>(null)
+  const [fade, setFade] = useState({ top: false, bottom: true })
   const list = tab === 0 ? STYLES : STYLES.filter((style) => style.cat === STYLE_TABS[tab])
   const preview = hovered ?? (value && list.some((style) => style.id === value.id) ? value : list[0])
+  const maskImage =
+    fade.top && fade.bottom
+      ? 'linear-gradient(to bottom, transparent, var(--fg) 8%, var(--fg) 92%, transparent)'
+      : fade.top
+        ? 'linear-gradient(to bottom, transparent, var(--fg) 8%, var(--fg))'
+        : fade.bottom
+          ? 'linear-gradient(to bottom, var(--fg), var(--fg) 92%, transparent)'
+          : 'none'
   const pick = (style: Style) => {
     onChange(style)
     setPanelVersion((version) => version + 1)
@@ -334,10 +365,19 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
     >
       <div className="flex h-full flex-col">
         <div className="flex h-[32px] items-center justify-start ml-[0px] mr-[0px]">
-          <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null))} />
+          <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
         </div>
-        <div className="mt-4 grid min-h-0 flex-1 grid-cols-[5fr_8fr] gap-4">
-          <div onPointerLeave={() => setHovered(null)} className="scroll-hover min-h-0 overflow-y-auto pr-1">
+        <div className="mt-4 flex min-h-0 flex-1 gap-4">
+          <div
+            key={tab}
+            onPointerLeave={() => setHovered(null)}
+            onScroll={(event) => {
+              const el = event.currentTarget
+              setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 })
+            }}
+            className="min-h-0 w-72 shrink-0 overflow-x-hidden overflow-y-auto pr-1"
+            style={{ WebkitMaskImage: maskImage, maskImage }}
+          >
             <div className="grid gap-1">
               {list.map((style) => (
                 <CreativeTypeCard
@@ -352,7 +392,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
             </div>
           </div>
           {preview && (
-            <div className="flex min-h-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]">
               <video
                 key={preview.id}
                 src={preview.video}
@@ -361,14 +401,10 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
                 muted
                 loop
                 playsInline
-                className="aspect-video w-full shrink-0 rounded-md bg-surface-2 object-cover"
+                className="mx-auto aspect-video w-52 shrink-0 rounded-md bg-surface-2 object-cover"
               />
-              <div className="mt-3 flex min-h-0 flex-1 flex-col">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="text-[16px] font-semibold text-fg">{preview.name}</div>
-                  <span className="shrink-0 rounded-full bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent">{preview.cat}</span>
-                </div>
-                <p className="scroll-hover mt-2 min-h-0 overflow-y-auto text-[13px] leading-relaxed text-fg-2">{preview.intro}</p>
+              <div className="mt-4 flex min-h-0 flex-1 flex-col">
+                <p className="text-[14px] leading-relaxed text-fg-2">{preview.intro}</p>
                 <div className="mt-3 flex items-center justify-between text-[12px]">
                   <span className={value?.id === preview.id ? 'font-medium text-accent' : 'text-fg-3'}>{value?.id === preview.id ? '当前已使用' : '悬浮预览效果'}</span>
                   <span className="flex items-center gap-1 font-medium text-fg-2">
