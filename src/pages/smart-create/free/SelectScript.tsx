@@ -264,7 +264,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   )
 
   return (
-    <div hidden={hidden} className="fc-script mx-auto w-full max-w-[880px] pt-4 pb-16">
+    <div hidden={hidden} className="fc-script mx-auto w-full max-w-[880px] pb-16">
       {/* relative z-10：编辑器底部参数下拉层级高于下方风格区（选项卡、卡片） */}
       <div ref={editor} className="relative z-10 scroll-mt-24">
         {gen ? (
@@ -306,7 +306,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
 
       <section aria-label="创作灵感" className="relative left-1/2 mt-10 -translate-x-1/2" style={{ width: grid.USABLE }}>
         <div className="flex items-end justify-between gap-4 border-b border-line">
-          <span className="pb-2 text-[16px] font-semibold text-fg">创作灵感</span>
+          <span className="pb-2 text-[16px] font-semibold text-fg">视频类型</span>
           <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
         </div>
         <AutoGrid key={tab} min={196} max={5} gap={12} className="ew-fade-in mt-4">
