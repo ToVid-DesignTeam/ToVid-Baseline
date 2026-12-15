@@ -1,6 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { ArrowRight, AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
@@ -167,116 +166,6 @@ function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPre
   )
 }
 
-/** 输入框下方的视频类型快捷入口：缓慢循环滚动，交互时暂停；完整类型由右侧按钮跳转查看。 */
-function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; onUse: (s: Style) => void; onMore: () => void }) {
-  const viewport = useRef<HTMLDivElement>(null)
-  const paused = useRef(false)
-  const [hovered, setHovered] = useState<{ style: Style; rect: DOMRect } | null>(null)
-  const quick = STYLES.slice(0, 8)
-  const tones = [
-    '!bg-accent-soft ring-accent/45 hover:!bg-accent-soft',
-    '!bg-warning/10 ring-warning/40 hover:!bg-warning/15',
-    '!bg-blue/10 ring-blue/40 hover:!bg-blue/15',
-    '!bg-success/10 ring-success/40 hover:!bg-success/15',
-    '!bg-violet/10 ring-violet/40 hover:!bg-violet/15',
-    '!bg-pink/10 ring-pink/40 hover:!bg-pink/15',
-    '!bg-blue/10 ring-blue/40 hover:!bg-blue/15',
-    '!bg-warning/10 ring-warning/40 hover:!bg-warning/15',
-  ]
-  useEffect(() => {
-    const el = viewport.current
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let frame = 0
-    let last = performance.now()
-    const move = (now: number) => {
-      if (!paused.current) {
-        el.scrollLeft += (now - last) * 0.025
-        if (el.scrollLeft >= el.scrollWidth / 2) el.scrollLeft -= el.scrollWidth / 2
-      }
-      last = now
-      frame = requestAnimationFrame(move)
-    }
-    frame = requestAnimationFrame(move)
-    return () => cancelAnimationFrame(frame)
-  }, [])
-  const group = (copy: number) => (
-    <div key={copy} aria-hidden={copy === 1 || undefined} className="flex shrink-0 gap-2 pr-2">
-      {quick.map((s, index) => (
-        <Btn
-          key={`${copy}:${s.id}`}
-          v="ghost"
-          tabIndex={copy === 1 ? -1 : undefined}
-          aria-pressed={copy === 0 ? selected?.id === s.id : undefined}
-          onClick={() => onUse(s)}
-          onPointerEnter={(event) => setHovered({ style: s, rect: event.currentTarget.getBoundingClientRect() })}
-          onPointerLeave={() => setHovered(null)}
-          onFocus={(event) => setHovered({ style: s, rect: event.currentTarget.getBoundingClientRect() })}
-          onBlur={() => setHovered(null)}
-          className={`!h-11 w-44 shrink-0 cursor-pointer !justify-start !rounded-md !p-1.5 ring-1 ring-inset ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-2 ring-accent' : tones[index]}`}
-        >
-          <img src={styleCover(s, 1, 64)} alt="" className="size-8 shrink-0 rounded-sm object-cover" />
-          <span className="min-w-0 truncate text-[13px]">{s.name}</span>
-        </Btn>
-      ))}
-    </div>
-  )
-  const below = !!hovered && hovered.rect.top < 180
-  const popupLeft = hovered ? Math.max(16, Math.min(window.innerWidth - 400, hovered.rect.left + hovered.rect.width / 2 - 192)) : 0
-  return (
-    <>
-    <div className="mt-3">
-      <div className="flex items-center gap-2">
-        <div
-          ref={viewport}
-          onPointerEnter={() => (paused.current = true)}
-          onPointerLeave={() => (paused.current = false)}
-          onFocus={() => (paused.current = true)}
-          onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && (paused.current = false)}
-          className="min-w-0 flex-1 overflow-hidden"
-          style={{
-            WebkitMaskImage: 'linear-gradient(to right, transparent, var(--fg) 7%, var(--fg) 93%, transparent)',
-            maskImage: 'linear-gradient(to right, transparent, var(--fg) 7%, var(--fg) 93%, transparent)',
-          }}
-        >
-          <div className="flex w-max">{[0, 1].map(group)}</div>
-        </div>
-        <Btn v="secondary" onClick={onMore} className="!h-11 shrink-0 !rounded-md border border-line !bg-surface-2 text-fg-2 hover:!bg-surface-3 hover:text-fg">
-          更多类型
-          <ArrowRight size={16} className="rotate-90" />
-        </Btn>
-      </div>
-    </div>
-    {hovered &&
-      createPortal(
-        <div
-          role="tooltip"
-          className={`pointer-events-none fixed z-[80] w-96 rounded-lg bg-surface p-3 shadow-[var(--shadow-4)] ${below ? '' : '-translate-y-full'}`}
-          style={{ left: popupLeft, top: below ? hovered.rect.bottom + 12 : hovered.rect.top - 12 }}
-        >
-          <div className="flex items-start gap-3">
-            <video
-              key={hovered.style.id}
-              src={hovered.style.video}
-              poster={styleCover(hovered.style, 4 / 3, 480)}
-              autoPlay
-              muted
-              loop
-              playsInline
-              className="aspect-[4/3] w-28 shrink-0 rounded-md bg-surface-2 object-cover"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-[16px] font-semibold text-fg">{hovered.style.name}</p>
-              <p className="mt-1 text-[12px] font-medium text-accent">{hovered.style.cat}</p>
-              <p className="mt-2 line-clamp-6 text-[13px] leading-relaxed text-fg-2">{hovered.style.intro}</p>
-            </div>
-          </div>
-        </div>,
-        document.body,
-      )}
-    </>
-  )
-}
-
 /** 上传 / 拖入脚本文档：TXT、MD 读取内容用于解析；DOCX、PDF 仅记录文件（演示中按商品与参数生成分幕） */
 function useScriptFile() {
   const input = useRef<HTMLInputElement>(null)
@@ -319,7 +208,6 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
   const editor = useRef<HTMLDivElement>(null)
-  const stylesSection = useRef<HTMLElement>(null)
   const up = useScriptFile()
   const gen = mode === 0
   const list = tab === 0 ? STYLES : STYLES.filter((s) => s.cat === STYLE_TABS[tab])
@@ -416,10 +304,8 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         {up.picker}
       </div>
 
-      {gen && <StyleQuickStrip selected={style} onUse={use} onMore={() => stylesSection.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })} />}
-
       {gen && (
-        <section ref={stylesSection} aria-label="创作灵感" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
+        <section aria-label="创作灵感" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
           <div className="flex items-end justify-between gap-4 border-b border-line">
             <span className="pb-2 text-[16px] font-semibold text-fg">视频类型</span>
             <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
