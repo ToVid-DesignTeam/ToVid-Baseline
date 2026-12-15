@@ -224,6 +224,10 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
           onFocus={() => (paused.current = true)}
           onBlur={(event) => !event.currentTarget.contains(event.relatedTarget as Node | null) && (paused.current = false)}
           className="min-w-0 flex-1 overflow-hidden"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent, var(--fg) 7%, var(--fg) 93%, transparent)',
+            maskImage: 'linear-gradient(to right, transparent, var(--fg) 7%, var(--fg) 93%, transparent)',
+          }}
         >
           <div className="flex w-max">{[0, 1].map(group)}</div>
         </div>
