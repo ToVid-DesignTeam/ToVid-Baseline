@@ -273,9 +273,13 @@ function Creator({ closing, onClose, parent, mode: initMode, base: initBase, con
               </FieldLayout>
 
               <div className="flex flex-col gap-3 rounded-md bg-surface-2 p-4">
-                <Pills label="性别" options={GENDERS} value={f.gender} onChange={(v) => patch({ gender: v })} />
-                <Pills label="年龄段" options={[...HUMAN_AGES]} value={f.age} onChange={(v) => patch({ age: v })} />
                 <Pills label="类型" options={HUMAN_TYPES} value={f.look} onChange={(v) => patch({ look: v })} />
+                {(f.look === '真人' || f.look === '动漫角色') && (
+                  <>
+                    <Pills label="性别" options={GENDERS} value={f.gender} onChange={(v) => patch({ gender: v })} />
+                    <Pills label="年龄段" options={[...HUMAN_AGES]} value={f.age} onChange={(v) => patch({ age: v })} />
+                  </>
+                )}
               </div>
 
               <Trigger
