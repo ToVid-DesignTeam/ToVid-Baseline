@@ -307,7 +307,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
       {gen && (
         <section aria-label="创作灵感" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
           <div className="flex items-end justify-between gap-4 border-b border-line">
-            <span className="pb-2 text-[16px] font-semibold text-fg">视频类型</span>
+            <span className="pb-2 text-[16px] font-semibold text-fg">创意类型</span>
             <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
           </div>
           <AutoGrid key={tab} min={196} max={5} gap={12} className="ew-fade-in mt-4">
