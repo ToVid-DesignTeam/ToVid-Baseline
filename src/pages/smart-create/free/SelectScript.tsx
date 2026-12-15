@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowRight, AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
@@ -170,6 +171,7 @@ function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPre
 function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; onUse: (s: Style) => void; onMore: () => void }) {
   const viewport = useRef<HTMLDivElement>(null)
   const paused = useRef(false)
+  const [hovered, setHovered] = useState<{ style: Style; rect: DOMRect } | null>(null)
   const quick = STYLES.slice(0, 8)
   const tones = [
     '!bg-accent-soft ring-accent/45 hover:!bg-accent-soft',
@@ -206,7 +208,11 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
           tabIndex={copy === 1 ? -1 : undefined}
           aria-pressed={copy === 0 ? selected?.id === s.id : undefined}
           onClick={() => onUse(s)}
-          className={`!h-11 w-44 shrink-0 !justify-start !rounded-md !p-1.5 ring-1 ring-inset ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-2 ring-accent' : tones[index]}`}
+          onPointerEnter={(event) => setHovered({ style: s, rect: event.currentTarget.getBoundingClientRect() })}
+          onPointerLeave={() => setHovered(null)}
+          onFocus={(event) => setHovered({ style: s, rect: event.currentTarget.getBoundingClientRect() })}
+          onBlur={() => setHovered(null)}
+          className={`!h-11 w-44 shrink-0 cursor-pointer !justify-start !rounded-md !p-1.5 ring-1 ring-inset ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-2 ring-accent' : tones[index]}`}
         >
           <img src={styleCover(s, 1, 64)} alt="" className="size-8 shrink-0 rounded-sm object-cover" />
           <span className="min-w-0 truncate text-[13px]">{s.name}</span>
@@ -214,7 +220,10 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
       ))}
     </div>
   )
+  const below = !!hovered && hovered.rect.top < 180
+  const popupLeft = hovered ? Math.max(16, Math.min(window.innerWidth - 400, hovered.rect.left + hovered.rect.width / 2 - 192)) : 0
   return (
+    <>
     <div className="mt-3">
       <div className="flex items-center gap-2">
         <div
@@ -237,6 +246,34 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
         </Btn>
       </div>
     </div>
+    {hovered &&
+      createPortal(
+        <div
+          role="tooltip"
+          className={`pointer-events-none fixed z-[80] w-96 rounded-lg bg-surface p-3 shadow-[var(--shadow-4)] ${below ? '' : '-translate-y-full'}`}
+          style={{ left: popupLeft, top: below ? hovered.rect.bottom + 12 : hovered.rect.top - 12 }}
+        >
+          <div className="flex items-start gap-3">
+            <video
+              key={hovered.style.id}
+              src={hovered.style.video}
+              poster={styleCover(hovered.style, 4 / 3, 480)}
+              autoPlay
+              muted
+              loop
+              playsInline
+              className="aspect-[4/3] w-28 shrink-0 rounded-md bg-surface-2 object-cover"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[16px] font-semibold text-fg">{hovered.style.name}</p>
+              <p className="mt-1 text-[12px] font-medium text-accent">{hovered.style.cat}</p>
+              <p className="mt-2 line-clamp-6 text-[13px] leading-relaxed text-fg-2">{hovered.style.intro}</p>
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
 
