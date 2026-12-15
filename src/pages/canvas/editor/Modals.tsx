@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, TitleHead, X, toast } from '@/aurora-kit'
 import { ModelCard } from '@/pages/smart-create/element/Picker'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
-import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, presetsEqual, type Content, type NodePresets } from '../types'
+import { HUMAN_AGES } from '@/components/humanOptions'
+import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, normalizePresets, presetsEqual, type Content, type NodePresets } from '../types'
 import { modelOpts } from './NodeCard'
 
 type RecState = 'idle' | 'recording' | 'paused'
@@ -233,24 +234,19 @@ export function NodePresetDrawer({
 }: {
   open: boolean
   value: NodePresets
-  /** 当前画布中尚未生成内容的图片/音频/视频空节点数量 */
+  /** 当前画布中尚未生成内容的图片 / 音频 / 视频 / 数字人空节点数量 */
   idleMediaCount: number
   onClose: () => void
   onSave: (next: NodePresets, syncExisting: boolean) => void
 }) {
-  const normalize = (p: NodePresets): NodePresets => ({
-    image: { ...p.image },
-    audio: { ...p.audio },
-    video: { ...p.video, model: p.video.model || DEFAULT_NODE_PRESETS.video.model },
-  })
-  const [draft, setDraft] = useState<NodePresets>(() => normalize(value))
+  const [draft, setDraft] = useState<NodePresets>(() => normalizePresets(value))
   const [durInput, setDurInput] = useState(() => String(parseInt(value.video.duration) || 5))
   const [syncExisting, setSyncExisting] = useState(true)
   const [lo, hi] = DURATION_RANGE
 
   useEffect(() => {
     if (!open) return
-    setDraft(normalize(value))
+    setDraft(normalizePresets(value))
     setDurInput(String(parseInt(value.video.duration) || 5))
     setSyncExisting(true)
   }, [open, value])
@@ -269,19 +265,26 @@ export function NodePresetDrawer({
     rate: TYPES.audio.params.find((p) => p.key === 'rate')?.options ?? ['16 kHz', '24 kHz', '44.1 kHz', '48 kHz'],
     format: TYPES.audio.params.find((p) => p.key === 'format')?.options ?? ['MP3', 'WAV', 'AAC'],
   }
+  const avatarOpts = {
+    gender: TYPES.avatar.params.find((p) => p.key === 'gender')?.options ?? ['女', '男'],
+    age: TYPES.avatar.params.find((p) => p.key === 'age')?.options ?? [...HUMAN_AGES],
+    humanType: TYPES.avatar.params.find((p) => p.key === 'humanType')?.options ?? ['真人', '动漫角色', '动物', '其他'],
+  }
+  const avatarHasDemographics = ['真人', '动漫角色'].includes(draft.avatar.humanType)
 
   const durNum = Number(durInput)
   const durInvalid = !durInput || durNum < lo || durNum > hi
   const isDefault = presetsEqual(draft, DEFAULT_NODE_PRESETS)
 
   const applyPresetTemplate = (p: NodePresets) => {
-    setDraft(normalize(p))
+    setDraft(normalizePresets(p))
     setDurInput(String(parseInt(p.video.duration) || 5))
   }
 
   const ImageIcon = TYPES.image.icon
   const VideoIcon = TYPES.video.icon
   const AudioIcon = TYPES.audio.icon
+  const AvatarIcon = TYPES.avatar.icon
 
   return (
     <Drawer open={open} onClose={onClose} side="right" label="节点默认参数">
@@ -300,7 +303,7 @@ export function NodePresetDrawer({
               role="tooltip"
               className="pointer-events-none invisible absolute top-full right-0 z-30 mt-1.5 w-72 translate-y-1 rounded-md bg-surface-3 px-3 py-2.5 text-[12px] leading-relaxed font-normal text-fg-2 opacity-0 shadow-[var(--shadow-4)] transition-all duration-150 group-hover/info:visible group-hover/info:translate-y-0 group-hover/info:opacity-100 group-focus-within/info:visible group-focus-within/info:translate-y-0 group-focus-within/info:opacity-100"
             >
-              统一预设画布中新建节点的初始参数，后续添加的图片、视频、音频节点将自动按此配置初始化；单个节点仍可在节点对话框内独立微调。
+              统一预设画布中新建节点的初始参数，后续添加的图片、视频、音频、数字人节点将自动按此配置初始化；单个节点仍可在节点对话框内独立微调。
             </span>
           </span>
         </div>
@@ -512,6 +515,58 @@ export function NodePresetDrawer({
               onChange={(format) => setDraft((d) => ({ ...d, audio: { ...d.audio, format } }))}
             />
           </div>
+        </section>
+
+        {/* 4. 数字人节点参数 */}
+        <section aria-label="数字人节点参数" className="space-y-3.5 rounded-lg bg-surface-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span
+                className="grid size-7 place-items-center rounded-xs"
+                style={{ background: `color-mix(in srgb, ${TYPES.avatar.color} 15%, var(--surface))` }}
+              >
+                <AvatarIcon size={16} style={{ color: TYPES.avatar.color }} />
+              </span>
+              <h4 className="text-[14px] font-bold text-fg">数字人节点</h4>
+            </div>
+            <span className="num rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
+              {avatarHasDemographics ? `${draft.avatar.humanType} · ${draft.avatar.gender} · ${draft.avatar.age}` : draft.avatar.humanType}
+            </span>
+          </div>
+
+          <div>
+            <div className="mb-1.5 text-[12px] text-fg-2">类型</div>
+            <PresetSeg
+              label="数字人类型"
+              options={avatarOpts.humanType}
+              value={draft.avatar.humanType}
+              onChange={(humanType) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, humanType } }))}
+            />
+          </div>
+
+          {avatarHasDemographics && (
+            <>
+              <div>
+                <div className="mb-1.5 text-[12px] text-fg-2">性别</div>
+                <PresetSeg
+                  label="数字人性别"
+                  options={avatarOpts.gender}
+                  value={draft.avatar.gender}
+                  onChange={(gender) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, gender } }))}
+                />
+              </div>
+
+              <div>
+                <div className="mb-1.5 text-[12px] text-fg-2">年龄段</div>
+                <PresetSeg
+                  label="数字人年龄段"
+                  options={avatarOpts.age}
+                  value={draft.avatar.age}
+                  onChange={(age) => setDraft((d) => ({ ...d, avatar: { ...d.avatar, age } }))}
+                />
+              </div>
+            </>
+          )}
         </section>
       </ModalBody>
 

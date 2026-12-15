@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ASSET_TONE, AudioWaveform, Btn, CalendarDays, ChevronLeft, ChevronRight, Clock, History, ConfirmModal, Download, Images, Maximize, Monitor, Paperclip, FileText, FileImage, RectangleHorizontal, Drawer, FIELD_GAP, Field, Folder, FolderOpen, MediaDetail, Modal, ModalBody, ModalFoot, RotateCcw, Tag, TitleHead, TreeGroup, TreeRow, Trash2, UploadIcon, WxHitBreakdown, WxNewFolder, toast, type MediaStat, type MediaTag } from '@/aurora-kit'
+import { humanAgeOf } from '@/components/humanOptions'
 import { MiniThumb, mediaOf } from './AssetItem'
 import { useSpace } from '@/app/user'
 import { CreatorChip, verbOf } from './creator'
@@ -253,7 +254,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
     image: [],
     audio: [],
     voice: [it.style, it.lang, it.ageGroup].filter((x): x is string => !!x),
-    human: [p?.gender, p?.age, p?.look, it.lang, it.style].filter((x): x is string => !!x),
+    human: [p?.gender, p?.age ? humanAgeOf(p.age) : undefined, p?.look, it.lang, it.style].filter((x): x is string => !!x),
     // 适用人群：按顿号 / 逗号拆成多个标签
     product: (it.crowd ?? '').split(/[、,，]/).map((x) => x.trim()).filter(Boolean),
   }

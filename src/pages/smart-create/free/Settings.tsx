@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { Btn, Dropdown, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, WxTarget, X, toast } from '@/aurora-kit'
+import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
-import { DURATION_RANGE, GOALS, RATIOS, RESOLUTIONS, STYLES, ratioOf, styleCover, type Params, type StyleRef } from './data'
+import { DURATION_RANGE, RATIOS, RESOLUTIONS, STYLES, STYLE_TABS, ratioOf, styleCover, type Params, type Style, type StyleRef } from './data'
 
 /** AI 生成一张风格参考图消耗的影豆（演示值） */
 export const STYLE_IMAGE_COST = 50
@@ -29,7 +29,7 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -54,8 +54,13 @@ function Pop({ icon, label, summary, width = 360, bare, footer, children }: { ic
         <span className="font-medium text-fg">{summary}</span>
       </button>
       {open && (
-        <div role="dialog" aria-label={label} className="anim-fade-up absolute top-[calc(100%+6px)] left-0 z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line" style={{ width }}>
-          <div className={bare ? '' : 'p-4'}>{children}</div>
+        <div
+          role="dialog"
+          aria-label={label}
+          className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'}`}
+          style={{ width }}
+        >
+          <div style={{ height }} className={bare ? '' : 'p-4'}>{children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
@@ -287,8 +292,117 @@ const modelOf = (name: string) => SCRIPT_MODELS.find((m) => m.name === name) ?? 
 export const costOf = (p: Params) => costPerSec(modelOf(p.model).id, p.resolution)
 export { CostRow }
 
-/** 对话框底部设置：选择模型 / 参数设置 / 视频风格 / 视频目标（goal 为 false 时不显示视频目标，用于已有脚本模式） */
-export function Settings({ value, onChange, goal }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; goal: boolean }) {
+/** 创意类型列表项：悬浮时显示箭头并联动右侧预览，点击立即使用。 */
+function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { style: Style; selected: boolean; active: boolean; onPreview: () => void; onPick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      onPointerEnter={onPreview}
+      onFocus={onPreview}
+      aria-pressed={selected}
+      className={`group flex w-full min-w-0 max-w-full items-center gap-3 overflow-hidden rounded-md px-3 py-2.5 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/60 ${active ? 'bg-surface-3' : 'hover:bg-surface'} ${selected ? 'text-accent' : 'text-fg'}`}
+    >
+      <span className="block min-w-0 flex-1 overflow-hidden">
+        <span className="block w-full truncate text-[14px] font-semibold">{style.name}</span>
+        <span className="mt-1 block w-full truncate text-[12px] leading-relaxed text-fg-3">
+          {style.intro}
+        </span>
+      </span>
+      <ArrowRight size={16} className={`shrink-0 transition-[opacity,transform] duration-200 ${active ? 'translate-x-0 opacity-100' : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100'}`} />
+    </button>
+  )
+}
+
+/** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
+function CreativeTypeControl({ value, onChange }: { value: Style | null; onChange: (style: Style) => void }) {
+  const [tab, setTab] = useState(0)
+  const [panelVersion, setPanelVersion] = useState(0)
+  const [hovered, setHovered] = useState<Style | null>(null)
+  const [fade, setFade] = useState({ top: false, bottom: true })
+  const list = tab === 0 ? STYLES : STYLES.filter((style) => style.cat === STYLE_TABS[tab])
+  const preview = hovered ?? (value && list.some((style) => style.id === value.id) ? value : list[0])
+  const maskImage =
+    fade.top && fade.bottom
+      ? 'linear-gradient(to bottom, transparent, var(--fg) 8%, var(--fg) 92%, transparent)'
+      : fade.top
+        ? 'linear-gradient(to bottom, transparent, var(--fg) 8%, var(--fg))'
+        : fade.bottom
+          ? 'linear-gradient(to bottom, var(--fg), var(--fg) 92%, transparent)'
+          : 'none'
+  const pick = (style: Style) => {
+    onChange(style)
+    setPanelVersion((version) => version + 1)
+  }
+  return (
+    <Pop
+      key={panelVersion}
+      width={620}
+      height={420}
+      align="center"
+      label="创意类型"
+      icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
+      summary={value?.name ?? '创意类型'}
+    >
+      <div className="flex h-full flex-col">
+        <div className="flex h-[32px] items-center justify-start ml-[0px] mr-[0px]">
+          <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
+        </div>
+        <div className="mt-4 flex min-h-0 flex-1 gap-x-3 gap-y-4">
+          <div
+            key={tab}
+            onPointerLeave={() => setHovered(null)}
+            onScroll={(event) => {
+              const el = event.currentTarget
+              setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 })
+            }}
+            className="min-h-0 w-72 shrink-0 overflow-x-hidden overflow-y-auto pr-1"
+            style={{ WebkitMaskImage: maskImage, maskImage }}
+          >
+            <div className="grid w-full min-w-0 gap-1">
+              {list.map((style) => (
+                <CreativeTypeCard
+                  key={style.id}
+                  style={style}
+                  selected={value?.id === style.id}
+                  active={preview?.id === style.id}
+                  onPreview={() => setHovered(style)}
+                  onPick={() => pick(style)}
+                />
+              ))}
+            </div>
+          </div>
+          {preview && (
+            <div
+              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: '280px' }}
+              className="flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"
+            >
+              <video
+                key={preview.id}
+                src={preview.video}
+                poster={styleCover(preview, 16 / 9, 720)}
+                autoPlay
+                muted
+                loop
+                playsInline
+                className="mx-auto aspect-video shrink-0 rounded-md bg-surface-2 object-cover w-[260px]"
+              />
+              <div className="mt-4 flex min-h-0 flex-1 flex-col">
+                <p className="text-[12px] leading-relaxed text-fg-2">{preview.intro}</p>
+                <div className="mt-auto self-start pt-3">
+                  <Tag tone="neutral">{preview.cat}</Tag>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </Pop>
+  )
+}
+
+/** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
+export function Settings({ value, onChange, style, onStyle }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -300,8 +414,7 @@ export function Settings({ value, onChange, goal }: { value: Params; onChange: D
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <StyleControl look={value.look} onLook={(look) => set({ look })} />
-      {goal && <Dropdown icon={<WxTarget size={15} className="text-fg-3" />} label="视频目标" options={GOALS} value={value.goal} onChange={(g) => set({ goal: g })} />}
+      <CreativeTypeControl value={style} onChange={onStyle} />
     </div>
   )
 }

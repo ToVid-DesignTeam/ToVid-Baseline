@@ -221,7 +221,7 @@ export function Check({ on, onChange, disabled, error, focus, radio, label }: { 
       >
         {on && (radio ? <span className="size-1.5 rounded-full bg-white" /> : <Icon name="check" size={12} stroke={3} className="text-white" />)}
       </span>
-      <span className={error ? 'text-danger' : ''}>{label}</span>
+      <span style={{ fontSize: "14px" }} className={error ? 'text-danger' : ''}>{label}</span>
     </label>
   )
 }

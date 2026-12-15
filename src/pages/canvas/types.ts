@@ -1,6 +1,7 @@
 import { ArrowRightCircle, Bot, GitBranch, GitMerge, Shuffle, Zap, type LucideIcon } from '@/aurora-kit'
 import { NodeAudio, NodeAvatar, NodeImage, NodeScript, NodeText, NodeVideo } from './icons'
 import { DEFAULT_VIDEO_MODEL, VIDEO_MODELS } from '@/app/videoModels'
+import { HUMAN_AGES, humanAgeOf } from '@/components/humanOptions'
 
 /* ================= 数据模型 ================= */
 export type NodeType = 'text' | 'script' | 'image' | 'audio' | 'video' | 'avatar' | 'trigger' | 'agent' | 'condition' | 'transform' | 'output' | 'merge'
@@ -38,30 +39,47 @@ export type CEdge = { id: string; from: string; fp: string; to: string; tp: stri
 /** 编组：仅记录成员，容器范围按成员节点实时计算 */
 export type CGroup = { id: string; name: string; ids: string[] }
 
-/** 画布统一节点预设参数（图片 / 音频 / 视频新建节点时默认套用） */
+/** 画布统一节点预设参数（新建对应节点时默认套用） */
 export type NodePresets = {
   image: { ratio: string; clarity: string }
   audio: { lang: string; rate: string; format: string }
   video: { duration: string; ratio: string; clarity: string; model: string }
+  avatar: { gender: string; age: string; humanType: string }
 }
 
 export const DEFAULT_NODE_PRESETS: NodePresets = {
   image: { ratio: '1:1', clarity: '1K' },
   audio: { lang: '中文', rate: '16 kHz', format: 'MP3' },
   video: { duration: '5 秒', ratio: '9:16', clarity: '1080p', model: DEFAULT_VIDEO_MODEL.name },
+  avatar: { gender: '女', age: '成年', humanType: '真人' },
+}
+
+/** 为旧画布补齐后来新增的预设字段。 */
+export function normalizePresets(p?: NodePresets): NodePresets {
+  return {
+    image: { ...DEFAULT_NODE_PRESETS.image, ...p?.image },
+    audio: { ...DEFAULT_NODE_PRESETS.audio, ...p?.audio },
+    video: { ...DEFAULT_NODE_PRESETS.video, ...p?.video, model: p?.video?.model || DEFAULT_NODE_PRESETS.video.model },
+    avatar: { ...DEFAULT_NODE_PRESETS.avatar, ...p?.avatar, age: humanAgeOf(p?.avatar?.age) },
+  }
 }
 
 export function presetsEqual(a: NodePresets, b: NodePresets): boolean {
+  const x = normalizePresets(a)
+  const y = normalizePresets(b)
   return (
-    a.image.ratio === b.image.ratio &&
-    a.image.clarity === b.image.clarity &&
-    a.audio.lang === b.audio.lang &&
-    a.audio.rate === b.audio.rate &&
-    a.audio.format === b.audio.format &&
-    a.video.duration === b.video.duration &&
-    a.video.ratio === b.video.ratio &&
-    a.video.clarity === b.video.clarity &&
-    (a.video.model || DEFAULT_NODE_PRESETS.video.model) === (b.video.model || DEFAULT_NODE_PRESETS.video.model)
+    x.image.ratio === y.image.ratio &&
+    x.image.clarity === y.image.clarity &&
+    x.audio.lang === y.audio.lang &&
+    x.audio.rate === y.audio.rate &&
+    x.audio.format === y.audio.format &&
+    x.video.duration === y.video.duration &&
+    x.video.ratio === y.video.ratio &&
+    x.video.clarity === y.video.clarity &&
+    x.video.model === y.video.model &&
+    x.avatar.gender === y.avatar.gender &&
+    x.avatar.age === y.avatar.age &&
+    x.avatar.humanType === y.avatar.humanType
   )
 }
 
@@ -132,7 +150,11 @@ export const TYPES: Record<NodeType, TypeDef> = {
     ins: IN, outs: OUT,
     models: ['万象数字人 2.0', '万象数字人 Lite'],
     modes: [{ id: 't2a', label: '文字生成' }, { id: 'i2a', label: '图片生成' }, { id: 'derive', label: '形象衍生' }],
-    params: [],
+    params: [
+      { key: 'gender', label: '性别', options: ['女', '男'] },
+      { key: 'age', label: '年龄段', options: [...HUMAN_AGES] },
+      { key: 'humanType', label: '类型', options: ['真人', '动漫角色', '动物', '其他'] },
+    ],
   },
   trigger: { label: '触发器', en: 'Trigger', icon: Zap, color: 'var(--warning)', tint: true, gen: false, cost: 0, ins: [], outs: OUT, models: [], params: [] },
   agent: {
@@ -166,6 +188,8 @@ export function defaultParams(type: NodeType, presets: NodePresets = DEFAULT_NOD
     p.ratio = presets.video.ratio
     p.clarity = presets.video.clarity
     p.model = presets.video.model || TYPES.video.models[0]
+  } else if (type === 'avatar') {
+    Object.assign(p, normalizePresets(presets).avatar)
   }
   if (t.modes) p.mode = t.modes[0].id
   return p

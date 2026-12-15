@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { createPortal } from 'react-dom'
 import { AudioWaveform, Btn, Maximize, Minus, Plus, Tag, X, toast } from '@/aurora-kit'
 import { VoiceDrawer, voiceOf, type Voice } from './CreateHumanModal'
+import { humanAgeOf } from '@/components/humanOptions'
 import { derivedOf, patchAsset, useAssets, type Asset } from './store'
+import { CreatorChip } from './creator'
 
 /**
  * 衍生数字人详情（带衍生形象的数字人卡片点击打开）：超大弹窗，距视口四边 24px。
@@ -167,7 +169,7 @@ function Family({ id, closing, onClose }: { id: string; closing: boolean; onClos
     return hit ? voiceOf(hit) : a.style ? { id: `v:${a.id}`, name: a.style, sub: a.lang } : null
   }
   const bind = (a: Asset, v: Voice) => {
-    patchAsset(a.id, { style: v.name, persona: { ...(a.persona ?? { gender: '女', age: '青年', look: '写实' }), voice: v.name } })
+    patchAsset(a.id, { style: v.name, persona: { ...(a.persona ?? { gender: '女', age: '成年', look: '写实' }), ...(a.persona && { age: humanAgeOf(a.persona.age) }), voice: v.name } })
     toast.success(`已将「${a.name}」的音色换绑为「${v.name}」`)
   }
   const anchor = (cid: string) => layout.pos.get(cid)!
@@ -310,6 +312,12 @@ function HumanCard({ a, base, on, x, y, onClick, onVoice }: { a: Asset; base: bo
         <p className="mt-1.5 line-clamp-2 text-[12px] leading-relaxed text-fg-3" title={a.desc}>
           {a.desc || '暂无描述'}
         </p>
+        <div className="mt-2 flex min-w-0 items-center gap-1.5 text-[12px] text-fg-3">
+          <span className="shrink-0">创建人</span>
+          <span className="min-w-0 truncate text-fg-2">
+            <CreatorChip a={a} />
+          </span>
+        </div>
         {props.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
             {props.map((p, i) => (

@@ -1,9 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
-import { Clapperboard, MessagesSquare, Mic, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, MediaBlank, Search, Tag, TopBar, UnderlineTabs, X, toast, useGrid, WxHitReplicate } from '@/aurora-kit'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { ChevronLeft, ChevronRight, Clapperboard, MessagesSquare, Mic, Play, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, Search, Tag, TopBar, UnderlineTabs, X, toast, useGrid, WxHitReplicate } from '@/aurora-kit'
+import { VideoPreview } from '@/pages/toolbox/hd/parts'
 
 /** 技能示例数据（临时数据，接入接口后替换） */
 type Cat = 'open' | 'trust' | 'dialog' | 'talk'
-type Skill = { id: string; cat: Cat; name: string; tags: string[]; desc?: string; img?: string; video?: string; stats?: [string, string, string] }
+type Example = { id: string; name: string; poster: string; video: string }
+type Skill = { id: string; cat: Cat; name: string; tags: string[]; desc?: string; examples?: [Example, Example] }
 
 const CATS: { id: Cat; tab: string; q: string; icon: LucideIcon }[] = [
   { id: 'open', tab: '开场可复制', q: '有哪些 AI 视频开场可以复刻？', icon: Clapperboard },
@@ -22,23 +24,37 @@ const CLIPS = [
 ]
 const PHOTOS = ['photo-1779228900994-5b055597a0ec', 'photo-1560769629-975ec94e6a86', 'photo-1590886157883-2c3fafa47223', 'photo-1764694187721-a5035d777fdf', 'photo-1600185365483-26d7a4cc7519', 'photo-1773567844398-debd18f215b4']
 
-const RAW: ([Cat, string] | [Cat, string, string[], string, [string, string, string]])[] = [
-  ['open', '3 秒反差开场', ['爆款公式', '开场'], '前 3 秒用强烈反差制造悬念，完播率平均提升 40%，适合美妆、服饰类目。', ['1.2M', '32K', '5.36']],
-  ['open', '痛点直击提问', ['爆款公式', '开场'], '以用户痛点提问开头，迅速建立代入感，引导继续观看。', ['860K', '21K', '4.12']],
-  ['open', '产品特写炸场', ['开场'], '微距特写 + 快节奏卡点，突出产品质感与细节。', ['2.4M', '58K', '6.08']],
+const RAW: ([Cat, string] | [Cat, string, string[], string])[] = [
+  ['open', '3 秒反差开场', ['爆款公式', '开场'], '前 3 秒用强烈反差制造悬念，快速抓住注意力并提高完播率，适合美妆、服饰等视觉差异明显的品类。'],
+  ['open', '痛点直击提问', ['爆款公式', '开场'], '以用户最熟悉的痛点提问开头，让目标人群立刻产生代入感，再顺势给出产品解决方案。'],
+  ['open', '产品特写炸场', ['开场'], '用微距特写和快节奏卡点突出产品质感与关键细节，适合新品发布、开箱和强视觉卖点展示。'],
   ['open', '数字悬念开场'],
-  ['trust', '工厂溯源实拍', ['信任素材'], '实拍生产线与质检流程，打消用户对品质的顾虑。', ['640K', '18K', '3.94']],
-  ['trust', '真人试用对比', ['爆款公式', '信任素材'], '使用前后同框对比，直观呈现效果，转化率显著提升。', ['1.6M', '44K', '5.71']],
+  ['trust', '工厂溯源实拍', ['信任素材'], '通过生产线、原材料与质检流程建立真实感，快速打消用户对来源、品质和安全性的顾虑。'],
+  ['trust', '真人试用对比', ['爆款公式', '信任素材'], '把使用前后效果放在同一叙事中直观对比，用真实体验代替硬性宣传，增强说服力和转化意愿。'],
   ['trust', '权威检测报告'],
-  ['dialog', '主播与顾客问答', ['对话'], 'AI 生成双人问答脚本，自然穿插卖点，适合 1–3 分钟长视频。', ['420K', '9.8K', '3.20']],
-  ['dialog', '闺蜜种草对谈', ['爆款公式', '对话'], '闺蜜聊天式种草，弱化推销感，提升信任与互动。', ['980K', '26K', '4.65']],
+  ['dialog', '主播与顾客问答', ['对话'], '用一问一答自然回应购买顾虑，并在对话中穿插卖点，适合信息量较大的 1–3 分钟讲解视频。'],
+  ['dialog', '闺蜜种草对谈', ['爆款公式', '对话'], '用朋友聊天式的真实交流分享使用感受，弱化推销感，适合生活方式、美妆和母婴品类。'],
   ['dialog', '专家访谈拆解'],
-  ['talk', '数字人口播讲解', ['口播'], '一键生成数字人口播，支持多语种与多音色，批量产出长视频。', ['1.1M', '30K', '4.88']],
-  ['talk', '知识型卖点口播', ['口播'], '以知识科普切入卖点，提升停留时长与专业感。', ['720K', '15K', '3.76']],
+  ['talk', '数字人口播讲解', ['口播'], '以稳定的数字人口播承载密集信息，适合多语种、多音色和批量内容生产，持续建立账号辨识度。'],
+  ['talk', '知识型卖点口播', ['口播'], '先提供有用的行业知识，再自然引出产品卖点，在提升停留时长的同时建立专业可信的账号形象。'],
   ['talk', '直播切片口播'],
 ]
-const SKILLS: Skill[] = RAW.map(([cat, name, tags = [], desc, stats], i) =>
-  stats ? { id: `s${i}`, cat, name, tags, desc, stats, img: IMG(PHOTOS[i % PHOTOS.length]), video: CLIPS[i % CLIPS.length] } : { id: `s${i}`, cat, name, tags },
+const SKILLS: Skill[] = RAW.map(([cat, name, tags = [], desc], i) =>
+  desc
+    ? {
+        id: `s${i}`,
+        cat,
+        name,
+        tags,
+        desc,
+        examples: [0, 1].map((n) => ({
+          id: `s${i}-e${n + 1}`,
+          name: `${name} · 热门案例 ${n + 1}`,
+          poster: IMG(PHOTOS[(i * 2 + n) % PHOTOS.length]),
+          video: CLIPS[(i + n) % CLIPS.length],
+        })) as [Example, Example],
+      }
+    : { id: `s${i}`, cat, name, tags },
 )
 
 /** 社区 · 电商技能商店：标题区 + 下划线选项卡 / 搜索；「全部」按反问式分组纵向排列，其余选项卡平铺该分类卡片 */
@@ -55,26 +71,90 @@ export default function SkillStorePage() {
         <AuroraBg speed={4} veil="linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 60%, transparent))" />
       </div>
 
-      <TopBar left={<UnderlineTabs tabs={TABS} value={tab} onChange={setTab} />} right={<SearchBox value={q} onChange={setQ} />} />
+      <TopBar left={<FormulaTabs tabs={TABS} value={tab} onChange={setTab} />} right={<SearchBox value={q} onChange={setQ} />} />
 
       {/* 标题区：同精选作品 */}
       <header className="anim-fade-up relative pt-10 pb-14 text-center">
         <h1 className="t-hero">
-          <span className="text-brand mr-6">电商视频</span>可直接复用的拍法与讲法配方
+          <span className="text-brand mr-6">爆款公式</span>可直接复用的拍法与讲法配方
         </h1>
       </header>
 
       <div className="relative grid gap-12" style={{ gridColumn: '1 / -1' }}>
-        {list.some((s) => s.stats && (tab === 0 || s.cat === CATS[tab - 1].id)) ? (
-          <AutoGrid min={240} max={4}>
+        {list.some((s) => s.examples && (tab === 0 || s.cat === CATS[tab - 1].id)) ? (
+          <AutoGrid min={340} max={3}>
             {list
-              .filter((s) => s.stats && (tab === 0 || s.cat === CATS[tab - 1].id))
+              .filter((s) => s.examples && (tab === 0 || s.cat === CATS[tab - 1].id))
               .map((s) => <SkillCard key={s.id} s={s} />)}
           </AutoGrid>
         ) : (
           <Empty />
         )}
       </div>
+    </div>
+  )
+}
+
+/** 分类较多时保持单行，通过两侧按钮横向翻页；选中项始终滚入可视区。 */
+function FormulaTabs({ tabs, value, onChange }: { tabs: string[]; value: number; onChange: (i: number) => void }) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const previewTabs = [...tabs, '开箱测评', '剧情演绎', '知识科普', '热点借势', '直播切片', 'UGC 种草']
+  const [active, setActive] = useState(value)
+  const [edge, setEdge] = useState({ left: false, right: false })
+  useEffect(() => setActive(value), [value])
+  useEffect(() => {
+    const el = viewport.current
+    if (!el) return
+    const sync = () => setEdge({ left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    el.addEventListener('scroll', sync, { passive: true })
+    sync()
+    return () => {
+      ro.disconnect()
+      el.removeEventListener('scroll', sync)
+    }
+  }, [previewTabs.length])
+  useEffect(() => {
+    viewport.current?.querySelectorAll<HTMLElement>('[role="tab"]')[active]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+  }, [active])
+  const move = (dir: -1 | 1) => {
+    const el = viewport.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.75, behavior: 'smooth' })
+  }
+  const overflow = edge.left || edge.right
+  const maskImage =
+    edge.left && edge.right
+      ? 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg) 95%, transparent)'
+      : edge.left
+        ? 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg))'
+        : edge.right
+          ? 'linear-gradient(to right, var(--fg), var(--fg) 95%, transparent)'
+          : 'none'
+  const pick = (i: number) => {
+    setActive(i)
+    if (i < tabs.length) onChange(i)
+    else toast.info('演示分类，暂无内容')
+  }
+  return (
+    <div className="flex w-full min-w-0 items-center gap-1">
+      {overflow && (
+        <Btn v="ghost" s="sm" disabled={!edge.left} aria-label="查看前面的分类" onClick={() => move(-1)} className="w-7 !px-0">
+          <ChevronLeft size={16} />
+        </Btn>
+      )}
+      <div
+        ref={viewport}
+        className="min-w-0 flex-1 overflow-x-auto"
+        style={{ WebkitMaskImage: maskImage, maskImage }}
+      >
+        <UnderlineTabs tabs={previewTabs} value={active} onChange={pick} />
+      </div>
+      {overflow && (
+        <Btn v="ghost" s="sm" disabled={!edge.right} aria-label="查看更多分类" onClick={() => move(1)} className="w-7 !px-0">
+          <ChevronRight size={16} />
+        </Btn>
+      )}
     </div>
   )
 }
@@ -87,7 +167,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
       <span className="grid size-9 shrink-0 place-items-center text-fg-3 transition-colors group-focus-within/s:text-accent">
         <Search size={16} />
       </span>
-      <input ref={input} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onChange('')} aria-label="搜索技能" placeholder="搜索技能" className="h-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] text-fg outline-none placeholder:text-fg-3" />
+      <input ref={input} value={value} onChange={(e) => onChange(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && onChange('')} aria-label="搜索爆款公式" placeholder="搜索爆款公式" className="h-full min-w-0 flex-1 bg-transparent pr-2 text-[13px] text-fg outline-none placeholder:text-fg-3" />
       {value && (
         <button aria-label="清除" onClick={() => (onChange(''), input.current?.focus())} className="mr-1 grid size-7 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:text-fg">
           <X size={14} />
@@ -101,65 +181,85 @@ function Empty() {
   return <div className="grid place-items-center rounded-lg bg-surface py-20 text-[13px] text-fg-3">没有找到相关技能</div>
 }
 
-/** 技能卡片：已发布（静帧 + 悬浮播放、展开介绍与做同款）/ 未发布（网格占位，无交互）；9:16 */
+/** 爆款公式卡片：信息常驻 + 双热门案例（悬浮播放 / 点击预览）+ 做同款。 */
 function SkillCard({ s }: { s: Skill }) {
-  const v = useRef<HTMLVideoElement>(null)
-  const [hot, setHot] = useState(false)
-  const [onStats, setOnStats] = useState(false)
-  const show = hot && !onStats
-
-  if (!s.stats)
-    return (
-      <div aria-disabled className="relative aspect-[9/16] cursor-not-allowed overflow-hidden rounded-lg border border-dashed border-line-2 bg-surface select-none">
-        {/* 极淡科技网格线 + 微弱极光 */}
-        <div aria-hidden className="absolute inset-0 opacity-40"><AuroraBg speed={0.5} veil="color-mix(in srgb, var(--surface) 85%, transparent)" /></div>
-        <div aria-hidden className="absolute inset-0" style={{ backgroundImage: 'linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px)', backgroundSize: '24px 24px', WebkitMaskImage: 'radial-gradient(circle at 50% 45%, black, transparent 75%)', maskImage: 'radial-gradient(circle at 50% 45%, black, transparent 75%)' }} />
-        <div className="absolute inset-0 grid place-items-center"><MediaBlank size={64} /></div>
-        <div className="absolute top-3 left-3"><Tag tone="neutral">即将上线</Tag></div>
-        <div className="absolute inset-x-4 bottom-4 truncate text-[18px] font-bold tracking-[-0.02em] text-fg-3">{s.name}</div>
-      </div>
-    )
-
-  const enter = () => { setHot(true); const el = v.current; if (el) { el.currentTime = 0; el.play().catch(() => {}) } }
-  const leave = () => { setHot(false); setOnStats(false); v.current?.pause() }
-  const fade = 'transition-[opacity,transform] duration-200 ease-[var(--ease-ui8)]'
+  const [preview, setPreview] = useState<Example | null>(null)
+  if (!s.examples) return null
+  const category = CATS.find((c) => c.id === s.cat)!
+  const tone: Record<Cat, 'accent' | 'success' | 'blue' | 'violet'> = {
+    open: 'accent',
+    trust: 'success',
+    dialog: 'blue',
+    talk: 'violet',
+  }
 
   return (
-    <div onMouseEnter={enter} onMouseLeave={leave} className="relative aspect-[9/16] cursor-pointer overflow-hidden rounded-lg bg-surface-2 shadow-[var(--shadow-card)]">
-      <img src={s.img} alt="" className="absolute inset-0 size-full object-cover" />
-      <video ref={v} src={s.video} muted loop playsInline preload="none" className={`absolute inset-0 size-full object-cover transition-opacity duration-300 ${hot ? 'opacity-100' : 'opacity-0'}`} />
-      {/* 默认遮罩：仅底部托到标题，保证名称可读 */}
-      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[148px]" style={{ background: 'linear-gradient(to top, color-mix(in srgb, var(--bg) 75%, transparent), transparent)' }} />
-      {/* 整卡遮罩：显示介绍与做同款时出现 */}
-      <div aria-hidden className={`absolute inset-0 ${fade} ${show ? 'opacity-100' : 'opacity-0'}`} style={{ background: 'linear-gradient(to top, color-mix(in srgb, var(--bg) 90%, transparent), color-mix(in srgb, var(--bg) 45%, transparent))' }} />
+    <article className="anim-fade-up flex min-w-0 flex-col rounded-lg bg-surface p-4 shadow-[var(--shadow-card)]">
+      <div className="flex"><Tag tone={tone[s.cat]}>{category.tab}</Tag></div>
+      <div className="mt-3">
+        <h2 className="text-[18px] font-bold tracking-[-0.02em] text-fg">{s.name}</h2>
+        <p className="mt-1.5 min-h-10 text-[13px] leading-relaxed text-fg-2">{s.desc}</p>
+      </div>
 
-      {/* 标签：同万象智作任务卡片（不透明底衬） */}
-      <div className="absolute top-2.5 left-2.5 flex gap-1.5">
-        {s.tags.slice(0, 2).map((t) => (
-          <span key={t} className="flex rounded-xs bg-surface shadow-[var(--shadow-1)]"><Tag tone={t === '爆款公式' ? 'accent' : 'neutral'}>{t}</Tag></span>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {s.examples.map((example) => (
+          <ExampleVideo key={example.id} example={example} onPreview={() => setPreview(example)} />
         ))}
       </div>
 
-      {/* 技能名称：固定位置 */}
-      <div className="absolute inset-x-4 bottom-[80px] truncate text-[18px] font-bold tracking-[-0.02em] text-fg">{s.name}</div>
+      <Btn v="primary" className="mt-4 w-full shadow-[var(--glow-accent)]" onClick={() => toast.info('编导产线即将上线')}>
+        <WxHitReplicate size={16} variant="solid" />
+        立即使用
+      </Btn>
 
-      {/* 悬浮浮层：仅鼠标在卡片内且不在数据卡片上时显示 */}
-      <div className={`absolute inset-x-4 top-12 bottom-[116px] flex flex-col items-center justify-center gap-4 text-center ${fade} ${show ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'}`}>
-        <p className="line-clamp-2 text-[12px] leading-relaxed text-fg">{s.desc}</p>
-        <Btn v="primary" s="sm" className="px-6 shadow-[var(--glow-accent)]" onClick={() => toast.success(`已基于「${s.name}」创建同款`)}>
-          <WxHitReplicate size={16} variant="solid" />做同款
-        </Btn>
-      </div>
+      <VideoPreview
+        clip={
+          preview
+            ? { id: preview.id, name: preview.name, file: preview.video, poster: preview.poster, w: 720, h: 1280, duration: 10, fps: 30, sizeMB: 8 }
+            : null
+        }
+        onClose={() => setPreview(null)}
+      />
+    </article>
+  )
+}
 
-      {/* 数据卡片：左右下各留 12px，毛玻璃；鼠标停留在此不显示浮层 */}
-      <div onMouseEnter={() => setOnStats(true)} onMouseLeave={() => setOnStats(false)} className="absolute inset-x-3 bottom-3 grid h-14 grid-cols-3 rounded-md bg-[var(--glass)] backdrop-blur-[12px]">
-        {s.stats.map((n, i) => (
-          <div key={i} className="grid content-center justify-items-center gap-0.5">
-            <span className="num text-[16px] font-bold text-fg">{n}</span>
-            <span className="text-[11px] text-fg-2">{['展示数', '点击数', 'ROI'][i]}</span>
-          </div>
-        ))}
-      </div>
+function ExampleVideo({ example, onPreview }: { example: Example; onPreview: () => void }) {
+  const video = useRef<HTMLVideoElement>(null)
+  const [hovered, setHovered] = useState(false)
+  const enter = () => {
+    setHovered(true)
+    const el = video.current
+    if (el) {
+      el.currentTime = 0
+      el.play().catch(() => {})
+    }
+  }
+  const leave = () => {
+    setHovered(false)
+    video.current?.pause()
+  }
+  const key = (event: KeyboardEvent) => (event.key === 'Enter' || event.key === ' ') && (event.preventDefault(), onPreview())
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`预览${example.name}`}
+      onClick={onPreview}
+      onKeyDown={key}
+      onMouseEnter={enter}
+      onMouseLeave={leave}
+      className="group/v relative aspect-[9/16] cursor-pointer overflow-hidden rounded-md bg-surface-2 outline-none transition-transform duration-200 ease-[var(--ease-ui8)] hover:-translate-y-1 focus-visible:shadow-[var(--shadow-focus)]"
+    >
+      <img src={example.poster} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+      <video ref={video} src={example.video} muted loop playsInline preload="none" className={`absolute inset-0 size-full object-cover transition-opacity duration-300 ${hovered ? 'opacity-100' : 'opacity-0'}`} />
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-bg/85 to-transparent" />
+      <span className="absolute inset-0 grid place-items-center">
+        <span className="grid size-10 place-items-center rounded-full bg-[var(--glass)] text-fg shadow-[var(--shadow-2)] backdrop-blur-md transition-transform duration-200 group-hover/v:scale-110">
+          <Play size={20} variant="solid" />
+        </span>
+      </span>
+      <span className="absolute inset-x-3 bottom-3 truncate text-center text-[12px] font-semibold text-fg">点击查看完整视频</span>
     </div>
   )
 }

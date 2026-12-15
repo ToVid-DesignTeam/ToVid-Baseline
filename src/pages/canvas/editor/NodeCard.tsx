@@ -5,6 +5,7 @@ import { ArrowUp, Volume2, VolumeX, Bold, Boxes, CreditBtn, Download, Eraser, Fi
 import BaseModelLabel from '@/components/BaseModelLabel'
 import { VIDEO_MODELS } from '@/app/videoModels'
 import { ModelCard, type ModelOpt } from '@/pages/smart-create/element/Picker'
+import { humanAgeOf } from '@/components/humanOptions'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { Segmented } from '@/pages/smart-create/free/Settings'
 import { RangeSelector } from '@/pages/toolbox/motion/Workbench'
@@ -978,7 +979,10 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
   const t = TYPES[n.type]
   const [open, setOpen] = useState(false)
   const ref = useOutside(open, () => setOpen(false))
-  const val = (k: string, o: string[]) => n.params[k] ?? o[0]
+  const val = (k: string, o: string[]) => {
+    const value = n.params[k] ?? o[0]
+    return n.type === 'avatar' && k === 'age' ? humanAgeOf(value) : value
+  }
   const summary = t.params.map((p) => val(p.key, p.options ?? [''])).join(' · ')
   // 浮层渲染后测量：下方放不下且上方更宽裕时向上展开
   const pop = useRef<HTMLDivElement>(null)
@@ -1003,7 +1007,13 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
         // 浮层内容样式同自主创作「参数设置」：分组小标题 + 比例卡片 / 分段选项卡
         <div ref={pop} className={`anim-fade-up absolute left-0 z-30 w-[360px] space-y-4 rounded-md bg-surface-2 p-4 shadow-[var(--shadow-4)] ring-1 ring-line ${up ? 'bottom-[calc(100%+6px)]' : 'top-[calc(100%+6px)]'}`}>
           {/* 宽高比例排在清晰度之前；时长同自主创作为手动输入 */}
-          {[...t.params].sort((a, b) => (a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0)).map((p) => {
+          {[...t.params]
+            .sort((a, b) => {
+              if (n.type === 'avatar') return ['humanType', 'gender', 'age'].indexOf(a.key) - ['humanType', 'gender', 'age'].indexOf(b.key)
+              return a.key === 'ratio' && b.key === 'clarity' ? -1 : a.key === 'clarity' && b.key === 'ratio' ? 1 : 0
+            })
+            .filter((p) => n.type !== 'avatar' || p.key === 'humanType' || ['真人', '动漫角色'].includes(val('humanType', ['真人', '动漫角色', '动物', '其他'])))
+            .map((p) => {
             const opts = p.options ?? []
             const cur = val(p.key, opts)
             if (p.key === 'duration') return <DurationField key={p.key} value={cur} onChange={(v) => onSet(p.key, v)} />
@@ -1034,7 +1044,7 @@ function ParamsChip({ n, onSet }: { n: CNode; onSet: (k: string, v: string) => v
                 )}
               </div>
             )
-          })}
+            })}
         </div>
       )}
     </div>
@@ -1173,7 +1183,7 @@ function PanelBody({ n, upstream, onPatch, onGenerate, onLinkPick, onUpload, onL
             </div>
           )}
           {/* 图片 / 数字人：暂不支持选择模型，只读显示当前底层模型（样式同模型选择按钮，无交互） */}
-          {FIXED_BASE[n.type] && <BaseModelLabel name={FIXED_BASE[n.type]!} />}
+          {FIXED_BASE[n.type] && n.type !== 'avatar' && <BaseModelLabel name={FIXED_BASE[n.type]!} />}
           {t.params.length > 0 && <ParamsChip n={n} onSet={set} />}
         </div>
         <span className="num ml-2 flex shrink-0 items-center gap-1 text-[12px] font-medium text-fg-2" title={`本次消耗 ${t.cost} 影豆`}>
