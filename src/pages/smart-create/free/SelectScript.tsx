@@ -206,9 +206,9 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
           tabIndex={copy === 1 ? -1 : undefined}
           aria-pressed={copy === 0 ? selected?.id === s.id : undefined}
           onClick={() => onUse(s)}
-          className={`!h-11 w-44 shrink-0 !justify-start !p-1.5 ring-1 ring-inset ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-2 ring-accent' : tones[index]}`}
+          className={`!h-11 w-44 shrink-0 !justify-start !rounded-md !p-1.5 ring-1 ring-inset ${selected?.id === s.id ? '!bg-accent-soft text-accent ring-2 ring-accent' : tones[index]}`}
         >
-          <img src={styleCover(s, 1, 64)} alt="" className="size-8 shrink-0 rounded-xs object-cover" />
+          <img src={styleCover(s, 1, 64)} alt="" className="size-8 shrink-0 rounded-sm object-cover" />
           <span className="min-w-0 truncate text-[13px]">{s.name}</span>
         </Btn>
       ))}
@@ -216,10 +216,6 @@ function StyleQuickStrip({ selected, onUse, onMore }: { selected: Style | null; 
   )
   return (
     <div className="mt-3">
-      <p className="mb-2 flex items-center gap-1.5 text-[12px] text-fg-3">
-        <Sparkles size={14} className="text-accent" />
-        选择视频类型，快速创作同款
-      </p>
       <div className="flex items-center gap-2">
         <div
           ref={viewport}
