@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { Clapperboard, MessagesSquare, Mic, Play, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, Search, Tag, TopBar, UnderlineTabs, X, toast, useGrid, WxHitReplicate } from '@/aurora-kit'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { ChevronLeft, ChevronRight, Clapperboard, MessagesSquare, Mic, Play, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, Search, Tag, TopBar, UnderlineTabs, X, toast, useGrid, WxHitReplicate } from '@/aurora-kit'
 import { VideoPreview } from '@/pages/toolbox/hd/parts'
 
 /** 技能示例数据（临时数据，接入接口后替换） */
@@ -71,7 +71,7 @@ export default function SkillStorePage() {
         <AuroraBg speed={4} veil="linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 60%, transparent))" />
       </div>
 
-      <TopBar left={<UnderlineTabs tabs={TABS} value={tab} onChange={setTab} />} right={<SearchBox value={q} onChange={setQ} />} />
+      <TopBar left={<FormulaTabs tabs={TABS} value={tab} onChange={setTab} />} right={<SearchBox value={q} onChange={setQ} />} />
 
       {/* 标题区：同精选作品 */}
       <header className="anim-fade-up relative pt-10 pb-14 text-center">
@@ -91,6 +91,52 @@ export default function SkillStorePage() {
           <Empty />
         )}
       </div>
+    </div>
+  )
+}
+
+/** 分类较多时保持单行，通过两侧按钮横向翻页；选中项始终滚入可视区。 */
+function FormulaTabs({ tabs, value, onChange }: { tabs: string[]; value: number; onChange: (i: number) => void }) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const [edge, setEdge] = useState({ left: false, right: true })
+  useEffect(() => {
+    const el = viewport.current
+    if (!el) return
+    const sync = () => setEdge({ left: el.scrollLeft > 1, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 1 })
+    const ro = new ResizeObserver(sync)
+    ro.observe(el)
+    el.addEventListener('scroll', sync, { passive: true })
+    sync()
+    return () => {
+      ro.disconnect()
+      el.removeEventListener('scroll', sync)
+    }
+  }, [tabs.length])
+  useEffect(() => {
+    viewport.current?.querySelectorAll<HTMLElement>('[role="tab"]')[value]?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' })
+  }, [value])
+  const move = (dir: -1 | 1) => {
+    const el = viewport.current
+    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.75, behavior: 'smooth' })
+  }
+  return (
+    <div className="flex w-full max-w-md items-center gap-1">
+      <Btn v="ghost" s="sm" disabled={!edge.left} aria-label="查看前面的分类" onClick={() => move(-1)} className="w-7 !px-0">
+        <ChevronLeft size={16} />
+      </Btn>
+      <div
+        ref={viewport}
+        className="min-w-0 flex-1 overflow-x-auto"
+        style={{
+          WebkitMaskImage: 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg) 95%, transparent)',
+          maskImage: 'linear-gradient(to right, transparent, var(--fg) 5%, var(--fg) 95%, transparent)',
+        }}
+      >
+        <UnderlineTabs tabs={tabs} value={value} onChange={onChange} />
+      </div>
+      <Btn v="ghost" s="sm" disabled={!edge.right} aria-label="查看更多分类" onClick={() => move(1)} className="w-7 !px-0">
+        <ChevronRight size={16} />
+      </Btn>
     </div>
   )
 }
