@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
-import { Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
+import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
 import { ProductCard } from '../reverse/Product'
@@ -140,7 +141,7 @@ function DocCard({ file, onRemove }: { file: File; onRemove: () => void }) {
   )
 }
 
-/** 风格卡片：悬浮时标题栏右侧出现「使用」（将风格插入编辑器）；点击封面预览示例视频。卡片本身没有选中态 */
+/** 风格卡片：标题栏右侧常驻「使用」（将风格插入编辑器）；点击封面预览示例视频。卡片本身没有选中态 */
 function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPreview: () => void }) {
   return (
     <article className="group overflow-hidden rounded-lg border border-line bg-surface transition-colors duration-200 hover:border-line-2">
@@ -157,7 +158,7 @@ function StyleCard({ s, onUse, onPreview }: { s: Style; onUse: () => void; onPre
           <div className="truncate text-[14px] font-semibold text-fg">{s.name}</div>
           <div className="mt-0.5 truncate text-[12px] text-fg-3">{s.desc}</div>
         </div>
-        <Btn v="ghost" s="sm" onClick={onUse} aria-label={`使用「${s.name}」风格`} className="shrink-0 text-accent opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100">
+        <Btn v="ghost" s="sm" onClick={onUse} aria-label={`使用「${s.name}」风格`} className="shrink-0 text-accent">
           使用
         </Btn>
       </div>
@@ -195,6 +196,7 @@ function useScriptFile() {
  * 风格卡片「使用」后在编辑器顶部生成风格胶囊；「智能生成」扣除影豆、「开始解析」后立即进入脚本编辑（脚本编辑页展示生成中骨架屏）。
  */
 export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDone: (b: Brief) => void }) {
+  const grid = useGrid()
   const [mode, setMode] = useState(0)
   const [product, setProduct] = useState<Asset | null>(null)
   const [prompt, setPrompt] = useState('')
@@ -302,16 +304,16 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         {up.picker}
       </div>
 
-      <section aria-label="视频风格" className="mt-10">
+      <section aria-label="创作灵感" className="relative left-1/2 mt-10 -translate-x-1/2" style={{ width: grid.USABLE }}>
         <div className="flex items-end justify-between gap-4 border-b border-line">
-          <span className="pb-2 text-[16px] font-semibold text-fg">视频类型</span>
+          <span className="pb-2 text-[16px] font-semibold text-fg">创作灵感</span>
           <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
         </div>
-        <div key={tab} className="ew-fade-in mt-4 grid grid-cols-4 gap-3">
+        <AutoGrid key={tab} min={196} max={5} gap={12} className="ew-fade-in mt-4">
           {list.map((s) => (
             <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => setPreview(s)} />
           ))}
-        </div>
+        </AutoGrid>
       </section>
 
       <StyleDetailModal style={preview} onClose={() => setPreview(null)} onUse={(s) => (setPreview(null), use(s))} />
