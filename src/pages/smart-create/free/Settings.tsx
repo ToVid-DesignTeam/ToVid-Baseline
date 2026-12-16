@@ -457,7 +457,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                   muted
                   loop
                   playsInline
-                  className={flushSegmented ? 'block size-full object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
+                  className={flushSegmented ? 'absolute inset-0 m-auto h-auto max-h-full w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
                 />
               </div>
               <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
