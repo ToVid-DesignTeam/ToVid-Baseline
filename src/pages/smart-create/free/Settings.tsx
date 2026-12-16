@@ -461,7 +461,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                 />
               </div>
               {flushSegmented && (
-                <div className="flex shrink-0 items-center justify-between gap-2 [&>span]:text-xs!">
+                <div className="flex h-5 shrink-0 items-center justify-between gap-2 [&>span]:text-xs! [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
                   <Tag tone="violet">{preview.cat}</Tag>
                   {onDetails && (
                     <Btn
