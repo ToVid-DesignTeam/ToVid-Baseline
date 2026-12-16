@@ -449,21 +449,27 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
           </div>
           {preview && (
             <div key={preview.id} className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''}`}>
-              <div className={`relative shrink-0 ${flushSegmented ? 'h-36 overflow-hidden rounded-md bg-transparent' : 'mx-auto aspect-video w-[260px]'}`}>
-                <video
-                  src={preview.video}
-                  poster={styleCover(preview, 16 / 9, 720)}
-                  autoPlay
-                  muted
-                  loop
-                  playsInline
-                  className={flushSegmented ? 'absolute inset-0 m-auto h-auto max-h-full w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
-                />
+              <div className={`relative shrink-0 ${flushSegmented ? 'flex h-36 items-center justify-center' : 'mx-auto aspect-video w-[260px]'}`}>
+                <div className={flushSegmented ? 'relative w-fit max-w-full' : 'contents'}>
+                  <video
+                    src={preview.video}
+                    poster={styleCover(preview, 16 / 9, 720)}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className={flushSegmented ? 'block h-auto max-h-36 w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
+                  />
+                  {flushSegmented && (
+                    <span className="pointer-events-none absolute top-2 left-2 flex rounded-xs bg-surface shadow-[var(--shadow-1)] [&>span]:text-xs! [&>span]:text-fg!">
+                      <Tag tone="violet">{preview.cat}</Tag>
+                    </span>
+                  )}
+                </div>
               </div>
               <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
               {flushSegmented && (
-                <div className="mt-auto flex h-5 shrink-0 items-center justify-between gap-2 [&>span]:text-xs! [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
-                  <Tag tone="violet">{preview.cat}</Tag>
+                <div className="mt-auto flex h-5 shrink-0 items-center justify-end [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
                   {onDetails && (
                     <Btn
                       type="button"
