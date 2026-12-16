@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { AppNav, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, type NavGroup } from './aurora-kit'
+import { AppNav, Clapperboard, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, toast, type NavGroup, type NavItem } from './aurora-kit'
 import { GridLayout } from './aurora-kit/grid-kit'
 import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
@@ -17,6 +17,8 @@ const LOGOS = {
   dark: { full: WxLogoFullLight, mark: WxLogoMarkLight },
   light: { full: WxLogoFullDark, mark: WxLogoMarkDark },
 }
+
+const DIRECTOR_NAV_ITEM: NavItem = { id: 'director-workflow', label: '编导产线', en: 'Director Workflow', icon: (props) => <Clapperboard {...props} /> }
 
 export default function App() {
   const theme = useTheme()
@@ -45,6 +47,17 @@ export default function App() {
       })),
     [isEntAdmin],
   )
+  const sidebarGroups = useMemo(
+    () => groups.map((group) => group.id === 'create' ? { ...group, items: [DIRECTOR_NAV_ITEM, ...group.items] } : group),
+    [groups],
+  )
+  const goFromSidebar = (id: string) => {
+    if (id === DIRECTOR_NAV_ITEM.id) {
+      toast.info('编导产线即将上线')
+      return
+    }
+    navigate(id)
+  }
   const switching = useSpaceSwitching()
   if (FULLSCREEN.includes(active) && !hasAiReview)
     return (
@@ -65,7 +78,7 @@ export default function App() {
             container={hideNav ? 'fluid' : (route.container ?? 'fluid')}
             hideNav={hideNav}
             navStyle={{ background: 'var(--nav)' }}
-            nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
+            nav={(g) => <AppNav g={g} groups={sidebarGroups} active={active} onGo={goFromSidebar} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
             <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
