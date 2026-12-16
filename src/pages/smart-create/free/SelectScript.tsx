@@ -238,9 +238,19 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   // 对话框顶部内置区：模式切换 + 选择商品（两种模式共用，切换模式时保持挂载）
   const head = (
     <>
-      <div className="flex justify-center">
-        <Segmented flushSides={flushSegmented} label="脚本来源" options={MODES} value={mode} onChange={setMode} />
-      </div>
+      {flushSegmented ? (
+        <div
+          role="group"
+          aria-label="脚本来源"
+          className="flex h-8 [&>[role=tablist]]:h-full! [&_[aria-selected=false]]:text-fg-2 [&_[role=tab]:focus-visible]:ring-2 [&_[role=tab]:focus-visible]:ring-accent"
+        >
+          <UnderlineTabs tabs={MODES.map(({ label }) => label)} value={mode} onChange={setMode} />
+        </div>
+      ) : (
+        <div className="flex justify-center">
+          <Segmented label="脚本来源" options={MODES} value={mode} onChange={setMode} />
+        </div>
+      )}
       {/* 选择商品时自动带入产品名称（已填写则不覆盖） */}
       <ProductCard
         compact={flushSegmented}
