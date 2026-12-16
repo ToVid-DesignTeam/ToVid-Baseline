@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
+import { ArrowRight, Btn, ChevronRight, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
@@ -478,7 +478,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                       }}
                     >
                       详情
-                      <ArrowRight size={16} aria-hidden />
+                      <ChevronRight size={16} aria-hidden />
                     </Btn>
                   )}
                 </div>
