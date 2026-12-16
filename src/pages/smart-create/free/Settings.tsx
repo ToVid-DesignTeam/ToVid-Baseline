@@ -450,14 +450,14 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
                   muted
                   loop
                   playsInline
-                  className="size-full rounded-md bg-surface-2 object-cover"
+                  className="size-full rounded-md bg-surface-2 object-cover h-[140px]"
                 />
-                {flushSegmented && (
-                  <span className="absolute top-2 left-2 flex rounded-xs bg-surface shadow-[var(--shadow-1)]">
-                    <Tag tone="neutral">{preview.cat}</Tag>
-                  </span>
-                )}
               </div>
+              {flushSegmented && (
+                <div className="flex shrink-0 self-start [&>span]:text-xs!">
+                  <Tag tone="violet">{preview.cat}</Tag>
+                </div>
+              )}
               <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
               {!flushSegmented && <div className="mt-auto self-start"><Tag tone="neutral">{preview.cat}</Tag></div>}
             </div>
