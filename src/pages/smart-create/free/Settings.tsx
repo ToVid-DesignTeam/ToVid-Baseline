@@ -468,7 +468,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                       type="button"
                       v="ghost"
                       s="sm"
-                      className="min-h-11 shrink-0 text-sm focus-visible:ring-2 focus-visible:ring-accent"
+                      className="min-h-11 shrink-0 pr-0! pl-0! text-sm focus-visible:ring-2 focus-visible:ring-accent"
                       aria-haspopup="dialog"
                       aria-label={`查看${preview.name}详情`}
                       onClick={() => {
