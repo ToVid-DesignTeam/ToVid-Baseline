@@ -344,7 +344,7 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
     >
-      <div className="flex h-full flex-col">
+      <div className={`flex h-full flex-col ${flushSegmented ? '[&>div+div]:mt-3' : ''}`}>
         <div className={`flex shrink-0 items-center justify-between gap-[8px_0px] gap-x-[0px] ${flushSegmented ? 'h-8 [&>[role=radiogroup]]:h-full [&>[role=radiogroup]]:py-0 [&>[role=radiogroup]>span]:inset-y-0' : 'min-h-11'}`}>
           <Segmented compact flushSides={flushSegmented} label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
           {onMore && (
