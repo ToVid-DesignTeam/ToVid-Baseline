@@ -412,7 +412,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
                 {onDetails ? (
                   <div className="mt-auto flex shrink-0 items-center justify-between gap-2 pt-1">
                     <Tag tone="neutral">{preview.cat}</Tag>
-                    <Btn type="button" v="ghost" s="sm" className="min-h-11 min-w-11 gap-1! text-sm! hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none motion-reduce:active:scale-100" aria-haspopup="dialog" aria-label={`查看${preview.name}详情`} onClick={(event) => onDetails(preview, event.currentTarget)}>
+                    <Btn type="button" v="ghost" s="sm" className="min-h-11 min-w-11 gap-1! pr-0! pl-0! font-medium! hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none motion-reduce:active:scale-100" aria-haspopup="dialog" aria-label={`查看${preview.name}详情`} onClick={(event) => onDetails(preview, event.currentTarget)}>
                       详情
                       <ChevronRight size={16} aria-hidden />
                     </Btn>
