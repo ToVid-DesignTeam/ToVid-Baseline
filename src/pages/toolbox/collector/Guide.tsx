@@ -64,11 +64,10 @@ function Address({ address }: { address: string }) {
 
 function PluginIntro() {
   return (
-    <header className="relative isolate flex min-h-56 items-center overflow-hidden rounded-xl bg-surface px-12 py-10 shadow-[var(--shadow-card)]">
+    <header className="relative isolate flex min-h-56 items-center gap-8 overflow-hidden rounded-xl bg-surface px-12 py-10 shadow-[var(--shadow-card)]">
       <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-accent/5 via-accent/10 to-blue/15" />
       <div aria-hidden className="dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% opacity-50" />
-      <img src={illustration} alt="" className="pointer-events-none absolute inset-y-0 right-[6%] h-full w-1/3 object-contain" />
-      <div className="w-3/5">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
           <div role="heading" aria-level={1} className="text-3xl font-bold tracking-tight text-fg">拓影采集插件</div>
           <Tag tone="accent">{PKG.version}</Tag>
@@ -84,6 +83,7 @@ function PluginIntro() {
           <span className="text-sm text-fg-2">ZIP · {PKG.size}</span>
         </div>
       </div>
+      <img src={illustration} alt="" className="pointer-events-none block h-40 w-2/5 shrink-0 object-contain object-right" />
     </header>
   )
 }
