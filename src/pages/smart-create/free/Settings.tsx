@@ -442,7 +442,7 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
           </div>
           {preview && (
             <div key={preview.id} className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''}`}>
-              <div className={`relative shrink-0 ${flushSegmented ? 'aspect-video h-3/5 min-h-24 self-center' : 'mx-auto aspect-video w-[260px]'}`}>
+              <div className={`relative shrink-0 ${flushSegmented ? 'h-1/2 min-h-24' : 'mx-auto aspect-video w-[260px]'}`}>
                 <video
                   src={preview.video}
                   poster={styleCover(preview, 16 / 9, 720)}
@@ -450,7 +450,7 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
                   muted
                   loop
                   playsInline
-                  className={`size-full rounded-md bg-surface-2 object-cover ${flushSegmented ? 'absolute inset-0' : ''}`}
+                  className="size-full rounded-md bg-surface-2 object-cover"
                 />
                 {flushSegmented && (
                   <span className="absolute top-2 left-2 flex rounded-xs bg-surface shadow-[var(--shadow-1)]">
