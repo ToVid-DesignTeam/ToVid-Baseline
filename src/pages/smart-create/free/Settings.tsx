@@ -448,7 +448,14 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
             </div>
           </div>
           {preview && (
-            <div key={preview.id} className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''}`}>
+            <div
+              key={preview.id}
+              className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''} ${flushSegmented && onDetails ? 'group/creative-preview cursor-pointer' : ''}`}
+              onClick={flushSegmented && onDetails ? () => {
+                close()
+                onDetails(preview)
+              } : undefined}
+            >
               <div className={`relative shrink-0 ${flushSegmented ? 'flex h-36 items-center justify-center' : 'mx-auto aspect-video w-[260px]'}`}>
                 <div className={flushSegmented ? 'relative w-fit max-w-full' : 'contents'}>
                   <video
@@ -461,7 +468,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                     className={flushSegmented ? 'block h-auto max-h-36 w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
                   />
                   {flushSegmented && (
-                    <span className="pointer-events-none absolute top-2 left-2 flex rounded-xs bg-surface shadow-[var(--shadow-1)] [&>span]:text-xs! [&>span]:text-fg!">
+                    <span className="pointer-events-none absolute top-2 left-2 flex rounded-xs bg-surface-2 shadow-[var(--shadow-1)] [&>span]:h-4! [&>span]:bg-transparent! [&>span]:px-1! [&>span]:text-xs! [&>span]:leading-none [&>span]:font-normal! [&>span]:text-fg!">
                       <Tag tone="violet">{preview.cat}</Tag>
                     </span>
                   )}
@@ -475,13 +482,9 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                       type="button"
                       v="ghost"
                       s="sm"
-                      className="min-h-11 shrink-0 p-0! text-sm hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent"
+                      className="min-h-11 shrink-0 p-0! text-sm hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent group-hover/creative-preview:text-fg! focus-visible:text-fg! motion-reduce:transition-none"
                       aria-haspopup="dialog"
                       aria-label={`查看${preview.name}详情`}
-                      onClick={() => {
-                        close()
-                        onDetails(preview)
-                      }}
                     >
                       详情
                       <ChevronRight size={16} aria-hidden />
