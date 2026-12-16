@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
@@ -210,6 +210,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   const [tab, setTab] = useState(0)
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
+  const detailTrigger = useRef<HTMLElement | null>(null)
   const editor = useRef<HTMLDivElement>(null)
   const creativeTypes = useRef<HTMLElement>(null)
   const up = useScriptFile()
@@ -229,6 +230,15 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
     setStyle(s)
     editor.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
+  const showDetails = (s: Style) => {
+    detailTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setPreview(s)
+  }
+  const closeDetails = useCallback(() => {
+    setPreview(null)
+    detailTrigger.current?.focus({ preventScroll: true })
+    detailTrigger.current = null
+  }, [])
   const showCreativeTypes = () => {
     const section = creativeTypes.current
     section?.focus({ preventScroll: true })
@@ -273,7 +283,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} flushSegmented={flushSegmented} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} onStyleDetails={showDetails} flushSegmented={flushSegmented} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />
@@ -337,18 +347,18 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
           </div>
           <AutoGrid key={tab} min={196} max={5} gap={12} className="ew-fade-in mt-4">
             {list.map((s) => (
-              <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => setPreview(s)} />
+              <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => showDetails(s)} />
             ))}
           </AutoGrid>
         </section>
       )}
 
-      <StyleDetailModal style={preview} showExample={flushSegmented} onClose={() => setPreview(null)} onUse={(s) => (setPreview(null), use(s))} />
+      <StyleDetailModal style={preview} showExample={flushSegmented} onClose={closeDetails} onUse={(s) => (closeDetails(), use(s))} />
     </div>
   )
 }
 
-/** 视频类型详情弹窗：复用规范组件 MediaDetail，左侧自动播放示例视频，右侧展示类型名称与类型介绍（长文本），右下角主操作「使用Skill」 */
+/** 创意广场与工具栏共用的详情弹窗：展示示例视频和类型介绍，可直接应用当前类型。 */
 function StyleDetailModal({ style, showExample, onClose, onUse }: { style: Style | null; showExample?: boolean; onClose: () => void; onUse: (s: Style) => void }) {
   const [last, setLast] = useState(style)
   useEffect(() => void (style && setLast(style)), [style])
@@ -370,9 +380,9 @@ function StyleDetailModal({ style, showExample, onClose, onUse }: { style: Style
         </>
       ) : s.intro}
       primary={
-        <Btn onClick={() => onUse(s)}>
+        <Btn className="min-h-11 focus-visible:ring-2 focus-visible:ring-accent" onClick={() => onUse(s)}>
           <Sparkles size={16} />
-          使用Skill
+          {showExample ? '立即使用' : '使用Skill'}
         </Btn>
       }
     />

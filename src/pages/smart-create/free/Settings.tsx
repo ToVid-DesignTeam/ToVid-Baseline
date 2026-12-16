@@ -29,10 +29,15 @@ export function Segmented({ options, value, onChange, label, compact, nav, flush
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, fitViewport, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; fitViewport?: boolean; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, fitViewport, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; fitViewport?: boolean; children: ReactNode | ((close: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus({ preventScroll: true })
+  }
   useLayoutEffect(() => {
     const anchor = root.current
     const popup = panel.current
@@ -90,6 +95,7 @@ function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', 
   return (
     <div ref={root} className="relative">
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
@@ -108,7 +114,7 @@ function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', 
           className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'}`}
           style={{ width }}
         >
-          <div style={{ height: fitViewport ? '100%' : height }} className={bare ? '' : 'p-4'}>{children}</div>
+          <div style={{ height: fitViewport ? '100%' : height }} className={bare ? '' : 'p-4'}>{typeof children === 'function' ? children(close) : children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
@@ -363,7 +369,7 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
 }
 
 /** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
-function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void; flushSegmented?: boolean }) {
+function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmented }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void; onDetails?: (style: Style) => void; flushSegmented?: boolean }) {
   const [tab, setTab] = useState(0)
   const [panelVersion, setPanelVersion] = useState(0)
   const [hovered, setHovered] = useState<Style | null>(null)
@@ -394,6 +400,7 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
     >
+      {(close) => (
       <div className="flex h-full flex-col">
         <div className={`flex shrink-0 items-center justify-between gap-[8px_0px] gap-x-[0px] ${flushSegmented ? 'h-8 [&>[role=radiogroup]]:h-full [&>[role=radiogroup]]:py-0 [&>[role=radiogroup]>span]:inset-y-0' : 'min-h-11'}`}>
           <Segmented compact flushSides={flushSegmented} label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
@@ -454,8 +461,25 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
                 />
               </div>
               {flushSegmented && (
-                <div className="flex shrink-0 self-start [&>span]:text-xs!">
+                <div className="flex shrink-0 items-center justify-between gap-2 [&>span]:text-xs!">
                   <Tag tone="violet">{preview.cat}</Tag>
+                  {onDetails && (
+                    <Btn
+                      type="button"
+                      v="ghost"
+                      s="sm"
+                      className="min-h-11 shrink-0 text-sm focus-visible:ring-2 focus-visible:ring-accent"
+                      aria-haspopup="dialog"
+                      aria-label={`查看${preview.name}详情`}
+                      onClick={() => {
+                        close()
+                        onDetails(preview)
+                      }}
+                    >
+                      详情
+                      <ArrowRight size={16} aria-hidden />
+                    </Btn>
+                  )}
                 </div>
               )}
               <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
@@ -464,12 +488,13 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
           )}
         </div>
       </div>
+      )}
     </Pop>
   )
 }
 
 /** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
-export function Settings({ value, onChange, style, onStyle, onMoreStyles, flushSegmented }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void; flushSegmented?: boolean }) {
+export function Settings({ value, onChange, style, onStyle, onMoreStyles, onStyleDetails, flushSegmented }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void; onStyleDetails?: (style: Style) => void; flushSegmented?: boolean }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -481,7 +506,7 @@ export function Settings({ value, onChange, style, onStyle, onMoreStyles, flushS
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} flushSegmented={flushSegmented} />
+      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} onDetails={onStyleDetails} flushSegmented={flushSegmented} />
     </div>
   )
 }
