@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
+import { ArrowRight, Btn, ChevronRight, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
@@ -412,8 +412,9 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
                 {onDetails ? (
                   <div className="mt-auto flex shrink-0 items-center justify-between gap-2 pt-1">
                     <Tag tone="neutral">{preview.cat}</Tag>
-                    <Btn type="button" v="ghost" s="sm" className="min-h-11 min-w-11 text-sm focus-visible:ring-2 focus-visible:ring-accent" aria-haspopup="dialog" aria-label={`查看${preview.name}详情`} onClick={(event) => onDetails(preview, event.currentTarget)}>
+                    <Btn type="button" v="ghost" s="sm" className="min-h-11 min-w-11 gap-1! text-sm! hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none motion-reduce:active:scale-100" aria-haspopup="dialog" aria-label={`查看${preview.name}详情`} onClick={(event) => onDetails(preview, event.currentTarget)}>
                       详情
+                      <ChevronRight size={16} aria-hidden />
                     </Btn>
                   </div>
                 ) : (
