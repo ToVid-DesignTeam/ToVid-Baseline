@@ -337,7 +337,7 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
   return (
     <Pop
       key={panelVersion}
-      width={620}
+      width={640}
       height={420}
       align="left"
       label="创意类型"
@@ -392,7 +392,7 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
           </div>
           {preview && (
             <div
-              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: '280px' }}
+              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: "100%" }}
               className="flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"
             >
               <video
