@@ -315,7 +315,7 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
 }
 
 /** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
-function CreativeTypeControl({ value, onChange }: { value: Style | null; onChange: (style: Style) => void }) {
+function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void }) {
   const [tab, setTab] = useState(0)
   const [panelVersion, setPanelVersion] = useState(0)
   const [hovered, setHovered] = useState<Style | null>(null)
@@ -345,8 +345,26 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
       summary={value?.name ?? '创意类型'}
     >
       <div className="flex h-full flex-col">
-        <div className="flex h-[32px] items-center justify-start ml-[0px] mr-[0px]">
+        <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
           <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
+          {onMore && (
+            <Btn
+              type="button"
+              v="ghost"
+              s="sm"
+              className="min-h-11 text-sm"
+              aria-label="查看更多创意类型"
+              onClick={() => {
+                setHovered(null)
+                setFade({ top: false, bottom: true })
+                setPanelVersion((version) => version + 1)
+                onMore()
+              }}
+            >
+              更多
+              <ArrowRight size={16} aria-hidden className="rotate-90" />
+            </Btn>
+          )}
         </div>
         <div className="mt-4 flex min-h-0 flex-1 gap-x-3 gap-y-4">
           <div
@@ -402,7 +420,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
 }
 
 /** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
-export function Settings({ value, onChange, style, onStyle }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void }) {
+export function Settings({ value, onChange, style, onStyle, onMoreStyles }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -414,7 +432,7 @@ export function Settings({ value, onChange, style, onStyle }: { value: Params; o
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <CreativeTypeControl value={style} onChange={onStyle} />
+      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} />
     </div>
   )
 }

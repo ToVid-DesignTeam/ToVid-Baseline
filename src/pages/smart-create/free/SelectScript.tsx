@@ -208,6 +208,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
   const editor = useRef<HTMLDivElement>(null)
+  const creativeTypes = useRef<HTMLElement>(null)
   const up = useScriptFile()
   const gen = mode === 0
   const list = tab === 0 ? STYLES : STYLES.filter((s) => s.cat === STYLE_TABS[tab])
@@ -224,6 +225,11 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const use = (s: Style) => {
     setStyle(s)
     editor.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }
+  const showCreativeTypes = () => {
+    const section = creativeTypes.current
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView({ behavior: REDUCED_MOTION ? 'instant' : 'smooth', block: 'start', inline: 'nearest' })
   }
 
   // 对话框顶部内置区：模式切换 + 选择商品（两种模式共用，切换模式时保持挂载）
@@ -250,7 +256,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} style={style} onStyle={use} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />
@@ -305,7 +311,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
       </div>
 
       {gen && (
-        <section aria-label="创作灵感" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
+        <section ref={creativeTypes} tabIndex={-1} aria-label="创意类型" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
           <div className="flex items-end justify-between gap-4 border-b border-line">
             <span className="pb-2 text-[16px] font-semibold text-fg">创意类型</span>
             <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
