@@ -67,7 +67,7 @@ function PluginIntro() {
     <header className="relative isolate flex min-h-56 items-center gap-8 overflow-hidden rounded-xl bg-surface p-6 shadow-[var(--shadow-card)]">
       <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-accent/5 via-accent/10 to-blue/15" />
       <div aria-hidden className="dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% opacity-50" />
-      <div className="min-w-0 flex-1 h-[0px]">
+      <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
           <div role="heading" aria-level={1} style={{ fontSize: 32, lineHeight: '36px' }} className="font-bold tracking-tight text-fg">拓影采集插件</div>
           <Tag tone="accent">{PKG.version}</Tag>
