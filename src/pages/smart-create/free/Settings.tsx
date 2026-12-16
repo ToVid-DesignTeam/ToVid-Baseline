@@ -424,7 +424,7 @@ function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { valu
               const el = event.currentTarget
               setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 })
             }}
-            className={`min-h-0 shrink-0 overflow-x-hidden overflow-y-auto pr-1 ${flushSegmented ? 'w-2/5 overscroll-contain' : 'w-72'}`}
+            className={`min-h-0 shrink-0 overflow-x-hidden overflow-y-auto pr-1 ${flushSegmented ? 'w-[30%] overscroll-contain' : 'w-72'}`}
             style={{ WebkitMaskImage: maskImage, maskImage }}
           >
             <div className="grid w-full min-w-0 gap-1">
