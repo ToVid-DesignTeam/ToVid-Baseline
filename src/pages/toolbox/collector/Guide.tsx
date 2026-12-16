@@ -82,7 +82,7 @@ function PluginIntro() {
           </Btn>
         </div>
       </div>
-      <img src={illustration} alt="" className="pointer-events-none -my-4 block h-48 w-2/5 shrink-0 object-contain object-right" />
+      <img src={illustration} alt="" style={{ marginBlock: 'calc(var(--spacing) * -4)' }} className="pointer-events-none block h-48 w-2/5 shrink-0 object-contain object-right" />
     </header>
   )
 }
