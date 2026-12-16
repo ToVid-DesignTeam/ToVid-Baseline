@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
@@ -65,7 +65,7 @@ type Drop = { over: boolean; handlers: { onDragOver: (e: DragEvent) => void; onD
  * fieldKey 变化时输入区淡入切换，顶部内置区保持挂载（分段滑块动画不中断）。
  * 外框默认为描边流光默认态，聚焦（或拖入文件）时切换为聚焦态。
  */
-function Composer({ head, fields, chips, inline, field, fieldKey, tools, action, drop }: { head?: ReactNode; /** 输入区顶部的单行输入（占用输入区高度，两种模式总高度一致） */ fields?: ReactNode; chips: ReactNode; inline?: boolean; field: ReactNode; fieldKey?: string; tools?: ReactNode; action: ReactNode; drop?: Drop }) {
+function Composer({ head, fields, chips, inline, field, fieldKey, tools, action, drop, compact }: { head?: ReactNode; /** 输入区顶部的单行输入（占用输入区高度，两种模式总高度一致） */ fields?: ReactNode; chips: ReactNode; inline?: boolean; field: ReactNode; fieldKey?: string; tools?: ReactNode; action: ReactNode; drop?: Drop; compact?: boolean }) {
   const [focus, setFocus] = useState(false)
   // 行内标签宽度 → 输入框首行缩进
   const [lead, setLead] = useState<HTMLDivElement | null>(null)
@@ -87,15 +87,18 @@ function Composer({ head, fields, chips, inline, field, fieldKey, tools, action,
         {...drop?.handlers}
         className={`rounded-lg transition-colors duration-200 ${drop?.over ? 'bg-accent-soft' : 'bg-surface'}`}
       >
-        {head && <div className="space-y-3 px-4 pt-4">{head}</div>}
+        {head && <div className={`space-y-3 px-4 ${compact ? 'pt-3' : 'pt-4'}`}>{head}</div>}
         {fields && <div className="ew-fade-in grid h-11 grid-cols-2 items-end gap-6 px-4">{fields}</div>}
         {chips && !inline && <div className="flex flex-wrap gap-1.5 px-4 pt-3.5">{chips}</div>}
-        {/* 输入区固定高度：两种模式（含上传文档卡片）高度一致，切换时不跳动；输入框拉伸填满 */}
+        {/* 新版按视口高度调整输入区，已有脚本复用产品名称行的空间。 */}
         <div
           key={fieldKey}
           // 输入框滚动时行内标签随首行一起移动
           onScrollCapture={(e) => lead && e.target instanceof HTMLTextAreaElement && (lead.style.transform = `translateY(${-e.target.scrollTop}px)`)}
-          style={{ '--lead': `${inlineChips ? indent : 0}px` } as CSSProperties}
+          style={{
+            '--lead': `${inlineChips ? indent : 0}px`,
+            height: compact ? (fields ? 'clamp(6rem, 13dvh, 7.5rem)' : 'calc(clamp(6rem, 13dvh, 7.5rem) + 2.75rem)') : undefined,
+          } as CSSProperties}
           className={`ew-fade-in relative flex ${fields ? 'h-[140px]' : 'h-[184px]'} flex-col overflow-hidden px-1 [&_textarea]:indent-(--lead) [&>div:has(textarea)]:flex [&>div:has(textarea)]:flex-1 [&>div:has(textarea)]:flex-col [&>div:has(textarea)>div]:flex-1 [&_textarea]:self-stretch [&_textarea]:text-[15px] [&>div>div]:border-transparent! [&>div>div]:bg-transparent! [&>div>div]:ring-0!`}
         >
           {inlineChips && (
@@ -192,7 +195,7 @@ function useScriptFile() {
 }
 
 /**
- * 第一步 · 生成脚本（居中 880 宽）：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
+ * 第一步 · 生成脚本：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
  * 风格卡片「使用」后在编辑器顶部生成风格胶囊；「智能生成」扣除影豆、「开始解析」后立即进入脚本编辑（脚本编辑页展示生成中骨架屏）。
  */
 export default function SelectScript({ hidden, onDone, flushSegmented }: { hidden: boolean; onDone: (b: Brief) => void; flushSegmented?: boolean }) {
@@ -207,8 +210,6 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   const [tab, setTab] = useState(0)
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
-  const [toolbarDetailsOpen, setToolbarDetailsOpen] = useState(false)
-  const detailsTrigger = useRef<HTMLButtonElement>(null)
   const editor = useRef<HTMLDivElement>(null)
   const creativeTypes = useRef<HTMLElement>(null)
   const up = useScriptFile()
@@ -233,18 +234,6 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
     section?.focus({ preventScroll: true })
     section?.scrollIntoView({ behavior: REDUCED_MOTION ? 'instant' : 'smooth', block: 'start', inline: 'nearest' })
   }
-  const showToolbarDetails = (s: Style, trigger: HTMLButtonElement) => {
-    detailsTrigger.current = trigger
-    setToolbarDetailsOpen(true)
-    setPreview(s)
-  }
-  const closeDetails = useCallback(() => {
-    setPreview(null)
-    setToolbarDetailsOpen(false)
-    const trigger = detailsTrigger.current
-    detailsTrigger.current = null
-    if (trigger) requestAnimationFrame(() => trigger.focus({ preventScroll: true }))
-  }, [])
 
   // 对话框顶部内置区：模式切换 + 选择商品（两种模式共用，切换模式时保持挂载）
   const head = (
@@ -254,6 +243,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
       </div>
       {/* 选择商品时自动带入产品名称（已填写则不覆盖） */}
       <ProductCard
+        compact={flushSegmented}
         value={product}
         onChange={(p) => (setProduct(p), p && !productName.trim() && setProductName(p.name))}
         picker={(opts) => <ProductPickerModal {...opts} />}
@@ -270,7 +260,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} onStyleDetails={flushSegmented ? showToolbarDetails : undefined} styleDetailsOpen={toolbarDetailsOpen} flushSegmented={flushSegmented} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} flushSegmented={flushSegmented} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />
@@ -284,11 +274,12 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   )
 
   return (
-    <div hidden={hidden} className="fc-script mx-auto w-full max-w-[880px] pb-16">
+    <div hidden={hidden} className={`fc-script mx-auto w-full pb-16 ${flushSegmented ? 'max-w-6xl' : 'max-w-[880px]'}`}>
       {/* relative z-10：编辑器底部参数下拉层级高于下方风格区（选项卡、卡片） */}
       <div ref={editor} className="relative z-10 scroll-mt-24">
         {gen ? (
           <Composer
+            compact={flushSegmented}
             head={head}
             fields={
               <>
@@ -299,12 +290,13 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
             fieldKey="gen"
             chips={chips}
             inline
-            field={<Field kind="textarea" layout="none" rows={3} max={2000} value={prompt} onChange={setPrompt} placeholder="描述你想创作的视频，例如：为夏季防晒霜做一支 30 秒种草视频，突出清爽不油腻、适合通勤党" />}
+            field={<Field kind="textarea" layout="none" rows={flushSegmented ? 2 : 3} max={2000} value={prompt} onChange={setPrompt} placeholder="描述你想创作的视频，例如：为夏季防晒霜做一支 30 秒种草视频，突出清爽不油腻、适合通勤党" />}
             tools={tools}
             action={action}
           />
         ) : (
           <Composer
+            compact={flushSegmented}
             head={head}
             fieldKey={up.file ? 'doc' : 'script'}
             drop={up.drop}
@@ -338,7 +330,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
         </section>
       )}
 
-      <StyleDetailModal style={preview} showExample={flushSegmented} onClose={closeDetails} onUse={(s) => (closeDetails(), use(s))} />
+      <StyleDetailModal style={preview} showExample={flushSegmented} onClose={() => setPreview(null)} onUse={(s) => (setPreview(null), use(s))} />
     </div>
   )
 }

@@ -32,9 +32,11 @@ export function ProductCard({
   value,
   onChange,
   picker,
+  compact = false,
 }: {
   value: Asset | null
   onChange: (p: Asset | null) => void
+  compact?: boolean
   /** 自定义商品选择弹窗（缺省使用全站通用的 MaterialPickerModal） */
   picker?: (opts: { open: boolean; value: Asset | null; onClose: () => void; onPick: (p: Asset) => void }) => ReactNode
 }) {
@@ -43,16 +45,16 @@ export function ProductCard({
   return (
     <>
       {value ? (
-        <Selected key={value.id} p={value} onChange={() => setPicking(true)} onClear={() => onChange(null)} onPreview={() => setPreview(value)} />
+        <Selected key={value.id} p={value} compact={compact} onChange={() => setPicking(true)} onClear={() => onChange(null)} onPreview={() => setPreview(value)} />
       ) : (
         <button
           type="button"
           onClick={() => setPicking(true)}
-          className="rw-product group flex w-full flex-col items-center rounded-lg border border-dashed border-accent/45 bg-surface-2 px-6 py-7 text-center outline-none transition-colors duration-200 hover:border-accent hover:bg-accent-soft/40 focus-visible:ring-2 focus-visible:ring-accent/40"
+          className={`rw-product group flex w-full items-center rounded-lg border border-dashed border-accent/45 bg-surface-2 px-6 text-center outline-none transition-colors duration-200 hover:border-accent hover:bg-accent-soft/40 focus-visible:ring-2 focus-visible:ring-accent/40 ${compact ? 'justify-center gap-2 py-6' : 'flex-col py-7'}`}
         >
-          <WxProductLibrary size={28} className="text-accent transition-transform duration-200 ease-[var(--ease-ui8)] group-hover:-translate-y-0.5" />
-          <span className="mt-3 text-[16px] font-semibold text-fg">选择商品</span>
-          <span className="mt-2 text-[13px] text-fg-3">从商品库选择商品，脚本将根据商品进行创作</span>
+          <WxProductLibrary size={compact ? 24 : 28} className="text-accent transition-transform duration-200 ease-[var(--ease-ui8)] group-hover:-translate-y-0.5" />
+          <span className={compact ? 'text-sm font-semibold text-fg' : 'mt-3 text-[16px] font-semibold text-fg'}>选择商品</span>
+          <span className={compact ? 'ml-1 text-sm text-fg-2' : 'mt-2 text-[13px] text-fg-3'}>从商品库选择商品，脚本将根据商品进行创作</span>
         </button>
       )}
       {picker ? (
@@ -84,7 +86,7 @@ export function ProductCard({
   )
 }
 
-function Selected({ p, onChange, onClear, onPreview }: { p: Asset; onChange: () => void; onClear: () => void; onPreview: () => void }) {
+function Selected({ p, compact, onChange, onClear, onPreview }: { p: Asset; compact: boolean; onChange: () => void; onClear: () => void; onPreview: () => void }) {
   const photos = photosOf(p)
   const [i, setI] = useState(0)
   const n = photos.length
@@ -116,7 +118,7 @@ function Selected({ p, onChange, onClear, onPreview }: { p: Asset; onChange: () 
         <button type="button" onClick={own(() => go(-1))} disabled={n < 2} aria-label="上一张商品图" className={arrow}>
           <ChevronLeft size={16} />
         </button>
-        <div className="relative size-[132px] overflow-hidden rounded-md bg-surface-3 ring-1 ring-line">
+        <div className={`relative overflow-hidden rounded-md bg-surface-3 ring-1 ring-line ${compact ? 'size-24' : 'size-[132px]'}`}>
           {photos[i] && <img key={photos[i]} src={photos[i]} alt={p.name} className="anim-fade-up size-full object-cover" />}
           {n > 1 && <span className="num absolute right-1.5 bottom-1.5 rounded-full bg-black/55 px-1.5 text-[11px] leading-[18px] text-white backdrop-blur-sm">{i + 1}/{n}</span>}
         </div>
@@ -130,21 +132,21 @@ function Selected({ p, onChange, onClear, onPreview }: { p: Asset; onChange: () 
         <h4 className="truncate text-[17px] font-semibold text-fg" title={p.name}>
           {p.name}
         </h4>
-        <div className="mt-3 flex h-8 flex-wrap gap-2 overflow-hidden">
+        <div className={`flex h-8 flex-wrap gap-2 overflow-hidden ${compact ? 'mt-1' : 'mt-3'}`}>
           {tagsOf(p).map((t) => (
             <span key={t} className="flex h-8 max-w-full items-center truncate rounded-sm bg-surface-3 px-3 text-[13px] text-fg-2">
               {t}
             </span>
           ))}
         </div>
-        <p className="mt-3 truncate text-[13px] text-fg-3" title={descOf(p)}>
+        <p className={`truncate text-[13px] text-fg-3 ${compact ? 'mt-1' : 'mt-3'}`} title={descOf(p)}>
           {descOf(p)}
         </p>
       </div>
 
       {/* 商品附件 */}
       <span aria-hidden className="w-px self-stretch bg-line" />
-      <ul aria-label="商品附件" className="flex w-[252px] shrink-0 flex-col gap-1.5">
+      <ul aria-label="商品附件" className={`flex w-[252px] shrink-0 flex-col gap-1.5 ${compact ? 'scroll-hover max-h-24 overflow-y-auto' : ''}`}>
         {docsOf(p).map((d) => (
           <li key={d.name} className="flex h-7 items-center gap-2 text-[13px]">
             <button type="button" onClick={own(onPreview)} aria-label={`预览 ${d.name}`} title="预览" className="grid size-6 shrink-0 place-items-center rounded-xs text-fg-3 transition-colors hover:bg-surface-3 hover:text-fg">
