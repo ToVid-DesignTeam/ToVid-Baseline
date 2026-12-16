@@ -69,14 +69,14 @@ function PluginIntro() {
       <div aria-hidden className="dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% opacity-50" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
-          <div role="heading" aria-level={1} className="text-[32px]/9 font-bold tracking-tight text-fg">拓影采集插件</div>
+          <div role="heading" aria-level={1} style={{ fontSize: 32, lineHeight: '36px' }} className="font-bold tracking-tight text-fg">拓影采集插件</div>
           <Tag tone="accent">{PKG.version}</Tag>
         </div>
         <p className="mt-3 max-w-lg text-sm leading-6 text-fg-2">
           浏览视频时，一键将高清原片和标题保存到拓影素材库。保留视频来源，直接用于拆解和复刻，无需下载再上传。
         </p>
         <div className="mt-6 flex items-center gap-4">
-          <Btn s="lg" onClick={downloadPlugin} className="relative h-10! gap-2 px-6! before:absolute before:inset-x-0 before:-inset-y-0.5">
+          <Btn s="lg" onClick={downloadPlugin} style={{ height: 40 }} className="relative gap-2 px-6! before:absolute before:inset-x-0 before:-inset-y-0.5">
             <Download size={20} aria-hidden />
             下载插件
           </Btn>
