@@ -362,7 +362,7 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
               }}
             >
               更多
-              <ArrowRight size={16} aria-hidden className="rotate-90" />
+              <ArrowRight size={16} aria-hidden />
             </Btn>
           )}
         </div>
