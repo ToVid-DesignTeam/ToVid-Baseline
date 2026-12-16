@@ -64,7 +64,7 @@ function Address({ address }: { address: string }) {
 
 function PluginIntro() {
   return (
-    <header className="relative isolate flex min-h-56 items-center gap-8 overflow-hidden rounded-xl bg-surface px-12 py-10 shadow-[var(--shadow-card)]">
+    <header className="relative isolate flex min-h-56 items-center gap-8 overflow-hidden rounded-xl bg-surface p-6 shadow-[var(--shadow-card)]">
       <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-accent/5 via-accent/10 to-blue/15" />
       <div aria-hidden className="dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% opacity-50" />
       <div className="min-w-0 flex-1">
@@ -80,7 +80,6 @@ function PluginIntro() {
             <Download size={20} aria-hidden />
             下载插件
           </Btn>
-          <span className="text-sm text-fg-2">ZIP · {PKG.size}</span>
         </div>
       </div>
       <img src={illustration} alt="" className="pointer-events-none block h-40 w-2/5 shrink-0 object-contain object-right" />
@@ -101,7 +100,7 @@ function InstallationGuide() {
   }
 
   return (
-    <section aria-label="安装教程" className="rounded-lg bg-surface px-8 py-7 shadow-[var(--shadow-card)]">
+    <section aria-label="安装教程" className="rounded-lg bg-surface px-6 py-4 shadow-[var(--shadow-card)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="heading" aria-level={2} className="text-xl font-bold tracking-tight">安装教程</div>
         <UnderlineTabs tabs={browsers.map((b) => b.label)} value={tab} onChange={setTab} />
@@ -164,7 +163,7 @@ export default function PluginGuidePage() {
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
         <PluginIntro />
         <InstallationGuide />
-        <section aria-label="常见问题" className="rounded-lg bg-surface px-8 py-7 shadow-[var(--shadow-card)]">
+        <section aria-label="常见问题" className="rounded-lg bg-surface px-6 py-4 shadow-[var(--shadow-card)]">
           <div role="heading" aria-level={2} className="text-xl font-bold tracking-tight">常见问题</div>
           <dl className="mt-5 text-sm leading-6">
             <dt className="font-semibold">视频页没有出现「采集到拓影」按钮？</dt>
