@@ -1,124 +1,179 @@
-import type { ReactNode } from 'react'
-import { Breadcrumb, Btn, Copy, TopBar, WxMaterialLibrary, nn, toast, useCompact } from '@/aurora-kit'
+import { useRef, useState } from 'react'
+import {
+  Breadcrumb, Btn, Copy, Download, Info, Modal, Tag, TopBar, UnderlineTabs, ZoomIn,
+  nn, toast, useCompact,
+} from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { FOLDER, PKG, downloadPlugin } from './info'
+import illustration from './images/collector.webp'
 
-const STEPS: { title: string; body: ReactNode }[] = [
-  {
-    title: '下载安装包',
-    body: (
-      <>
-        点击右侧「下载插件」，获取 <span className="mono text-fg-2">{PKG.file}</span>，下载完成后解压到一个固定的文件夹（安装后请不要删除或移动该文件夹）。
-      </>
-    ),
-  },
-  {
-    title: '打开扩展程序页',
-    body: (
-      <>
-        在浏览器地址栏打开扩展程序管理页，并开启右上角的「开发者模式」。
-        <div className="mt-3 flex flex-col gap-2">
-          <CopyLine label="Chrome" text="chrome://extensions" />
-          <CopyLine label="Edge" text="edge://extensions" />
-        </div>
-      </>
-    ),
-  },
-  { title: '加载插件', body: '点击「加载已解压的扩展程序」，选择第 1 步解压后的文件夹。加载成功后，扩展程序列表中会出现「拓影采集插件」。' },
-  { title: '固定插件图标', body: '点击浏览器工具栏中的拼图图标，找到「拓影采集插件」并点击固定，方便随时使用。' },
-  { title: '登录并开始采集', body: '点击工具栏中的拓影图标，登录当前拓影账号。之后打开视频平台的视频页，点击画面上的「采集」按钮即可一键采集。' },
+const screenshots = import.meta.glob<string>('./images/*-*.webp', { eager: true, import: 'default' })
+const browsers = [
+  { id: 'chrome', label: '谷歌 Chrome', address: 'chrome://extensions', load: '加载未打包的扩展程序' },
+  { id: '360', label: '360 浏览器', address: 'chrome://extensions', load: '加载已解压的扩展程序' },
+  { id: 'edge', label: '微软 Edge', address: 'edge://extensions', load: '加载解压缩的扩展' },
 ]
 
-const FAQ: [string, string][] = [
-  ['视频页没有出现「采集」按钮？', '请确认插件已启用且已登录拓影账号，然后刷新视频页面重试。'],
-  ['采集的视频在哪里查看？', `采集成功的视频会自动保存在「${FOLDER}」，可直接用于拆解与复刻。`],
-  ['浏览器提示关闭开发者模式扩展？', '这是浏览器对本地加载扩展的常规提醒，点击保留即可，不影响插件使用。'],
-]
+function getSteps(browser: (typeof browsers)[number]) {
+  const edge = browser.id === 'edge'
+  return [
+    {
+      title: '打开扩展管理页',
+      text: `打开${browser.label}，将下方地址粘贴到浏览器地址栏，按回车键进入。`,
+      address: browser.address,
+    },
+    {
+      title: '开启开发者模式',
+      text: `在页面${edge ? '左下角' : '右上角'}找到「开发者模式」，点击开关。开启后，页面上方会出现加载扩展的按钮。`,
+    },
+    {
+      title: '加载插件',
+      text: `点击「${browser.load}」，选中解压后的「万象拓影插件」文件夹，再点击「选择」或「确认」。`,
+    },
+    edge
+      ? {
+          title: '将插件固定到工具栏',
+          text: '如果工具栏没有显示插件，点击地址栏右侧的「扩展」图标，再点击「万象拓影插件」旁的图钉即可。',
+        }
+      : {
+          title: '确认安装完成',
+          text: '在扩展列表中看到已启用的「万象拓影插件」，就可以关闭此页了。如果工具栏没有显示插件，可在扩展菜单中将它固定。',
+        },
+  ].map((step, i) => ({ ...step, image: screenshots[`./images/${browser.id}-${i + 1}.webp`] }))
+}
 
-/** 百宝箱 · 采集插件安装教程（#/toolbox/plugin-guide）：由采集插件弹窗「安装教程」在新标签页打开 */
-export default function PluginGuidePage() {
-  const compact = useCompact()
+function Address({ address }: { address: string }) {
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(address)
+      toast.success('地址已复制，请粘贴到浏览器地址栏')
+    } catch {
+      toast.info('请选中地址后手动复制')
+    }
+  }
   return (
-    <div className="g-sec content-start pb-16">
-      <TopBar left={<Breadcrumb path={['百宝箱', '采集插件安装教程']} onGo={() => navigate('toolbox')} />} />
-
-      <div className="g-row anim-fade-up items-start">
-        <div className="flex flex-col gap-4" style={nn(16, 24, compact)}>
-          <header className="pb-2">
-            <h1 className="text-[24px] font-bold tracking-[-0.02em]">拓影采集插件安装教程</h1>
-            <p className="mt-2 text-[14px] text-fg-2">只需 5 步，即可在浏览器中一键采集视频平台的视频，采集内容自动同步到拓影素材库。</p>
-          </header>
-
-          <ol className="flex flex-col gap-4">
-            {STEPS.map((s, i) => (
-              <li key={s.title} className="flex gap-4 rounded-lg bg-surface p-6 shadow-[var(--shadow-card)]">
-                <span className="num grid size-8 shrink-0 place-items-center rounded-full bg-accent-soft text-[14px] font-bold text-accent">{i + 1}</span>
-                <div className="min-w-0 flex-1 pt-1">
-                  <h2 className="text-[16px] font-semibold tracking-[-0.01em]">{s.title}</h2>
-                  <div className="mt-2 text-[14px] leading-relaxed text-fg-2">{s.body}</div>
-                </div>
-              </li>
-            ))}
-          </ol>
-
-          <section aria-label="常见问题" className="mt-4">
-            <h2 className="text-[18px] font-bold tracking-[-0.02em]">常见问题</h2>
-            <dl className="mt-4 flex flex-col gap-2">
-              {FAQ.map(([q, a]) => (
-                <div key={q} className="rounded-md bg-surface px-5 py-4">
-                  <dt className="text-[14px] font-semibold">{q}</dt>
-                  <dd className="mt-1 text-[13px] leading-relaxed text-fg-3">{a}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        </div>
-
-        {/* 侧栏：下载与环境信息，滚动时吸顶 */}
-        <aside className="sticky top-24 flex flex-col gap-4 rounded-lg bg-surface p-6 shadow-[var(--shadow-card)]" style={nn(8, 24, compact)}>
-          <div>
-            <h2 className="text-[16px] font-semibold">拓影采集插件</h2>
-            <p className="mt-1 text-[12px] text-fg-3">浏览视频平台时一键采集，视频自动进入拓影素材库</p>
-          </div>
-          <dl className="flex flex-col gap-2 text-[13px]">
-            {[
-              ['当前版本', PKG.version],
-              ['安装包大小', PKG.size],
-              ['适用浏览器', `${PKG.browsers} 最新版`],
-            ].map(([k, v]) => (
-              <div key={k} className="flex items-center justify-between gap-3">
-                <dt className="text-fg-3">{k}</dt>
-                <dd className="num text-fg">{v}</dd>
-              </div>
-            ))}
-          </dl>
-          <Btn className="w-full" onClick={() => downloadPlugin()}>
-            下载插件
-          </Btn>
-          <div className="flex items-center gap-2 rounded-sm bg-surface-2 px-3 py-2.5 text-[12px] text-fg-2">
-            <WxMaterialLibrary size={16} className="shrink-0 text-accent" />
-            <span className="min-w-0">采集内容保存在「{FOLDER}」</span>
-          </div>
-        </aside>
-      </div>
+    <div className="mt-4 flex max-w-xs items-center justify-between gap-2 rounded-sm bg-surface-2 pr-1 pl-3">
+      <code className="mono select-all text-sm text-fg">{address}</code>
+      <Btn v="ghost" onClick={copy} aria-label={`复制地址 ${address}`} className="min-h-11 min-w-11 px-2! text-accent!">
+        <Copy size={16} aria-hidden />
+        复制
+      </Btn>
     </div>
   )
 }
 
-/** 可复制的地址行（网页无法直接打开浏览器内部地址，只能复制后粘贴） */
-function CopyLine({ label, text }: { label: string; text: string }) {
-  const copy = () =>
-    navigator.clipboard?.writeText(text).then(
-      () => toast.success('地址已复制，请粘贴到浏览器地址栏'),
-      () => toast.error('复制失败，请手动输入'),
-    )
+function PluginIntro() {
   return (
-    <div className="flex h-10 max-w-[420px] items-center gap-3 rounded-sm bg-surface-2 pr-1 pl-3">
-      <span className="w-12 shrink-0 text-[12px] text-fg-3">{label}</span>
-      <span className="mono min-w-0 flex-1 truncate text-[13px] text-fg">{text}</span>
-      <Btn v="ghost" s="sm" aria-label={`复制 ${label} 地址`} title="复制地址" onClick={copy} className="!px-2 text-fg-3">
-        <Copy size={16} />
-      </Btn>
+    <header className="relative isolate flex min-h-56 items-center overflow-hidden rounded-xl bg-surface px-12 py-10 shadow-[var(--shadow-card)]">
+      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-accent/5 via-accent/10 to-blue/15" />
+      <div aria-hidden className="dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% opacity-50" />
+      <img src={illustration} alt="" className="pointer-events-none absolute inset-y-0 right-[6%] h-full w-1/3 object-contain" />
+      <div className="w-3/5">
+        <div className="flex items-center gap-3">
+          <div role="heading" aria-level={1} className="text-3xl font-bold tracking-tight text-fg">拓影采集插件</div>
+          <Tag tone="accent">{PKG.version}</Tag>
+        </div>
+        <p className="mt-3 max-w-lg text-sm leading-6 text-fg-2">
+          浏览视频时，一键将高清原片和标题保存到拓影素材库。保留视频来源，直接用于拆解和复刻，无需下载再上传。
+        </p>
+        <div className="mt-6 flex items-center gap-4">
+          <Btn s="lg" onClick={downloadPlugin} className="gap-2 px-6!">
+            <Download size={20} aria-hidden />
+            下载插件
+          </Btn>
+          <span className="text-sm text-fg-2">ZIP · {PKG.size}</span>
+        </div>
+      </div>
+    </header>
+  )
+}
+
+function InstallationGuide() {
+  const compact = useCompact()
+  const [tab, setTab] = useState(0)
+  const [preview, setPreview] = useState<{ image: string; title: string } | null>(null)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  const browser = browsers[tab]
+  const steps = getSteps(browser)
+  const close = () => {
+    setPreview(null)
+    trigger.current?.focus({ preventScroll: true })
+  }
+
+  return (
+    <section aria-label="安装教程" className="rounded-lg bg-surface px-8 py-7 shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div role="heading" aria-level={2} className="text-xl font-bold tracking-tight">安装教程</div>
+        <UnderlineTabs tabs={browsers.map((b) => b.label)} value={tab} onChange={setTab} />
+      </div>
+      <div className="mt-4 flex items-center gap-2 rounded-sm bg-accent/5 px-4 py-3 text-sm text-fg-2">
+        <Info size={16} className="shrink-0 text-accent" aria-hidden />
+        安装前，请先将 ZIP 安装包解压到固定位置。安装后请勿移动或删除该文件夹。
+      </div>
+      <ol key={browser.id} aria-label={`${browser.label}安装步骤`} className="mt-8 grid grid-cols-24 gap-x-4">
+        {steps.map((step, i) => (
+          <li key={step.title} className="g-row relative items-start pb-10 last:pb-0">
+            {i < steps.length - 1 && <div aria-hidden className="absolute top-9 bottom-2 left-3.5 w-px bg-line-2" />}
+            <div className="flex items-start gap-4 pr-4" style={nn(9, 10, compact)}>
+              <span className="num grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-base font-bold text-accent">{i + 1}</span>
+              <div className="min-w-0 flex-1">
+                <div role="heading" aria-level={3} className="text-base leading-7 font-semibold">{step.title}</div>
+                <p className="mt-2 text-sm leading-6 text-fg-2">{step.text}</p>
+                {step.address && <Address address={step.address} />}
+              </div>
+            </div>
+            <div style={nn(15, 14, compact)}>
+              <Btn
+                type="button"
+                v="ghost"
+                className="group relative h-auto! min-h-36 w-full cursor-zoom-in overflow-hidden rounded-md! bg-bg p-4!"
+                aria-label={`放大查看：${browser.label}，${step.title}`}
+                aria-haspopup="dialog"
+                onClick={(event) => {
+                  trigger.current = event.currentTarget
+                  setPreview(step)
+                }}
+              >
+                <img
+                  src={step.image}
+                  alt={`${browser.label}：${step.title}`}
+                  loading={i > 1 ? 'lazy' : 'eager'}
+                  className={`w-full rounded-sm shadow-[var(--shadow-2)] ${i === 1 ? `aspect-3/1 object-cover ${browser.id === 'edge' ? 'object-bottom' : 'object-top'}` : ''}`}
+                />
+                <span className="absolute right-3 bottom-3 grid size-8 place-items-center rounded-sm bg-surface text-fg-2 opacity-0 shadow-[var(--shadow-2)] transition-opacity group-focus-visible:opacity-100 group-hover:opacity-100">
+                  <ZoomIn size={16} aria-hidden />
+                </span>
+              </Btn>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {preview && (
+        <Modal open variant="bare" label={`${browser.label}：${preview.title}`} onClose={close}>
+          <img src={preview.image} alt={preview.title} className="pointer-events-auto max-h-[85vh] max-w-[90vw] rounded-md object-contain" />
+        </Modal>
+      )}
+    </section>
+  )
+}
+
+export default function PluginGuidePage() {
+  return (
+    <div className="g-sec content-start pb-16">
+      <TopBar left={<Breadcrumb path={['百宝箱', '采集插件']} onGo={() => navigate('toolbox')} />} />
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+        <PluginIntro />
+        <InstallationGuide />
+        <section aria-label="常见问题" className="rounded-lg bg-surface px-8 py-7 shadow-[var(--shadow-card)]">
+          <div role="heading" aria-level={2} className="text-xl font-bold tracking-tight">常见问题</div>
+          <dl className="mt-5 text-sm leading-6">
+            <dt className="font-semibold">视频页没有出现「采集到拓影」按钮？</dt>
+            <dd className="mt-1 text-fg-2">请确认插件已启用，点击工具栏中的插件图标登录拓影账号，然后刷新视频页面。</dd>
+            <dt className="mt-4 font-semibold">采集的视频在哪里查看？</dt>
+            <dd className="mt-1 text-fg-2">采集后，打开「{FOLDER}」即可查看视频。</dd>
+          </dl>
+        </section>
+      </div>
     </div>
   )
 }

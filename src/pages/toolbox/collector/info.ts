@@ -1,23 +1,14 @@
 import { toast } from '@/aurora-kit'
+import { download } from '@/pages/assets/Modals'
 
-/** 采集插件安装包信息（弹窗与安装教程页共用） */
-export const PKG = { version: 'v1.2.0', file: 'tuoying-collector.zip', size: '2.4 MB', browsers: 'Chrome / Edge' }
-/** 采集内容的保存位置 */
+export const PKG = { version: 'v1.2.0', file: 'tuoying-collector.zip', size: '2.4 MB' }
 export const FOLDER = '素材库 / 插件采集'
-/** 安装教程页路由（#/toolbox/plugin-guide） */
-export const GUIDE_PATH = 'toolbox/plugin-guide'
 
-/** 在新标签页打开安装教程（保留当前站点地址，仅替换 hash 路由） */
-export function openGuide() {
-  const { origin, pathname, search } = window.location
-  window.open(`${origin}${pathname}${search}#/${GUIDE_PATH}`, '_blank', 'noopener')
-}
+// 发布时将正式安装包 tuoying-collector.zip 放在本目录，未提供时不模拟下载成功。
+const packages = import.meta.glob<string>('./*.zip', { eager: true, query: '?url', import: 'default' })
 
-/** 下载安装包（演示：尚未接入真实下载地址） */
-export function downloadPlugin(onDone?: () => void) {
-  const t = toast.loading('正在准备安装包')
-  setTimeout(() => {
-    t.update(`${PKG.file} 已开始下载`, 'success')
-    onDone?.()
-  }, 800)
+export function downloadPlugin() {
+  const url = packages[`./${PKG.file}`]
+  if (!url) return toast.info('插件安装包暂未发布，请稍后再试')
+  download(url, PKG.file)
 }
