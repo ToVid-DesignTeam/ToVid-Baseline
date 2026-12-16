@@ -339,7 +339,7 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
       key={panelVersion}
       width={620}
       height={420}
-      align="center"
+      align="left"
       label="创意类型"
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
