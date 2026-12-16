@@ -355,7 +355,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
               v="ghost"
               s="sm"
               className={flushSegmented ? 'text-sm' : 'min-h-11 text-sm'}
-              aria-label="查看更多创意类型"
+              aria-label={flushSegmented ? '前往创意广场' : '查看更多创意类型'}
               onClick={() => {
                 setHovered(null)
                 setFade({ top: false, bottom: true })
@@ -363,7 +363,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
                 onMore()
               }}
             >
-              更多
+              {flushSegmented ? '创意广场' : '更多'}
               <ArrowRight size={16} aria-hidden />
             </Btn>
           )}
