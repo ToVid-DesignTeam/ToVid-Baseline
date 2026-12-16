@@ -463,26 +463,26 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
               {flushSegmented && (
                 <div className="flex h-5 shrink-0 items-center justify-between gap-2 [&>span]:text-xs! [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
                   <Tag tone="violet">{preview.cat}</Tag>
-                  {onDetails && (
-                    <Btn
-                      type="button"
-                      v="ghost"
-                      s="sm"
-                      className="min-h-11 shrink-0 text-sm focus-visible:ring-2 focus-visible:ring-accent"
-                      aria-haspopup="dialog"
-                      aria-label={`查看${preview.name}详情`}
-                      onClick={() => {
-                        close()
-                        onDetails(preview)
-                      }}
-                    >
-                      详情
-                      <ArrowRight size={16} aria-hidden />
-                    </Btn>
-                  )}
                 </div>
               )}
               <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
+              {flushSegmented && onDetails && (
+                <Btn
+                  type="button"
+                  v="ghost"
+                  s="sm"
+                  className="min-h-11 min-w-11 shrink-0 self-start px-0! text-sm focus-visible:ring-2 focus-visible:ring-accent"
+                  aria-haspopup="dialog"
+                  aria-label={`查看${preview.name}详情`}
+                  onClick={() => {
+                    close()
+                    onDetails(preview)
+                  }}
+                >
+                  详情
+                  <ArrowRight size={16} aria-hidden />
+                </Btn>
+              )}
               {!flushSegmented && <div className="mt-auto self-start"><Tag tone="neutral">{preview.cat}</Tag></div>}
             </div>
           )}
