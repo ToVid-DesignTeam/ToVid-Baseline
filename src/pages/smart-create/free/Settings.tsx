@@ -12,11 +12,11 @@ export const STYLE_IMAGE_COST = 50
  * 分段选择（同规范「选项卡 · 分段」样式：滑动的 surface-3 滑块）；compact 用于浮层内。
  * nav：完全按规范导航组件「分段」尺寸（圆角 sm / 滑块 xs / 12px）；位于 surface-2 浮层内时轨道取 surface，保持与规范一致的层次对比。
  */
-export function Segmented({ options, value, onChange, label, compact, nav }: { options: { label: string; icon?: ReactNode }[]; value: number; onChange: (i: number) => void; label: string; compact?: boolean; nav?: boolean }) {
+export function Segmented({ options, value, onChange, label, compact, nav, flushSides }: { options: { label: string; icon?: ReactNode }[]; value: number; onChange: (i: number) => void; label: string; compact?: boolean; nav?: boolean; flushSides?: boolean }) {
   const btn = nav ? 'rounded-xs px-5 py-1.5 text-[12px]' : compact ? 'rounded-sm px-3 py-1.5 text-[13px]' : 'rounded-sm px-7 py-2 text-[14px]'
   return (
-    <div role="radiogroup" aria-label={label} className={`relative grid p-1 ${nav ? 'rounded-sm bg-surface' : 'rounded-md bg-surface-2'}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      <span aria-hidden className={`absolute top-1 bottom-1 left-1 bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)] ${nav ? 'rounded-xs' : 'rounded-sm'}`} style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${value * 100}%)` }} />
+    <div role="radiogroup" aria-label={label} className={`relative grid ${flushSides ? 'py-1' : 'p-1'} ${nav ? 'rounded-sm bg-surface' : 'rounded-md bg-surface-2'}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <span aria-hidden className={`absolute top-1 bottom-1 bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)] ${flushSides ? 'left-0' : 'left-1'} ${nav ? 'rounded-xs' : 'rounded-sm'}`} style={{ width: flushSides ? `${100 / options.length}%` : `calc((100% - 8px) / ${options.length})`, transform: `translateX(${value * 100}%)` }} />
       {options.map((o, i) => (
         <button key={o.label} type="button" role="radio" aria-checked={value === i} onClick={() => onChange(i)} className={`relative z-10 flex items-center justify-center gap-1.5 font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${btn} ${value === i ? 'text-fg' : 'text-fg-3 hover:text-fg-2'}`}>
           {o.icon}
@@ -315,7 +315,7 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
 }
 
 /** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
-function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void }) {
+function CreativeTypeControl({ value, onChange, onMore, flushSegmented }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void; flushSegmented?: boolean }) {
   const [tab, setTab] = useState(0)
   const [panelVersion, setPanelVersion] = useState(0)
   const [hovered, setHovered] = useState<Style | null>(null)
@@ -345,8 +345,8 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
       summary={value?.name ?? '创意类型'}
     >
       <div className="flex h-full flex-col">
-        <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
-          <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
+        <div className="flex min-h-11 shrink-0 items-center justify-between gap-[8px_0px] gap-x-[0px]">
+          <Segmented compact flushSides={flushSegmented} label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
           {onMore && (
             <Btn
               type="button"
@@ -407,7 +407,7 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
               />
               <div className="mt-4 flex min-h-0 flex-1 flex-col">
                 <p className="text-[12px] leading-relaxed text-fg-2">{preview.intro}</p>
-                <div className="mt-auto self-start pt-3">
+                <div className="mt-auto self-start pt-[0px]">
                   <Tag tone="neutral">{preview.cat}</Tag>
                 </div>
               </div>
@@ -420,7 +420,7 @@ function CreativeTypeControl({ value, onChange, onMore }: { value: Style | null;
 }
 
 /** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
-export function Settings({ value, onChange, style, onStyle, onMoreStyles }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void }) {
+export function Settings({ value, onChange, style, onStyle, onMoreStyles, flushSegmented }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void; flushSegmented?: boolean }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -432,7 +432,7 @@ export function Settings({ value, onChange, style, onStyle, onMoreStyles }: { va
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} />
+      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} flushSegmented={flushSegmented} />
     </div>
   )
 }

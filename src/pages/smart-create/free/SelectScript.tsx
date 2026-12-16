@@ -195,7 +195,7 @@ function useScriptFile() {
  * 第一步 · 生成脚本（居中 880 宽）：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
  * 风格卡片「使用」后在编辑器顶部生成风格胶囊；「智能生成」扣除影豆、「开始解析」后立即进入脚本编辑（脚本编辑页展示生成中骨架屏）。
  */
-export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDone: (b: Brief) => void }) {
+export default function SelectScript({ hidden, onDone, flushSegmented }: { hidden: boolean; onDone: (b: Brief) => void; flushSegmented?: boolean }) {
   const grid = useGrid()
   const [mode, setMode] = useState(0)
   const [product, setProduct] = useState<Asset | null>(null)
@@ -236,7 +236,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const head = (
     <>
       <div className="flex justify-center">
-        <Segmented label="脚本来源" options={MODES} value={mode} onChange={setMode} />
+        <Segmented flushSides={flushSegmented} label="脚本来源" options={MODES} value={mode} onChange={setMode} />
       </div>
       {/* 选择商品时自动带入产品名称（已填写则不覆盖） */}
       <ProductCard
@@ -256,7 +256,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} flushSegmented={flushSegmented} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />

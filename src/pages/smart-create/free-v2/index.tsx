@@ -57,7 +57,7 @@ export default function FreeCreateV2() {
     <StepsProvider value={STEPS}>
       <div className="g-sec content-start">
         <TopBar left={<Breadcrumb path={['万象智作', '自主创作']} onGo={(d) => d === 0 && navigate('smart-create')} />} right={<StepsBar step={step} onJump={setStep} />} />
-        <SelectScript hidden={step !== STEP.script} onDone={start} />
+        <SelectScript hidden={step !== STEP.script} onDone={start} flushSegmented />
         {brief && data && params && output && (
           <>
             {/* 逆向工坊步骤内部按 0 / 2 跳转上一步 / 下一步，对应本流程的生成脚本 / 片段生成 */}
