@@ -449,7 +449,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
           </div>
           {preview && (
             <div key={preview.id} className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''}`}>
-              <div className={`relative shrink-0 ${flushSegmented ? 'h-36 overflow-hidden rounded-md bg-bg' : 'mx-auto aspect-video w-[260px]'}`}>
+              <div className={`relative shrink-0 ${flushSegmented ? 'h-36 overflow-hidden rounded-md bg-transparent' : 'mx-auto aspect-video w-[260px]'}`}>
                 <video
                   src={preview.video}
                   poster={styleCover(preview, 16 / 9, 720)}
@@ -469,7 +469,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                       type="button"
                       v="ghost"
                       s="sm"
-                      className="min-h-11 shrink-0 pr-0! pl-0! text-sm hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent"
+                      className="min-h-11 shrink-0 p-0! text-sm hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent"
                       aria-haspopup="dialog"
                       aria-label={`查看${preview.name}详情`}
                       onClick={() => {
