@@ -240,11 +240,14 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
     <>
       {flushSegmented ? (
         <div
-          role="group"
-          aria-label="脚本来源"
-          className="flex h-8 [&>[role=tablist]]:h-full! [&_[aria-selected=false]]:text-fg-2 [&_[role=tab]:focus-visible]:ring-2 [&_[role=tab]:focus-visible]:ring-accent"
+          className="flex h-8 justify-center
+            [&>[role=radiogroup]]:rounded-sm [&>[role=radiogroup]]:py-0
+            [&_[role=radiogroup]>span]:inset-y-0 [&_[role=radiogroup]>span]:bg-accent/20
+            [&_[role=radio]]:px-5 [&_[role=radio]]:py-0 [&_[role=radio]]:text-sm
+            [&_svg]:size-4 [&_[aria-checked=true]_svg]:text-accent
+            [&_[aria-checked=false]]:text-fg-2 [&_[aria-checked=false]:hover]:text-fg"
         >
-          <UnderlineTabs tabs={MODES.map(({ label }) => label)} value={mode} onChange={setMode} />
+          <Segmented compact flushSides label="脚本来源" options={MODES} value={mode} onChange={setMode} />
         </div>
       ) : (
         <div className="flex justify-center">
