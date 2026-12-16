@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
-import { ArrowRight, Btn, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
+import { ArrowRight, Btn, ChevronRight, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { CostRow, MODELS, ModelCard, costPerSec, type ModelOpt } from '../element/Picker'
@@ -12,11 +12,11 @@ export const STYLE_IMAGE_COST = 50
  * 分段选择（同规范「选项卡 · 分段」样式：滑动的 surface-3 滑块）；compact 用于浮层内。
  * nav：完全按规范导航组件「分段」尺寸（圆角 sm / 滑块 xs / 12px）；位于 surface-2 浮层内时轨道取 surface，保持与规范一致的层次对比。
  */
-export function Segmented({ options, value, onChange, label, compact, nav }: { options: { label: string; icon?: ReactNode }[]; value: number; onChange: (i: number) => void; label: string; compact?: boolean; nav?: boolean }) {
+export function Segmented({ options, value, onChange, label, compact, nav, flushSides }: { options: { label: string; icon?: ReactNode }[]; value: number; onChange: (i: number) => void; label: string; compact?: boolean; nav?: boolean; flushSides?: boolean }) {
   const btn = nav ? 'rounded-xs px-5 py-1.5 text-[12px]' : compact ? 'rounded-sm px-3 py-1.5 text-[13px]' : 'rounded-sm px-7 py-2 text-[14px]'
   return (
-    <div role="radiogroup" aria-label={label} className={`relative grid p-1 ${nav ? 'rounded-sm bg-surface' : 'rounded-md bg-surface-2'}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      <span aria-hidden className={`absolute top-1 bottom-1 left-1 bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)] ${nav ? 'rounded-xs' : 'rounded-sm'}`} style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${value * 100}%)` }} />
+    <div role="radiogroup" aria-label={label} className={`relative grid ${flushSides ? 'py-1' : 'p-1'} ${nav ? 'rounded-sm bg-surface' : 'rounded-md bg-surface-2'}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      <span aria-hidden className={`absolute top-1 bottom-1 bg-surface-3 shadow-[var(--shadow-1)] transition-transform duration-300 ease-[var(--ease-ui8)] ${flushSides ? 'left-0' : 'left-1'} ${nav ? 'rounded-xs' : 'rounded-sm'}`} style={{ width: flushSides ? `${100 / options.length}%` : `calc((100% - 8px) / ${options.length})`, transform: `translateX(${value * 100}%)` }} />
       {options.map((o, i) => (
         <button key={o.label} type="button" role="radio" aria-checked={value === i} onClick={() => onChange(i)} className={`relative z-10 flex items-center justify-center gap-1.5 font-semibold whitespace-nowrap outline-none transition-colors focus-visible:ring-2 focus-visible:ring-accent/40 ${btn} ${value === i ? 'text-fg' : 'text-fg-3 hover:text-fg-2'}`}>
           {o.icon}
@@ -29,19 +29,19 @@ export function Segmented({ options, value, onChange, label, compact, nav }: { o
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, suspended, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; suspended?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!open) return
+    if (!open || suspended) return
     const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', down)
     document.addEventListener('keydown', key)
     return () => (document.removeEventListener('pointerdown', down), document.removeEventListener('keydown', key))
-  }, [open])
+  }, [open, suspended])
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative" inert={suspended}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -315,7 +315,7 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
 }
 
 /** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
-function CreativeTypeControl({ value, onChange }: { value: Style | null; onChange: (style: Style) => void }) {
+function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, flushSegmented }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void; onDetails?: (style: Style, trigger: HTMLButtonElement) => void; detailsOpen?: boolean; flushSegmented?: boolean }) {
   const [tab, setTab] = useState(0)
   const [panelVersion, setPanelVersion] = useState(0)
   const [hovered, setHovered] = useState<Style | null>(null)
@@ -332,26 +332,46 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
           : 'none'
   const pick = (style: Style) => {
     onChange(style)
+    if (onDetails) setHovered(null)
     setPanelVersion((version) => version + 1)
   }
   return (
     <Pop
       key={panelVersion}
-      width={620}
+      width={640}
       height={420}
-      align="center"
+      align="left"
+      suspended={detailsOpen}
       label="创意类型"
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
     >
-      <div className="flex h-full flex-col">
-        <div className="flex h-[32px] items-center justify-start ml-[0px] mr-[0px]">
-          <Segmented compact label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
+      <div className={`flex h-full flex-col ${flushSegmented ? '[&>div+div]:mt-3' : ''}`}>
+        <div className={`flex shrink-0 items-center justify-between gap-[8px_0px] gap-x-[0px] ${flushSegmented ? 'h-8 [&>[role=radiogroup]]:h-full [&>[role=radiogroup]]:py-0 [&>[role=radiogroup]>span]:inset-y-0' : 'min-h-11'}`}>
+          <Segmented compact flushSides={flushSegmented} label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
+          {onMore && (
+            <Btn
+              type="button"
+              v="ghost"
+              s="sm"
+              className={flushSegmented ? 'text-sm' : 'min-h-11 text-sm'}
+              aria-label={flushSegmented ? '前往创意广场' : '查看更多创意类型'}
+              onClick={() => {
+                setHovered(null)
+                setFade({ top: false, bottom: true })
+                setPanelVersion((version) => version + 1)
+                onMore()
+              }}
+            >
+              {flushSegmented ? '创意广场' : '更多'}
+              <ArrowRight size={16} aria-hidden />
+            </Btn>
+          )}
         </div>
         <div className="mt-4 flex min-h-0 flex-1 gap-x-3 gap-y-4">
           <div
             key={tab}
-            onPointerLeave={() => setHovered(null)}
+            onPointerLeave={onDetails ? undefined : () => setHovered(null)}
             onScroll={(event) => {
               const el = event.currentTarget
               setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 })
@@ -374,7 +394,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
           </div>
           {preview && (
             <div
-              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: '280px' }}
+              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: "100%" }}
               className="flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"
             >
               <video
@@ -388,10 +408,20 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
                 className="mx-auto aspect-video shrink-0 rounded-md bg-surface-2 object-cover w-[260px]"
               />
               <div className="mt-4 flex min-h-0 flex-1 flex-col">
-                <p className="text-[12px] leading-relaxed text-fg-2">{preview.intro}</p>
-                <div className="mt-auto self-start pt-3">
-                  <Tag tone="neutral">{preview.cat}</Tag>
-                </div>
+                <p style={{ textAlign: "justify" }} className={`text-[12px] leading-relaxed text-fg-2 ${onDetails ? 'scroll-hover min-h-0 overflow-y-auto' : ''}`}>{preview.intro}</p>
+                {onDetails ? (
+                  <div className="mt-auto flex h-5 shrink-0 items-center justify-between gap-2">
+                    <Tag tone="neutral">{preview.cat}</Tag>
+                    <Btn type="button" v="ghost" s="sm" className="min-h-11 min-w-11 gap-1! pr-0! pl-0! font-medium! hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none motion-reduce:active:scale-100" aria-haspopup="dialog" aria-label={`查看${preview.name}详情`} onClick={(event) => onDetails(preview, event.currentTarget)}>
+                      详情
+                      <ChevronRight size={16} aria-hidden />
+                    </Btn>
+                  </div>
+                ) : (
+                  <div className="mt-auto self-start pt-[0px]">
+                    <Tag tone="neutral">{preview.cat}</Tag>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -402,7 +432,7 @@ function CreativeTypeControl({ value, onChange }: { value: Style | null; onChang
 }
 
 /** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
-export function Settings({ value, onChange, style, onStyle }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void }) {
+export function Settings({ value, onChange, style, onStyle, onMoreStyles, onStyleDetails, styleDetailsOpen, flushSegmented }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void; onStyleDetails?: (style: Style, trigger: HTMLButtonElement) => void; styleDetailsOpen?: boolean; flushSegmented?: boolean }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -414,7 +444,7 @@ export function Settings({ value, onChange, style, onStyle }: { value: Params; o
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <CreativeTypeControl value={style} onChange={onStyle} />
+      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} onDetails={onStyleDetails} detailsOpen={styleDetailsOpen} flushSegmented={flushSegmented} />
     </div>
   )
 }

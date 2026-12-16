@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkles, UnderlineTabs, UploadIcon, Users, WxPlay, WxScript, X, toast, type LucideIcon } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
@@ -195,7 +195,7 @@ function useScriptFile() {
  * 第一步 · 生成脚本（居中 880 宽）：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
  * 风格卡片「使用」后在编辑器顶部生成风格胶囊；「智能生成」扣除影豆、「开始解析」后立即进入脚本编辑（脚本编辑页展示生成中骨架屏）。
  */
-export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDone: (b: Brief) => void }) {
+export default function SelectScript({ hidden, onDone, flushSegmented }: { hidden: boolean; onDone: (b: Brief) => void; flushSegmented?: boolean }) {
   const grid = useGrid()
   const [mode, setMode] = useState(0)
   const [product, setProduct] = useState<Asset | null>(null)
@@ -207,7 +207,10 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
   const [tab, setTab] = useState(0)
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
+  const [toolbarDetailsOpen, setToolbarDetailsOpen] = useState(false)
+  const detailsTrigger = useRef<HTMLButtonElement>(null)
   const editor = useRef<HTMLDivElement>(null)
+  const creativeTypes = useRef<HTMLElement>(null)
   const up = useScriptFile()
   const gen = mode === 0
   const list = tab === 0 ? STYLES : STYLES.filter((s) => s.cat === STYLE_TABS[tab])
@@ -225,12 +228,29 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
     setStyle(s)
     editor.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
+  const showCreativeTypes = () => {
+    const section = creativeTypes.current
+    section?.focus({ preventScroll: true })
+    section?.scrollIntoView({ behavior: REDUCED_MOTION ? 'instant' : 'smooth', block: 'start', inline: 'nearest' })
+  }
+  const showToolbarDetails = (s: Style, trigger: HTMLButtonElement) => {
+    detailsTrigger.current = trigger
+    setToolbarDetailsOpen(true)
+    setPreview(s)
+  }
+  const closeDetails = useCallback(() => {
+    setPreview(null)
+    setToolbarDetailsOpen(false)
+    const trigger = detailsTrigger.current
+    detailsTrigger.current = null
+    if (trigger) requestAnimationFrame(() => trigger.focus({ preventScroll: true }))
+  }, [])
 
   // 对话框顶部内置区：模式切换 + 选择商品（两种模式共用，切换模式时保持挂载）
   const head = (
     <>
       <div className="flex justify-center">
-        <Segmented label="脚本来源" options={MODES} value={mode} onChange={setMode} />
+        <Segmented flushSides={flushSegmented} label="脚本来源" options={MODES} value={mode} onChange={setMode} />
       </div>
       {/* 选择商品时自动带入产品名称（已填写则不覆盖） */}
       <ProductCard
@@ -250,7 +270,7 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} style={style} onStyle={use} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} onStyleDetails={flushSegmented ? showToolbarDetails : undefined} styleDetailsOpen={toolbarDetailsOpen} flushSegmented={flushSegmented} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />
@@ -305,9 +325,9 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
       </div>
 
       {gen && (
-        <section aria-label="创作灵感" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
+        <section ref={creativeTypes} tabIndex={-1} aria-label="创意类型" className="relative left-1/2 mt-10 scroll-mt-24 -translate-x-1/2" style={{ width: grid.USABLE }}>
           <div className="flex items-end justify-between gap-4 border-b border-line">
-            <span className="pb-2 text-[16px] font-semibold text-fg">创意类型</span>
+            <span className="pb-2 text-[16px] font-semibold text-fg">{flushSegmented ? '创意广场' : '创意类型'}</span>
             <UnderlineTabs tabs={STYLE_TABS} value={tab} onChange={setTab} />
           </div>
           <AutoGrid key={tab} min={196} max={5} gap={12} className="ew-fade-in mt-4">
@@ -318,13 +338,13 @@ export default function SelectScript({ hidden, onDone }: { hidden: boolean; onDo
         </section>
       )}
 
-      <StyleDetailModal style={preview} onClose={() => setPreview(null)} onUse={(s) => (setPreview(null), use(s))} />
+      <StyleDetailModal style={preview} showExample={flushSegmented} onClose={closeDetails} onUse={(s) => (closeDetails(), use(s))} />
     </div>
   )
 }
 
 /** 视频类型详情弹窗：复用规范组件 MediaDetail，左侧自动播放示例视频，右侧展示类型名称与类型介绍（长文本），右下角主操作「使用Skill」 */
-function StyleDetailModal({ style, onClose, onUse }: { style: Style | null; onClose: () => void; onUse: (s: Style) => void }) {
+function StyleDetailModal({ style, showExample, onClose, onUse }: { style: Style | null; showExample?: boolean; onClose: () => void; onUse: (s: Style) => void }) {
   const [last, setLast] = useState(style)
   useEffect(() => void (style && setLast(style)), [style])
   const s = style ?? last
@@ -337,7 +357,13 @@ function StyleDetailModal({ style, onClose, onUse }: { style: Style | null; onCl
       media={<video key={s.id} src={s.video} poster={styleCover(s, 16 / 9, 960)} autoPlay muted loop playsInline controls className="anim-fade-up size-full object-contain" />}
       title={s.name}
       descLabel="类型介绍"
-      desc={s.intro}
+      desc={showExample ? (
+        <>
+          {s.intro}
+          <span role="heading" aria-level={5} className="mt-5 mb-2.5 block text-xs font-semibold text-fg-3">示例描述</span>
+          <span className="block">{s.example}</span>
+        </>
+      ) : s.intro}
       primary={
         <Btn onClick={() => onUse(s)}>
           <Sparkles size={16} />
