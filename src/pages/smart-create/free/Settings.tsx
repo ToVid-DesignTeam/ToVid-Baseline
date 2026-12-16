@@ -460,8 +460,9 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                   className={flushSegmented ? 'block size-full object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
                 />
               </div>
+              <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
               {flushSegmented && (
-                <div className="flex h-5 shrink-0 items-center justify-between gap-2 [&>span]:text-xs! [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
+                <div className="mt-auto flex h-5 shrink-0 items-center justify-between gap-2 [&>span]:text-xs! [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
                   <Tag tone="violet">{preview.cat}</Tag>
                   {onDetails && (
                     <Btn
@@ -482,7 +483,6 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                   )}
                 </div>
               )}
-              <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
               {!flushSegmented && <div className="mt-auto self-start"><Tag tone="neutral">{preview.cat}</Tag></div>}
             </div>
           )}
