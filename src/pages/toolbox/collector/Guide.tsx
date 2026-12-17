@@ -4,8 +4,10 @@ import {
   nn, toast, useCompact,
 } from '@/aurora-kit'
 import { navigate } from '@/app/router'
+import { useTheme } from '@/app/theme'
 import { FOLDER, PKG, downloadPlugin } from './info'
 import illustration from './images/collector.webp'
+import darkIllustration from './images/collectorNight.webp'
 
 const screenshots = import.meta.glob<string>('./images/*-*.webp', { eager: true, import: 'default' })
 const browsers = [
@@ -63,10 +65,11 @@ function Address({ address }: { address: string }) {
 }
 
 function PluginIntro() {
+  const dark = useTheme() === 'dark'
   return (
     <header className="relative isolate flex min-h-56 items-center gap-8 overflow-hidden rounded-xl bg-surface p-6 shadow-[var(--shadow-card)]">
-      <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-accent/5 via-accent/10 to-blue/15" />
-      <div aria-hidden className="dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% opacity-50" />
+      <div aria-hidden className={`absolute inset-0 -z-10 ${dark ? 'bg-radial-[ellipse_45%_130%_at_84%_50%] from-accent/30 via-blue/10 to-transparent' : 'bg-linear-to-r from-accent/5 via-accent/10 to-blue/15'}`} />
+      <div aria-hidden className={`dot-grid absolute inset-y-0 right-0 -z-10 w-1/2 mask-radial-from-20% ${dark ? 'opacity-30' : 'opacity-50'}`} />
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-3">
           <div role="heading" aria-level={1} style={{ fontSize: 32, lineHeight: '36px' }} className="font-bold tracking-tight text-fg">拓影采集插件</div>
@@ -82,7 +85,7 @@ function PluginIntro() {
           </Btn>
         </div>
       </div>
-      <img src={illustration} alt="" style={{ marginBlock: 'calc(var(--spacing) * -4)' }} className="pointer-events-none block h-48 w-2/5 shrink-0 object-contain object-right" />
+      <img src={dark ? darkIllustration : illustration} alt="" style={{ marginBlock: 'calc(var(--spacing) * -4)' }} className="pointer-events-none block h-48 w-2/5 shrink-0 object-contain object-right" />
     </header>
   )
 }
@@ -102,7 +105,7 @@ function InstallationGuide() {
   return (
     <section aria-label="安装教程" className="rounded-lg bg-surface px-6 py-4 shadow-[var(--shadow-card)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="heading" aria-level={2} className="text-xl font-bold tracking-tight">安装教程</div>
+        <div role="heading" aria-level={2} className="font-bold tracking-tight leading-(--text-xl--line-height) text-[18px]">安装教程</div>
         <UnderlineTabs tabs={browsers.map((b) => b.label)} value={tab} onChange={setTab} />
       </div>
       <div className="mt-4 flex items-center gap-2 rounded-sm bg-accent/5 px-4 py-3 text-sm text-fg-2">
@@ -164,7 +167,7 @@ export default function PluginGuidePage() {
         <PluginIntro />
         <InstallationGuide />
         <section aria-label="常见问题" className="rounded-lg bg-surface px-6 py-4 shadow-[var(--shadow-card)]">
-          <div role="heading" aria-level={2} className="text-xl font-bold tracking-tight">常见问题</div>
+          <div role="heading" aria-level={2} className="font-bold tracking-tight leading-(--text-xl--line-height) text-[18px]">常见问题</div>
           <dl className="mt-5 text-sm leading-6">
             <dt className="font-semibold">视频页没有出现「采集到拓影」按钮？</dt>
             <dd className="mt-1 text-fg-2">请确认插件已启用，点击工具栏中的插件图标登录拓影账号，然后刷新视频页面。</dd>
