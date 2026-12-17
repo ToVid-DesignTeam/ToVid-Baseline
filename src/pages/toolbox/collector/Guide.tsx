@@ -92,7 +92,7 @@ function PluginIntro({ onUsage }: { onUsage: () => void }) {
             href="https://gcnbwe4ywca4.feishu.cn/wiki/RaelwXKEAiDM21k9cSzc1VWXnd7"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm px-2 text-sm font-normal whitespace-nowrap text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+            className="inline-flex min-h-11 items-center gap-x-1 gap-y-2 rounded-sm px-2 text-sm font-normal whitespace-nowrap text-accent hover:underline focus-visible:outline-2 focus-visible:outline-accent"
           >
             更多问题
             <ExternalLink size={16} className="shrink-0" aria-hidden />
