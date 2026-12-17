@@ -19,14 +19,15 @@ export const stageOf = (progress: number) => (progress < STAGE_END[0] ? 0 : prog
 /* ================= 任务 ================= */
 /** config 配置中 → running / paused 进行中 → done 已完成 / failed 失败；启动即运行，无排队机制 */
 export type Status = 'config' | 'running' | 'paused' | 'done' | 'failed'
-/** 前 6 个为示例任务使用的类型（顺序不可变）；其余为可选扩展类型 */
+/** 表单视频类型，按参考图逐行排列。 */
 export const VIDEO_TYPES = [
-  '种草推荐', '痛点打击', '测评对比', '知识科普', '开箱测评', '场景演绎',
-  '剧情短片', '达人口播', '产品展示', '使用教程', '前后对比', '用户证言',
-  '直播切片', '促销活动', '品牌故事', '工厂溯源', '好物合集', '搞笑段子',
-  '生活 Vlog', '挑战互动', '节日热点', '问答解惑', '情感共鸣', '价格对比',
+  '痛点暴击型', '福利钩子型', '带货 · 对比反差型', '沉浸式种草型', '剧情故事型', '测评开箱型', '清单合集型', '教程教学型', '快切爆点型',
+  '慢镜头氛围感型', '递进加速型', '循环钩子型', '问题-解决型', '产品演示型', '故事叙事型', '生活片段型', '广告 · 对比反差型', '悬念反转型',
+  '证言口碑型', '名人代言型', '蒙太奇快剪型', '纪录片式结构', '概念隐喻型', '幽默喜剧型',
 ] as const
 export type VideoType = (typeof VIDEO_TYPES)[number]
+const DEFAULT_VIDEO_TYPE: VideoType = '沉浸式种草型'
+const DEMO_VIDEO_TYPES: readonly VideoType[] = [DEFAULT_VIDEO_TYPE, '痛点暴击型', '带货 · 对比反差型', '教程教学型', '测评开箱型', '生活片段型']
 export const SCRIPT_COUNTS = [1, 3, 5, 8, 10]
 export const RATIOS = ['9:16', '16:9', '4:3', '3:4'] as const
 export type Ratio = (typeof RATIOS)[number]
@@ -89,7 +90,8 @@ const makeTask = (i: number, status: Status, progress: number, ago: number, extr
   const product = PRODUCTS[i % PRODUCTS.length]
   const createdAt = Date.now() - ago * 60_000
   const scripts = [3, 5, 8, 3, 5][i % 5]
-  const types: VideoType[] = i % 3 === 0 ? [VIDEO_TYPES[i % 6], VIDEO_TYPES[(i + 2) % 6]] : [VIDEO_TYPES[i % 6]]
+  const primaryType = DEMO_VIDEO_TYPES[i % DEMO_VIDEO_TYPES.length]
+  const types = i % 3 === 0 ? [primaryType, DEMO_VIDEO_TYPES[(i + 2) % DEMO_VIDEO_TYPES.length]] : [primaryType]
   const started = status !== 'config'
   const ended = status === 'done' || status === 'failed'
   const startedAt = started ? createdAt + 60_000 : undefined
@@ -237,7 +239,7 @@ export function togglePause(id: string) {
 /** 新建任务：以「配置中」插入列表顶部 */
 export function createTask(): Task {
   const issue = Math.max(1018, ...state.tasks.map((x) => x.issue)) + 1
-  const t: Task = { ...makeTask(0, 'config', 0, 0), issue, product: '', productRef: null, human: null, idea: '', ratio: '9:16', types: ['种草推荐'], type: '种草推荐', scripts: 3, videos: 6, duration: '5', marks: [] }
+  const t: Task = { ...makeTask(0, 'config', 0, 0), issue, product: '', productRef: null, human: null, idea: '', ratio: '9:16', types: [DEFAULT_VIDEO_TYPE], type: DEFAULT_VIDEO_TYPE, scripts: 3, videos: 6, duration: '5', marks: [] }
   set((s) => ({ ...s, tasks: [t, ...s.tasks] }))
   return t
 }
