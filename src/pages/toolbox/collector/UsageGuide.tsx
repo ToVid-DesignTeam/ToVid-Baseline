@@ -74,11 +74,11 @@ export default function UsageGuide({ ref }: { ref: Ref<HTMLElement> }) {
             {steps.map((step, index) => {
               const active = index === current
               return (
-                <li key={step.title} className={active ? 'rounded-md bg-accent/5 pb-3' : ''}>
+                <li key={step.title} className={active ? 'rounded-md bg-accent/5 pb-5' : ''}>
                   <Btn
                     v="ghost"
                     aria-current={active ? 'step' : undefined}
-                    className={`h-13! w-full justify-start! gap-3! rounded-md! px-3! text-sm! ${active ? 'text-accent! hover:bg-transparent!' : ''}`}
+                    className={`h-13! w-full justify-start! gap-3! rounded-md! px-5! text-sm! ${active ? 'text-accent! hover:bg-transparent!' : ''}`}
                     onClick={() => setCurrent(index)}
                   >
                     <span className={`num grid size-7 place-items-center rounded-full text-base font-bold ${active ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-fg-3'}`}>{index + 1}</span>
@@ -86,7 +86,7 @@ export default function UsageGuide({ ref }: { ref: Ref<HTMLElement> }) {
                     {active && <ChevronRight size={16} aria-hidden className="ml-auto" />}
                   </Btn>
                   {active && (
-                    <div className="pr-4 pl-13 text-sm leading-6 text-fg-2">
+                    <div className="pr-6 pl-15 text-sm leading-6 text-fg-2">
                       <p>{step.text}</p>
                       {last && (
                         <Btn s="sm" v="ghost" className="mt-2 px-0! text-sm! text-accent! hover:bg-transparent!" onClick={() => navigate('assets')}>
@@ -99,7 +99,7 @@ export default function UsageGuide({ ref }: { ref: Ref<HTMLElement> }) {
               )
             })}
           </ol>
-          <div className="relative flex min-h-96 min-w-0 items-center justify-center gap-3 self-stretch rounded-md bg-bg p-4" style={nn(15, 14, compact)}>
+          <div className="relative grid min-h-96 min-w-0 auto-cols-fr grid-flow-col place-items-center gap-3 self-stretch overflow-hidden rounded-md bg-bg p-4" style={nn(15, 14, compact)}>
             <span className="sr-only" aria-live="polite">第 {current + 1} 步：{steps[current].title}。{steps[current].text}</span>
             {steps[current].images.map((image) => (
               <Btn
@@ -107,13 +107,13 @@ export default function UsageGuide({ ref }: { ref: Ref<HTMLElement> }) {
                 v="ghost"
                 aria-label={`放大查看：${image.alt}`}
                 aria-haspopup="dialog"
-                className="group relative h-auto! min-w-0 shrink! cursor-zoom-in p-0!"
+                className="group relative h-auto! w-fit max-w-full min-w-0 cursor-zoom-in p-0!"
                 onClick={(event) => {
                   trigger.current = event.currentTarget
                   setPreview(image)
                 }}
               >
-                <img src={image.src} alt={image.alt} loading="lazy" className="max-h-88 max-w-full rounded-sm shadow-[var(--shadow-2)]" />
+                <img src={image.src} alt={image.alt} loading="lazy" className="block h-auto max-h-88 w-auto max-w-full min-w-0 rounded-sm object-contain shadow-[var(--shadow-2)]" />
                 <span className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-sm bg-surface text-fg-2 opacity-0 shadow-[var(--shadow-2)] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                   <ZoomIn size={16} aria-hidden />
                 </span>
