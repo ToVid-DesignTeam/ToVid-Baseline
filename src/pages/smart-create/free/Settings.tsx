@@ -456,7 +456,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                 onDetails(preview)
               } : undefined}
             >
-              <div className={`relative shrink-0 ${flushSegmented ? 'flex h-36 items-center justify-center' : 'mx-auto aspect-video w-[260px]'}`}>
+              <div className={`relative ${flushSegmented ? 'flex min-h-20 flex-1 items-center justify-center [container-type:size]' : 'mx-auto aspect-video w-[260px] shrink-0'}`}>
                 <div className={flushSegmented ? 'relative w-fit max-w-full' : 'contents'}>
                   <video
                     src={preview.video}
@@ -465,7 +465,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                     muted
                     loop
                     playsInline
-                    className={flushSegmented ? 'block h-auto max-h-36 w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
+                    className={flushSegmented ? 'block h-auto max-h-[100cqh] w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
                   />
                   {flushSegmented && (
                     <span className="pointer-events-none absolute top-2 left-2 flex rounded-xs bg-surface-2 shadow-[var(--shadow-1)] [&>span]:h-4! [&>span]:bg-transparent! [&>span]:px-1! [&>span]:text-xs! [&>span]:leading-none [&>span]:font-normal! [&>span]:text-fg!">
@@ -474,7 +474,15 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                   )}
                 </div>
               </div>
-              <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
+              {flushSegmented ? (
+                <p className="shrink-0 wrap-anywhere text-sm leading-5 text-fg-2">
+                  {preview.id === 'benefit-hook'
+                    ? '开场直接亮出限时折扣或买赠福利，接着展示产品品质和规格，最后提醒优惠截止时间，引导即时下单。'
+                    : preview.intro}
+                </p>
+              ) : (
+                <p className="mt-4 shrink-0 text-justify text-xs leading-relaxed text-fg-2">{preview.intro}</p>
+              )}
               {flushSegmented && (
                 <div className="mt-auto flex h-5 shrink-0 items-center justify-end [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
                   {onDetails && (

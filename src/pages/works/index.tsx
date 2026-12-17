@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BatchBar, Breadcrumb, ChevronDown, ConfirmModal, MasonryGrid, Menu, MenuItem, PageTitle, SearchAction, TopBar, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { OTHERS_DELETE_TIP, useCanManageAll, useCurrentSpace, useUser } from '@/app/user'
-import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
+import { MEDIA_DIMS, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
@@ -14,14 +14,30 @@ import { downloadWorks } from './watermark'
 
 type WorkFilterDim = FilterDim & { single?: boolean }
 
+export const WORK_VIDEO_TYPES = [
+  '痛点暴击型', '福利钩子型', '带货 · 对比反差型', '沉浸式种草型', '剧情故事型', '测评开箱型',
+  '清单合集型', '教程教学型', '快切爆点型', '慢镜头氛围感型', '递进加速型', '循环钩子型',
+  '问题-解决型', '产品演示型', '故事叙事型', '生活片段型', '广告 · 对比反差型', '悬念反转型',
+  '证言口碑型', '名人代言型', '蒙太奇快剪型', '纪录片式结构', '概念隐喻型', '幽默喜剧型',
+]
+
 /** 一级列表筛选维度：来源（含剪辑合成 / 一键梦工厂产出）+ 通用视频维度（本页将「视频比例 / 视频类型」简写为「比例 / 类型」） */
 const WORK_DIM_LABEL: Record<string, string> = { ratio: '比例', type: '类型' }
+const FREE_SOURCE = sourceOf('free').name
+const DREAM_SOURCE = '一键梦工厂'
+const typeSourceOf = (value: FilterValue) => {
+  const source = value.source?.[0]
+  return value.source?.length === 1 && (source === FREE_SOURCE || source === DREAM_SOURCE) ? source : undefined
+}
 const DIMS: FilterDim[] = [
-  { key: 'source', label: '来源', options: [...SOURCES.map((s) => s.name), '剪辑合成', '一键梦工厂'] },
-  ...MEDIA_DIMS.map((d) => (WORK_DIM_LABEL[d.key] ? { ...d, label: WORK_DIM_LABEL[d.key] } : d)),
+  { key: 'source', label: '来源', single: true, options: [...SOURCES.map((s) => s.name), '剪辑合成', DREAM_SOURCE] },
+  ...MEDIA_DIMS.map((d) => {
+    if (d.key === 'type') return { ...d, label: WORK_DIM_LABEL.type, options: WORK_VIDEO_TYPES }
+    return WORK_DIM_LABEL[d.key] ? { ...d, label: WORK_DIM_LABEL[d.key] } : d
+  }),
 ]
 /** 视频的筛选元数据：时长 / 分辨率 / 比例取自作品本身，视频类型暂按示例映射 */
-const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, VIDEO_TYPES) })
+const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, WORK_VIDEO_TYPES) })
 
 function matchSysTag(m: MediaMeta, key: string, opt: string): boolean {
   switch (key) {
@@ -92,10 +108,20 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
 
   // 企业空间管理员：在筛选栏首位增加「人员」单选选择器（默认全部，可按人员名称切换筛选）
   const creatorList = useMemo(() => [{ id: ME, name: user.name }, ...Object.entries(MEMBERS).map(([id, name]) => ({ id, name }))], [user.name])
-  const dims: WorkFilterDim[] = useMemo(
-    () => (isEntAdmin ? [{ key: 'creator', label: '人员', options: creatorList.map((c) => c.name), single: true }, ...DIMS] : DIMS),
-    [isEntAdmin, creatorList],
-  )
+  const typeSource = typeSourceOf(filters)
+  const dims: WorkFilterDim[] = [
+    ...(isEntAdmin ? [{ key: 'creator', label: '人员', options: creatorList.map((c) => c.name), single: true }] : []),
+    ...DIMS.filter((d) => d.key !== 'type' || typeSource !== undefined),
+  ]
+  const changeFilters = (next: FilterValue) => {
+    if (typeSource && typeSourceOf(next) === typeSource) {
+      setFilters(next)
+      return
+    }
+    const visible = { ...next }
+    delete visible.type
+    setFilters(visible)
+  }
   const tagFilters = tag.tags
   const tagMatchMode = tag.mode
   const setTagFilters = (f: string[] | ((p: string[]) => string[])) => setTag((t) => ({ ...t, tags: typeof f === 'function' ? f(t.tags) : f }))
@@ -110,7 +136,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
   // 标签筛选时项目内命中的视频数（项目卡片上显示）
   const matchedOf = (p: Work) => childrenOf(list, p.id).filter(hitTags).length
   const shown = useMemo(() => {
-    // 人员筛选独立按 AND 生效；其余媒体维度按「任意满足」生效，项目内任一视频符合即保留项目
+    // 人员独立筛选；类型是当前来源的细分条件，其余媒体字段仍按「任意满足」匹配。
     const pickedCreatorNames = isEntAdmin ? (filters.creator ?? []) : []
     const pickedCreatorIds = pickedCreatorNames
       .map((name) => creatorList.find((c) => c.name === name)?.id)
@@ -120,15 +146,23 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       if (pickedCreatorIds.includes(w.by ?? ME)) return true
       return w.kind === 'folder' && childrenOf(list, w.id).some((c) => pickedCreatorIds.includes(c.by ?? ME))
     }
-    const sysPairs = DIMS.flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
+    const types = typeSource ? (filters.type ?? []) : []
+    const sysPairs = DIMS
+      .filter((d) => d.key !== 'type' && (!types.length || d.key !== 'source'))
+      .flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
+    const hitMedia = (v: Work) => {
+      const meta = metaOf(v)
+      if (types.length && (meta.source !== typeSource || !types.some((type) => matchSysTag(meta, 'type', type)))) return false
+      return !sysPairs.length || sysPairs.some(([k, opt]) => matchSysTag(meta, k, opt))
+    }
     const hitDropdown = (w: Work) => {
-      if (!sysPairs.length) return true
+      if (!sysPairs.length && !types.length) return true
       if (w.kind === 'folder') {
         const selfSource = sourceOf(w.source).name
         if (sysPairs.some(([k, opt]) => k === 'source' && opt === selfSource)) return true
-        return childrenOf(list, w.id).some((c) => sysPairs.some(([k, opt]) => matchSysTag(metaOf(c), k, opt)))
+        return childrenOf(list, w.id).some(hitMedia)
       }
-      return sysPairs.some(([k, opt]) => matchSysTag(metaOf(w), k, opt))
+      return hitMedia(w)
     }
     // 项目详情：项目内视频；一级：独立作品 + 项目（标签筛选时项目内有视频命中即保留项目）
     const base = childrenOf(list, folder?.id ?? null)
@@ -142,7 +176,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       })
       // 类型：项目在前、独立作品在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, isEntAdmin, creatorList, kw, filters, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [list, folder, isEntAdmin, creatorList, kw, filters, typeSource, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -219,8 +253,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
         onClear={() => setTagFilters([])}
       />
 
-      {/* 一级列表顶部下拉筛选栏（无「同时满足」，所选条件统一按「任意满足」筛选） */}
-      {!folder && !missing && <WorkFilterBar dims={dims} value={filters} onChange={setFilters} total={shown.length} unit="个作品" />}
+      {!folder && !missing && <WorkFilterBar dims={dims} value={filters} onChange={changeFilters} total={shown.length} unit="个作品" />}
 
       {selecting && (
         <div className="sticky top-[72px] z-20">
