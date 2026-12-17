@@ -1,4 +1,7 @@
 import { fmtDay, todayNo } from '@/aurora-kit'
+import calcium from './calcium.webp'
+import nutrition from './nutrition.webp'
+import coat from './coat.webp'
 
 /** 灵感视频示例数据（临时数据，接入内容接口后替换） */
 export type Inspo = { id: string; title: string; photo: string; img: string; video: string; ratio: number; duration: number; author: string; avatar: string; fans: number; level: number; plays: number; likes: number; days: number }
@@ -62,31 +65,44 @@ const MORE_TITLES = [
   '城市骑行 vlog｜周末的 3 条宝藏路线', '精华水乳一套搞定，懒人护肤流程', '春季外套怎么选？这 5 件不踩雷', '白色板鞋清洁小技巧，旧鞋秒变新',
   '身体乳测评｜干皮秋冬救星', '低饱和穿搭，温柔感拉满', '夜跑装备清单，安全又好看', '护手霜这样拍，质感直接拉满',
   '微胖女生的显瘦穿搭公式', '开箱｜这双联名款到底值不值', '去闭口精华实测 28 天', '周末露营穿搭，舒适又出片',
-  '香氛蜡烛开箱，治愈感满满', '男生基础款衣橱，10 件就够', '口红试色｜黄皮显白的 6 个色号', '通勤包推荐，大容量还好看',
+  '香氛蜡烛开箱，治愈感满满', '男生基础款衣橱，10 件就够', 'Dior 迪奥口红试色｜黄皮显白的 6 个色号', '通勤包推荐，大容量还好看',
   '防晒喷雾实测，补涂超方便', '复古风穿搭｜跟着老电影学搭配', '洗发水红黑榜，油头星人必看', '一周 vlog｜上班族的精致早晨',
 ]
 
-/** 第三批标题：复用前 12 个画面，共 60 条 */
+/** 第三批标题 */
 const THIRD_TITLES = [
   '平价面膜横评，补水效果一目了然', '运动鞋这样拍，主图点击率翻倍', '早八通勤妆，10 分钟搞定', '小户型收纳好物，一次买齐',
   '保温杯开箱｜颜值与保温都在线', '香薰机测评，卧室氛围感拉满', '防晒衣怎么选？面料一看就懂', '无线耳机通勤实测，降噪够用吗',
   '冬季护肤流程，干皮不再起皮', '帆布包穿搭，一包多背', '一周便当 vlog｜省钱又健康', '男士洗面奶红黑榜，控油实测',
 ]
 
+// 扩展示例按商品类别复用封面，不再让穿搭、护肤等搜索结果沿用不相关的鞋类封面。
+const moreCovers = [11, 21, 1, 13, 4, 6, 2, 5, 0, 15, 19, 16, 7, 9, 14, 23, 17, 12, 20, 2, 14, 15, 8, 10]
+const thirdCovers = [0, 5, 18, 16, 13, 17, 7, 4, 3, 21, 10, 11]
+
 /** 今天的日序号，用于日期范围筛选 */
 export const TODAY = todayNo()
 
-/** 灵感视频列表：60 条，按播放数从高到低排列（列表位置即 TOP 排名）；days 为距今天数（默认近 7 天内 53 条，其余 7 条分布在 7 – 25 天前） */
+/** 原型中的检索示例；截图仅用作封面。 */
+const examples: typeof raw = [
+  ['宝宝儿童钙红黑榜：液体钙怎么挑？', calcium, R.wide, 9, 448000, 1025],
+  ['儿童补钙怎么选钙片？液体钙和钙片对比', nutrition, R.wide, 62, 248000, 1746],
+  ['冬季通勤穿搭｜加绒加厚羽绒服上身实测', coat, R.wide, 112, 1209, 1],
+]
+
+/** days 为距今天数，保留跨月、半年前的样本供时间筛选。 */
+const olderDays = [7, 14, 25, 45, 100, 192, 236]
 export const INSPOS: Inspo[] = [
   ...raw,
-  ...raw.map((r, i) => [MORE_TITLES[i], r[1], r[2], r[3], Math.round(r[4] * (0.45 + ((i * 7) % 9) / 10)), Math.round(r[5] * (0.45 + ((i * 5) % 9) / 10))] as typeof r),
-  ...raw.slice(0, 12).map((r, i) => [THIRD_TITLES[i], r[1], r[2], r[3], Math.round(r[4] * (0.3 + ((i * 3) % 7) / 10)), Math.round(r[5] * (0.3 + ((i * 4) % 7) / 10))] as typeof r),
+  ...moreCovers.map((cover, i) => [MORE_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.45 + ((i * 7) % 9) / 10)), Math.round(raw[i][5] * (0.45 + ((i * 5) % 9) / 10))] as typeof raw[number]),
+  ...thirdCovers.map((cover, i) => [THIRD_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.3 + ((i * 3) % 7) / 10)), Math.round(raw[i][5] * (0.3 + ((i * 4) % 7) / 10))] as typeof raw[number]),
+  ...examples,
 ]
-  .map(([title, id, ratio, , plays, likes], i) => {
+  .map(([title, photo, ratio, , plays, likes], i) => {
     const a = AUTHORS[(i * 3) % AUTHORS.length]
     const [video, duration] = CLIPS[i % CLIPS.length]
     const k = (i * 29) % 60
-    return { id: `i${i}`, title, photo: id, img: thumb(id, ratio), video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : 7 + (k - 53) * 3 }
+    return { id: `i${i}`, title, photo, img: photo.startsWith('photo-') ? thumb(photo, ratio) : photo, video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : olderDays[k - 53] }
   })
   .sort((a, b) => b.plays - a.plays)
 
