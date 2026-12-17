@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ArrowRight, Btn, ChevronRight, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
@@ -450,7 +450,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
           {preview && (
             <div
               key={preview.id}
-              className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain [container-type:size]' : ''} ${flushSegmented && onDetails ? 'group/creative-preview cursor-pointer' : ''}`}
+              className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''} ${flushSegmented && onDetails ? 'group/creative-preview cursor-pointer' : ''}`}
               onClick={flushSegmented && onDetails ? () => {
                 close()
                 onDetails(preview)
@@ -475,11 +475,11 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                 </div>
               </div>
               {flushSegmented ? (
-                <CreativePreviewIntro
-                  text={preview.id === 'benefit-hook'
+                <p className="shrink-0 wrap-anywhere text-sm leading-5 text-fg-2">
+                  {preview.id === 'benefit-hook'
                     ? '开场直接亮出限时折扣或买赠福利，接着展示产品品质和规格，最后提醒优惠截止时间，引导即时下单。'
                     : preview.intro}
-                />
+                </p>
               ) : (
                 <p className="mt-4 shrink-0 text-justify text-xs leading-relaxed text-fg-2">{preview.intro}</p>
               )}
@@ -507,62 +507,6 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
       </div>
       )}
     </Pop>
-  )
-}
-
-function CreativePreviewIntro({ text }: { text: string }) {
-  const id = useId()
-  const intro = useRef<HTMLParagraphElement>(null)
-  const [truncated, setTruncated] = useState(false)
-  const [dismissed, setDismissed] = useState(false)
-
-  useLayoutEffect(() => {
-    const el = intro.current
-    if (!el) return
-    const update = () => setTruncated(el.scrollHeight > el.clientHeight)
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    void document.fonts.ready.then(() => el.isConnected && update())
-    return () => observer.disconnect()
-  }, [text])
-
-  useEffect(() => {
-    if (!truncated || dismissed) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !intro.current?.parentElement?.matches(':hover, :focus-within')) return
-      e.stopPropagation()
-      setDismissed(true)
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [truncated, dismissed])
-
-  return (
-    <div
-      className="group/intro relative shrink-0"
-      onPointerEnter={() => setDismissed(false)}
-      onFocus={() => setDismissed(false)}
-    >
-      <p
-        ref={intro}
-        tabIndex={truncated ? 0 : undefined}
-        aria-describedby={truncated && !dismissed ? id : undefined}
-        className="line-clamp-3 rounded-xs text-sm leading-5 text-fg-2 focus-visible:outline-2 focus-visible:outline-accent"
-      >
-        {text}
-      </p>
-      {truncated && !dismissed && (
-        <div
-          id={id}
-          role="tooltip"
-          onClick={(e) => e.stopPropagation()}
-          className="invisible absolute inset-x-0 bottom-full z-10 max-h-[max(3rem,calc(100cqh-6.5rem))] cursor-text overflow-y-auto overscroll-contain rounded-sm bg-surface-3 px-3 py-2 text-sm leading-5 text-fg shadow-[var(--shadow-4)] group-hover/intro:visible group-focus-within/intro:visible"
-        >
-          {text}
-        </div>
-      )}
-    </div>
   )
 }
 
