@@ -143,7 +143,7 @@ export default function InspirationPage() {
   }
 
   return (
-    <div ref={root} className="g-sec relative content-start pb-10">
+    <div ref={root} className="g-sec relative content-start gap-x-0 gap-y-2! pb-10">
       <div
         aria-hidden
         className="pointer-events-none absolute top-0 h-80"
