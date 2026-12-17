@@ -295,12 +295,13 @@ function Empty({ children }: { children: ReactNode }) {
 }
 
 /** 页面顶部下拉字段筛选栏：作品来源 / 时长 / 分辨率 / 视频比例 / 视频类型（任意满足） */
-function WorkFilterBar({
+export function WorkFilterBar({
   dims,
   value,
   onChange,
   total,
   unit,
+  label = '作品筛选',
 }: {
   dims: WorkFilterDim[]
   value: FilterValue
@@ -308,10 +309,11 @@ function WorkFilterBar({
   total: number
   /** 计数单位：个作品 / 个项目 */
   unit: string
+  label?: string
 }) {
   const active = activeCount(value) > 0
   return (
-    <section aria-label="作品筛选" className="flex min-h-12 min-w-0 flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2">
+    <section aria-label={label} className="flex min-h-12 min-w-0 flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2">
       <span className="mr-1 shrink-0 text-[13px] text-fg-3">筛选：</span>
       {dims.map((d) => (
         <WorkDimPicker

@@ -1,14 +1,20 @@
 import { useMemo, useState } from 'react'
-import { ActionBtn, AutoGrid, Breadcrumb, FolderPlus, SearchAction, TopBar, SortAction } from '@/aurora-kit'
+import { ActionBtn, Breadcrumb, FolderPlus, MasonryGrid, SearchAction, TopBar, SortAction } from '@/aurora-kit'
 import { navigate } from '@/app/router'
-import { AdvancedFilter, MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, matchMeta, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
+import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, matchMeta, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { sorter } from '@/components/sort'
 import { Empty } from '@/pages/canvas/CanvasHome'
 import { SOURCES, sourceOf } from '@/pages/works/store'
+import { WorkFilterBar } from '@/pages/works'
+import { WORK_CARD_EXTRA } from '@/pages/works/Parts'
 import { FolderCard, ProjectCard } from './ProjectCard'
 import { createFolder, useSmartStore, type Folder, type Project } from './store'
 
-const DIMS: FilterDim[] = [{ key: 'source', label: '作品来源', options: SOURCES.map((s) => s.name) }, ...MEDIA_DIMS]
+const DIM_LABELS: Record<string, string> = { ratio: '比例', type: '类型' }
+const DIMS: FilterDim[] = [
+  { key: 'source', label: '来源', options: SOURCES.map((s) => s.name) },
+  ...MEDIA_DIMS.map((d) => ({ ...d, label: DIM_LABELS[d.key] ?? d.label })),
+]
 const SIZES: [number, number][] = [[1080, 1920], [1920, 1080], [720, 1280], [1080, 1080], [1440, 1920], [2160, 3840], [1080, 1440], [480, 854]]
 const DURS = [9, 14, 18, 25, 32, 48, 72]
 /** 项目的筛选元数据：来源为真实字段；示例数据未记录产出视频参数，已生成内容（有封面）的项目按 id 稳定映射，未生成内容的项目只参与来源筛选 */
@@ -22,7 +28,7 @@ const metaOf = (p: Project): MediaMeta => {
 /**
  * 万象智作 · 全部项目（二级页面），文件夹规则同万象画布：
  * 根目录显示文件夹 + 未放入文件夹的项目（文件夹在前）；folderId 存在时为文件夹目录（三级），不可再建子文件夹。
- * 顶栏下方为多行高级筛选，只作用于项目；有筛选条件时隐藏文件夹。
+ * 顶栏下方复用「我的作品」的下拉筛选，只作用于项目；有筛选条件时隐藏文件夹。
  */
 export default function ProjectList({ folderId }: { folderId?: string }) {
   const { projects, folders } = useSmartStore()
@@ -46,7 +52,13 @@ export default function ProjectList({ folderId }: { folderId?: string }) {
   const counts = useMemo(() => new Map(folders.map((f) => [f.id, projects.filter((p) => p.folderId === f.id).length])), [folders, projects])
 
   const path = folder ? ['万象智作', '全部项目', folder.name] : ['万象智作', '全部项目']
-  const empty = !shownFolders.length && !shownProjects.length
+  const items = [
+    ...shownFolders.map((item) => ({ kind: 'folder' as const, item, ratio: 4 / 3 })),
+    ...shownProjects.map((item) => {
+      const { w, h, dur } = metaOf(item)
+      return { kind: 'project' as const, item, ratio: w && h ? w / h : 16 / 9, spec: w && h && dur !== undefined ? { w, h, dur } : undefined }
+    }),
+  ]
 
   return (
     <div className="g-sec content-start pb-10">
@@ -64,19 +76,30 @@ export default function ProjectList({ folderId }: { folderId?: string }) {
           </div>
         }
       />
-      <AdvancedFilter dims={DIMS} value={filters} onChange={setFilters} total={shownFolders.length + shownProjects.length} unit={folder || filtering ? '项目' : '项目和文件夹'} />
-      {empty ? (
+      <WorkFilterBar label="项目筛选" dims={DIMS} value={filters} onChange={setFilters} total={items.length} unit={folder || filtering ? '个项目' : '项（项目和文件夹）'} />
+      {!items.length ? (
         <Empty>{kw ? `没有找到与「${q.trim()}」相关的${folder ? '项目' : '项目或文件夹'}` : filtering ? '没有符合筛选条件的项目' : folder ? '文件夹还是空的，可在项目的更多操作中选择「移动至文件夹」' : '还没有项目，从万象智作入口开始创作'}</Empty>
       ) : (
-        // 自适应列数（最多 5 列），不按 24 列切分
-        <AutoGrid>
-          {shownFolders.map((f) => (
-            <FolderCard key={f.id} f={f} count={counts.get(f.id) ?? 0} editing={editing === f.id} onEdited={() => setEditing(null)} />
-          ))}
-          {shownProjects.map((p) => (
-            <ProjectCard key={p.id} p={p} />
-          ))}
-        </AutoGrid>
+        <section className="flex min-w-0 flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold">{filtering || kw ? '筛选结果' : folder ? '文件夹项目' : '全部项目'}</span>
+            <span className="num text-xs text-fg-3">{items.length}</span>
+          </div>
+          <MasonryGrid
+            items={items}
+            keyOf={({ kind, item }) => `${kind}:${item.id}`}
+            ratio={({ ratio }) => ratio}
+            extra={WORK_CARD_EXTRA}
+            min={232}
+            max={5}
+            gap={16}
+            render={(entry) => entry.kind === 'folder' ? (
+              <FolderCard f={entry.item} count={counts.get(entry.item.id) ?? 0} editing={editing === entry.item.id} onEdited={() => setEditing(null)} />
+            ) : (
+              <ProjectCard p={entry.item} listLayout={{ ratio: entry.ratio, spec: entry.spec }} />
+            )}
+          />
+        </section>
       )}
     </div>
   )
