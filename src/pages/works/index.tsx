@@ -24,9 +24,13 @@ const WORK_VIDEO_TYPES = [
 /** 一级列表筛选维度：来源（含剪辑合成 / 一键梦工厂产出）+ 通用视频维度（本页将「视频比例 / 视频类型」简写为「比例 / 类型」） */
 const WORK_DIM_LABEL: Record<string, string> = { ratio: '比例', type: '类型' }
 const FREE_SOURCE = sourceOf('free').name
-const hasTypeFilter = (value: FilterValue) => value.source?.length === 1 && value.source[0] === FREE_SOURCE
+const DREAM_SOURCE = '一键梦工厂'
+const typeSourceOf = (value: FilterValue) => {
+  const source = value.source?.[0]
+  return value.source?.length === 1 && (source === FREE_SOURCE || source === DREAM_SOURCE) ? source : undefined
+}
 const DIMS: FilterDim[] = [
-  { key: 'source', label: '来源', single: true, options: [...SOURCES.map((s) => s.name), '剪辑合成', '一键梦工厂'] },
+  { key: 'source', label: '来源', single: true, options: [...SOURCES.map((s) => s.name), '剪辑合成', DREAM_SOURCE] },
   ...MEDIA_DIMS.map((d) => {
     if (d.key === 'type') return { ...d, label: WORK_DIM_LABEL.type, options: WORK_VIDEO_TYPES }
     return WORK_DIM_LABEL[d.key] ? { ...d, label: WORK_DIM_LABEL[d.key] } : d
@@ -104,13 +108,13 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
 
   // 企业空间管理员：在筛选栏首位增加「人员」单选选择器（默认全部，可按人员名称切换筛选）
   const creatorList = useMemo(() => [{ id: ME, name: user.name }, ...Object.entries(MEMBERS).map(([id, name]) => ({ id, name }))], [user.name])
-  const showType = hasTypeFilter(filters)
+  const typeSource = typeSourceOf(filters)
   const dims: WorkFilterDim[] = [
     ...(isEntAdmin ? [{ key: 'creator', label: '人员', options: creatorList.map((c) => c.name), single: true }] : []),
-    ...DIMS.filter((d) => d.key !== 'type' || showType),
+    ...DIMS.filter((d) => d.key !== 'type' || typeSource !== undefined),
   ]
   const changeFilters = (next: FilterValue) => {
-    if (hasTypeFilter(next)) {
+    if (typeSource && typeSourceOf(next) === typeSource) {
       setFilters(next)
       return
     }
@@ -132,7 +136,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
   // 标签筛选时项目内命中的视频数（项目卡片上显示）
   const matchedOf = (p: Work) => childrenOf(list, p.id).filter(hitTags).length
   const shown = useMemo(() => {
-    // 人员独立筛选；自主创作的类型是来源的细分条件，其余媒体字段仍按「任意满足」匹配。
+    // 人员独立筛选；类型是当前来源的细分条件，其余媒体字段仍按「任意满足」匹配。
     const pickedCreatorNames = isEntAdmin ? (filters.creator ?? []) : []
     const pickedCreatorIds = pickedCreatorNames
       .map((name) => creatorList.find((c) => c.name === name)?.id)
@@ -142,13 +146,13 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       if (pickedCreatorIds.includes(w.by ?? ME)) return true
       return w.kind === 'folder' && childrenOf(list, w.id).some((c) => pickedCreatorIds.includes(c.by ?? ME))
     }
-    const types = showType ? (filters.type ?? []) : []
+    const types = typeSource ? (filters.type ?? []) : []
     const sysPairs = DIMS
       .filter((d) => d.key !== 'type' && (!types.length || d.key !== 'source'))
       .flatMap((d) => (filters[d.key] ?? []).map((opt) => [d.key, opt] as const))
     const hitMedia = (v: Work) => {
       const meta = metaOf(v)
-      if (types.length && (v.source !== 'free' || !types.some((type) => matchSysTag(meta, 'type', type)))) return false
+      if (types.length && (meta.source !== typeSource || !types.some((type) => matchSysTag(meta, 'type', type)))) return false
       return !sysPairs.length || sysPairs.some(([k, opt]) => matchSysTag(meta, k, opt))
     }
     const hitDropdown = (w: Work) => {
@@ -172,7 +176,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       })
       // 类型：项目在前、独立作品在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, isEntAdmin, creatorList, kw, filters, showType, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [list, folder, isEntAdmin, creatorList, kw, filters, typeSource, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
