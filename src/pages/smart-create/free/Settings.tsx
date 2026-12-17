@@ -475,7 +475,11 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                 </div>
               </div>
               {flushSegmented ? (
-                <CreativePreviewIntro text={preview.intro} />
+                <CreativePreviewIntro
+                  text={preview.id === 'benefit-hook'
+                    ? '开场直接亮出限时折扣或买赠福利，接着展示产品品质和规格，最后提醒优惠截止时间，引导即时下单。'
+                    : preview.intro}
+                />
               ) : (
                 <p className="mt-4 shrink-0 text-justify text-xs leading-relaxed text-fg-2">{preview.intro}</p>
               )}
