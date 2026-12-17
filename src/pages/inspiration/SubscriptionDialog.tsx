@@ -6,8 +6,8 @@ import { INSPOS, TODAY } from './data'
 import { normalize, orders, periods, selectVideos, type Filters, type Order, type Period, type Subscription } from './discovery'
 
 const frequencies = [
-  { days: 1, label: '每天更新', description: '每天获取一批最新结果' },
-  { days: 7, label: '每 7 天更新', description: '每隔一周获取一次' },
+  { days: 1, label: '每天更新' },
+  { days: 7, label: '每 7 天更新' },
 ] as const
 type IntervalDays = (typeof frequencies)[number]['days']
 
@@ -100,7 +100,7 @@ export default function SubscriptionDialog({ initial, keyword, filters, subscrip
           <div role="radiogroup" aria-label="更新频率">
             <p className="mb-2 text-xs text-fg-2">更新频率</p>
             <div className="flex gap-3">
-              {frequencies.map(({ days, label, description }) => {
+              {frequencies.map(({ days, label }) => {
                 const selected = intervalDays === days
                 return (
                   <div
@@ -110,12 +110,10 @@ export default function SubscriptionDialog({ initial, keyword, filters, subscrip
                     }`}
                   >
                     <Check radio label={label} on={selected} onChange={() => setIntervalDays(days)} />
-                    <p className="mt-1 pl-6.5 text-xs text-fg-3">{description}</p>
                   </div>
                 )
               })}
             </div>
-            <p className="mt-2 text-xs leading-5 text-fg-3">更新频率决定多久获取一次结果，发布时间决定每次查找哪个时间范围内的视频。</p>
           </div>
           <div className="mt-1 flex gap-3 rounded-md bg-accent-soft p-4 text-sm">
             <BellRing size={20} className="shrink-0 text-accent" aria-hidden />
