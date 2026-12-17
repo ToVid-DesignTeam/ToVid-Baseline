@@ -65,7 +65,7 @@ type Drop = { over: boolean; handlers: { onDragOver: (e: DragEvent) => void; onD
  * fieldKey 变化时输入区淡入切换，顶部内置区保持挂载（分段滑块动画不中断）。
  * 外框默认为描边流光默认态，聚焦（或拖入文件）时切换为聚焦态。
  */
-function Composer({ head, fields, chips, inline, field, fieldKey, tools, action, drop }: { head?: ReactNode; /** 输入区顶部的单行输入（占用输入区高度，两种模式总高度一致） */ fields?: ReactNode; chips: ReactNode; inline?: boolean; field: ReactNode; fieldKey?: string; tools?: ReactNode; action: ReactNode; drop?: Drop }) {
+function Composer({ head, fields, chips, inline, field, fieldKey, tools, action, drop, compact }: { head?: ReactNode; /** 输入区顶部的单行输入（占用输入区高度，两种模式总高度一致） */ fields?: ReactNode; chips: ReactNode; inline?: boolean; field: ReactNode; fieldKey?: string; tools?: ReactNode; action: ReactNode; drop?: Drop; compact?: boolean }) {
   const [focus, setFocus] = useState(false)
   // 行内标签宽度 → 输入框首行缩进
   const [lead, setLead] = useState<HTMLDivElement | null>(null)
@@ -87,15 +87,18 @@ function Composer({ head, fields, chips, inline, field, fieldKey, tools, action,
         {...drop?.handlers}
         className={`rounded-lg transition-colors duration-200 ${drop?.over ? 'bg-accent-soft' : 'bg-surface'}`}
       >
-        {head && <div className="space-y-3 px-4 pt-4">{head}</div>}
+        {head && <div className={`space-y-3 px-4 ${compact ? 'pt-3' : 'pt-4'}`}>{head}</div>}
         {fields && <div className="ew-fade-in grid h-11 grid-cols-2 items-end gap-6 px-4">{fields}</div>}
         {chips && !inline && <div className="flex flex-wrap gap-1.5 px-4 pt-3.5">{chips}</div>}
-        {/* 输入区固定高度：两种模式（含上传文档卡片）高度一致，切换时不跳动；输入框拉伸填满 */}
+        {/* 新版按视口高度调整输入区，已有脚本复用产品名称行的空间。 */}
         <div
           key={fieldKey}
           // 输入框滚动时行内标签随首行一起移动
           onScrollCapture={(e) => lead && e.target instanceof HTMLTextAreaElement && (lead.style.transform = `translateY(${-e.target.scrollTop}px)`)}
-          style={{ '--lead': `${inlineChips ? indent : 0}px` } as CSSProperties}
+          style={{
+            '--lead': `${inlineChips ? indent : 0}px`,
+            height: compact ? (fields ? 'clamp(6rem, 13dvh, 7.5rem)' : 'calc(clamp(6rem, 13dvh, 7.5rem) + 2.75rem)') : undefined,
+          } as CSSProperties}
           className={`ew-fade-in relative flex ${fields ? 'h-[140px]' : 'h-[184px]'} flex-col overflow-hidden px-1 [&_textarea]:indent-(--lead) [&>div:has(textarea)]:flex [&>div:has(textarea)]:flex-1 [&>div:has(textarea)]:flex-col [&>div:has(textarea)>div]:flex-1 [&_textarea]:self-stretch [&_textarea]:text-[15px] [&>div>div]:border-transparent! [&>div>div]:bg-transparent! [&>div>div]:ring-0!`}
         >
           {inlineChips && (
@@ -192,7 +195,7 @@ function useScriptFile() {
 }
 
 /**
- * 第一步 · 生成脚本（居中 880 宽）：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
+ * 第一步 · 生成脚本：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
  * 风格卡片「使用」后在编辑器顶部生成风格胶囊；「智能生成」扣除影豆、「开始解析」后立即进入脚本编辑（脚本编辑页展示生成中骨架屏）。
  */
 export default function SelectScript({ hidden, onDone, flushSegmented }: { hidden: boolean; onDone: (b: Brief) => void; flushSegmented?: boolean }) {
@@ -207,8 +210,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   const [tab, setTab] = useState(0)
   const [style, setStyle] = useState<Style | null>(null)
   const [preview, setPreview] = useState<Style | null>(null)
-  const [toolbarDetailsOpen, setToolbarDetailsOpen] = useState(false)
-  const detailsTrigger = useRef<HTMLButtonElement>(null)
+  const detailTrigger = useRef<HTMLElement | null>(null)
   const editor = useRef<HTMLDivElement>(null)
   const creativeTypes = useRef<HTMLElement>(null)
   const up = useScriptFile()
@@ -228,32 +230,43 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
     setStyle(s)
     editor.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
+  const showDetails = (s: Style) => {
+    detailTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setPreview(s)
+  }
+  const closeDetails = useCallback(() => {
+    setPreview(null)
+    detailTrigger.current?.focus({ preventScroll: true })
+    detailTrigger.current = null
+  }, [])
   const showCreativeTypes = () => {
     const section = creativeTypes.current
     section?.focus({ preventScroll: true })
     section?.scrollIntoView({ behavior: REDUCED_MOTION ? 'instant' : 'smooth', block: 'start', inline: 'nearest' })
   }
-  const showToolbarDetails = (s: Style, trigger: HTMLButtonElement) => {
-    detailsTrigger.current = trigger
-    setToolbarDetailsOpen(true)
-    setPreview(s)
-  }
-  const closeDetails = useCallback(() => {
-    setPreview(null)
-    setToolbarDetailsOpen(false)
-    const trigger = detailsTrigger.current
-    detailsTrigger.current = null
-    if (trigger) requestAnimationFrame(() => trigger.focus({ preventScroll: true }))
-  }, [])
 
   // 对话框顶部内置区：模式切换 + 选择商品（两种模式共用，切换模式时保持挂载）
   const head = (
     <>
-      <div className="flex justify-center">
-        <Segmented flushSides={flushSegmented} label="脚本来源" options={MODES} value={mode} onChange={setMode} />
-      </div>
+      {flushSegmented ? (
+        <div
+          className="flex h-8 justify-center
+            [&>[role=radiogroup]]:rounded-sm [&>[role=radiogroup]]:py-0
+            [&_[role=radiogroup]>span]:inset-y-0 [&_[role=radiogroup]>span]:bg-accent/20
+            [&_[role=radio]]:px-5 [&_[role=radio]]:py-0 [&_[role=radio]]:text-sm
+            [&_svg]:size-4 [&_[aria-checked=true]_svg]:text-accent
+            [&_[aria-checked=false]]:text-fg-2 [&_[aria-checked=false]:hover]:text-fg"
+        >
+          <Segmented compact flushSides label="脚本来源" options={MODES} value={mode} onChange={setMode} />
+        </div>
+      ) : (
+        <div className="flex justify-center">
+          <Segmented label="脚本来源" options={MODES} value={mode} onChange={setMode} />
+        </div>
+      )}
       {/* 选择商品时自动带入产品名称（已填写则不覆盖） */}
       <ProductCard
+        compact={flushSegmented}
         value={product}
         onChange={(p) => (setProduct(p), p && !productName.trim() && setProductName(p.name))}
         picker={(opts) => <ProductPickerModal {...opts} />}
@@ -270,7 +283,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
         </Btn>
       )}
       {!gen && <span aria-hidden className="mx-1 h-4 w-px bg-line-2" />}
-      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} onStyleDetails={flushSegmented ? showToolbarDetails : undefined} styleDetailsOpen={toolbarDetailsOpen} flushSegmented={flushSegmented} />
+      <Settings value={params} onChange={setParams} style={style} onStyle={use} onMoreStyles={gen ? showCreativeTypes : undefined} onStyleDetails={showDetails} flushSegmented={flushSegmented} />
     </>
   )
   const chips = style && <Chip lead={<img src={styleCover(style, 1, 64)} alt="" className="size-5 rounded-full object-cover" />} label={`风格 · ${style.name}`} onRemove={() => setStyle(null)} />
@@ -284,11 +297,12 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   )
 
   return (
-    <div hidden={hidden} className="fc-script mx-auto w-full max-w-[880px] pb-16">
+    <div hidden={hidden} className={`fc-script mx-auto w-full pb-16 ${flushSegmented ? 'max-w-6xl' : 'max-w-[880px]'}`}>
       {/* relative z-10：编辑器底部参数下拉层级高于下方风格区（选项卡、卡片） */}
       <div ref={editor} className="relative z-10 scroll-mt-24">
         {gen ? (
           <Composer
+            compact={flushSegmented}
             head={head}
             fields={
               <>
@@ -299,12 +313,13 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
             fieldKey="gen"
             chips={chips}
             inline
-            field={<Field kind="textarea" layout="none" rows={3} max={2000} value={prompt} onChange={setPrompt} placeholder="描述你想创作的视频，例如：为夏季防晒霜做一支 30 秒种草视频，突出清爽不油腻、适合通勤党" />}
+            field={<Field kind="textarea" layout="none" rows={flushSegmented ? 2 : 3} max={2000} value={prompt} onChange={setPrompt} placeholder="描述你想创作的视频，例如：为夏季防晒霜做一支 30 秒种草视频，突出清爽不油腻、适合通勤党" />}
             tools={tools}
             action={action}
           />
         ) : (
           <Composer
+            compact={flushSegmented}
             head={head}
             fieldKey={up.file ? 'doc' : 'script'}
             drop={up.drop}
@@ -332,7 +347,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
           </div>
           <AutoGrid key={tab} min={196} max={5} gap={12} className="ew-fade-in mt-4">
             {list.map((s) => (
-              <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => setPreview(s)} />
+              <StyleCard key={s.id} s={s} onUse={() => use(s)} onPreview={() => showDetails(s)} />
             ))}
           </AutoGrid>
         </section>
@@ -343,7 +358,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   )
 }
 
-/** 视频类型详情弹窗：复用规范组件 MediaDetail，左侧自动播放示例视频，右侧展示类型名称与类型介绍（长文本），右下角主操作「使用Skill」 */
+/** 创意广场与工具栏共用的详情弹窗：展示示例视频和类型介绍，可直接应用当前类型。 */
 function StyleDetailModal({ style, showExample, onClose, onUse }: { style: Style | null; showExample?: boolean; onClose: () => void; onUse: (s: Style) => void }) {
   const [last, setLast] = useState(style)
   useEffect(() => void (style && setLast(style)), [style])
@@ -365,9 +380,9 @@ function StyleDetailModal({ style, showExample, onClose, onUse }: { style: Style
         </>
       ) : s.intro}
       primary={
-        <Btn onClick={() => onUse(s)}>
+        <Btn className="min-h-11 focus-visible:ring-2 focus-visible:ring-accent" onClick={() => onUse(s)}>
           <Sparkles size={16} />
-          使用Skill
+          {showExample ? '立即使用' : '使用Skill'}
         </Btn>
       }
     />

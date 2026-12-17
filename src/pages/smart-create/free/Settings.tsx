@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ArrowRight, Btn, ChevronRight, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
@@ -29,20 +29,73 @@ export function Segmented({ options, value, onChange, label, compact, nav, flush
 
 /** 浮层触发按钮（样式同顶栏 Dropdown）+ 左对齐浮层面板；点击外部 / Esc 关闭 */
 /** bare：内容直接充满面板（无内边距），如已选风格图 */
-function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, suspended, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; suspended?: boolean; children: ReactNode }) {
+function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', bare, footer, fitViewport, children }: { icon: ReactNode; label: string; summary: ReactNode; width?: number; height?: number; align?: 'left' | 'center' | 'right'; bare?: boolean; /** 浮层底部固定一行（如预计生成消耗） */ footer?: ReactNode; fitViewport?: boolean; children: ReactNode | ((close: () => void) => ReactNode) }) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const close = () => {
+    setOpen(false)
+    trigger.current?.focus({ preventScroll: true })
+  }
+  useLayoutEffect(() => {
+    const anchor = root.current
+    const popup = panel.current
+    if (!open || !fitViewport || !anchor || !popup) return
+    const topBar = anchor.closest('.g-sec')?.querySelector(':scope > .sticky')
+    const editor = anchor.closest('.spin-border')
+    const gap = 6
+    const inset = 12
+    const place = () => {
+      const rect = anchor.getBoundingClientRect()
+      const bar = topBar?.getBoundingClientRect()
+      const top = Math.max(0, bar?.bottom ?? 0) + inset
+      const bottom = window.innerHeight - inset
+      if (rect.bottom <= top - inset || rect.top >= bottom + inset) {
+        setOpen(false)
+        return
+      }
+      const above = rect.top - gap - top
+      const below = bottom - rect.bottom - gap
+      // 保留向下展开的习惯；下方不足以阅读预览时，优先使用较宽裕的一侧。
+      const flip = below < 300 && above > below
+      const available = flip ? above : below
+      const h = Math.max(0, Math.min(height, available))
+      const left = Math.max(inset, bar?.left ?? 0)
+      const right = window.innerWidth - inset
+      const w = Math.min(width, Math.max(0, right - left))
+      popup.style.width = `${w}px`
+      popup.style.left = `${Math.max(left, Math.min(rect.left, right - w)) - rect.left}px`
+      popup.style.top = `${flip ? -gap - h : rect.height + gap}px`
+      popup.style.height = `${h}px`
+    }
+    place()
+    const observer = new ResizeObserver(place)
+    if (editor) observer.observe(editor)
+    if (topBar) observer.observe(topBar)
+    const onScroll = (event: Event) => {
+      if (!popup.contains(event.target as Node)) place()
+    }
+    window.addEventListener('resize', place)
+    document.addEventListener('scroll', onScroll, true)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', place)
+      document.removeEventListener('scroll', onScroll, true)
+    }
+  }, [open, fitViewport, height, width])
   useEffect(() => {
-    if (!open || suspended) return
+    if (!open) return
     const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && setOpen(false)
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
     document.addEventListener('pointerdown', down)
     document.addEventListener('keydown', key)
     return () => (document.removeEventListener('pointerdown', down), document.removeEventListener('keydown', key))
-  }, [open, suspended])
+  }, [open])
   return (
-    <div ref={root} className="relative" inert={suspended}>
+    <div ref={root} className="relative">
       <button
+        ref={trigger}
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
@@ -55,12 +108,13 @@ function Pop({ icon, label, summary, width = 360, height = 440, align = 'left', 
       </button>
       {open && (
         <div
+          ref={panel}
           role="dialog"
           aria-label={label}
           className={`anim-fade-up absolute top-[calc(100%+6px)] z-40 overflow-hidden rounded-md bg-surface-2 shadow-[var(--shadow-4)] ring-1 ring-line ${align === 'right' ? 'right-0' : align === 'center' ? 'left-1/2 -translate-x-1/2' : 'left-0'}`}
           style={{ width }}
         >
-          <div style={{ height }} className={bare ? '' : 'p-4'}>{children}</div>
+          <div style={{ height: fitViewport ? '100%' : height }} className={bare ? '' : 'p-4'}>{typeof children === 'function' ? children(close) : children}</div>
           {footer && <div className="border-t border-line">{footer}</div>}
         </div>
       )}
@@ -315,7 +369,7 @@ function CreativeTypeCard({ style, selected, active, onPreview, onPick }: { styl
 }
 
 /** 工具栏创意类型：支持全部 / 带货视频 / 商业广告筛选，选择结果与页面下方类型列表同步。 */
-function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, flushSegmented }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void; onDetails?: (style: Style, trigger: HTMLButtonElement) => void; detailsOpen?: boolean; flushSegmented?: boolean }) {
+function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmented }: { value: Style | null; onChange: (style: Style) => void; onMore?: () => void; onDetails?: (style: Style) => void; flushSegmented?: boolean }) {
   const [tab, setTab] = useState(0)
   const [panelVersion, setPanelVersion] = useState(0)
   const [hovered, setHovered] = useState<Style | null>(null)
@@ -332,21 +386,22 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
           : 'none'
   const pick = (style: Style) => {
     onChange(style)
-    if (onDetails) setHovered(null)
+    if (flushSegmented) setHovered(null)
     setPanelVersion((version) => version + 1)
   }
   return (
     <Pop
       key={panelVersion}
       width={640}
-      height={420}
+      height={flushSegmented ? 380 : 420}
       align="left"
-      suspended={detailsOpen}
+      fitViewport={flushSegmented}
       label="创意类型"
       icon={value ? <img src={styleCover(value, 1, 64)} alt="" className="size-5 rounded-xs object-cover" /> : <Sparkles size={15} className="text-fg-3" />}
       summary={value?.name ?? '创意类型'}
     >
-      <div className={`flex h-full flex-col ${flushSegmented ? '[&>div+div]:mt-3' : ''}`}>
+      {(close) => (
+      <div className="flex h-full flex-col">
         <div className={`flex shrink-0 items-center justify-between gap-[8px_0px] gap-x-[0px] ${flushSegmented ? 'h-8 [&>[role=radiogroup]]:h-full [&>[role=radiogroup]]:py-0 [&>[role=radiogroup]>span]:inset-y-0' : 'min-h-11'}`}>
           <Segmented compact flushSides={flushSegmented} label="创意类型分类" options={STYLE_TABS.map((label) => ({ label }))} value={tab} onChange={(next) => (setTab(next), setHovered(null), setFade({ top: false, bottom: true }))} />
           {onMore && (
@@ -368,15 +423,15 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
             </Btn>
           )}
         </div>
-        <div className="mt-4 flex min-h-0 flex-1 gap-x-3 gap-y-4">
+        <div className={`flex min-h-0 flex-1 gap-x-3 ${flushSegmented ? 'mt-3' : 'mt-4'}`}>
           <div
             key={tab}
-            onPointerLeave={onDetails ? undefined : () => setHovered(null)}
+            onPointerLeave={flushSegmented ? undefined : () => setHovered(null)}
             onScroll={(event) => {
               const el = event.currentTarget
               setFade({ top: el.scrollTop > 1, bottom: el.scrollTop + el.clientHeight < el.scrollHeight - 1 })
             }}
-            className="min-h-0 w-72 shrink-0 overflow-x-hidden overflow-y-auto pr-1"
+            className={`min-h-0 shrink-0 overflow-x-hidden overflow-y-auto pr-1 ${flushSegmented ? 'w-[30%] overscroll-contain' : 'w-72'}`}
             style={{ WebkitMaskImage: maskImage, maskImage }}
           >
             <div className="grid w-full min-w-0 gap-1">
@@ -394,45 +449,61 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, detailsOpen, 
           </div>
           {preview && (
             <div
-              style={{ boxShadow: 'none', paddingLeft: '12px', paddingRight: '12px', paddingBottom: '12px', paddingTop: '12px', flexGrow: 0, flexBasis: 'auto', width: "100%" }}
-              className="flex min-h-0 min-w-0 flex-col rounded-lg bg-surface p-3 shadow-[var(--shadow-card)]"
+              key={preview.id}
+              className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''} ${flushSegmented && onDetails ? 'group/creative-preview cursor-pointer' : ''}`}
+              onClick={flushSegmented && onDetails ? () => {
+                close()
+                onDetails(preview)
+              } : undefined}
             >
-              <video
-                key={preview.id}
-                src={preview.video}
-                poster={styleCover(preview, 16 / 9, 720)}
-                autoPlay
-                muted
-                loop
-                playsInline
-                className="mx-auto aspect-video shrink-0 rounded-md bg-surface-2 object-cover w-[260px]"
-              />
-              <div className="mt-4 flex min-h-0 flex-1 flex-col">
-                <p style={{ textAlign: "justify" }} className={`text-[12px] leading-relaxed text-fg-2 ${onDetails ? 'scroll-hover min-h-0 overflow-y-auto' : ''}`}>{preview.intro}</p>
-                {onDetails ? (
-                  <div className="mt-auto flex h-5 shrink-0 items-center justify-between gap-2">
-                    <Tag tone="neutral">{preview.cat}</Tag>
-                    <Btn type="button" v="ghost" s="sm" className="min-h-11 min-w-11 gap-1! pr-0! pl-0! font-medium! hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent motion-reduce:transition-none motion-reduce:active:scale-100" aria-haspopup="dialog" aria-label={`查看${preview.name}详情`} onClick={(event) => onDetails(preview, event.currentTarget)}>
+              <div className={`relative shrink-0 ${flushSegmented ? 'flex h-36 items-center justify-center' : 'mx-auto aspect-video w-[260px]'}`}>
+                <div className={flushSegmented ? 'relative w-fit max-w-full' : 'contents'}>
+                  <video
+                    src={preview.video}
+                    poster={styleCover(preview, 16 / 9, 720)}
+                    autoPlay
+                    muted
+                    loop
+                    playsInline
+                    className={flushSegmented ? 'block h-auto max-h-36 w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
+                  />
+                  {flushSegmented && (
+                    <span className="pointer-events-none absolute top-2 left-2 flex rounded-xs bg-surface-2 shadow-[var(--shadow-1)] [&>span]:h-4! [&>span]:bg-transparent! [&>span]:px-1! [&>span]:text-xs! [&>span]:leading-none [&>span]:font-normal! [&>span]:text-fg!">
+                      <Tag tone="violet">{preview.cat}</Tag>
+                    </span>
+                  )}
+                </div>
+              </div>
+              <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
+              {flushSegmented && (
+                <div className="mt-auto flex h-5 shrink-0 items-center justify-end [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
+                  {onDetails && (
+                    <Btn
+                      type="button"
+                      v="ghost"
+                      s="sm"
+                      className="min-h-11 shrink-0 p-0! text-sm hover:bg-transparent! active:bg-transparent! focus-visible:ring-2 focus-visible:ring-accent group-hover/creative-preview:text-fg! focus-visible:text-fg! motion-reduce:transition-none"
+                      aria-haspopup="dialog"
+                      aria-label={`查看${preview.name}详情`}
+                    >
                       详情
                       <ChevronRight size={16} aria-hidden />
                     </Btn>
-                  </div>
-                ) : (
-                  <div className="mt-auto self-start pt-[0px]">
-                    <Tag tone="neutral">{preview.cat}</Tag>
-                  </div>
-                )}
-              </div>
+                  )}
+                </div>
+              )}
+              {!flushSegmented && <div className="mt-auto self-start"><Tag tone="neutral">{preview.cat}</Tag></div>}
             </div>
           )}
         </div>
       </div>
+      )}
     </Pop>
   )
 }
 
 /** 对话框底部设置：选择模型 / 参数设置 / 创意类型。 */
-export function Settings({ value, onChange, style, onStyle, onMoreStyles, onStyleDetails, styleDetailsOpen, flushSegmented }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void; onStyleDetails?: (style: Style, trigger: HTMLButtonElement) => void; styleDetailsOpen?: boolean; flushSegmented?: boolean }) {
+export function Settings({ value, onChange, style, onStyle, onMoreStyles, onStyleDetails, flushSegmented }: { value: Params; onChange: Dispatch<SetStateAction<Params>>; style: Style | null; onStyle: (style: Style) => void; onMoreStyles?: () => void; onStyleDetails?: (style: Style) => void; flushSegmented?: boolean }) {
   // 函数式更新：异步回调（如 AI 生图完成）不会覆盖期间修改的其他参数
   const set = (p: Partial<Params>) => onChange((v) => ({ ...v, ...p }))
   return (
@@ -444,7 +515,7 @@ export function Settings({ value, onChange, style, onStyle, onMoreStyles, onStyl
       <Pop footer={<CostRow price={costOf(value)} />} label="参数设置" icon={<WxParams size={15} className="text-fg-3" />} summary={<span className="num">{`${value.ratio} · ${value.duration}秒 · ${value.resolution}`}</span>}>
         <ParamsPanel value={value} onChange={set} />
       </Pop>
-      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} onDetails={onStyleDetails} detailsOpen={styleDetailsOpen} flushSegmented={flushSegmented} />
+      <CreativeTypeControl value={style} onChange={onStyle} onMore={onMoreStyles} onDetails={onStyleDetails} flushSegmented={flushSegmented} />
     </div>
   )
 }

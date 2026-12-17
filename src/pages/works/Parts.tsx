@@ -164,10 +164,10 @@ function projectStats(w: Work, list: Work[]) {
 /**
  * 项目作品卡片（批量复刻 / 切片裂变 / 批量克隆一次产出的一组视频）——封面拼图卡，与资产库文件夹区分：
  * 缩略区 4:3，左侧大图为第 1 个视频封面，右侧上下两格为第 2、3 个视频封面（视频更多时第 3 格叠加「+剩余数量」），
- * 左下角为「视频数 · 总时长」；下方为来源标签 + 项目名，及创建时间 / 规格（标签筛选时显示命中视频数）。悬浮控件与其他卡片一致。
+ * 左下角为视频数量；下方为来源标签 + 项目名，及创建时间 / 规格（标签筛选时显示命中视频数）。悬浮控件与其他卡片一致。
  */
 export function ProjectCard({ w, list, selected, selecting, renaming, onSelect, onRenamed, ops, matched }: CardProps & { /** 标签筛选时项目内命中的视频数 */ matched?: number }) {
-  const { kids, total, spec } = projectStats(w, list)
+  const { kids, spec } = projectStats(w, list)
   const covers = kids.filter((k) => k.src)
   const rest = kids.length - 3
   const actions: CardAction[] = [
@@ -201,7 +201,7 @@ export function ProjectCard({ w, list, selected, selecting, renaming, onSelect, 
               </div>
               <span className="num absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-xs bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-md">
                 <Film size={16} />
-                {kids.length} 个视频 · {fmtDur(total)}
+                {kids.length} 个视频
               </span>
             </>
           ) : (
