@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  Breadcrumb, Btn, ChevronDown, Copy, Download, GraduationCap, Info, Modal, ShieldCheck, Tag, TopBar, UnderlineTabs, ZoomIn,
+  Breadcrumb, Btn, ChevronDown, Copy, Download, GraduationCap, HelpCircle, Info, Modal, ShieldCheck, Tag, TopBar, UnderlineTabs, ZoomIn,
   nn, toast, useCompact,
 } from '@/aurora-kit'
 import { navigate } from '@/app/router'
@@ -88,6 +88,16 @@ function PluginIntro({ onUsage }: { onUsage: () => void }) {
             <GraduationCap size={20} aria-hidden />
             使用教程
           </Btn>
+          <a
+            href="https://gcnbwe4ywca4.feishu.cn/wiki/RaelwXKEAiDM21k9cSzc1VWXnd7"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-sm px-2 text-sm font-semibold whitespace-nowrap text-fg-2 hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-accent"
+          >
+            <HelpCircle size={20} className="shrink-0" aria-hidden />
+            更多问题
+            <span className="sr-only">（在新标签页打开飞书文档）</span>
+          </a>
         </div>
       </div>
       <img src={dark ? darkIllustration : illustration} alt="" style={{ marginBlock: 'calc(var(--spacing) * -4)' }} className="pointer-events-none block h-48 w-2/5 shrink-0 object-contain object-right" />
