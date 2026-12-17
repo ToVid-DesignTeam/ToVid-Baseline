@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
+  ActionBtn,
   AuroraBg,
+  Bell,
+  BellRing,
   Btn,
   CalendarDays,
   Clock,
-  DateRangePicker,
   ExternalLink,
   FEED_CARD_EXTRA,
   FeedVideoCard,
@@ -12,19 +14,24 @@ import {
   Heart,
   MasonryGrid,
   MediaDetail,
-  PageTitle,
+  Pencil,
   Play,
   RectangleHorizontal,
+  Search,
   Tag,
   TopBar,
+  UnderlineTabs,
   WxHitReplicate,
-  fmtRange,
-  lastDays,
   toast,
   useGrid,
-  type DateRange,
 } from "@/aurora-kit"
+import { useSpaceId, useUser } from "@/app/user"
 import { useTitleFade } from "@/components/useTitleFade"
+import DiscoveryBar, { FeedFilters } from "./DiscoveryBar"
+import SubscriptionDialog from "./SubscriptionDialog"
+import {
+  defaults, normalize, readSubscriptions, recommendations, selectVideos, subscriptionFeed, type Filters, type Subscription,
+} from "./discovery"
 import {
   INSPOS,
   TODAY,
@@ -40,29 +47,106 @@ const PAGE = 20
 /** 加载中骨架卡片的比例（最多 8 张），模拟瀑布流高低错落 */
 const SK_RATIOS = [9 / 16, 1, 3 / 4, 9 / 16, 4 / 3, 3 / 4, 9 / 16, 1]
 
-/** 灵感中心（一级页面）：顶栏右侧日期范围筛选（默认近 7 天），左侧页面名称随标题区被顶栏遮挡的比例淡入（同精选作品）；顶部背景渐变飘逸（4 倍速）+ 标题区；下方瀑布流视频列表（分批懒加载，按播放数排名） */
 export default function InspirationPage() {
   const { PAD } = useGrid()
-  const [range, setRange] = useState<DateRange>(() => lastDays(7))
+  const key = `inspiration:subscriptions:v1:${useUser().id}:${useSpaceId()}`
+  const [subscriptions, setSubscriptions] = useState(() => readSubscriptions(key))
+  const [editor, setEditor] = useState<{ initial?: Subscription } | null>(null)
+  const [following, setFollowing] = useState(false)
+  const [selected, setSelected] = useState("")
+  const [draft, setDraft] = useState("")
+  const [keyword, setKeyword] = useState("")
+  const [filters, setFilters] = useState<Filters>(defaults)
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
-  const title = useRef<HTMLHeadingElement>(null)
-  const fade = useTitleFade(root, title)
+  const input = useRef<HTMLInputElement>(null)
+  const searchHidden = useTitleFade(root, input) === 1
+  const toolbar = useRef<HTMLDivElement>(null)
+  const mine = following && !keyword
+  const current = subscriptions.find(s => s.keyword === selected)
+  const existing = subscriptions.find(s => normalize(s.keyword) === normalize(keyword))
+  const tabNames = ["为你推荐", subscriptions.length ? `我的订阅 (${subscriptions.length})` : "我的订阅"]
 
-  const list = useMemo(
-    () =>
-      INSPOS.filter(
-        (it) => TODAY - it.days >= range.from && TODAY - it.days <= range.to,
-      ),
-    [range],
-  )
+  const list = useMemo(() => {
+    if (keyword) return selectVideos(INSPOS, TODAY, keyword, filters)
+    if (mine) return subscriptionFeed(INSPOS, TODAY, current ? [current] : subscriptions)
+    return recommendations(INSPOS, TODAY, filters, subscriptions)
+  }, [keyword, filters, mine, current, subscriptions])
+
+  // 顶栏吸顶后切换条件，回到当前结果的第一行，不把搜索区强行展开。
+  const showFirst = () => {
+    toolbar.current?.scrollIntoView({ block: "nearest" })
+  }
+  const search = (text: string) => {
+    setDraft(text.trim())
+    setKeyword(text.trim())
+    showFirst()
+  }
+  const changeTab = (index: number) => {
+    if (index === 2) return
+    setFollowing(index === 1)
+    setSelected("")
+    search("")
+    setFilters(defaults)
+  }
+  const updateSubscriptions = (next: Subscription[], message: string) => {
+    setSubscriptions(next)
+    try {
+      localStorage.setItem(key, JSON.stringify(next))
+      toast.success(message)
+    } catch {
+      toast.warning("浏览器无法保存订阅，本次修改仅在当前页面有效")
+    }
+  }
+  const save = (next: Subscription) => {
+    const previous = editor?.initial
+    updateSubscriptions(
+      previous ? subscriptions.map(s => s === previous ? next : s) : [next, ...subscriptions],
+      previous ? "已更新订阅" : `已订阅「${next.keyword}」`,
+    )
+    setEditor(null)
+    changeTab(1)
+    setSelected(next.keyword)
+  }
+  const toggle = (sub: Subscription) => {
+    updateSubscriptions(
+      subscriptions.map(s => s === sub ? { ...s, paused: !s.paused } : s),
+      sub.paused ? "已恢复订阅" : "已暂停订阅",
+    )
+    showFirst()
+  }
+  const paused = mine && (current ? current.paused : subscriptions.length > 0 && subscriptions.every(s => s.paused))
+  const empty = () => {
+    if (mine && !subscriptions.length) return {
+      title: "还没有订阅关键词",
+      detail: "订阅感兴趣的商品或行业，匹配的视频会优先出现在「为你推荐」。",
+      action: "订阅第一个关键词", onClick: () => setEditor({}),
+    }
+    if (paused) return {
+      title: current ? "订阅已暂停" : "所有订阅已暂停",
+      detail: "恢复订阅后，匹配的视频会重新出现在推荐和订阅中。",
+      action: current ? "恢复订阅" : "浏览推荐", onClick: () => current ? toggle(current) : changeTab(0),
+    }
+    const title = "暂时没有匹配的视频"
+    if (mine) return {
+      title, detail: "试试修改订阅关键词或放宽发布时间。",
+      action: current ? "编辑订阅" : "浏览推荐", onClick: () => current ? setEditor({ initial: current }) : changeTab(0),
+    }
+    if (filters.period !== "不限") return {
+      title, detail: "试试将发布时间改为不限。",
+      action: "不限发布时间", onClick: () => setFilters({ ...filters, period: "不限" }),
+    }
+    return {
+      title, detail: "试试更短的关键词，也可以先订阅，等有新内容时再查看。",
+      action: "返回推荐", onClick: () => changeTab(0),
+    }
+  }
 
   return (
-    <div ref={root} className="g-sec relative content-start pb-10">
-      {/* 顶部背景：背景渐变飘逸 4 倍速，左右铺满内容区，底部渐隐过渡到页面背景 */}
+    <div ref={root} className="g-sec relative content-start gap-x-0 gap-y-2! pb-10">
       <div
         aria-hidden
-        className="pointer-events-none absolute top-0 h-[520px]"
+        className="pointer-events-none absolute top-0 h-80"
         style={{
           left: -PAD,
           right: -PAD,
@@ -71,55 +155,106 @@ export default function InspirationPage() {
         }}
       >
         <AuroraBg
-          speed={4}
+          speed={1}
           veil="linear-gradient(180deg, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 60%, transparent))"
         />
       </div>
 
+      <DiscoveryBar
+        input={input}
+        value={draft}
+        onChange={value => {
+          setDraft(value)
+          if (!value.trim()) setKeyword("")
+        }}
+        onSearch={search}
+      />
+
       <TopBar
+        className="mt-0!"
         left={
-          <div
-            aria-hidden={fade < 0.5}
-            className="transition-opacity duration-150"
-            style={{ opacity: fade }}
-          >
-            <PageTitle name="灵感中心" />
+          <div className="flex min-w-0 items-center gap-4">
+            <UnderlineTabs
+              tabs={keyword ? [...tabNames, "搜索结果"] : tabNames}
+              value={keyword ? 2 : mine ? 1 : 0}
+              onChange={changeTab}
+            />
+            {keyword && (
+              <span role="status" className="truncate text-sm text-fg-2" title={keyword}>
+                「{keyword}」 · {list.length} 个视频
+              </span>
+            )}
           </div>
         }
         right={
-          <DateRangePicker label="发布日期" value={range} onChange={setRange} />
+          <div className="flex items-center gap-2">
+            {searchHidden && (
+              <ActionBtn icon={<Search size={16} />} onClick={() => {
+                input.current?.focus({ preventScroll: true })
+                input.current?.scrollIntoView({ block: "center" })
+              }}>搜索</ActionBtn>
+            )}
+            {!mine && <FeedFilters filters={filters} onChange={next => {
+              setFilters(next)
+              showFirst()
+            }} />}
+            {mine && current && (
+              <>
+                <ActionBtn icon={<Pencil size={16} />} onClick={() => setEditor({ initial: current })}>编辑订阅</ActionBtn>
+                <ActionBtn onClick={() => toggle(current)}>{current.paused ? "恢复订阅" : "暂停订阅"}</ActionBtn>
+              </>
+            )}
+            <ActionBtn
+              primary={existing ? undefined : "accent"}
+              active={!!existing}
+              icon={existing ? <BellRing size={16} /> : <Bell size={16} />}
+              onClick={() => setEditor({ initial: existing })}
+            >
+              {existing ? existing.paused ? "已暂停 · 编辑" : "已订阅 · 编辑" : "订阅关键词"}
+            </ActionBtn>
+          </div>
         }
       />
-
-      {/* 标题区 */}
-      <header className="anim-fade-up relative pt-10 pb-14 text-center">
-        <h1 ref={title} className="t-hero">
-          <span className="text-brand mr-6">爆款灵感</span>一站汇集
-        </h1>
-        <p className="mx-auto mt-4 max-w-[600px] text-[16px] leading-relaxed text-fg-2">
-          精选各平台高点赞、高转化的带货视频，在这里汲取创意，打开脑洞。
-        </p>
-        <div className="mt-8 flex items-center justify-center gap-8">
-          <Stat value="12,800+" label="精选视频" num />
-          <span className="h-8 w-px bg-line-2" />
-          <Stat value="每日" label="持续更新" />
-        </div>
-      </header>
-
-      {list.length ? (
-        // 切换日期范围时重新从第一批开始加载
-        <Feed key={`${range.from}-${range.to}`} items={list} onOpen={setCur} />
-      ) : (
-        <Empty>
-          <div className="flex flex-col items-center gap-3">
-            <span>{`${fmtRange(range)} 没有视频`}</span>
-            <Btn v="secondary" s="sm" onClick={() => setRange(lastDays(30))}>
-              查看近 30 天
+      <div ref={toolbar} className="relative -my-2 scroll-mt-20" />
+      {mine && subscriptions.length > 0 && (
+        <div className="relative flex flex-wrap items-center gap-2">
+          <Btn s="sm" v="ghost" aria-pressed={!current} className={!current ? "bg-accent-soft text-accent!" : ""} onClick={() => setSelected("")}>
+            全部订阅
+          </Btn>
+          {subscriptions.map(s => (
+            <Btn key={s.keyword} s="sm" v="ghost" aria-pressed={s === current} className={s === current ? "bg-accent-soft text-accent!" : "bg-surface"} onClick={() => setSelected(s.keyword)}>
+              <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
+              {s.paused && <span className="text-fg-3">已暂停</span>}
             </Btn>
-          </div>
-        </Empty>
+          ))}
+          <span className="ml-auto text-xs text-fg-3" role="status">
+            {current && `${current.period === "不限" ? "发布时间不限" : current.period} · ${current.order} · `}
+            {list.length} 个视频
+          </span>
+        </div>
       )}
 
+      {list.length ? (
+        <Feed key={JSON.stringify([keyword, filters, mine, selected])} items={list} onOpen={setCur} />
+      ) : (
+        <Empty {...empty()} icon={mine ? <Bell size={32} className="text-accent" /> : <Search size={32} />} />
+      )}
+
+      {editor && (
+        <SubscriptionDialog
+          initial={editor.initial}
+          keyword={keyword || draft.trim()}
+          filters={mine ? defaults : filters}
+          subscriptions={subscriptions}
+          onSave={save}
+          onClose={() => setEditor(null)}
+          onRemove={() => {
+            updateSubscriptions(subscriptions.filter(s => s !== editor.initial), "已取消订阅")
+            if (current === editor.initial) setSelected("")
+            setEditor(null)
+          }}
+        />
+      )}
       <InspoDetail it={cur} onClose={() => setCur(null)} />
     </div>
   )
@@ -133,7 +268,7 @@ type Cell = { k: "v"; it: Inspo; rank: number } | {
 
 /**
  * 瀑布流懒加载：首批 PAGE 个；底部哨兵进入滚动容器可视区时加载下一批，加载期间在列表下方追加骨架卡片（最多 8 张）；
- * 全部加载完后不再触发，并显示列表结束提示。卡片左上角为当前列表中的排名（列表按播放数从高到低）。
+ * 全部加载完后不再触发，并显示列表结束提示。卡片左上角为当前筛选和排序下的排名。
  */
 function Feed({
   items,
@@ -223,33 +358,15 @@ function Feed({
   )
 }
 
-function Empty({ children }: { children: ReactNode }) {
-  return (
-    <div className="relative grid h-60 place-items-center rounded-lg bg-surface text-[13px] text-fg-3">
-      {children}
-    </div>
-  )
-}
-
-function Stat({
-  value,
-  label,
-  num,
-}: {
-  value: string
-  label: string
-  num?: boolean
+function Empty({ icon, title, detail, action, onClick }: {
+  icon: ReactNode; title: string; detail: string; action: string; onClick: () => void
 }) {
   return (
-    <div className="flex items-baseline gap-2">
-      <span
-        className={`text-[32px] leading-none font-bold tracking-[-0.02em] text-fg ${
-          num ? "num" : ""
-        }`}
-      >
-        {value}
-      </span>
-      <span className="text-[13px] text-fg-3">{label}</span>
+    <div className="relative flex min-h-60 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-6 text-sm text-fg-3">
+      {icon}
+      <span className="text-base font-semibold text-fg">{title}</span>
+      <p className="text-fg-2">{detail}</p>
+      <Btn v="secondary" className="mt-3" onClick={onClick}>{action}</Btn>
     </div>
   )
 }
@@ -275,7 +392,7 @@ function InspoDetail({
         <video
           key={v.id}
           src={v.video}
-          poster={thumb(v.photo, v.ratio, 1080)}
+          poster={v.photo.startsWith("photo-") ? thumb(v.photo, v.ratio, 1080) : v.img}
           autoPlay
           muted
           loop
