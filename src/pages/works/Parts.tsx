@@ -201,7 +201,7 @@ export function ProjectCard({ w, list, selected, selecting, renaming, onSelect, 
               </div>
               <span className="num absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-xs bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-md">
                 <Film size={16} />
-                {kids.length} 个视频 · {fmtDur(total)}
+                {kids.length} 个视频{w.id === 'wb-618' ? '\u00a0\u00a0' : ` · ${fmtDur(total)}`}
               </span>
             </>
           ) : (
