@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BatchBar, Breadcrumb, ChevronDown, ConfirmModal, MasonryGrid, Menu, MenuItem, PageTitle, SearchAction, TopBar, WxDelete, WxEdit, WxExport, lastDays, todayNo, toast, SortAction } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { OTHERS_DELETE_TIP, useCanManageAll, useCurrentSpace, useUser } from '@/app/user'
-import { MEDIA_DIMS, VIDEO_TYPES, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
+import { MEDIA_DIMS, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDim, type FilterValue, type MediaMeta } from '@/components/AdvancedFilter'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
@@ -14,14 +14,24 @@ import { downloadWorks } from './watermark'
 
 type WorkFilterDim = FilterDim & { single?: boolean }
 
+const WORK_VIDEO_TYPES = [
+  '痛点暴击型', '福利钩子型', '带货 · 对比反差型', '沉浸式种草型', '剧情故事型', '测评开箱型',
+  '清单合集型', '教程教学型', '快切爆点型', '慢镜头氛围感型', '递进加速型', '循环钩子型',
+  '问题-解决型', '产品演示型', '故事叙事型', '生活片段型', '广告 · 对比反差型', '悬念反转型',
+  '证言口碑型', '名人代言型', '蒙太奇快剪型', '纪录片式结构', '概念隐喻型', '幽默喜剧型',
+]
+
 /** 一级列表筛选维度：来源（含剪辑合成 / 一键梦工厂产出）+ 通用视频维度（本页将「视频比例 / 视频类型」简写为「比例 / 类型」） */
 const WORK_DIM_LABEL: Record<string, string> = { ratio: '比例', type: '类型' }
 const DIMS: FilterDim[] = [
   { key: 'source', label: '来源', options: [...SOURCES.map((s) => s.name), '剪辑合成', '一键梦工厂'] },
-  ...MEDIA_DIMS.map((d) => (WORK_DIM_LABEL[d.key] ? { ...d, label: WORK_DIM_LABEL[d.key] } : d)),
+  ...MEDIA_DIMS.map((d) => {
+    if (d.key === 'type') return { ...d, label: WORK_DIM_LABEL.type, options: WORK_VIDEO_TYPES }
+    return WORK_DIM_LABEL[d.key] ? { ...d, label: WORK_DIM_LABEL[d.key] } : d
+  }),
 ]
 /** 视频的筛选元数据：时长 / 分辨率 / 比例取自作品本身，视频类型暂按示例映射 */
-const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, VIDEO_TYPES) })
+const metaOf = (w: Work) => ({ source: sourceOf(w.source).name, dur: w.duration, w: w.w, h: w.h, type: demoPick(w.id, WORK_VIDEO_TYPES) })
 
 function matchSysTag(m: MediaMeta, key: string, opt: string): boolean {
   switch (key) {
