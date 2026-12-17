@@ -13,7 +13,7 @@ import library from './images/usage-library.webp'
 const steps = [
   {
     title: '打开视频，启动插件',
-    text: '在抖音罗盘打开一条视频，点击浏览器右上角的「万象拓影插件」图标，再点击页面右下角的「采集到拓影」。',
+    text: '在抖音罗盘打开一条视频，点击浏览器右上角的「万象拓影插件」图标，再点击页面里的「采集到拓影」按钮。',
     images: [
       { src: activate, alt: '浏览器工具栏中的万象拓影插件图标' },
       { src: collect, alt: '视频页右下角的「采集到拓影」按钮' },
