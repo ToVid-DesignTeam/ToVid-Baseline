@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
 import { ArrowRight, Btn, ChevronRight, Eye, Field, ImageIcon, Info, Modal, Ring, Sparkles, Tag, UploadIcon, Wand2, WxMaterialLibrary, WxParams, WxStyle, X, toast } from '@/aurora-kit'
 import { spendBeans } from '@/app/beans'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
@@ -450,13 +450,13 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
           {preview && (
             <div
               key={preview.id}
-              className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain' : ''} ${flushSegmented && onDetails ? 'group/creative-preview cursor-pointer' : ''}`}
+              className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg bg-surface p-3 ${flushSegmented ? 'scroll-hover gap-3 overflow-y-auto overscroll-contain [container-type:size]' : ''} ${flushSegmented && onDetails ? 'group/creative-preview cursor-pointer' : ''}`}
               onClick={flushSegmented && onDetails ? () => {
                 close()
                 onDetails(preview)
               } : undefined}
             >
-              <div className={`relative shrink-0 ${flushSegmented ? 'flex h-36 items-center justify-center' : 'mx-auto aspect-video w-[260px]'}`}>
+              <div className={`relative ${flushSegmented ? 'flex min-h-20 flex-1 items-center justify-center [container-type:size]' : 'mx-auto aspect-video w-[260px] shrink-0'}`}>
                 <div className={flushSegmented ? 'relative w-fit max-w-full' : 'contents'}>
                   <video
                     src={preview.video}
@@ -465,7 +465,7 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                     muted
                     loop
                     playsInline
-                    className={flushSegmented ? 'block h-auto max-h-36 w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
+                    className={flushSegmented ? 'block h-auto max-h-[100cqh] w-auto max-w-full rounded-xs object-contain' : 'size-full rounded-md bg-surface-2 object-cover h-[140px]'}
                   />
                   {flushSegmented && (
                     <span className="pointer-events-none absolute top-2 left-2 flex rounded-xs bg-surface-2 shadow-[var(--shadow-1)] [&>span]:h-4! [&>span]:bg-transparent! [&>span]:px-1! [&>span]:text-xs! [&>span]:leading-none [&>span]:font-normal! [&>span]:text-fg!">
@@ -474,7 +474,11 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
                   )}
                 </div>
               </div>
-              <p className={`shrink-0 text-justify text-xs leading-relaxed text-fg-2 ${flushSegmented ? '' : 'mt-4'}`}>{preview.intro}</p>
+              {flushSegmented ? (
+                <CreativePreviewIntro text={preview.intro} />
+              ) : (
+                <p className="mt-4 shrink-0 text-justify text-xs leading-relaxed text-fg-2">{preview.intro}</p>
+              )}
               {flushSegmented && (
                 <div className="mt-auto flex h-5 shrink-0 items-center justify-end [&>button]:relative [&>button]:h-full! [&>button]:min-h-0! [&>button]:after:absolute [&>button]:after:inset-x-0 [&>button]:after:-inset-y-3">
                   {onDetails && (
@@ -499,6 +503,62 @@ function CreativeTypeControl({ value, onChange, onMore, onDetails, flushSegmente
       </div>
       )}
     </Pop>
+  )
+}
+
+function CreativePreviewIntro({ text }: { text: string }) {
+  const id = useId()
+  const intro = useRef<HTMLParagraphElement>(null)
+  const [truncated, setTruncated] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+
+  useLayoutEffect(() => {
+    const el = intro.current
+    if (!el) return
+    const update = () => setTruncated(el.scrollHeight > el.clientHeight)
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(el)
+    void document.fonts.ready.then(() => el.isConnected && update())
+    return () => observer.disconnect()
+  }, [text])
+
+  useEffect(() => {
+    if (!truncated || dismissed) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !intro.current?.parentElement?.matches(':hover, :focus-within')) return
+      e.stopPropagation()
+      setDismissed(true)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [truncated, dismissed])
+
+  return (
+    <div
+      className="group/intro relative shrink-0"
+      onPointerEnter={() => setDismissed(false)}
+      onFocus={() => setDismissed(false)}
+    >
+      <p
+        ref={intro}
+        tabIndex={truncated ? 0 : undefined}
+        aria-describedby={truncated && !dismissed ? id : undefined}
+        className="line-clamp-3 rounded-xs text-sm leading-5 text-fg-2 focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        {text}
+      </p>
+      {truncated && !dismissed && (
+        <div
+          id={id}
+          role="tooltip"
+          onClick={(e) => e.stopPropagation()}
+          className="invisible absolute inset-x-0 bottom-full z-10 max-h-[max(3rem,calc(100cqh-6.5rem))] cursor-text overflow-y-auto overscroll-contain rounded-sm bg-surface-3 px-3 py-2 text-sm leading-5 text-fg shadow-[var(--shadow-4)] group-hover/intro:visible group-focus-within/intro:visible"
+        >
+          {text}
+        </div>
+      )}
+    </div>
   )
 }
 
