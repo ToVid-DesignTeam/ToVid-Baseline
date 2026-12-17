@@ -95,10 +95,38 @@ function ProjectCover({ src }: { src: string }) {
   return <img src={src} alt="" loading="lazy" draggable={false} onError={() => setFailed(true)} className="size-full object-cover transition-transform duration-500 ease-[var(--ease-ui8)] group-hover/c:scale-[1.04] motion-reduce:transform-none motion-reduce:transition-none" />
 }
 
-/** 文件夹保留原封面图标，按作品项目卡片的 4:3 比例展示。 */
+/** 仅为选中的两个文件夹启用作品项目卡片式封面。 */
+const collageFolderIds = new Set(['sf-618', 'sf-beauty'])
+
+function FolderCover({ covers, count }: { covers: (Project & { cover: string })[]; count: number }) {
+  return (
+    <>
+      {covers.length ? (
+        <div className={`grid size-full grid-rows-2 gap-0.5 bg-surface ${covers.length > 1 ? 'grid-cols-[2fr_1fr]' : 'grid-cols-1'}`}>
+          {covers.slice(0, 3).map((project, i) => (
+            <div key={project.id} className={`relative min-h-0 overflow-hidden ${i === 0 || covers.length === 2 ? 'row-span-2' : ''}`}>
+              <ProjectCover src={project.cover} />
+              {i === 2 && covers.length > 3 && (
+                <span className="num absolute inset-0 grid place-items-center bg-bg/80 text-base font-semibold text-fg">+{covers.length - 3}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : <MediaBlank />}
+      <span className="num absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-xs bg-surface px-1.5 py-0.5 text-xs font-medium text-fg shadow-[var(--shadow-1)]">
+        <FolderIcon size={16} aria-hidden />
+        {count} 个项目
+      </span>
+    </>
+  )
+}
+
 export function FolderCard({ f, count, editing, onEdited }: { f: Folder; count: number; editing: boolean; onEdited: () => void }) {
   const [renaming, setRenaming] = useState(editing)
   const [deleting, setDeleting] = useState(false)
+  const { projects } = useSmartStore()
+  const collage = collageFolderIds.has(f.id)
+  const covers = collage ? projects.filter((p): p is Project & { cover: string } => p.folderId === f.id && !!p.cover) : []
   useEffect(() => setRenaming(editing), [editing])
   const open = () => navigate(`smart-create/all/${f.id}`)
   const actions: CardAction[] = [
@@ -112,15 +140,20 @@ export function FolderCard({ f, count, editing, onEdited }: { f: Folder; count: 
         <MediaCard
           bare
           onOpen={renaming ? undefined : open}
-          media={
+          media={collage ? <FolderCover covers={covers} count={count} /> : (
             <div className="grid size-full place-items-center bg-surface">
               <img src={folderIcon} alt="" draggable={false} className="size-20 transition-transform duration-300 ease-[var(--ease-ui8)] group-hover/c:-translate-y-1 motion-reduce:transform-none motion-reduce:transition-none" />
             </div>
-          }
-          badge={<Tag tone="accent">{count} 个项目</Tag>}
-          title={renaming ? <InlineName value={f.name} className="text-sm font-semibold" onDone={(v) => (setRenaming(false), onEdited(), v && renameFolder(f.id, v))} /> : f.name}
+          )}
+          badge={collage ? undefined : <Tag tone="accent">{count} 个项目</Tag>}
+          title={renaming ? <InlineName value={f.name} className="text-sm font-semibold" onDone={(v) => (setRenaming(false), onEdited(), v && renameFolder(f.id, v))} /> : collage ? (
+            <span className="flex min-w-0 items-center gap-1.5 text-sm font-semibold">
+              <span className="flex shrink-0"><Tag>项目文件夹</Tag></span>
+              <span className="truncate">{f.name}</span>
+            </span>
+          ) : f.name}
           moreTitle={f.name}
-          sub={`创建于 ${fmtTime(f.createdAt)}`}
+          sub={collage ? <span className="num" title={`创建于 ${fullTime(f.createdAt)}`}>{relTime(f.createdAt)}</span> : `创建于 ${fmtTime(f.createdAt)}`}
         />
       </ListCardFrame>
       <ConfirmModal
