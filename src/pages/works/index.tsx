@@ -14,7 +14,7 @@ import { downloadWorks } from './watermark'
 
 type WorkFilterDim = FilterDim & { single?: boolean }
 
-const WORK_VIDEO_TYPES = [
+export const WORK_VIDEO_TYPES = [
   '痛点暴击型', '福利钩子型', '带货 · 对比反差型', '沉浸式种草型', '剧情故事型', '测评开箱型',
   '清单合集型', '教程教学型', '快切爆点型', '慢镜头氛围感型', '递进加速型', '循环钩子型',
   '问题-解决型', '产品演示型', '故事叙事型', '生活片段型', '广告 · 对比反差型', '悬念反转型',
