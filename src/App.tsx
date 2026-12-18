@@ -11,6 +11,7 @@ import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
 import { AiTagReviewPage, useHasAiTagReviewPage } from './pages/assets/AssetTagDrawer'
+import SearchTasks from './pages/inspiration/SearchTasks'
 
 /** 深色主题用浅色 LOGO，浅色主题用深色 LOGO */
 const LOGOS = {
@@ -59,17 +60,12 @@ export default function App() {
     navigate(id)
   }
   const switching = useSpaceSwitching()
-  if (FULLSCREEN.includes(active) && !hasAiReview)
-    return (
-      <>
-        <Page />
-        <FeedbackHost />
-      </>
-    )
+  const fullscreen = FULLSCREEN.includes(active) && !hasAiReview
   // 画布编辑器等全屏页面完全隐藏导航
   const hideNav = !hasAiReview && ((active === 'canvas' && sub[0] === 'edit') || active === 'cockpit')
   return (
-    <>
+    <SearchTasks key={space}>
+      {fullscreen ? <Page /> : <>
       {/* 新人福利横幅位于全局布局之上并占位下推；GridLayout 根节点内联 100vh，此处以 !important 改为填满剩余高度 */}
       <div className="flex h-screen flex-col">
         <WelfareBanner hidden={hideNav} />
@@ -81,7 +77,7 @@ export default function App() {
             nav={(g) => <AppNav g={g} groups={sidebarGroups} active={active} onGo={goFromSidebar} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
-            <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
+            <NavAuto depth={(active !== 'inspiration' && sub.length) || route.collapseNav || hasAiReview ? 1 : 0} />
             {/* 切换空间：内容区骨架屏过渡后按新空间重新挂载页面 */}
             <div className={hasAiReview ? 'hidden' : 'contents'}>{switching ? <SpaceSkeleton /> : <Page key={space} />}</div>
             {hasAiReview && <AiTagReviewPage fromLabel={route.label} />}
@@ -90,8 +86,9 @@ export default function App() {
         </div>
       </div>
       <SearchPalette groups={groups} onGo={navigate} />
+      </>}
       <FeedbackHost />
-    </>
+    </SearchTasks>
   )
 }
 

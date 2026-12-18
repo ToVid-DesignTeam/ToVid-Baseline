@@ -6,7 +6,7 @@ export const orders = ['综合排序', '点赞最多', '播放量最多'] as con
 export type Period = (typeof periods)[number]
 export type Order = (typeof orders)[number]
 export type Filters = { period: Period | DateRange; order: Order }
-export type Subscription = { keyword: string; period: Period; order: Order; paused: boolean }
+export type Subscription = { keyword: string; period: Period; order: Order; paused: boolean; intervalDays?: 1 | 7 }
 export const defaults: Filters = { period: '不限', order: '综合排序' }
 
 export const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
@@ -65,20 +65,6 @@ export function selectVideos(videos: Inspo[], today: number, keyword: string, fi
       if (filters.order === '播放量最多') return b.plays - a.plays
       return score(b) - score(a)
     })
-}
-
-// 综合推荐每三条优先放一条订阅结果，小众关键词不会因为播放量低而被淹没。
-export function recommendations(videos: Inspo[], today: number, filters: Filters, subscriptions: Subscription[]) {
-  const ranked = selectVideos(videos, today, '', filters)
-  if (filters.order !== '综合排序' || !subscriptions.length) return ranked
-  const preferred = subscriptionFeed(ranked, today, subscriptions)
-  const ids = new Set(preferred.map(v => v.id))
-  const other = ranked.filter(v => !ids.has(v.id))
-  const result: Inspo[] = []
-  while (preferred.length && other.length) {
-    result.push(...preferred.splice(0, 1), ...other.splice(0, 2))
-  }
-  return result.concat(preferred, other)
 }
 
 /** 每个关键词按自己的配置选出前 20 条，再交替合并，避免热门行业挤掉小众订阅。 */

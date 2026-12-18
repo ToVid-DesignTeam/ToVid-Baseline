@@ -83,27 +83,44 @@ const thirdCovers = [0, 5, 18, 16, 13, 17, 7, 4, 3, 21, 10, 11]
 /** 今天的日序号，用于日期范围筛选 */
 export const TODAY = todayNo()
 
-/** 原型中的检索示例；截图仅用作封面。 */
+/** 独立的抖音检索响应样例。部分封面复用素材，视频条目不来自推荐流。 */
 const examples: typeof raw = [
   ['宝宝儿童钙红黑榜：液体钙怎么挑？', calcium, R.wide, 9, 448000, 1025],
   ['儿童补钙怎么选钙片？液体钙和钙片对比', nutrition, R.wide, 62, 248000, 1746],
   ['冬季通勤穿搭｜加绒加厚羽绒服上身实测', coat, R.wide, 112, 1209, 1],
+  ['通勤穿搭｜同一件外套，上班和约会怎么搭？', raw[2][1], R.tall, 38, 732000, 18900],
+  ['美妆护肤好物开箱，适合干皮的精华搭配', raw[3][1], R.portrait, 52, 1580000, 38500],
+  ['跑鞋横评｜新手第一双跑步鞋选哪款？', raw[1][1], R.tall, 56, 1420000, 33600],
+  ['小个子通勤穿搭，蓝白配色清爽一整天', raw[7][1], R.tall, 27, 369000, 7600],
+  ['春夏美妆护肤｜防晒霜实测，哪款不搓泥？', raw[14][1], R.portrait, 73, 641000, 17300],
+  ['跑鞋开箱，城市慢跑一周后的真实感受', raw[5][1], R.wide, 45, 583000, 12300],
+  ['美妆好物开箱｜口红试色，通勤最常用的三个色号', raw[20][1], R.portrait, 32, 397000, 8930],
+  ['夏日护肤好物开箱，温和卸妆不紧绷', raw[11][1], R.tall, 41, 974000, 21700],
+  ['通勤穿搭实拍｜基础款也能穿出松弛感', raw[15][1], R.tall, 32, 1150000, 34700],
+  ['家居好物开箱，卧室香氛怎么选', raw[17][1], R.portrait, 48, 782000, 16300],
+  ['羽绒服穿搭分享，入冬第一件轻薄外套', raw[21][1], R.tall, 28, 260000, 6200],
+  ['油头洗发水测评，真人实测控油效果', raw[8][1], R.square, 45, 432000, 9700],
+  ['运动户外｜短途旅行跑鞋穿搭指南', raw[9][1], R.portrait, 23, 892000, 16500],
+  ['街拍教程｜城市夜景的三个拍摄机位', raw[4][1], R.wide, 49, 427000, 7560],
+  ['换季护肤流程，精华和面霜怎么叠涂', raw[0][1], R.square, 35, 927000, 20300],
 ]
 
 /** days 为距今天数，保留跨月、半年前的样本供时间筛选。 */
 const olderDays = [7, 14, 25, 45, 100, 192, 236]
+function makeVideo([title, photo, ratio, , plays, likes]: typeof raw[number], i: number, source: string): Inspo {
+  const a = AUTHORS[(i * 3) % AUTHORS.length]
+  const [video, duration] = CLIPS[i % CLIPS.length]
+  const k = (i * 29) % 60
+  return { id: `${source}${i}`, title, photo, img: photo.startsWith('photo-') ? thumb(photo, ratio) : photo, video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : olderDays[k - 53] }
+}
+
+export const DOUYIN_SAMPLE = examples.map((row, i) => makeVideo(row, i, 'dy'))
 export const INSPOS: Inspo[] = [
   ...raw,
   ...moreCovers.map((cover, i) => [MORE_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.45 + ((i * 7) % 9) / 10)), Math.round(raw[i][5] * (0.45 + ((i * 5) % 9) / 10))] as typeof raw[number]),
   ...thirdCovers.map((cover, i) => [THIRD_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.3 + ((i * 3) % 7) / 10)), Math.round(raw[i][5] * (0.3 + ((i * 4) % 7) / 10))] as typeof raw[number]),
-  ...examples,
 ]
-  .map(([title, photo, ratio, , plays, likes], i) => {
-    const a = AUTHORS[(i * 3) % AUTHORS.length]
-    const [video, duration] = CLIPS[i % CLIPS.length]
-    const k = (i * 29) % 60
-    return { id: `i${i}`, title, photo, img: photo.startsWith('photo-') ? thumb(photo, ratio) : photo, video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : olderDays[k - 53] }
-  })
+  .map((row, i) => makeVideo(row, i, 'i'))
   .sort((a, b) => b.plays - a.plays)
 
 /** 播放 / 点赞：≥ 1 万显示为「x.x万」 */

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
-  BellRing, Btn, Check, ConfirmModal, Field, Modal, ModalBody, ModalFoot, TitleHead, X,
+  BellRing, Btn, Check, ConfirmModal, Modal, ModalBody, ModalFoot, TitleHead, X,
 } from '@/aurora-kit'
-import { INSPOS, TODAY } from './data'
-import { normalize, orders, periods, selectVideos, type Filters, type Order, type Period, type Subscription } from './discovery'
+import { TODAY, type Inspo } from './data'
+import { orders, periods, selectVideos, type Period, type Subscription } from './discovery'
 
 const frequencies = [
   { days: 1, label: '每天更新' },
@@ -12,11 +12,10 @@ const frequencies = [
 type IntervalDays = (typeof frequencies)[number]['days']
 
 type Props = {
-  initial?: Subscription & { intervalDays?: IntervalDays }
+  initial?: Subscription
   keyword: string
-  filters: Filters
-  subscriptions: Subscription[]
-  onSave: (next: Subscription & { intervalDays: IntervalDays }) => void
+  videos: Inspo[]
+  onSave: (next: Subscription) => void
   onRemove: () => void
   onClose: () => void
 }
@@ -45,20 +44,15 @@ function Options<T extends string>({ label, items, value, onChange }: {
   )
 }
 
-export default function SubscriptionDialog({ initial, keyword, filters, subscriptions, onSave, onRemove, onClose }: Props) {
-  const [text, setText] = useState(initial?.keyword ?? keyword)
-  const [period, setPeriod] = useState<Period>(initial?.period ?? (typeof filters.period === 'string' ? filters.period : '不限'))
-  const [order, setOrder] = useState(initial?.order ?? filters.order)
+export default function SubscriptionDialog({ initial, keyword, videos, onSave, onRemove, onClose }: Props) {
+  const [period, setPeriod] = useState<Period>(initial?.period ?? '不限')
+  const [order, setOrder] = useState(initial?.order ?? orders[0])
   const [intervalDays, setIntervalDays] = useState<IntervalDays>(initial?.intervalDays === 7 ? 7 : 1)
   const [confirm, setConfirm] = useState(false)
-  const term = text.trim()
-  const duplicate = subscriptions.some(item => item !== initial && normalize(item.keyword) === normalize(term))
-  const error = duplicate ? '已订阅该关键词，可在「我的订阅」中修改' : term.length > 40 ? '关键词最多 40 个字符' : ''
-  const count = term ? selectVideos(INSPOS, TODAY, term, { order, period }).length : 0
+  const count = selectVideos(videos, TODAY, '', { order, period }).slice(0, 20).length
   const title = initial ? '编辑订阅' : '订阅关键词'
   const save = () => {
-    if (!term || error) return
-    onSave({ keyword: term, period, order, intervalDays, paused: initial?.paused ?? false })
+    onSave({ keyword, period, order, intervalDays, paused: initial?.paused ?? false })
   }
 
   if (confirm && initial) {
@@ -66,7 +60,7 @@ export default function SubscriptionDialog({ initial, keyword, filters, subscrip
       <ConfirmModal
         open
         title="取消订阅？"
-        desc={`将从「我的订阅」移除「${initial.keyword}」，不再优先推荐这个关键词的视频。`}
+        desc={`将从「我的订阅」移除「${keyword}」，不再推送相关视频。`}
         confirm="取消订阅"
         cancel="保留订阅"
         onConfirm={onRemove}
@@ -82,18 +76,9 @@ export default function SubscriptionDialog({ initial, keyword, filters, subscrip
       } />
       <ModalBody>
         <div className="flex flex-col gap-3">
-          <div onKeyDown={event => {
-            if (event.key === 'Enter' && !event.nativeEvent.isComposing) save()
-          }}>
-            <Field
-              label="关键词"
-              required
-              placeholder="输入商品、行业或达人名称"
-              value={text}
-              onChange={setText}
-              state={error ? 'error' : 'default'}
-              error={error}
-            />
+          <div className="flex items-center gap-3 rounded-sm bg-surface-2 p-3 text-sm">
+            <span className="shrink-0 text-fg-2">抖音关键词</span>
+            <span className="break-all font-semibold">{keyword}</span>
           </div>
           <Options label="发布时间" items={periods} value={period} onChange={setPeriod} />
           <Options label="排序方式" items={orders} value={order} onChange={setOrder} />
@@ -119,15 +104,12 @@ export default function SubscriptionDialog({ initial, keyword, filters, subscrip
             <BellRing size={20} className="shrink-0 text-accent" aria-hidden />
             <div>
               <p className="font-semibold" aria-live="polite">
-                {initial?.paused ? '订阅已暂停，保存后仍将保持暂停' : !term || error ? '在「我的订阅」中查看视频' :
-                  count ? `当前匹配 ${count} 个视频` : '暂无匹配视频，仍可订阅'}
+                {initial?.paused ? '订阅已暂停，保存后仍将保持暂停' :
+                  count ? `当前有 ${count} 个视频符合推送条件` : '当前条件下暂无视频，可放宽发布时间'}
               </p>
               <p className="mt-1 text-xs leading-5 text-fg-2">
-                {initial?.paused ? '恢复订阅后' : '保存后立即获取一次视频，之后'}{intervalDays === 1 ? '每天' : '每 7 天'}更新一次。「我的订阅」按上述条件展示最多 20 个视频。
+                {initial?.paused ? '恢复后' : '订阅后'}，{intervalDays === 1 ? '每天' : '每 7 天'}从抖音更新一次，按所选条件向「我的订阅」推送最多 20 个视频。
               </p>
-              {!initial && typeof filters.period !== 'string' && (
-                <p className="mt-1 text-xs text-fg-2">订阅按相对时间更新，自定义日期不会沿用。</p>
-              )}
             </div>
           </div>
         </div>
@@ -136,7 +118,7 @@ export default function SubscriptionDialog({ initial, keyword, filters, subscrip
         <Btn v="ghost" className="px-0! text-danger! hover:bg-transparent!" onClick={() => setConfirm(true)}>取消订阅</Btn>
       )}>
         <Btn v="secondary" onClick={onClose}>取消</Btn>
-        <Btn disabled={!term || !!error} onClick={save}>{initial ? '保存修改' : '确认订阅'}</Btn>
+        <Btn onClick={save}>{initial ? '保存修改' : '确认订阅'}</Btn>
       </ModalFoot>
     </Modal>
   )
