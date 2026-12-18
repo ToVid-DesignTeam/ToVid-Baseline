@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowUpDown, AuroraBg, Btn, CalendarDays, Clock, DateRangePicker, Dropdown, Field,
-  RefreshCw, Search, X, lastDays, useCompact,
+  ArrowUpDown, AuroraBg, Btn, Clock, DateRangePicker, Dropdown, Field,
+  RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
-import { normalize, orders, periods, type Filters, type Order, type Period, type Subscription } from './discovery'
+import { normalize, orders, type Order, type Subscription } from './discovery'
 import { useSearchTasks, type SearchTask } from './SearchTasks'
 
 const suggestions = [
@@ -99,31 +99,13 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   )
 }
 
-export function FeedFilters({ filters, onChange }: { filters: Filters; onChange: (next: Filters) => void }) {
+export type FeedFilterValue = { period: DateRange; order: Order }
+
+export function FeedFilters({ filters, max, onChange }: { filters: FeedFilterValue; max: number; onChange: (next: FeedFilterValue) => void }) {
   const { period, order } = filters
-  const all = '发布时间不限'
-  const custom = '自定义日期'
+  const compact = useCompact()
   return (
     <>
-      {typeof period === 'string' ? (
-        <Dropdown
-          label="发布时间"
-          icon={<CalendarDays size={16} />}
-          options={[all, ...periods.slice(1), custom]}
-          value={period === '不限' ? all : period}
-          onChange={value => onChange({
-            period: value === custom ? lastDays(30) : value === all ? '不限' : value as Period,
-            order,
-          })}
-        />
-      ) : (
-        <div className="flex items-center">
-          <DateRangePicker label="发布时间" value={period} onChange={value => onChange({ period: value, order })} />
-          <Btn v="ghost" s="sm" className="w-8 px-0!" aria-label="清除自定义日期" onClick={() => onChange({ period: '不限', order })}>
-            <X size={16} />
-          </Btn>
-        </div>
-      )}
       <Dropdown
         icon={<ArrowUpDown size={16} />}
         label="排序方式"
@@ -131,6 +113,9 @@ export function FeedFilters({ filters, onChange }: { filters: Filters; onChange:
         value={order}
         onChange={value => onChange({ period, order: value as Order })}
       />
+      <div className={compact ? '[&_[role=dialog]]:flex-col [&_[role=dialog]>div:first-child]:grid [&_[role=dialog]>div:first-child]:w-full [&_[role=dialog]>div:first-child]:grid-cols-2 [&_[role=dialog]>div:first-child]:border-r-0 [&_[role=dialog]>div:last-child>div:last-child]:max-w-63 [&_[role=dialog]>div:last-child>div:last-child]:flex-wrap' : undefined}>
+        <DateRangePicker label="发布日期" value={period} max={max} onChange={value => onChange({ period: value, order })} />
+      </div>
     </>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   ActionBtn,
   ArrowLeft,
+  AuroraBg,
   Bell,
   BellRing,
   History,
@@ -23,17 +24,20 @@ import {
   TopBar,
   UnderlineTabs,
   WxHitReplicate,
+  fmtRange,
+  lastDays,
   toast,
   useCompact,
+  useGrid,
 } from "@/aurora-kit"
 import { useSpaceId, useUser } from "@/app/user"
 import { navigate, useSubPath } from "@/app/router"
 import { useSearchTasks, type SearchTask } from "./SearchTasks"
 import SearchHistory from "./SearchHistory"
-import DiscoveryBar, { FeedFilters } from "./DiscoveryBar"
+import DiscoveryBar, { FeedFilters, type FeedFilterValue } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
 import {
-  defaults, normalize, readSubscriptions, selectVideos, subscriptionFeed, type Filters, type Subscription,
+  defaults, normalize, readSubscriptions, selectVideos, subscriptionFeed, type Subscription,
 } from "./discovery"
 import {
   DOUYIN_SAMPLE,
@@ -60,10 +64,11 @@ export default function InspirationPage() {
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<string | null>(null)
   const [history, setHistory] = useState(false)
-  const [filters, setFilters] = useState<Filters>(defaults)
+  const [filters, setFilters] = useState<FeedFilterValue>(() => ({ ...defaults, period: lastDays(7, TODAY) }))
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const compact = useCompact()
+  const { PAD } = useGrid()
   const { tasks, start, markSeen } = useSearchTasks()
   const [section, id] = useSubPath()
   const mine = section === 'subscriptions' || section === 'search'
@@ -147,20 +152,30 @@ export default function InspirationPage() {
     showFirst()
   }
 
-  const feedFilters = <FeedFilters filters={filters} onChange={next => { setFilters(next); showFirst() }} />
+  const feedFilters = <FeedFilters filters={filters} max={TODAY} onChange={next => { setFilters(next); showFirst() }} />
+  const searchUpdate = !mine && (pending > 0 || unread > 0) ? (
+    <Btn s="sm" v="ghost" className="rounded-full! bg-accent-soft text-accent!" onClick={() => changeTab(1)}>
+      {unread ? `${unread} 条检索更新` : `${pending} 个检索中`}
+    </Btn>
+  ) : null
   const records = <SearchHistory tasks={visibleTasks} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
   const tasksFirst = !subscriptions.length && draft === null
   return (
-    <div ref={root} className="g-sec content-start pb-10">
+    <div ref={root} className="g-sec relative content-start pb-10">
+      {!mine && (
+        <div
+          aria-hidden
+          className="hero-glow pointer-events-none absolute top-0 h-96 mask-b-from-40% mask-b-to-100%"
+          style={{ left: -PAD, right: -PAD }}
+        >
+          <AuroraBg className="motion-reduce:hidden" veil="linear-gradient(to bottom, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 60%, transparent))" />
+        </div>
+      )}
       <TopBar
         left={
           <div className="flex items-center gap-3">
             <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
-            {!mine && (pending > 0 || unread > 0) && (
-              <Btn s="sm" v="ghost" className="rounded-full! bg-accent-soft text-accent!" onClick={() => changeTab(1)}>
-                {unread ? `${unread} 条检索更新` : `${pending} 个检索中`}
-              </Btn>
-            )}
+            {!compact && searchUpdate}
           </div>
         }
         right={
@@ -190,7 +205,13 @@ export default function InspirationPage() {
           </div>
         }
       />
-      {!mine && compact && <div className="flex flex-wrap items-center gap-2">{feedFilters}</div>}
+      {!mine && compact && (
+        <div className="relative z-20 flex flex-wrap items-center justify-end gap-2">
+          {searchUpdate && <div className="mr-auto">{searchUpdate}</div>}
+          {feedFilters}
+        </div>
+      )}
+      {!mine && <RecommendationHero compact={compact} />}
       {mine && !preview && (
         <>
           {tasksFirst && records}
@@ -247,7 +268,7 @@ export default function InspirationPage() {
       {list.length ? (
         <Feed key={JSON.stringify([id, filters, mine, selected])} items={list} onOpen={setCur} />
       ) : !mine ? (
-        <Empty icon={<Search size={32} />} title="暂时没有匹配的视频" detail="试试将发布时间改为不限。" action="不限发布时间" onClick={() => setFilters({ ...filters, period: '不限' })} />
+        <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(filters.period)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setFilters({ ...filters, period: lastDays(30, TODAY) }); showFirst() }} />
       ) : current ? (
         <Empty icon={<Bell size={32} className="text-accent" />} title={current.paused ? '订阅已暂停' : '暂时没有符合条件的视频'}
           detail={current.paused ? '恢复后将按原有设置继续推送。' : '可以放宽发布时间，或等待下次更新。'}
@@ -265,6 +286,30 @@ export default function InspirationPage() {
       )}
       <InspoDetail it={cur} onClose={() => setCur(null)} />
     </div>
+  )
+}
+
+function RecommendationHero({ compact }: { compact: boolean }) {
+  return (
+    <header className={`relative text-center ${compact ? 'pt-5 pb-8' : 'pt-10 pb-14'}`}>
+      <div role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
+        <span className="inline-block text-brand">爆款灵感</span>，<span className="inline-block">一站汇集</span>
+      </div>
+      <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-fg-2">
+        精选各平台高点赞、高转化的带货视频，在这里汲取创意，打开脑洞。
+      </p>
+      <div className={`flex flex-wrap items-center justify-center ${compact ? 'mt-5 gap-3' : 'mt-8 gap-8'}`}>
+        <div className="flex items-baseline gap-2">
+          <span className={`num font-bold ${compact ? 'text-2xl' : 'text-3xl'}`}>12,800+</span>
+          <span className="text-sm text-fg-2">精选视频</span>
+        </div>
+        {!compact && <span aria-hidden className="h-8 w-px bg-line-2" />}
+        <div className="flex items-baseline gap-2">
+          <span className={`font-bold ${compact ? 'text-2xl' : 'text-3xl'}`}>每日</span>
+          <span className="text-sm text-fg-2">持续更新</span>
+        </div>
+      </div>
+    </header>
   )
 }
 
