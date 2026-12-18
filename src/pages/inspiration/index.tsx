@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   ActionBtn,
   ArrowLeft,
+  ArrowRight,
   ArrowUpDown,
   AuroraBg,
   Bell,
@@ -185,22 +186,12 @@ export default function InspirationPage() {
     showFirst()
   }
 
-  const searchUpdate = !preview && (pending.length > 0 || (!mine && unread > 0)) ? (
+  const searchUpdate = !mine && (pending.length > 0 || unread > 0) ? (
     <Btn s="sm" v="ghost" className="min-w-0 shrink! rounded-full! bg-accent-soft text-accent!" aria-haspopup="dialog" onClick={() => {
-      if (!mine) changeTab(1)
+      changeTab(1)
       setHistory(true)
     }}>
-      {!mine && unread ? `${unread} 条检索更新` : (
-        <>
-          <Ring size={16} />
-          {pending.length === 1 && mine ? (
-            <>
-              <span className="max-w-32 truncate" title={pending[0].keyword}>{pending[0].keyword}</span>
-              检索中 <Elapsed started={pending[0].started} />
-            </>
-          ) : `${pending.length} 个检索中`}
-        </>
-      )}
+      {unread ? `${unread} 条检索更新` : <><Ring size={16} />{pending.length} 个检索中</>}
     </Btn>
   ) : null
   const resultControls = (
@@ -281,6 +272,32 @@ export default function InspirationPage() {
       {mine && !preview && (
         <>
           <SearchHistory open={history} onClose={() => setHistory(false)} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
+          {section === 'subscriptions' && pending.length > 0 && (
+            <section aria-label="检索进度" className="anim-fade-up relative flex flex-wrap items-center gap-4 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
+              <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">
+                <div className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-soft">
+                  <Ring size={24} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div role="status" className="flex min-w-0 items-center gap-2">
+                      <span className="truncate text-base font-semibold" title={pending[0].keyword}>{pending[0].keyword}</span>
+                      {pending.length > 1 && <span className="shrink-0 text-sm font-medium">等 {pending.length} 个关键词</span>}
+                      <Tag tone="accent">检索中</Tag>
+                    </div>
+                    {pending.length === 1 && (
+                      <span className="text-xs text-fg-2">已等待 <Elapsed started={pending[0].started} /></span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-sm leading-6 text-fg-2">检索可能需要十几分钟，可以先去看推荐。完成后会通过站内消息通知你。</p>
+                </div>
+              </div>
+              <div className="ml-auto flex flex-wrap justify-end gap-2">
+                <Btn v="ghost" aria-haspopup="dialog" onClick={() => setHistory(true)}>查看进度</Btn>
+                <Btn v="secondary" onClick={() => changeTab(0)}>先看推荐<ArrowRight size={16} aria-hidden /></Btn>
+              </div>
+            </section>
+          )}
           {showComposer && (
             <DiscoveryBar
               key={JSON.stringify(draft)} initial={draft ?? ''}
