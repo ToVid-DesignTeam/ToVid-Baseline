@@ -277,23 +277,21 @@ export default function InspirationPage() {
         </div>
       )}
       {showResultFilters && (
-        <div aria-label="视频结果筛选" role="group" className={`flex flex-wrap items-center gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent ${preview ? 'justify-end' : ''}`}>
+        <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
           <div className="flex items-center gap-2 text-sm text-fg-2">
-            {!preview && <span>发布时间</span>}
             <Dropdown
               label="发布时间"
               icon={<CalendarDays size={16} aria-hidden />}
-              options={preview ? resultPeriods.map(period => period === '不限' ? '发布时间不限' : period) : resultPeriods}
-              value={preview && resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
+              options={resultPeriods.map(period => period === '不限' ? '发布时间不限' : period)}
+              value={resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
               onChange={value => setResultFilters(filters => ({ ...filters, period: value === '发布时间不限' ? '不限' : value as Period }))}
             />
           </div>
           <div className="flex items-center gap-2 text-sm text-fg-2">
-            {!preview && <span>排序方式</span>}
             <Dropdown
               label="排序方式"
               icon={<ArrowUpDown size={16} aria-hidden />}
-              options={preview ? [orders[0], ...orders.slice(1).reverse()] : [...orders].reverse()}
+              options={[orders[0], ...orders.slice(1).reverse()]}
               value={resultFilters.order}
               onChange={value => setResultFilters(filters => ({ ...filters, order: value as Order }))}
             />
