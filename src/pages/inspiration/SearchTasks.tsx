@@ -63,7 +63,7 @@ export default function SearchTasks({ children }: { children: ReactNode }) {
       const ready = result.state === 'ready'
       const failed = result.state === 'failed'
       const id = notify({
-        title: failed ? '抖音检索失败' : '抖音检索完成',
+        title: failed ? '抖音检索失败' : '视频检索完成',
         desc: `「${result.keyword}」${failed ? '请检查网络后重试' : ready ? `找到 ${result.ids.length} 个视频` : '暂无相关视频'}`,
         tone: failed ? 'error' : ready ? 'success' : 'info',
         action: {
