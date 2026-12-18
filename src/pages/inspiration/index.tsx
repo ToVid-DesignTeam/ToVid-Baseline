@@ -273,14 +273,12 @@ export default function InspirationPage() {
                 ))}
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
-                <span className="text-xs text-fg-3" role="status">{list.length} 个视频</span>
                 {section === 'subscriptions' && resultControls}
               </div>
             </div>
           )}
           {current && (
             <div className="flex flex-wrap items-center gap-2 text-xs text-fg-2">
-              <span className="mr-auto">抖音 · {current.intervalDays === 7 ? '每 7 天' : '每天'}更新 · {current.period === '不限' ? '发布时间不限' : current.period} · {current.order}</span>
               <Btn v="secondary" s="sm" onClick={() => edit(current)}><Pencil size={16} />编辑订阅</Btn>
               <Btn v="secondary" s="sm" onClick={() => toggle(current)}>{current.paused ? '恢复订阅' : '暂停订阅'}</Btn>
             </div>
