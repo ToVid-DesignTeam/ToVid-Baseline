@@ -39,7 +39,7 @@ export default function SearchHistory({ tasks, onView, onEdit, onBrowse }: Props
   return (
     <section className="anim-fade-up rounded-lg bg-surface px-5" aria-label="抖音检索记录">
       <div className="flex items-center gap-2 pt-4 pb-1 text-sm font-semibold">
-        <History size={16} className="text-fg-2" />抖音检索记录
+        <History size={16} className="text-fg-2" />检索记录
         <span className="num text-fg-3">{tasks.length}</span>
         {tasks.length > 3 && (
           <Btn className="ml-auto" s="sm" v="ghost" onClick={() => setExpanded(!expanded)}>{expanded ? '收起' : '查看全部'}</Btn>

@@ -77,7 +77,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             )}
           />
           <Btn type="submit" disabled={!term || term.length > 40 || pending} className="rounded-md! px-6!">
-            {subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '检索抖音'}
+            {subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'}
           </Btn>
         </form>
         <div role="status" className="mt-3 flex items-center justify-center gap-1 text-xs text-fg-2">
