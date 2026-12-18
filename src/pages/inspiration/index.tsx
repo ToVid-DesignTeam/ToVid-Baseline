@@ -173,7 +173,7 @@ export default function InspirationPage() {
       <TopBar
         className={!mine && compact ? '[&>div:last-child]:gap-2' : undefined}
         left={
-          <div className={`flex items-center gap-3 ${!mine ? '[&>[role=tablist]]:gap-x-6 [&>[role=tablist]]:gap-y-3' : ''}`}>
+          <div className="flex items-center gap-3 [&>[role=tablist]]:gap-y-3!">
             <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
             {!compact && searchUpdate}
           </div>
