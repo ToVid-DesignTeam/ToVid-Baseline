@@ -173,7 +173,7 @@ export default function InspirationPage() {
       <TopBar
         className={!mine && compact ? '[&>div:last-child]:gap-2' : undefined}
         left={
-          <div className={`flex items-center gap-3 ${!mine && compact ? '[&_[role=tablist]]:gap-3' : ''}`}>
+          <div className={`flex items-center gap-3 ${!mine ? '[&>[role=tablist]]:gap-x-6 [&>[role=tablist]]:gap-y-3' : ''}`}>
             <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
             {!compact && searchUpdate}
           </div>
@@ -291,7 +291,7 @@ export default function InspirationPage() {
 function RecommendationHero({ compact }: { compact: boolean }) {
   return (
     <header className={`relative text-center ${compact ? 'pt-5 pb-8' : 'pt-10 pb-14'}`}>
-      <div role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
+      <div style={{ fontSize: "40px" }} role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
         <span className="inline-block text-brand">爆款灵感</span>，<span className="inline-block">一站汇集</span>
       </div>
       <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-fg-2">
