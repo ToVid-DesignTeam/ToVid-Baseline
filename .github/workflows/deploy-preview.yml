@@ -2,7 +2,7 @@ name: Deploy branch previews
 
 on:
   push:
-    branches: [main, ready-for-review]
+    branches: [main, design/ready-for-review]
 
 # Each run builds both branch tips, so a newer run can replace an older one.
 concurrency:
@@ -18,7 +18,11 @@ jobs:
       pages: read
     strategy:
       matrix:
-        branch: [main, ready-for-review]
+        include:
+          - branch: main
+            preview_dir: main
+          - branch: design/ready-for-review
+            preview_dir: ready-for-review
 
     steps:
       - uses: actions/checkout@v6
@@ -44,13 +48,13 @@ jobs:
       - name: Build preview
         env:
           PAGES_BASE: ${{ steps.pages.outputs.base_path }}
-          PREVIEW_BRANCH: ${{ matrix.branch }}
-        run: pnpm run build --base="${PAGES_BASE}/${PREVIEW_BRANCH}/"
+          PREVIEW_DIR: ${{ matrix.preview_dir }}
+        run: pnpm run build --base="${PAGES_BASE}/${PREVIEW_DIR}/"
 
       - name: Upload preview files
         uses: actions/upload-artifact@v4
         with:
-          name: preview-${{ matrix.branch }}
+          name: preview-${{ matrix.preview_dir }}
           path: dist/
           if-no-files-found: error
           overwrite: true
@@ -95,7 +99,7 @@ jobs:
             <h1>ToVid Baseline 分支预览</h1>
             <ul>
               <li><a href="./main/">main</a></li>
-              <li><a href="./ready-for-review/">ready-for-review</a></li>
+              <li><a href="./ready-for-review/">design/ready-for-review</a></li>
             </ul>
           </body>
           </html>
