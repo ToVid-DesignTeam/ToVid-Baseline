@@ -175,7 +175,7 @@ export default function InspirationPage() {
     </Btn>
   ) : null
   const records = <SearchHistory tasks={visibleTasks} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
-  const tasksFirst = !subscriptions.length && draft === null
+  const tasksFirst = section !== 'subscriptions' && !subscriptions.length && draft === null
   const resultControls = (
     <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
       <Dropdown
