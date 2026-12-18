@@ -7,9 +7,24 @@ export type Period = (typeof periods)[number]
 export type Order = (typeof orders)[number]
 export type Filters = { period: Period | DateRange; order: Order }
 export type Subscription = { keyword: string; period: Period; order: Order; paused: boolean; intervalDays?: 1 | 7 }
+export const SUBSCRIPTION_LIMIT = 5
 export const defaults: Filters = { period: '不限', order: '综合排序' }
 
 export const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+
+export function saveSubscription(items: Subscription[], next: Subscription, previous?: Subscription): Subscription[] {
+  if (items.some(s => s !== previous && normalize(s.keyword) === normalize(next.keyword))) {
+    throw new Error('该关键词已订阅，无需重复添加')
+  }
+  if (previous && !items.includes(previous)) {
+    throw new Error('原订阅已变更，请重新选择')
+  }
+  // 保留历史超额订阅，允许修改原设置，但不再增加新关键词。
+  if (previous?.keyword !== next.keyword && items.length - (previous ? 1 : 0) >= SUBSCRIPTION_LIMIT) {
+    throw new Error(`最多订阅 ${SUBSCRIPTION_LIMIT} 个关键词，请先调整已有订阅`)
+  }
+  return previous ? items.map(s => s === previous ? next : s) : [next, ...items]
+}
 
 // 示例库还没有行业标签，先用标题补齐常见商品类目，避免把作者所属行业当成视频内容。
 const topics: [RegExp, string][] = [

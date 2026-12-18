@@ -3,7 +3,7 @@ import {
   AuroraBg, Btn, Clock, DateRangePicker, Field,
   RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
-import { normalize, type Subscription } from './discovery'
+import { normalize, SUBSCRIPTION_LIMIT, type Subscription } from './discovery'
 import { useSearchTasks, type SearchTask } from './SearchTasks'
 
 const suggestions = [
@@ -47,10 +47,14 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
         <Btn v="ghost" s="sm" className="absolute top-3 right-3 w-8 px-0!" aria-label="收起检索" onClick={onClose}><X size={20} /></Btn>
       )}
       <div className="relative mx-auto max-w-2xl text-center">
-        <div role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
+        <div style={{ fontSize: "40px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
           从<span className="text-brand">站外</span>发现新灵感
         </div>
-        <p className="mt-2 text-sm text-fg-2">先检索站外视频，查看结果后再决定是否订阅关键词。</p>
+        <p className="mt-2 text-sm text-fg-2">
+          {subscriptions.length >= SUBSCRIPTION_LIMIT
+            ? `已达 ${SUBSCRIPTION_LIMIT} 个关键词的订阅上限，仍可检索和预览视频。`
+            : `先检索站外视频，再从结果中订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
+        </p>
         <form
           role="search"
           aria-label="从抖音检索视频"

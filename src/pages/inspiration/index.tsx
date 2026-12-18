@@ -41,7 +41,7 @@ import SearchHistory from "./SearchHistory"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
 import {
-  defaults, normalize, orders, readSubscriptions, selectVideos, subscriptionFeed,
+  defaults, normalize, orders, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
   type Order, type Period, type Subscription,
 } from "./discovery"
 import {
@@ -92,7 +92,8 @@ export default function InspirationPage() {
   const showHistory = history || !!task || !subscriptions.length
   const visibleTasks = tasks.filter(t => showHistory || !t.seen)
   const attention = visibleTasks.find(t => !t.seen && (t.state === 'failed' || t.state === 'empty'))
-  const tabLabel = subscriptions.length ? `我的订阅 (${subscriptions.length})` : '我的订阅'
+  const remaining = SUBSCRIPTION_LIMIT - subscriptions.length
+  const tabLabel = `我的订阅 (${subscriptions.length}/${SUBSCRIPTION_LIMIT})`
   const showFirst = () => root.current?.scrollIntoView({ block: 'start' })
 
   useEffect(() => {
@@ -152,14 +153,24 @@ export default function InspirationPage() {
       toast.warning('浏览器无法保存订阅，本次修改仅在当前页面有效')
     }
   }
-  const save = (next: Subscription) => {
-    const previous = editor?.initial
-    updateSubscriptions(
-      previous ? subscriptions.map(s => s === previous ? next : s) : [next, ...subscriptions],
-      previous ? '已更新订阅' : `已订阅「${next.keyword}」`,
-    )
+  const save = (next: Subscription, replace?: Subscription) => {
+    let updated: Subscription[]
+    try {
+      updated = saveSubscription(subscriptions, next, editor?.initial ?? replace)
+    } catch (error) {
+      toast.warning(error instanceof Error ? error.message : '订阅未保存，请重试')
+      return
+    }
+    updateSubscriptions(updated, editor?.initial ? '已更新订阅' : replace
+      ? `已将「${replace.keyword}」替换为「${next.keyword}」`
+      : `已订阅「${next.keyword}」`)
     setEditor(null)
     select(next)
+  }
+  const removeSubscription = (sub: Subscription) => {
+    updateSubscriptions(subscriptions.filter(s => s !== sub), remaining === 0 ? '已取消订阅，还可订阅 1 个关键词' : '已取消订阅')
+    setSelected('')
+    setEditor(null)
   }
   const toggle = (sub: Subscription) => {
     updateSubscriptions(
@@ -222,8 +233,12 @@ export default function InspirationPage() {
                 <ActionBtn icon={<ArrowLeft size={16} />} onClick={() => { changeTab(1); setHistory(true) }}>返回订阅</ActionBtn>
                 <ActionBtn
                   primary="accent" icon={<BellRing size={16} />}
-                  onClick={() => existing ? select(existing) : setEditor({ keyword: preview.keyword, videos: batch })}
-                >{existing ? '查看订阅' : '订阅此关键词'}</ActionBtn>
+                  onClick={() => {
+                    if (existing) select(existing)
+                    else if (remaining < 0) changeTab(1)
+                    else setEditor({ keyword: preview.keyword, videos: batch })
+                  }}
+                >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
               </>
             ) : subscriptions.length > 0 && (
               <>
@@ -265,6 +280,11 @@ export default function InspirationPage() {
             />
           )}
           {!tasksFirst && records}
+          {remaining < 0 && (
+            <p className="text-sm text-fg-2" role="status">
+              最多可订阅 {SUBSCRIPTION_LIMIT} 个关键词，原有订阅已保留。请选中关键词，取消至少 {-remaining} 条订阅后再替换。
+            </p>
+          )}
           {subscriptions.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
@@ -311,7 +331,12 @@ export default function InspirationPage() {
               <span className="truncate text-lg font-semibold" title={preview.keyword}>{preview.keyword}</span>
               <Tag tone={existing ? 'success' : 'accent'}>{existing ? '已订阅' : '检索结果'}</Tag>
             </div>
-            <p className="mt-1 text-sm text-fg-2">找到 {list.length} 个视频{!existing && '，确认订阅后才会定期推送。'}</p>
+            <p className="mt-1 text-sm text-fg-2">
+              找到 {list.length} 个视频
+              {!existing && (remaining < 0 ? `。已有订阅超过 ${SUBSCRIPTION_LIMIT} 条，请先管理订阅。`
+                : remaining === 0 ? `。已订满 ${SUBSCRIPTION_LIMIT} 个关键词，可替换一条已有订阅。`
+                : `。还可订阅 ${remaining} 个关键词，确认订阅后才会定期推送。`)}
+            </p>
           </div>
           <Btn v="secondary" s="sm" onClick={() => compose(preview.keyword)}><Pencil size={16} />修改关键词</Btn>
         </div>
@@ -334,11 +359,7 @@ export default function InspirationPage() {
           detail="选择上方关键词，可查看或调整推送设置。" action="先看推荐" onClick={() => changeTab(0)} />
       )}
       {editor && (
-        <SubscriptionDialog {...editor} onSave={save} onClose={() => setEditor(null)} onRemove={() => {
-          updateSubscriptions(subscriptions.filter(s => s !== editor.initial), '已取消订阅')
-          setSelected('')
-          setEditor(null)
-        }} />
+        <SubscriptionDialog {...editor} subscriptions={subscriptions} onSave={save} onClose={() => setEditor(null)} onRemove={removeSubscription} />
       )}
       {cancelTarget && (
         <ConfirmModal
@@ -356,10 +377,7 @@ export default function InspirationPage() {
               target?.focus({ preventScroll: true })
             })
           }}
-          onConfirm={() => {
-            updateSubscriptions(subscriptions.filter(s => s.keyword !== cancelTarget.keyword), '已取消订阅')
-            setSelected('')
-          }}
+          onConfirm={() => removeSubscription(cancelTarget)}
         />
       )}
       <InspoDetail it={cur} onClose={() => setCur(null)} />

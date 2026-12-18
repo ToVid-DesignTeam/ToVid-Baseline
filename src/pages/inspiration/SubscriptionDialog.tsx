@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
-  BellRing, Btn, Check, ConfirmModal, Modal, ModalBody, ModalFoot, TitleHead, X,
+  BellRing, Btn, Check, CheckIcon, ConfirmModal, Modal, ModalBody, ModalFoot, TitleHead, X,
 } from '@/aurora-kit'
 import { TODAY, type Inspo } from './data'
-import { orders, periods, selectVideos, type Period, type Subscription } from './discovery'
+import { orders, periods, selectVideos, SUBSCRIPTION_LIMIT, type Period, type Subscription } from './discovery'
 
 const frequencies = [
   { days: 1, label: '每天更新' },
@@ -13,10 +13,11 @@ type IntervalDays = (typeof frequencies)[number]['days']
 
 type Props = {
   initial?: Subscription
+  subscriptions: Subscription[]
   keyword: string
   videos: Inspo[]
-  onSave: (next: Subscription) => void
-  onRemove: () => void
+  onSave: (next: Subscription, replace?: Subscription) => void
+  onRemove: (sub: Subscription) => void
   onClose: () => void
 }
 
@@ -44,15 +45,17 @@ function Options<T extends string>({ label, items, value, onChange }: {
   )
 }
 
-export default function SubscriptionDialog({ initial, keyword, videos, onSave, onRemove, onClose }: Props) {
+export default function SubscriptionDialog({ initial, subscriptions, keyword, videos, onSave, onRemove, onClose }: Props) {
   const [period, setPeriod] = useState<Period>(initial?.period ?? '不限')
   const [order, setOrder] = useState(initial?.order ?? orders[0])
   const [intervalDays, setIntervalDays] = useState<IntervalDays>(initial?.intervalDays === 7 ? 7 : 1)
   const [confirm, setConfirm] = useState(false)
+  const [replace, setReplace] = useState<Subscription>()
+  const full = !initial && subscriptions.length === SUBSCRIPTION_LIMIT
   const count = selectVideos(videos, TODAY, '', { order, period }).slice(0, 20).length
-  const title = initial ? '编辑订阅' : '订阅关键词'
+  const title = initial ? '编辑订阅' : full ? '替换订阅' : '订阅关键词'
   const save = () => {
-    onSave({ keyword, period, order, intervalDays, paused: initial?.paused ?? false })
+    onSave({ keyword, period, order, intervalDays, paused: initial?.paused ?? false }, full ? replace : undefined)
   }
 
   if (confirm && initial) {
@@ -63,7 +66,7 @@ export default function SubscriptionDialog({ initial, keyword, videos, onSave, o
         desc={`将从「我的订阅」移除「${keyword}」，不再推送相关视频。`}
         confirm="取消订阅"
         cancel="保留订阅"
-        onConfirm={onRemove}
+        onConfirm={() => onRemove(initial)}
         onClose={() => setConfirm(false)}
       />
     )
@@ -77,9 +80,37 @@ export default function SubscriptionDialog({ initial, keyword, videos, onSave, o
       <ModalBody>
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-3 rounded-sm bg-surface-2 p-3 text-sm">
-            <span className="shrink-0 text-fg-2">抖音关键词</span>
+            <span className="shrink-0 text-fg-2">{full ? '新关键词' : '抖音关键词'}</span>
             <span className="break-all font-semibold">{keyword}</span>
+            {!initial && !full && (
+              <span className="ml-auto shrink-0 text-xs text-fg-2">
+                订阅后 <span className="num font-semibold text-accent">{subscriptions.length + 1}/{SUBSCRIPTION_LIMIT}</span>
+              </span>
+            )}
           </div>
+          {full && (
+            <div role="group" aria-label="选择要替换的订阅">
+              <p className="mb-2 text-xs text-fg-2">已订满 {SUBSCRIPTION_LIMIT} 个关键词，请选择要替换的订阅</p>
+              <div className="flex flex-wrap gap-2">
+                {subscriptions.map(sub => (
+                  <Btn
+                    key={sub.keyword}
+                    v="ghost"
+                    s="sm"
+                    aria-pressed={replace === sub}
+                    className={`max-w-full ${replace === sub ? 'bg-accent-soft! text-accent!' : 'bg-surface-2'}`}
+                    onClick={() => setReplace(sub)}
+                  >
+                    {replace === sub && <CheckIcon size={16} aria-hidden />}
+                    <span className="truncate" title={sub.keyword}>{sub.keyword}</span>
+                  </Btn>
+                ))}
+              </div>
+              <p className="mt-2 break-all text-xs text-fg-2" role="status">
+                {replace ? `确认后将取消「${replace.keyword}」的订阅，改为订阅「${keyword}」。` : '确认替换前，原订阅保持不变。'}
+              </p>
+            </div>
+          )}
           <Options label="发布时间" items={periods} value={period} onChange={setPeriod} />
           <Options label="排序方式" items={orders} value={order} onChange={setOrder} />
           <div role="radiogroup" aria-label="更新频率">
@@ -118,7 +149,7 @@ export default function SubscriptionDialog({ initial, keyword, videos, onSave, o
         <Btn v="ghost" className="px-0! text-danger! hover:bg-transparent!" onClick={() => setConfirm(true)}>取消订阅</Btn>
       )}>
         <Btn v="secondary" onClick={onClose}>取消</Btn>
-        <Btn onClick={save}>{initial ? '保存修改' : '确认订阅'}</Btn>
+        <Btn onClick={save} disabled={full && !replace}>{initial ? '保存修改' : full ? '确认替换' : '确认订阅'}</Btn>
       </ModalFoot>
     </Modal>
   )
