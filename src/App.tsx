@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { AppNav, Clapperboard, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, toast, type NavGroup, type NavItem } from './aurora-kit'
+import { AppNav, Clapperboard, Database, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, toast, type NavGroup, type NavItem } from './aurora-kit'
 import { GridLayout } from './aurora-kit/grid-kit'
 import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
@@ -20,6 +20,7 @@ const LOGOS = {
 }
 
 const DIRECTOR_NAV_ITEM: NavItem = { id: 'director-workflow', label: '编导产线', en: 'Director Workflow', icon: (props) => <Clapperboard {...props} /> }
+const KNOWLEDGE_NAV_ITEM: NavItem = { id: 'knowledge-base', label: '万象智库', en: 'Knowledge Base', icon: (props) => <Database {...props} /> }
 
 export default function App() {
   const theme = useTheme()
@@ -31,7 +32,8 @@ export default function App() {
   const Page = route.component
   const space = useSpaceId()
   const currentSpace = useCurrentSpace()
-  const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
+  const isEnterprise = currentSpace.kind === 'enterprise'
+  const isEntAdmin = isEnterprise && currentSpace.role === '管理员'
   // 企业空间管理员视角下，「我的作品」菜单名称显示为「所有作品」
   const groups: NavGroup[] = useMemo(
     () =>
@@ -49,12 +51,20 @@ export default function App() {
     [isEntAdmin],
   )
   const sidebarGroups = useMemo(
-    () => groups.map((group) => group.id === 'create' ? { ...group, items: [DIRECTOR_NAV_ITEM, ...group.items] } : group),
-    [groups],
+    () => groups.map((group) => {
+      if (group.id === 'create') return { ...group, items: [DIRECTOR_NAV_ITEM, ...group.items] }
+      if (group.id === 'discover' && isEnterprise) return { ...group, items: [...group.items, KNOWLEDGE_NAV_ITEM] }
+      return group
+    }),
+    [groups, isEnterprise],
   )
   const goFromSidebar = (id: string) => {
     if (id === DIRECTOR_NAV_ITEM.id) {
       toast.info('编导产线即将上线')
+      return
+    }
+    if (id === KNOWLEDGE_NAV_ITEM.id) {
+      if (isEnterprise) toast.info('万象智库暂未开放')
       return
     }
     navigate(id)
