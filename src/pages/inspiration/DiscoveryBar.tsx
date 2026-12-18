@@ -102,7 +102,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
 export function FeedDateFilter({ range, max, onChange }: { range: DateRange; max: number; onChange: (next: DateRange) => void }) {
   const compact = useCompact()
   return (
-    <div className={compact ? '[&>div>button]:max-w-30 [&>div>button]:px-2 [&>div>button>svg]:shrink-0 [&>div>button>span]:truncate [&_[role=dialog]]:flex-col [&_[role=dialog]>div:first-child]:grid [&_[role=dialog]>div:first-child]:w-full [&_[role=dialog]>div:first-child]:grid-cols-2 [&_[role=dialog]>div:first-child]:border-r-0 [&_[role=dialog]>div:last-child>div:last-child]:max-w-63 [&_[role=dialog]>div:last-child>div:last-child]:flex-wrap' : undefined}>
+    <div className={`[&>div>div:has(>[role=dialog])]:max-h-[80dvh] [&>div>div:has(>[role=dialog])]:overflow-y-auto [&_[role=dialog]>div:first-child>button]:h-9 ${compact ? '[&>div>button]:max-w-30 [&>div>button]:px-2 [&>div>button>svg]:shrink-0 [&>div>button>span]:truncate' : ''}`}>
       <DateRangePicker label="发布日期" value={range} max={max} onChange={onChange} />
     </div>
   )
