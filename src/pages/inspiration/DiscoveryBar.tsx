@@ -68,7 +68,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
               setValue('')
             }
           }}
-          className={`mt-6 flex items-center gap-1 rounded-lg bg-surface py-2 pr-2 pl-4 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border-2 border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(115deg,var(--pink),var(--accent)_48%,var(--blue))_border-box] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent motion-reduce:transition-none' : ''}`}
+          className={`mt-6 flex items-center gap-1 rounded-lg bg-surface py-2 pr-2 pl-4 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
         >
           <Search size={20} aria-hidden className="shrink-0 text-fg-3" />
           <Field
@@ -84,7 +84,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
           <Btn
             type="submit"
             disabled={!term || term.length > 40 || pending}
-            className={`rounded-md! ${fullBleed ? 'min-h-11 bg-linear-to-r from-[color-mix(in_srgb,var(--accent)_75%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_70%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
+            className={`rounded-md! ${fullBleed ? 'min-h-11 bg-linear-to-br from-[color-mix(in_srgb,var(--accent)_91%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_87%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
           >
             {subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'}
           </Btn>
