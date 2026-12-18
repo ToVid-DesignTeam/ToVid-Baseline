@@ -1,0 +1,114 @@
+name: Deploy branch previews
+
+on:
+  push:
+    branches: [main, ready-for-review]
+
+# Each run builds both branch tips, so a newer run can replace an older one.
+concurrency:
+  group: github-pages-previews
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.branch }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    strategy:
+      matrix:
+        branch: [main, ready-for-review]
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/heads/${{ matrix.branch }}
+          lfs: true
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: '10.34.3'
+
+      - uses: actions/configure-pages@v5
+        id: pages
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build preview
+        env:
+          PAGES_BASE: ${{ steps.pages.outputs.base_path }}
+          PREVIEW_BRANCH: ${{ matrix.branch }}
+        run: pnpm run build --base="${PAGES_BASE}/${PREVIEW_BRANCH}/"
+
+      - name: Upload preview files
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-${{ matrix.branch }}
+          path: dist/
+          if-no-files-found: error
+          overwrite: true
+
+  deploy:
+    name: Publish both previews
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Download main preview
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-main
+          path: site/main
+
+      - name: Download ready-for-review preview
+        uses: actions/download-artifact@v4
+        with:
+          name: preview-ready-for-review
+          path: site/ready-for-review
+
+      - name: Create preview index
+        run: |
+          test -f site/main/index.html
+          test -f site/ready-for-review/index.html
+          cat > site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="zh-CN">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>ToVid Baseline 分支预览</title>
+          </head>
+          <body>
+            <h1>ToVid Baseline 分支预览</h1>
+            <ul>
+              <li><a href="./main/">main</a></li>
+              <li><a href="./ready-for-review/">ready-for-review</a></li>
+            </ul>
+          </body>
+          </html>
+          HTML
+
+      - name: Package Pages site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: site/
+
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4
+        id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
