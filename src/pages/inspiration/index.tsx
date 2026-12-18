@@ -230,7 +230,7 @@ export default function InspirationPage() {
                   }}>检索记录</ActionBtn>
                 )}
                 <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose('')}>
-                  {showComposer ? '收起检索' : '检索抖音'}
+                  {showComposer ? '收起检索' : '检索视频'}
                 </ActionBtn>
               </>
             )}
