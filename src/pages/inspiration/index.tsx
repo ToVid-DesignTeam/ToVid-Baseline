@@ -10,6 +10,7 @@ import {
   Btn,
   CalendarDays,
   Clock,
+  ConfirmModal,
   Dropdown,
   ExternalLink,
   FEED_CARD_EXTRA,
@@ -26,6 +27,7 @@ import {
   TopBar,
   UnderlineTabs,
   WxHitReplicate,
+  X,
   fmtRange,
   lastDays,
   toast,
@@ -66,6 +68,7 @@ export default function InspirationPage() {
   const key = `inspiration:subscriptions:v1:${useUser().id}:${useSpaceId()}`
   const [subscriptions, setSubscriptions] = useState(() => readSubscriptions(key))
   const [editor, setEditor] = useState<{ initial?: Subscription; keyword: string; videos: Inspo[] } | null>(null)
+  const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<string | null>(null)
   const [history, setHistory] = useState(false)
@@ -73,6 +76,7 @@ export default function InspirationPage() {
   const [resultFilters, setResultFilters] = useState<{ period: Period; order: Order }>(resultDefaults)
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
+  const cancelTrigger = useRef<HTMLButtonElement>(null)
   const compact = useCompact()
   const { PAD } = useGrid()
   const { tasks, start, markSeen } = useSearchTasks()
@@ -95,6 +99,7 @@ export default function InspirationPage() {
     showFirst()
     setCur(null)
     setEditor(null)
+    setCancelTarget(null)
     setResultFilters(resultDefaults)
   }, [section, id])
   useEffect(() => {
@@ -262,25 +267,37 @@ export default function InspirationPage() {
           {subscriptions.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
-                <Btn s="sm" v="ghost" aria-pressed={!current} className={!current ? 'bg-accent-soft text-accent!' : ''} onClick={() => setSelected('')}>
+                <Btn data-all-subscriptions="" s="sm" v="ghost" aria-pressed={!current} className={!current ? 'bg-accent-soft text-accent!' : ''} onClick={() => setSelected('')}>
                   全部订阅
                 </Btn>
-                {subscriptions.map(s => (
-                  <Btn key={s.keyword} s="sm" v="ghost" aria-pressed={s === current} className={s === current ? 'bg-accent-soft text-accent!' : 'bg-surface'} onClick={() => setSelected(s.keyword)}>
-                    <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
-                    {s.paused && <span className="text-fg-3">已暂停</span>}
-                  </Btn>
-                ))}
+                {subscriptions.map(s => {
+                  const active = s === current
+                  return (
+                    <div key={s.keyword} className={`group/subscription inline-flex min-w-0 max-w-full items-center rounded-sm ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
+                      <Btn s="sm" v="ghost" aria-pressed={active} className={active ? 'min-h-11 min-w-0 text-accent!' : 'min-w-0'} onClick={() => setSelected(s.keyword)}>
+                        <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
+                        {s.paused && <span className="text-fg-3">已暂停</span>}
+                      </Btn>
+                      {active && (
+                        <div className="pointer-events-none flex shrink-0 opacity-0 transition-opacity group-hover/subscription:pointer-events-auto group-hover/subscription:opacity-100 group-focus-within/subscription:pointer-events-auto group-focus-within/subscription:opacity-100 motion-reduce:transition-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+                          <Btn s="sm" v="ghost" className="size-11 px-0!" title="编辑订阅" aria-label={`编辑「${s.keyword}」订阅`} aria-haspopup="dialog" onClick={() => edit(s)}>
+                            <Pencil size={16} aria-hidden />
+                          </Btn>
+                          <Btn s="sm" v="ghost" className="size-11 px-0! hover:text-danger!" title="取消订阅" aria-label={`取消「${s.keyword}」订阅`} aria-haspopup="dialog" onClick={event => {
+                            cancelTrigger.current = event.currentTarget
+                            setCancelTarget(s)
+                          }}>
+                            <X size={16} aria-hidden />
+                          </Btn>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
                 {section === 'subscriptions' && resultControls}
               </div>
-            </div>
-          )}
-          {current && (
-            <div className="flex flex-wrap items-center gap-2 text-xs text-fg-2">
-              <Btn v="secondary" s="sm" onClick={() => edit(current)}><Pencil size={16} />编辑订阅</Btn>
-              <Btn v="secondary" s="sm" onClick={() => toggle(current)}>{current.paused ? '恢复订阅' : '暂停订阅'}</Btn>
             </div>
           )}
         </>
@@ -320,6 +337,28 @@ export default function InspirationPage() {
           setSelected('')
           setEditor(null)
         }} />
+      )}
+      {cancelTarget && (
+        <ConfirmModal
+          open
+          title="取消订阅？"
+          desc={`取消后，「${cancelTarget.keyword}」将从我的订阅中移除，不再接收该关键词的推送。`}
+          confirm="取消订阅"
+          cancel="保留订阅"
+          onClose={() => {
+            setCancelTarget(null)
+            requestAnimationFrame(() => {
+              const target = cancelTrigger.current?.isConnected
+                ? cancelTrigger.current
+                : root.current?.querySelector<HTMLButtonElement>('[data-all-subscriptions]')
+              target?.focus({ preventScroll: true })
+            })
+          }}
+          onConfirm={() => {
+            updateSubscriptions(subscriptions.filter(s => s.keyword !== cancelTarget.keyword), '已取消订阅')
+            setSelected('')
+          }}
+        />
       )}
       <InspoDetail it={cur} onClose={() => setCur(null)} />
     </div>
