@@ -274,7 +274,7 @@ export default function InspirationPage() {
                   const active = s === current
                   const compactActions = s.keyword === '通勤穿搭'
                   return (
-                    <div style={{ height: "32px" }} key={s.keyword} className={`group/subscription inline-flex min-w-0 max-w-full items-center rounded-sm ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
+                    <div key={s.keyword} className={`group/subscription inline-flex h-8 min-w-0 max-w-full items-center rounded-sm ${active ? 'bg-accent-soft' : 'bg-surface'} ${compactActions ? 'hover:bg-surface-2 [&_button]:bg-transparent!' : ''}`}>
                       <Btn s="sm" v="ghost" aria-pressed={active} className={active ? `min-h-11 min-w-0 text-accent! ${compactActions ? 'shrink! [&>span]:min-w-0' : ''}` : 'min-w-0'} onClick={() => setSelected(s.keyword)}>
                         <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
                         {s.paused && <span className="text-fg-3">已暂停</span>}
