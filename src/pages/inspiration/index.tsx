@@ -267,7 +267,7 @@ export default function InspirationPage() {
           {subscriptions.length > 0 && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
               <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
-                <Btn data-all-subscriptions="" s="sm" v="ghost" aria-pressed={!current} className={!current ? 'bg-accent-soft text-accent!' : ''} onClick={() => setSelected('')}>
+                <Btn data-all-subscriptions="" s="sm" v="ghost" aria-pressed={!current} className={`rounded-sm! ${!current ? 'bg-accent-soft text-accent!' : ''}`} onClick={() => setSelected('')}>
                   全部订阅
                 </Btn>
                 {subscriptions.map(s => {
