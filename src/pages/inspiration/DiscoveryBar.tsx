@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   AuroraBg, Btn, Clock, DateRangePicker, Field,
-  RefreshCw, Search, X, useCompact, useGrid, type DateRange,
+  RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
 import { normalize, type Subscription } from './discovery'
 import { useSearchTasks, type SearchTask } from './SearchTasks'
@@ -28,7 +28,6 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   const [value, setValue] = useState(initial)
   const input = useRef<HTMLInputElement>(null)
   const compact = useCompact()
-  const { PAD } = useGrid()
   const term = value.trim()
   const subscribed = subscriptions.find(s => normalize(s.keyword) === normalize(term))
   const existing = tasks.find(t => normalize(t.keyword) === normalize(term))
@@ -43,17 +42,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   }, [initial])
   return (
     <section className={`anim-fade-up relative ${fullBleed ? '' : 'overflow-hidden rounded-xl bg-surface px-6'} ${compact ? 'py-8' : 'py-12'}`}>
-      {fullBleed ? (
-        <div
-          aria-hidden
-          className="hero-glow pointer-events-none absolute inset-y-0 mask-b-from-40% mask-b-to-100%"
-          style={{ left: -PAD, right: -PAD }}
-        >
-          <AuroraBg speed={0.5} className="motion-reduce:hidden" veil="linear-gradient(to bottom, color-mix(in srgb, var(--bg) 25%, transparent), color-mix(in srgb, var(--bg) 60%, transparent))" />
-        </div>
-      ) : (
-        <AuroraBg speed={0.5} className="opacity-70" />
-      )}
+      {!fullBleed && <AuroraBg speed={0.5} className="opacity-70" />}
       {onClose && (
         <Btn v="ghost" s="sm" className="absolute top-3 right-3 w-8 px-0!" aria-label="收起检索" onClick={onClose}><X size={20} /></Btn>
       )}

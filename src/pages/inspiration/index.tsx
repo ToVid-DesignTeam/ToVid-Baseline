@@ -196,7 +196,7 @@ export default function InspirationPage() {
   )
   return (
     <div ref={root} className="g-sec relative content-start pb-10">
-      {!mine && (
+      {(!mine || (section === 'subscriptions' && showComposer)) && (
         <div
           aria-hidden
           className="hero-glow pointer-events-none absolute top-0 h-96 mask-b-from-40% mask-b-to-100%"
