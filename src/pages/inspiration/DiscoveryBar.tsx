@@ -47,9 +47,9 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
       )}
       <div className="relative mx-auto max-w-2xl text-center">
         <div role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
-          从<span className="text-brand">抖音</span>发现新灵感
+          从<span className="text-brand">站外</span>发现新灵感
         </div>
-        <p className="mt-2 text-sm text-fg-2">先检索抖音视频，查看结果后再决定是否订阅关键词。</p>
+        <p className="mt-2 text-sm text-fg-2">先检索站外视频，查看结果后再决定是否订阅关键词。</p>
         <form
           role="search"
           aria-label="从抖音检索视频"
