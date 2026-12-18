@@ -34,7 +34,7 @@ import { useSpaceId, useUser } from "@/app/user"
 import { navigate, useSubPath } from "@/app/router"
 import { useSearchTasks, type SearchTask } from "./SearchTasks"
 import SearchHistory from "./SearchHistory"
-import DiscoveryBar, { FeedFilters, type FeedFilterValue } from "./DiscoveryBar"
+import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
 import {
   defaults, normalize, readSubscriptions, selectVideos, subscriptionFeed, type Subscription,
@@ -64,7 +64,7 @@ export default function InspirationPage() {
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<string | null>(null)
   const [history, setHistory] = useState(false)
-  const [filters, setFilters] = useState<FeedFilterValue>(() => ({ ...defaults, period: lastDays(7, TODAY) }))
+  const [range, setRange] = useState(() => lastDays(7, TODAY))
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const compact = useCompact()
@@ -99,10 +99,10 @@ export default function InspirationPage() {
   }, [preview, attention, mine, markSeen])
 
   const list = useMemo(() => {
-    if (!mine) return selectVideos(INSPOS, TODAY, '', filters)
+    if (!mine) return selectVideos(INSPOS, TODAY, '', { ...defaults, period: range })
     if (preview) return preview.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
     return subscriptionFeed(DOUYIN_SAMPLE, TODAY, current ? [current] : subscriptions)
-  }, [preview, filters, mine, current, subscriptions])
+  }, [preview, range, mine, current, subscriptions])
 
   const changeTab = (index: number) => {
     setSelected('')
@@ -152,7 +152,6 @@ export default function InspirationPage() {
     showFirst()
   }
 
-  const feedFilters = <FeedFilters filters={filters} max={TODAY} onChange={next => { setFilters(next); showFirst() }} />
   const searchUpdate = !mine && (pending > 0 || unread > 0) ? (
     <Btn s="sm" v="ghost" className="rounded-full! bg-accent-soft text-accent!" onClick={() => changeTab(1)}>
       {unread ? `${unread} 条检索更新` : `${pending} 个检索中`}
@@ -172,15 +171,18 @@ export default function InspirationPage() {
         </div>
       )}
       <TopBar
+        className={!mine && compact ? '[&>div:last-child]:gap-2' : undefined}
         left={
-          <div className="flex items-center gap-3">
+          <div className={`flex items-center gap-3 ${!mine && compact ? '[&_[role=tablist]]:gap-3' : ''}`}>
             <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
             {!compact && searchUpdate}
           </div>
         }
         right={
           <div className="flex items-center gap-2">
-            {!mine ? !compact && feedFilters : preview ? (
+            {!mine ? (
+              <FeedDateFilter range={range} max={TODAY} onChange={next => { setRange(next); showFirst() }} />
+            ) : preview ? (
               <>
                 <ActionBtn icon={<ArrowLeft size={16} />} onClick={() => { changeTab(1); setHistory(true) }}>返回订阅</ActionBtn>
                 <ActionBtn
@@ -205,11 +207,8 @@ export default function InspirationPage() {
           </div>
         }
       />
-      {!mine && compact && (
-        <div className="relative z-20 flex flex-wrap items-center justify-end gap-2">
-          {searchUpdate && <div className="mr-auto">{searchUpdate}</div>}
-          {feedFilters}
-        </div>
+      {!mine && compact && searchUpdate && (
+        <div className="relative flex items-center">{searchUpdate}</div>
       )}
       {!mine && <RecommendationHero compact={compact} />}
       {mine && !preview && (
@@ -266,9 +265,9 @@ export default function InspirationPage() {
         </div>
       )}
       {list.length ? (
-        <Feed key={JSON.stringify([id, filters, mine, selected])} items={list} onOpen={setCur} />
+        <Feed key={JSON.stringify([id, mine ? null : range, mine, selected])} items={list} onOpen={setCur} />
       ) : !mine ? (
-        <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(filters.period)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setFilters({ ...filters, period: lastDays(30, TODAY) }); showFirst() }} />
+        <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(range)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setRange(lastDays(30, TODAY)); showFirst() }} />
       ) : current ? (
         <Empty icon={<Bell size={32} className="text-accent" />} title={current.paused ? '订阅已暂停' : '暂时没有符合条件的视频'}
           detail={current.paused ? '恢复后将按原有设置继续推送。' : '可以放宽发布时间，或等待下次更新。'}

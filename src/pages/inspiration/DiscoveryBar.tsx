@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowUpDown, AuroraBg, Btn, Clock, DateRangePicker, Dropdown, Field,
+  AuroraBg, Btn, Clock, DateRangePicker, Field,
   RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
-import { normalize, orders, type Order, type Subscription } from './discovery'
+import { normalize, type Subscription } from './discovery'
 import { useSearchTasks, type SearchTask } from './SearchTasks'
 
 const suggestions = [
@@ -99,23 +99,11 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   )
 }
 
-export type FeedFilterValue = { period: DateRange; order: Order }
-
-export function FeedFilters({ filters, max, onChange }: { filters: FeedFilterValue; max: number; onChange: (next: FeedFilterValue) => void }) {
-  const { period, order } = filters
+export function FeedDateFilter({ range, max, onChange }: { range: DateRange; max: number; onChange: (next: DateRange) => void }) {
   const compact = useCompact()
   return (
-    <>
-      <Dropdown
-        icon={<ArrowUpDown size={16} />}
-        label="排序方式"
-        options={[...orders]}
-        value={order}
-        onChange={value => onChange({ period, order: value as Order })}
-      />
-      <div className={compact ? '[&_[role=dialog]]:flex-col [&_[role=dialog]>div:first-child]:grid [&_[role=dialog]>div:first-child]:w-full [&_[role=dialog]>div:first-child]:grid-cols-2 [&_[role=dialog]>div:first-child]:border-r-0 [&_[role=dialog]>div:last-child>div:last-child]:max-w-63 [&_[role=dialog]>div:last-child>div:last-child]:flex-wrap' : undefined}>
-        <DateRangePicker label="发布日期" value={period} max={max} onChange={value => onChange({ period: value, order })} />
-      </div>
-    </>
+    <div className={compact ? '[&>div>button]:max-w-30 [&>div>button]:px-2 [&>div>button>svg]:shrink-0 [&>div>button>span]:truncate [&_[role=dialog]]:flex-col [&_[role=dialog]>div:first-child]:grid [&_[role=dialog]>div:first-child]:w-full [&_[role=dialog]>div:first-child]:grid-cols-2 [&_[role=dialog]>div:first-child]:border-r-0 [&_[role=dialog]>div:last-child>div:last-child]:max-w-63 [&_[role=dialog]>div:last-child>div:last-child]:flex-wrap' : undefined}>
+      <DateRangePicker label="发布日期" value={range} max={max} onChange={onChange} />
+    </div>
   )
 }
