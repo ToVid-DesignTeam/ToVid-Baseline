@@ -252,6 +252,7 @@ export default function InspirationPage() {
           {showComposer && (
             <DiscoveryBar
               key={JSON.stringify(draft)} initial={draft ?? ''}
+              fullBleed={section === 'subscriptions'}
               subscriptions={subscriptions} onSelect={select} onView={view}
               onClose={subscriptions.length ? () => setDraft(null) : undefined}
               onSubmit={term => {
