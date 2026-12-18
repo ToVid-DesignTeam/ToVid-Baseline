@@ -68,7 +68,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
               setValue('')
             }
           }}
-          className="mt-6 flex items-center gap-1 rounded-lg bg-surface py-2 pr-2 pl-4 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)]"
+          className={`mt-6 flex items-center gap-1 rounded-lg bg-surface py-2 pr-2 pl-4 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border-2 border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(115deg,var(--pink),var(--accent)_48%,var(--blue))_border-box] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent motion-reduce:transition-none' : ''}`}
         >
           <Search size={20} aria-hidden className="shrink-0 text-fg-3" />
           <Field
@@ -81,7 +81,11 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
               </Btn>
             )}
           />
-          <Btn type="submit" disabled={!term || term.length > 40 || pending} className="rounded-md! px-6!">
+          <Btn
+            type="submit"
+            disabled={!term || term.length > 40 || pending}
+            className={`rounded-md! ${fullBleed ? 'min-h-11 bg-linear-to-r from-[color-mix(in_srgb,var(--accent)_75%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_70%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
+          >
             {subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'}
           </Btn>
         </form>
