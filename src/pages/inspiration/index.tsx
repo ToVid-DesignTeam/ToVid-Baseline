@@ -294,31 +294,30 @@ export default function InspirationPage() {
                 {subscriptions.map(s => {
                   const active = s === current
                   return (
-                    <div key={s.keyword} className={`group/subscription inline-flex h-8 min-w-0 max-w-full items-center rounded-sm hover:bg-surface-2 [&_button]:bg-transparent! ${active ? 'bg-accent-soft px-3' : 'bg-surface'}`}>
-                      <Btn s="sm" v="ghost" aria-pressed={active} className={active ? 'min-h-11 min-w-0 shrink! px-0! text-accent! [&>span]:min-w-0' : 'min-w-0'} onClick={() => setSelected(s.keyword)}>
+                    <div key={s.keyword} className={`inline-flex h-8 min-w-0 max-w-full items-center rounded-sm hover:bg-surface-2 [&_button]:bg-transparent! ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
+                      <Btn s="sm" v="ghost" aria-pressed={active} className={`min-w-0 shrink! [&>span]:min-w-0 ${active ? 'text-accent!' : ''}`} onClick={() => setSelected(s.keyword)}>
                         <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
                         {s.paused && <span className="text-fg-3">已暂停</span>}
                       </Btn>
-                      {active && (
-                        <div className="pointer-events-none flex max-w-0 shrink-0 overflow-clip opacity-0 transition-opacity group-hover/subscription:pointer-events-auto group-hover/subscription:max-w-none group-hover/subscription:overflow-visible group-hover/subscription:opacity-100 group-focus-within/subscription:pointer-events-auto group-focus-within/subscription:max-w-none group-focus-within/subscription:overflow-visible group-focus-within/subscription:opacity-100 motion-reduce:transition-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:max-w-none [@media(hover:none)]:overflow-visible [@media(hover:none)]:opacity-100">
-                          {/* 图标在 28px 按钮内居中，每侧留 7px；用外边距补足实际可见间距。 */}
-                          <Btn s="sm" v="ghost" className="ms-px h-6! w-7 px-0!" title="编辑订阅" aria-label={`编辑「${s.keyword}」订阅`} aria-haspopup="dialog" onClick={() => edit(s)}>
-                            <Pencil size={14} aria-hidden />
-                          </Btn>
-                          <Btn s="sm" v="ghost" className="-me-[7px] h-6! w-7 px-0! hover:text-danger!" title="取消订阅" aria-label={`取消「${s.keyword}」订阅`} aria-haspopup="dialog" onClick={event => {
-                            cancelTrigger.current = event.currentTarget
-                            setCancelTarget(s)
-                          }}>
-                            <X size={14} aria-hidden />
-                          </Btn>
-                        </div>
-                      )}
                     </div>
                   )
                 })}
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
                 {section === 'subscriptions' && resultControls}
+                {current && (
+                  <div role="group" aria-label="当前关键词的订阅操作" className="flex flex-wrap justify-end gap-2">
+                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`编辑「${current.keyword}」订阅`} aria-haspopup="dialog" onClick={() => edit(current)}>
+                      <Pencil size={16} aria-hidden />编辑订阅
+                    </Btn>
+                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`取消「${current.keyword}」订阅`} aria-haspopup="dialog" onClick={event => {
+                      cancelTrigger.current = event.currentTarget
+                      setCancelTarget(current)
+                    }}>
+                      <X size={16} aria-hidden />取消订阅
+                    </Btn>
+                  </div>
+                )}
               </div>
             </div>
           )}
