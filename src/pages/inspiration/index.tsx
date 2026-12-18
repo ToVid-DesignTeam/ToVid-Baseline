@@ -22,6 +22,7 @@ import {
   Pencil,
   Play,
   RectangleHorizontal,
+  Ring,
   Search,
   Tag,
   TopBar,
@@ -37,7 +38,7 @@ import {
 import { useSpaceId, useUser } from "@/app/user"
 import { navigate, useSubPath } from "@/app/router"
 import { useSearchTasks, type SearchTask } from "./SearchTasks"
-import SearchHistory from "./SearchHistory"
+import SearchHistory, { Elapsed } from "./SearchHistory"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
 import {
@@ -86,12 +87,9 @@ export default function InspirationPage() {
   const preview = task?.state === 'ready' ? task : undefined
   const current = subscriptions.find(s => s.keyword === selected)
   const existing = preview && subscriptions.find(s => normalize(s.keyword) === normalize(preview.keyword))
-  const pending = tasks.filter(t => t.state === 'pending').length
+  const pending = tasks.filter(t => t.state === 'pending')
   const unread = tasks.filter(t => t.state !== 'pending' && !t.seen).length
   const showComposer = !subscriptions.length || draft !== null
-  const showHistory = history || !!task || !subscriptions.length
-  const visibleTasks = tasks.filter(t => showHistory || !t.seen)
-  const attention = visibleTasks.find(t => !t.seen && (t.state === 'failed' || t.state === 'empty'))
   const remaining = SUBSCRIPTION_LIMIT - subscriptions.length
   const tabLabel = `我的订阅 (${subscriptions.length}/${SUBSCRIPTION_LIMIT})`
   const showFirst = () => root.current?.scrollIntoView({ block: 'start' })
@@ -104,12 +102,15 @@ export default function InspirationPage() {
     setResultFilters(resultDefaults)
   }, [section, id])
   useEffect(() => {
-    if (preview && !preview.seen) markSeen(preview.id)
-    if (mine && !preview && attention) {
-      setHistory(true)
-      markSeen(attention.id)
+    if (section === 'search' && !preview) {
+      // “查看任务”通知指向没有结果页的任务，直接打开记录。
+      setHistory(!!task)
+      navigate(subscriptionPath)
+    } else if (!mine || preview) {
+      setHistory(false)
+      if (preview && !preview.seen) markSeen(preview.id)
     }
-  }, [preview, attention, mine, markSeen])
+  }, [section, task, preview, mine, markSeen])
 
   const batch = useMemo(() => {
     if (!mine) return selectVideos(INSPOS, TODAY, '', { ...defaults, period: range })
@@ -131,8 +132,12 @@ export default function InspirationPage() {
     navigate(index === 1 ? subscriptionPath : 'inspiration')
     showFirst()
   }
-  const view = (item: SearchTask) => navigate(`inspiration/search/${item.id}`)
+  const view = (item: SearchTask) => {
+    setHistory(false)
+    navigate(`inspiration/search/${item.id}`)
+  }
   const compose = (keyword: string) => {
+    setHistory(false)
     setDraft(keyword)
     navigate(subscriptionPath)
     showFirst()
@@ -180,13 +185,24 @@ export default function InspirationPage() {
     showFirst()
   }
 
-  const searchUpdate = !mine && (pending > 0 || unread > 0) ? (
-    <Btn s="sm" v="ghost" className="rounded-full! bg-accent-soft text-accent!" onClick={() => changeTab(1)}>
-      {unread ? `${unread} 条检索更新` : `${pending} 个检索中`}
+  const searchUpdate = !preview && (pending.length > 0 || (!mine && unread > 0)) ? (
+    <Btn s="sm" v="ghost" className="min-w-0 shrink! rounded-full! bg-accent-soft text-accent!" aria-haspopup="dialog" onClick={() => {
+      if (!mine) changeTab(1)
+      setHistory(true)
+    }}>
+      {!mine && unread ? `${unread} 条检索更新` : (
+        <>
+          <Ring size={16} />
+          {pending.length === 1 && mine ? (
+            <>
+              <span className="max-w-32 truncate" title={pending[0].keyword}>{pending[0].keyword}</span>
+              检索中 <Elapsed started={pending[0].started} />
+            </>
+          ) : `${pending.length} 个检索中`}
+        </>
+      )}
     </Btn>
   ) : null
-  const records = <SearchHistory tasks={visibleTasks} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
-  const tasksFirst = section !== 'subscriptions' && !subscriptions.length && draft === null
   const resultControls = (
     <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
       <Dropdown
@@ -217,7 +233,7 @@ export default function InspirationPage() {
         </div>
       )}
       <TopBar
-        className={!mine && compact ? '[&>div:last-child]:gap-2' : undefined}
+        className={mine ? '[&>div:last-child]:h-auto! [&>div:last-child]:flex-wrap [&>div:last-child]:gap-y-2 [&>div:last-child]:py-2.5 [&>div:last-child>div:first-child]:basis-auto' : compact ? '[&>div:last-child]:gap-2' : undefined}
         left={
           <div className="flex items-center gap-3 [&>[role=tablist]]:gap-y-3!">
             <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
@@ -230,7 +246,7 @@ export default function InspirationPage() {
               <FeedDateFilter range={range} max={TODAY} onChange={next => { setRange(next); showFirst() }} />
             ) : preview ? (
               <>
-                <ActionBtn icon={<ArrowLeft size={16} />} onClick={() => { changeTab(1); setHistory(true) }}>返回订阅</ActionBtn>
+                <ActionBtn icon={<ArrowLeft size={16} />} onClick={() => changeTab(1)}>返回订阅</ActionBtn>
                 <ActionBtn
                   primary="accent" icon={<BellRing size={16} />}
                   onClick={() => {
@@ -240,30 +256,31 @@ export default function InspirationPage() {
                   }}
                 >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
               </>
-            ) : subscriptions.length > 0 && (
+            ) : (
               <>
-                {tasks.length > 0 && (
-                  <ActionBtn icon={<History size={16} />} active={showHistory} onClick={() => {
-                    setHistory(!showHistory)
-                    navigate(subscriptionPath)
-                    showFirst()
-                  }}>检索记录</ActionBtn>
-                )}
-                <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose('')}>
-                  {showComposer ? '收起检索' : '检索视频'}
+                <ActionBtn icon={<History size={16} />} active={history} onClick={() => setHistory(true)}>
+                  检索记录
+                  {unread > 0 && (
+                    <span className="num rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent" aria-label={`${unread} 条未读记录`}>{unread}</span>
+                  )}
                 </ActionBtn>
+                {subscriptions.length > 0 && (
+                  <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose('')}>
+                    {showComposer ? '收起检索' : '检索视频'}
+                  </ActionBtn>
+                )}
               </>
             )}
           </div>
         }
       />
-      {!mine && compact && searchUpdate && (
+      {compact && searchUpdate && (
         <div className="relative flex items-center">{searchUpdate}</div>
       )}
       {!mine && <RecommendationHero compact={compact} />}
       {mine && !preview && (
         <>
-          {tasksFirst && records}
+          <SearchHistory open={history} onClose={() => setHistory(false)} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
           {showComposer && (
             <DiscoveryBar
               key={JSON.stringify(draft)} initial={draft ?? ''}
@@ -273,13 +290,11 @@ export default function InspirationPage() {
               onSubmit={term => {
                 start(term)
                 setDraft(null)
-                setHistory(true)
                 navigate(subscriptionPath)
                 showFirst()
               }}
             />
           )}
-          {!tasksFirst && records}
           {remaining < 0 && (
             <p className="text-sm text-fg-2" role="status">
               最多可订阅 {SUBSCRIPTION_LIMIT} 个关键词，原有订阅已保留。请选中关键词，取消至少 {-remaining} 条订阅后再替换。
