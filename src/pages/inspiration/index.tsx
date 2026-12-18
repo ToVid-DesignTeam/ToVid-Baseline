@@ -293,7 +293,7 @@ export default function InspirationPage() {
             <Dropdown
               label="排序方式"
               icon={<ArrowUpDown size={16} aria-hidden />}
-              options={[...orders].reverse()}
+              options={preview ? [orders[0], ...orders.slice(1).reverse()] : [...orders].reverse()}
               value={resultFilters.order}
               onChange={value => setResultFilters(filters => ({ ...filters, order: value as Order }))}
             />
