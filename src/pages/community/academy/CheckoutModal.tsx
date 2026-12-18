@@ -231,7 +231,7 @@ export function CheckoutModal({
   )
 }
 
-const assetPathPrefix = '/assets'
+const assetPathPrefix = `${import.meta.env.BASE_URL}assets`
 const imgCertGrain = `${assetPathPrefix}/bd996.png`
 const imgAcademyMark = `${assetPathPrefix}/00dfc.png`
 const imgLightTrail = `${assetPathPrefix}/2fd8f.svg`

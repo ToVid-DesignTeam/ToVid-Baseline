@@ -40,7 +40,7 @@ import {
 } from './data'
 import type { Viewport } from './hooks'
 
-const assetPathPrefix = '/assets'
+const assetPathPrefix = `${import.meta.env.BASE_URL}assets`
 const imgTidakTidur = `${assetPathPrefix}/f33db.png`
 const imgCaseStudyPhoto = `${assetPathPrefix}/41117.png`
 const imgCaseStudyMask = `${assetPathPrefix}/55b7b.svg`

@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from '@/aurora-kit'
 
-const assetPathPrefix = '/assets'
+const assetPathPrefix = `${import.meta.env.BASE_URL}assets`
 const showcaseDark = `${assetPathPrefix}/6f8dc.png`
 const showcaseLight = `${assetPathPrefix}/f7b3a.png`
 
