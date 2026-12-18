@@ -171,6 +171,24 @@ export default function InspirationPage() {
   ) : null
   const records = <SearchHistory tasks={visibleTasks} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
   const tasksFirst = !subscriptions.length && draft === null
+  const resultControls = (
+    <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
+      <Dropdown
+        label="发布时间"
+        icon={<CalendarDays size={16} aria-hidden />}
+        options={resultPeriods.map(period => period === '不限' ? '发布时间不限' : period)}
+        value={resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
+        onChange={value => setResultFilters(filters => ({ ...filters, period: value === '发布时间不限' ? '不限' : value as Period }))}
+      />
+      <Dropdown
+        label="排序方式"
+        icon={<ArrowUpDown size={16} aria-hidden />}
+        options={[orders[0], ...orders.slice(1).reverse()]}
+        value={resultFilters.order}
+        onChange={value => setResultFilters(filters => ({ ...filters, order: value as Order }))}
+      />
+    </div>
+  )
   return (
     <div ref={root} className="g-sec relative content-start pb-10">
       {!mine && (
@@ -242,17 +260,22 @@ export default function InspirationPage() {
           )}
           {!tasksFirst && records}
           {subscriptions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Btn s="sm" v="ghost" aria-pressed={!current} className={!current ? 'bg-accent-soft text-accent!' : ''} onClick={() => setSelected('')}>
-                全部订阅
-              </Btn>
-              {subscriptions.map(s => (
-                <Btn key={s.keyword} s="sm" v="ghost" aria-pressed={s === current} className={s === current ? 'bg-accent-soft text-accent!' : 'bg-surface'} onClick={() => setSelected(s.keyword)}>
-                  <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
-                  {s.paused && <span className="text-fg-3">已暂停</span>}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-2">
+                <Btn s="sm" v="ghost" aria-pressed={!current} className={!current ? 'bg-accent-soft text-accent!' : ''} onClick={() => setSelected('')}>
+                  全部订阅
                 </Btn>
-              ))}
-              <span className="ml-auto text-xs text-fg-3" role="status">{list.length} 个视频</span>
+                {subscriptions.map(s => (
+                  <Btn key={s.keyword} s="sm" v="ghost" aria-pressed={s === current} className={s === current ? 'bg-accent-soft text-accent!' : 'bg-surface'} onClick={() => setSelected(s.keyword)}>
+                    <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
+                    {s.paused && <span className="text-fg-3">已暂停</span>}
+                  </Btn>
+                ))}
+              </div>
+              <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
+                <span className="text-xs text-fg-3" role="status">{list.length} 个视频</span>
+                {section === 'subscriptions' && resultControls}
+              </div>
             </div>
           )}
           {current && (
@@ -276,28 +299,7 @@ export default function InspirationPage() {
           <Btn v="secondary" s="sm" onClick={() => compose(preview.keyword)}><Pencil size={16} />修改关键词</Btn>
         </div>
       )}
-      {showResultFilters && (
-        <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
-          <div className="flex items-center gap-2 text-sm text-fg-2">
-            <Dropdown
-              label="发布时间"
-              icon={<CalendarDays size={16} aria-hidden />}
-              options={resultPeriods.map(period => period === '不限' ? '发布时间不限' : period)}
-              value={resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
-              onChange={value => setResultFilters(filters => ({ ...filters, period: value === '发布时间不限' ? '不限' : value as Period }))}
-            />
-          </div>
-          <div className="flex items-center gap-2 text-sm text-fg-2">
-            <Dropdown
-              label="排序方式"
-              icon={<ArrowUpDown size={16} aria-hidden />}
-              options={[orders[0], ...orders.slice(1).reverse()]}
-              value={resultFilters.order}
-              onChange={value => setResultFilters(filters => ({ ...filters, order: value as Order }))}
-            />
-          </div>
-        </div>
-      )}
+      {preview && resultControls}
       {list.length ? (
         <Feed key={JSON.stringify([id, mine ? resultFilters : range, mine, selected])} items={list} onOpen={setCur} />
       ) : !mine ? (
