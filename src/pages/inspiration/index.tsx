@@ -292,7 +292,7 @@ export default function InspirationPage() {
           <div className="min-w-0 flex-1 basis-48">
             <div className="flex items-center gap-2">
               <span className="truncate text-lg font-semibold" title={preview.keyword}>{preview.keyword}</span>
-              <Tag tone={existing ? 'success' : 'accent'}>{existing ? '已订阅' : '抖音检索结果'}</Tag>
+              <Tag tone={existing ? 'success' : 'accent'}>{existing ? '已订阅' : '检索结果'}</Tag>
             </div>
             <p className="mt-1 text-sm text-fg-2">找到 {list.length} 个视频{!existing && '，确认订阅后才会定期推送。'}</p>
           </div>
