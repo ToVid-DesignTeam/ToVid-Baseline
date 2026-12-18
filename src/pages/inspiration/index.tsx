@@ -272,22 +272,23 @@ export default function InspirationPage() {
                 </Btn>
                 {subscriptions.map(s => {
                   const active = s === current
+                  const compactActions = s.keyword === '通勤穿搭'
                   return (
-                    <div key={s.keyword} className={`group/subscription inline-flex min-w-0 max-w-full items-center rounded-sm ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
-                      <Btn s="sm" v="ghost" aria-pressed={active} className={active ? 'min-h-11 min-w-0 text-accent!' : 'min-w-0'} onClick={() => setSelected(s.keyword)}>
+                    <div style={{ height: "32px" }} key={s.keyword} className={`group/subscription inline-flex min-w-0 max-w-full items-center rounded-sm ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
+                      <Btn s="sm" v="ghost" aria-pressed={active} className={active ? `min-h-11 min-w-0 text-accent! ${compactActions ? 'shrink! [&>span]:min-w-0' : ''}` : 'min-w-0'} onClick={() => setSelected(s.keyword)}>
                         <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
                         {s.paused && <span className="text-fg-3">已暂停</span>}
                       </Btn>
                       {active && (
-                        <div className="pointer-events-none flex shrink-0 opacity-0 transition-opacity group-hover/subscription:pointer-events-auto group-hover/subscription:opacity-100 group-focus-within/subscription:pointer-events-auto group-focus-within/subscription:opacity-100 motion-reduce:transition-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100">
+                        <div className={`pointer-events-none flex shrink-0 opacity-0 transition-opacity group-hover/subscription:pointer-events-auto group-hover/subscription:opacity-100 group-focus-within/subscription:pointer-events-auto group-focus-within/subscription:opacity-100 motion-reduce:transition-none [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100 ${compactActions ? 'max-w-0 overflow-clip group-hover/subscription:max-w-none group-hover/subscription:overflow-visible group-focus-within/subscription:max-w-none group-focus-within/subscription:overflow-visible [@media(hover:none)]:max-w-none [@media(hover:none)]:overflow-visible' : ''}`}>
                           <Btn s="sm" v="ghost" className="size-11 px-0!" title="编辑订阅" aria-label={`编辑「${s.keyword}」订阅`} aria-haspopup="dialog" onClick={() => edit(s)}>
-                            <Pencil size={16} aria-hidden />
+                            <Pencil size={compactActions ? 14 : 16} className={compactActions ? '-translate-x-1.5' : undefined} aria-hidden />
                           </Btn>
                           <Btn s="sm" v="ghost" className="size-11 px-0! hover:text-danger!" title="取消订阅" aria-label={`取消「${s.keyword}」订阅`} aria-haspopup="dialog" onClick={event => {
                             cancelTrigger.current = event.currentTarget
                             setCancelTarget(s)
                           }}>
-                            <X size={16} aria-hidden />
+                            <X size={compactActions ? 14 : 16} className={compactActions ? '-translate-x-3' : undefined} aria-hidden />
                           </Btn>
                         </div>
                       )}
