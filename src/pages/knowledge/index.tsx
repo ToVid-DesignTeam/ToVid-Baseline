@@ -36,14 +36,20 @@ function Identity({ base }: { base: Base }) {
   )
 }
 
-function BaseStatus({ base }: { base: Base }) {
+function BaseStatus({ base, plain = false }: { base: Base; plain?: boolean }) {
   const busy = base.docs.some(d => d.state === '待解析' || d.state === '解析中')
   const failed = base.docs.some(d => d.state === '解析失败')
   const usable = base.docs.some(d => d.points.some(p => canReference(p)))
   const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
     usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
-  return <KnowledgeBadge><span aria-hidden className={`size-1.5 rounded-full ${color}`} />{label}</KnowledgeBadge>
+  return (
+    <KnowledgeBadge tone={plain ? 'plain' : 'neutral'} className={plain ? 'px-0! text-fg-2' : undefined}>
+      <span aria-hidden className={`size-1.5 rounded-full ${color}`} />{label}
+    </KnowledgeBadge>
+  )
 }
+
+const plainStatusCardIds = new Set(['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'])
 
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
   const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
@@ -72,7 +78,7 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
         </Btn>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-        <BaseStatus base={base} />
+        <BaseStatus base={base} plain={plainStatusCardIds.has(base.id)} />
         <span className="text-xs text-fg-3">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
       </div>
     </Panel>
@@ -105,7 +111,7 @@ function BaseGallery({ bases, query, edit, remove }: {
     <section aria-labelledby="knowledge-gallery-title" className="mt-4 space-y-2">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
         <div className="flex items-center gap-2">
-          <p id="knowledge-gallery-title" role="heading" aria-level={2} className="text-xl font-bold tracking-tight">知识库</p>
+          <p id="knowledge-gallery-title" role="heading" aria-level={2} className="font-bold tracking-tight leading-(--text-xl--line-height) text-[18px]">知识库</p>
           <span className="num text-base font-semibold text-fg-3">{bases.length}</span>
         </div>
         {hasMore && (
