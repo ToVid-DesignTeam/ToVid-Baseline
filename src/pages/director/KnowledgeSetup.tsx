@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AutoGrid, BrainCircuit, Btn, Check, Clapperboard, Database, Field, Info, MessageCircle, ShieldCheck, Sparkles, X } from '@/aurora-kit'
 import { navigate } from '@/app/router'
-import { availability, pointCount, type Base } from '../knowledge/model'
+import { canReference, pointCount, type Base } from '../knowledge/model'
 
 const icons = {
   brand: [BrainCircuit, 'text-accent bg-accent/10'],
@@ -18,7 +18,7 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
   useEffect(() => { input.current?.focus() }, [])
   const [ids, setIds] = useState(() => initial ? [initial] : bases.slice(0, 1).map(b => b.id))
   const selected = bases.filter(b => ids.includes(b.id))
-  const usable = selected.some(b => b.docs.some(d => d.points.some(p => availability(p) === '已启用')))
+  const usable = selected.some(b => b.docs.some(d => d.points.some(p => canReference(p))))
   return (
     <div className="scroll-hover @container relative h-full overflow-y-auto">
       <Btn v="ghost" s="sm" className="absolute top-4 right-4 w-8 px-0!" onClick={close} aria-label="返回编导对话"><X size={20} /></Btn>
@@ -72,7 +72,7 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2 @min-lg:gap-4">
           <p className="mr-auto flex basis-full items-start gap-2 text-xs leading-5 text-fg-2 @min-lg:flex-1">
             <Info size={16} className="mt-0.5 shrink-0" />
-            {selected.length && !usable ? '所选知识库暂无可用知识点，可以先对话，资料解析完成后再引用。' : '后续上传并解析的文档也会参与匹配，停用和已过期的内容除外。'}
+            {selected.length && !usable ? '所选知识库暂无可用知识点，可以先对话，资料解析完成后再引用。' : '后续上传并解析的文档也会自动参与匹配，过期内容除外。'}
           </p>
           <Btn v="ghost" onClick={close}>直接对话</Btn>
           <Btn disabled={!selected.length} onClick={() => onStart(name.trim(), selected.map(b => b.id))}><Sparkles size={16} />创建任务并开始对话</Btn>

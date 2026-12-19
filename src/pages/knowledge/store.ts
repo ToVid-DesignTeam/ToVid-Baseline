@@ -10,6 +10,12 @@ function restore(key: string, legacyKey: string): Base[] {
     const saved = localStorage.getItem(key)
     const data = JSON.parse(saved ?? localStorage.getItem(legacyKey) ?? 'null') as Base[] | null
     if (Array.isArray(data) && data.every(b => typeof b?.name === 'string' && Array.isArray(b.docs))) {
+      // 旧版开关不再生效，保留原有知识点和内容。
+      for (const base of data) {
+        for (const doc of base.docs) {
+          for (const point of doc.points) delete (point as Point & { enabled?: boolean }).enabled
+        }
+      }
       if (saved === null) {
         // 仅首次升级时补充新示例，不覆盖已有知识库，也不恢复旧版已删除的示例。
         data.push(...seedExtraBases().filter(example => !data.some(b =>
@@ -110,11 +116,11 @@ function createStore(key: string, legacyKey: string) {
       void parse(id, doc)
     },
     deleteDoc: (id: string, docId: string) => update(id, b => ({ ...b, docs: b.docs.filter(d => d.id !== docId) })),
-    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content' | 'enabled'>) {
+    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content'>) {
       const title = fields.title.trim()
       const content = fields.content.trim()
       if (!title || !content || !bases.find(b => b.id === id)?.docs.some(d => d.id === docId)) return
-      const point: Point = { title, content, enabled: fields.enabled, kind: classify(`${title} ${content}`), id: uid(), location: '手动新增', updated: Date.now(), manual: true }
+      const point: Point = { title, content, kind: classify(`${title} ${content}`), id: uid(), location: '手动新增', updated: Date.now(), manual: true }
       patchDoc(id, docId, doc => ({ ...doc, points: [point, ...doc.points] }))
       return point
     },

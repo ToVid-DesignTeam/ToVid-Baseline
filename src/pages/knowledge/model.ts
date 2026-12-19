@@ -7,7 +7,7 @@ export type Source = {
   kind: Kind
   product?: string
 }
-export type Point = Source & { id: string; enabled: boolean; updated: number; edited?: boolean; manual?: boolean }
+export type Point = Source & { id: string; updated: number; edited?: boolean; manual?: boolean }
 export type Doc = {
   id: string
   name: string
@@ -38,7 +38,7 @@ export const fileType = (name: string) => /\.faq\.xlsx$/i.test(name) ? 'FAQ.XLSX
 export const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '')
 
 export function extract(source: Source[], updated: number): Point[] {
-  return source.map(item => ({ ...item, id: uid(), updated, enabled: true }))
+  return source.map(item => ({ ...item, id: uid(), updated }))
 }
 
 const sun = '山岚轻羽防晒衣'
@@ -256,22 +256,21 @@ export async function readDocument(file: File): Promise<Source[]> {
 }
 
 // 价格需有明确有效期；无法判断时宁可不引用。
-export function availability(point: Point, now = Date.now()) {
-  if (!point.enabled) return '已停用'
+export function canReference(point: Point, now = Date.now()) {
   const text = `${point.title} ${point.content}`
-  if (/过期|已失效|废止|不适用|停用|下架|作废|活动已结束|淘汰/.test(text)) return '不适用'
+  if (/过期|已失效|废止|不适用|停用|下架|作废|活动已结束|淘汰/.test(text)) return false
   const promo = point.kind === '价格优惠' || (point.kind !== '合规规则' && classify(text) === '价格优惠')
   if (promo || /有效期|截止|截至|失效日|生效日/.test(text)) {
     const dates = [...text.matchAll(/(\d{4})[年./-](\d{1,2})[月./-](\d{1,2})/g)]
-    if (!dates.length) return '有效期待核实'
+    if (!dates.length) return false
     const times = dates.map(([, y, m, d]) => new Date(+y, +m - 1, +d))
-    if (times.some((date, i) => date.getMonth() + 1 !== +dates[i][2] || date.getDate() !== +dates[i][3])) return '有效期待核实'
-    if (times.length === 1 && !/截至|截止|有效期至|到期|失效日/.test(text)) return '有效期待核实'
-    if (times.length > 1 && now < +times[0]) return '未生效'
+    if (times.some((date, i) => date.getMonth() + 1 !== +dates[i][2] || date.getDate() !== +dates[i][3])) return false
+    if (times.length === 1 && !/截至|截止|有效期至|到期|失效日/.test(text)) return false
+    if (times.length > 1 && now < +times[0]) return false
     const end = times[times.length - 1]
-    if (now >= end.setDate(end.getDate() + 1)) return '已过期'
+    if (now >= end.setDate(end.getDate() + 1)) return false
   }
-  return '已启用'
+  return true
 }
 
 export type Reference = Pick<Point, 'title' | 'kind' | 'content' | 'location' | 'product'> & {
@@ -282,7 +281,7 @@ export type Scope = string[] | undefined
 export function marketingBrief(bases: Base[], id?: string) {
   const base = id ? bases.find(b => b.id === id) : bases.find(b => b.docs.some(d => d.points.some(p => p.product)))
   const doc = base?.docs.find(d => d.state === '已完成')
-  const product = base?.docs.flatMap(d => d.points).find(p => p.product && availability(p) === '已启用')?.product
+  const product = base?.docs.flatMap(d => d.points).find(p => p.product && canReference(p))?.product
   return {
     productName: product || doc?.name.replace(/\.[^.]+$/, '').replace(/(?:商品手册|产品资料|产品手册|商品事实表)$/, '').slice(0, 40) || '',
     prompt: '创作一条商品营销短视频脚本，从日常使用的困扰切入，特写展示有依据的卖点，最后引导查看商品详情。',
@@ -317,7 +316,7 @@ export function retrieve(bases: Base[], product: string, prompt: string, scope: 
     for (const doc of base.docs) {
       for (const point of doc.points) {
         if (!point.manual && doc.state !== '已完成') continue
-        if (availability(point) !== '已启用') continue
+        if (!canReference(point)) continue
         if (point.product && !fits(point.product)) continue
         if (products.length && !brandFit && !named) continue
         const specific = normalize(`${point.title} ${point.content} ${doc.name}`)

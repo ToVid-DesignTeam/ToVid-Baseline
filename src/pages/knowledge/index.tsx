@@ -2,18 +2,19 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
   ChevronDown, ChevronUp, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
-  Plus, RefreshCw, Ring, ScrollArea, SearchAction, ShieldCheck, Sparkles, Tag, TopBar, Trash2, UnderlineTabs,
+  Plus, RefreshCw, ScrollArea, SearchAction, ShieldCheck, Sparkles, TopBar, Trash2, UnderlineTabs,
   UploadIcon, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { availability, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
+import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
+import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './DocumentStatus'
 
 const home = 'knowledge-base'
 const pageSize = 10
-const states = ['全部状态', '待解析', '解析中', '已完成', '解析失败']
+const states = ['全部状态', ...documentStatusOptions]
 const looks = {
   brand: [BrainCircuit, 'bg-accent-soft text-accent'],
   creative: [Clapperboard, 'bg-blue/10 text-blue'],
@@ -37,7 +38,7 @@ function Identity({ base }: { base: Base }) {
 function BaseStatus({ base }: { base: Base }) {
   const busy = base.docs.some(d => d.state === '待解析' || d.state === '解析中')
   const failed = base.docs.some(d => d.state === '解析失败')
-  const usable = base.docs.some(d => d.points.some(p => availability(p) === '已启用'))
+  const usable = base.docs.some(d => d.points.some(p => canReference(p)))
   const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
     usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
   return <span className="inline-flex items-center gap-1.5 text-xs text-fg-2"><span className={`size-1.5 rounded-full ${color}`} />{label}</span>
@@ -143,14 +144,10 @@ type Overlay =
   | { kind: 'view'; docId: string; pointId?: string; highlight?: string; startEditing?: boolean }
 
 function DocState({ doc }: { doc: Doc }) {
-  const tone = { '解析中': 'accent', '解析失败': 'danger', '已完成': 'success', '待解析': 'warning' } as const
   return (
     <div className="flex flex-col items-start gap-1">
-      <Tag tone={tone[doc.state]}>
-        {doc.state === '解析中' ? <Ring size={16} /> : <span className="size-1.5 rounded-full bg-current" />}
-        {doc.state}
-      </Tag>
-      {doc.error && <span className="text-xs text-danger">{doc.error}</span>}
+      <DocumentStatus state={doc.state} />
+      {doc.error && <span className="text-sm text-fg-2">{doc.error}</span>}
     </div>
   )
 }
@@ -283,7 +280,7 @@ export default function KnowledgePage() {
       .flatMap(e => e.doc.points.map(point => ({ ...e, point })))
       .filter(({ point }) => normalize(point.title + point.content).includes(normalize(search)))
       .sort((a, b) => b.point.updated - a.point.updated)
-    : allDocs.filter(({ doc }) => (!filter || doc.state === filter) && normalize(doc.name).includes(normalize(search)))
+    : allDocs.filter(({ doc }) => (!filter || documentStatusLabel(doc.state) === filter) && normalize(doc.name).includes(normalize(search)))
   const pages = Math.max(1, Math.ceil(rows.length / pageSize))
   const cur = Math.min(page, pages)
   const current = overlay?.kind === 'view' ? allDocs.find(e => e.doc.id === overlay.docId) : undefined
@@ -292,7 +289,7 @@ export default function KnowledgePage() {
   const view = (doc: Doc, point?: Point) => show({ kind: 'view', docId: doc.id, pointId: point?.id })
   const headings = [
     points ? '知识点' : '文档名称', ...(!base ? ['所属知识库'] : []),
-    ...(points ? ['来源文档', '状态', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
+    ...(points ? ['来源文档', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
   ]
   const title = '万象智库-知识库'
   const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
@@ -379,7 +376,6 @@ export default function KnowledgePage() {
                 <tbody className="divide-y divide-line">
                   {rows.slice((cur - 1) * pageSize, cur * pageSize).map(({ doc, base: b, point }) => {
                     const entry = { base: b, doc }
-                    const status = point && availability(point)
                     return (
                       <tr key={point?.id ?? doc.id} className="group/c cursor-pointer transition-colors hover:bg-surface-2/60" onClick={() => view(doc, point)}>
                         <td className="max-w-72 pl-5!">
@@ -392,10 +388,7 @@ export default function KnowledgePage() {
                         </td>
                         {!base && <td className="max-w-44 truncate text-fg-2" title={b.name}>{b.name}</td>}
                         {point ? (
-                          <>
-                            <td className="max-w-44 truncate text-fg-2" title={doc.name}>{doc.name}</td>
-                            <td><Tag tone={!point.enabled ? 'neutral' : status === '已启用' ? 'success' : 'warning'}>{status}</Tag></td>
-                          </>
+                          <td className="max-w-44 truncate text-fg-2" title={doc.name}>{doc.name}</td>
                         ) : (
                           <>
                             <td className="text-xs font-medium text-fg-2">{fileType(doc.name)}</td>
