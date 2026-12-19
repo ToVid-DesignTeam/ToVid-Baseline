@@ -307,7 +307,10 @@ export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint
                   <div key={i} ref={el => { if (el && focus) el.scrollIntoView({ block: 'nearest' }) }}
                     className={`rounded-md p-4 ${focus ? 'bg-accent-soft' : 'bg-surface-2'}`}>
                     <div className="mb-2 flex items-center gap-2 text-xs text-fg-2">
-                      <span>{s.location}</span><Tag tone="accent">{s.kind}</Tag>
+                      <span>{s.location}</span>
+                      {!(base.id === 'brand' && doc.name === '商品事实表（SKU 卖点表）.xlsx' && !doc.simulated && s.kind === '商品事实') && (
+                        <Tag tone="accent">{s.kind}</Tag>
+                      )}
                       {point && <Btn s="sm" v="ghost" className="ml-auto px-1! text-accent!" onClick={() => onPoint(point)}>查看知识点<ArrowRight size={16} /></Btn>}
                     </div>
                     <p className="text-sm font-semibold break-all">{s.product && `${s.product} · `}{s.title}</p>
