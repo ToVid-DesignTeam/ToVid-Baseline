@@ -4,7 +4,7 @@ import {
   RefreshCw, Ring, Search, Tag, TitleHead, TriangleAlert, X, useGrid,
 } from '@/aurora-kit'
 import { fmtClock } from './data'
-import { normalize } from './discovery'
+import { normalize, queryLabel, type SearchQuery } from './discovery'
 import { useSearchTasks, type SearchTask } from './SearchTasks'
 
 export function Elapsed({ started }: { started: number }) {
@@ -21,7 +21,7 @@ type Props = {
   open: boolean
   onClose: () => void
   onView: (task: SearchTask) => void
-  onEdit: (keyword: string) => void
+  onEdit: (query: SearchQuery) => void
   onBrowse: () => void
 }
 
@@ -84,13 +84,13 @@ export default function SearchHistory({ open, onClose, onView, onEdit, onBrowse 
               </div>
               <p className="text-xs leading-5 text-fg-2">可以离开此页，检索完成后会通知你。</p>
               <div className="divide-y divide-line">
-                {pending.map(({ id, keyword, started }) => (
-                  <div key={id} className="flex items-center gap-3 pt-3 not-last:pb-3">
+                {pending.map(task => (
+                  <div key={task.id} className="flex items-center gap-3 pt-3 not-last:pb-3">
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold" title={keyword}>{keyword}</p>
-                      <p className="mt-1 text-xs text-fg-2">已等待 <Elapsed started={started} /></p>
+                      <p className="truncate text-sm font-semibold" title={queryLabel(task)}>{queryLabel(task)}</p>
+                      <p className="mt-1 text-xs text-fg-2">已等待 <Elapsed started={task.started} /></p>
                     </div>
-                    <Btn s="sm" v="ghost" onClick={() => setTarget(`${id}:pending`)}>取消检索</Btn>
+                    <Btn s="sm" v="ghost" onClick={() => setTarget(`${task.id}:pending`)}>取消检索</Btn>
                   </div>
                 ))}
               </div>
@@ -100,7 +100,8 @@ export default function SearchHistory({ open, onClose, onView, onEdit, onBrowse 
             <div className="divide-y divide-line">
               <p className="pb-3 text-xs font-semibold text-fg-2">{term ? '匹配记录' : '最近检索'}</p>
               {past.map(task => {
-                const { state, keyword, started, id } = task
+                const { state, started, id } = task
+                const label = queryLabel(task)
                 const ready = state === 'ready'
                 const failed = state === 'failed'
                 const date = new Date(started).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
@@ -113,7 +114,7 @@ export default function SearchHistory({ open, onClose, onView, onEdit, onBrowse 
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-semibold" title={keyword}>{keyword}</span>
+                          <span className="truncate text-sm font-semibold" title={label}>{label}</span>
                           {ready && !task.seen && <Tag tone="accent">未读</Tag>}
                         </div>
                         <p className="mt-1 text-xs text-fg-2">
@@ -123,9 +124,9 @@ export default function SearchHistory({ open, onClose, onView, onEdit, onBrowse 
                     </div>
                     <div className="ml-auto flex items-center gap-1">
                       {ready ? <Btn s="sm" v={task.seen ? 'secondary' : 'primary'} onClick={() => onView(task)}>查看结果<ArrowRight size={16} /></Btn> :
-                        failed ? <Btn s="sm" v="secondary" onClick={() => start(keyword)}><RefreshCw size={16} />重试</Btn> :
-                          <Btn s="sm" v="secondary" onClick={() => onEdit(keyword)}>修改关键词</Btn>}
-                      <Btn v="ghost" s="sm" className="w-8 px-0! hover:text-danger!" title="移除记录" aria-label={`移除「${keyword}」检索记录`} onClick={() => setTarget(`${id}:${state}`)}><X size={16} /></Btn>
+                        failed ? <Btn s="sm" v="secondary" onClick={() => start(task)}><RefreshCw size={16} />重试</Btn> :
+                          <Btn s="sm" v="secondary" onClick={() => onEdit(task)}>修改关键词</Btn>}
+                      <Btn v="ghost" s="sm" className="w-8 px-0! hover:text-danger!" title="移除记录" aria-label={`移除「${label}」检索记录`} onClick={() => setTarget(`${id}:${state}`)}><X size={16} /></Btn>
                     </div>
                   </div>
                 )
@@ -138,7 +139,7 @@ export default function SearchHistory({ open, onClose, onView, onEdit, onBrowse 
         <ConfirmModal
           open
           title={cancel ? '取消检索？' : '移除检索记录？'}
-          desc={cancel ? `将停止检索「${removing.keyword}」，不再接收本次结果。` : `移除「${removing.keyword}」的检索结果，不影响已创建的订阅。`}
+          desc={cancel ? `将停止检索「${queryLabel(removing)}」，不再接收本次结果。` : `移除「${queryLabel(removing)}」的检索结果，不影响已创建的订阅。`}
           confirm={cancel ? '取消检索' : '移除记录'} cancel={cancel ? '继续检索' : '保留记录'}
           onClose={() => setTarget(undefined)}
           onConfirm={() => { remove(removing.id); setTarget(undefined) }}

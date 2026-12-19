@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import {
-  AuroraBg, Btn, Clock, DateRangePicker, Field,
+  AuroraBg, Btn, CheckIcon, ChevronDown, Clock, DateRangePicker, Field, Menu,
   RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
-import { normalize, SUBSCRIPTION_LIMIT, type Subscription } from './discovery'
+import { categories, queryKey, SUBSCRIPTION_LIMIT, type Category, type SearchQuery, type Subscription } from './discovery'
 import { useSearchTasks, type SearchTask } from './SearchTasks'
 
 const suggestions = [
@@ -12,9 +12,97 @@ const suggestions = [
   ['洗发水', '精华', '运动户外', '街拍'],
 ]
 
+function CategorySelect({ value, onChange }: { value?: Category; onChange: (category?: Category) => void }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const root = useRef<HTMLDivElement>(null)
+  const selected = value ?? categories[0]
+
+  useEffect(() => {
+    if (!open) return
+    const option = root.current?.querySelector<HTMLElement>('[aria-selected="true"]')
+    option?.focus({ preventScroll: true })
+    option?.scrollIntoView({ block: 'nearest' })
+    const outside = (e: PointerEvent) => {
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+
+  return (
+    <div
+      ref={root}
+      className="shrink-0"
+      onBlur={e => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false)
+      }}
+      onKeyDown={e => {
+        if (open && e.key === 'Escape') {
+          e.preventDefault()
+          setOpen(false)
+          root.current?.querySelector('button')?.focus()
+        }
+      }}
+    >
+      <Btn
+        type="button" v="ghost" aria-label={`检索垂类：${selected}`} aria-haspopup="listbox"
+        aria-expanded={open} aria-controls={open ? id : undefined}
+        className={`h-11! gap-1.5! px-3! text-sm! font-medium! focus-visible:ring-accent/25 ${open || value ? 'text-accent!' : 'text-fg!'}`}
+        onClick={() => setOpen(!open)}
+        onKeyDown={e => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault()
+            setOpen(true)
+          }
+        }}
+      >
+        <span className="min-w-14 text-left">{selected}</span>
+        <ChevronDown size={16} aria-hidden className={`transition-transform ${open ? 'rotate-180' : 'text-fg-2'}`} />
+      </Btn>
+      {open && (
+        <Menu className="left-0 w-full max-w-md bg-surface! p-2!">
+          <div
+            id={id} role="listbox" aria-label="检索垂类"
+            className="scroll-hover grid max-h-[45dvh] grid-cols-2 gap-1 overflow-y-auto overscroll-contain @min-xs:grid-cols-3 @min-md:grid-cols-4"
+            onKeyDown={e => {
+              const list = e.currentTarget
+              const columns = getComputedStyle(list).gridTemplateColumns.split(' ').length
+              const index = Array.from(list.children).indexOf(e.target as Element)
+              const next: Record<string, number> = {
+                ArrowDown: index + columns, ArrowUp: index - columns,
+                ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: categories.length - 1,
+              }
+              if (next[e.key] === undefined) return
+              e.preventDefault()
+              const option = list.children[next[e.key]] as HTMLElement | undefined
+              option?.focus()
+            }}
+          >
+            {categories.map(category => (
+              <Btn
+                key={category} type="button" role="option" aria-selected={category === selected}
+                tabIndex={category === selected ? 0 : -1} v="ghost"
+                className={`justify-between! gap-1! px-2! text-sm! font-normal! focus-visible:ring-2! focus-visible:ring-accent/50! focus-visible:ring-inset ${category === selected ? 'bg-accent-soft! font-medium! text-accent!' : ''}`}
+                onClick={() => {
+                  setOpen(false)
+                  onChange(category === categories[0] ? undefined : category)
+                }}
+              >
+                {category}
+                {category === selected && <CheckIcon size={16} aria-hidden />}
+              </Btn>
+            ))}
+          </div>
+        </Menu>
+      )}
+    </div>
+  )
+}
+
 type Props = {
-  initial: string
-  onSubmit: (text: string) => void
+  initial: SearchQuery
+  onSubmit: (query: SearchQuery) => void
   subscriptions: Subscription[]
   onSelect: (sub: Subscription) => void
   onView: (task: SearchTask) => void
@@ -25,28 +113,32 @@ type Props = {
 export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onView, onClose, fullBleed = false }: Props) {
   const { tasks } = useSearchTasks()
   const [batch, setBatch] = useState(0)
-  const [value, setValue] = useState(initial)
+  const [value, setValue] = useState(initial.keyword)
+  const [category, setCategory] = useState(initial.category)
   const input = useRef<HTMLInputElement>(null)
   const compact = useCompact()
   const term = value.trim()
-  const subscribed = subscriptions.find(s => normalize(s.keyword) === normalize(term))
-  const existing = tasks.find(t => normalize(t.keyword) === normalize(term))
+  const query = { keyword: term, category }
+  const key = queryKey(query)
+  const subscribed = subscriptions.find(s => queryKey(s) === key)
+  const existing = tasks.find(t => queryKey(t) === key)
   const pending = existing?.state === 'pending'
   const ready = existing?.state === 'ready'
+  const action = subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'
   const fill = (word: string) => {
     setValue(word)
     input.current?.focus()
   }
   useEffect(() => {
-    if (initial) input.current?.focus()
-  }, [initial])
+    if (initial.keyword) input.current?.focus()
+  }, [initial.keyword])
   return (
-    <section className={`anim-fade-up relative ${fullBleed ? '' : 'overflow-hidden rounded-xl bg-surface px-6'} ${compact ? 'py-8' : 'py-12'}`}>
+    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${compact ? 'py-8' : 'py-12'}`}>
       {!fullBleed && <AuroraBg speed={0.5} className="opacity-70" />}
       {onClose && (
         <Btn v="ghost" s="sm" className="absolute top-3 right-3 w-8 px-0!" aria-label="收起检索" onClick={onClose}><X size={20} /></Btn>
       )}
-      <div className="relative mx-auto max-w-2xl text-center">
+      <div className="@container relative mx-auto max-w-2xl text-center">
         <div style={{ fontSize: "40px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
           从<span className="text-brand">站外</span>发现新灵感
         </div>
@@ -64,13 +156,17 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             if (subscribed) onSelect(subscribed)
             else if (ready) onView(existing)
             else {
-              onSubmit(term)
+              onSubmit(query)
               setValue('')
             }
           }}
-          className={`mt-6 flex items-center gap-1 rounded-lg bg-surface py-2 pr-2 pl-4 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
+          className={`relative mt-6 flex items-center gap-1 rounded-lg bg-surface p-2 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
         >
-          <Search size={20} aria-hidden className="shrink-0 text-fg-3" />
+          <CategorySelect value={category} onChange={next => {
+            setCategory(next)
+            input.current?.focus()
+          }} />
+          <span aria-hidden className="h-5 w-px shrink-0 bg-fg-3/30" />
           <Field
             layout="none" inputRef={input} value={value} autoComplete="off" onChange={setValue}
             placeholder="输入商品、行业或达人关键词"
@@ -83,10 +179,12 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
           />
           <Btn
             type="submit"
+            aria-label={action}
             disabled={!term || term.length > 40 || pending}
-            className={`rounded-md! ${fullBleed ? 'min-h-11 bg-linear-to-br from-[color-mix(in_srgb,var(--accent)_91%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_87%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
+            className={`rounded-md! @max-md:w-11 @max-md:px-0! ${fullBleed ? 'min-h-11 bg-linear-to-br from-[color-mix(in_srgb,var(--accent)_91%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_87%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
           >
-            {subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'}
+            <Search size={16} aria-hidden />
+            <span className="hidden @min-md:inline">{action}</span>
           </Btn>
         </form>
         <div role="status" className="mt-3 flex items-center justify-center gap-1 text-xs text-fg-2">

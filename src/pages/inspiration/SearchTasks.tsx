@@ -3,13 +3,12 @@ import { dismiss, notify } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { useSpaceId, useUser } from '@/app/user'
 import { DOUYIN_SAMPLE, TODAY } from './data'
-import { defaults, normalize, selectVideos } from './discovery'
+import { defaults, queryKey, queryLabel, selectVideos, type SearchQuery } from './discovery'
 
 // 压缩原型等待时间；接入后台后以任务 ID 查询状态和结果，不用时间推算进度。
 const DEMO_WAIT = 15000
-export type SearchTask = {
+export type SearchTask = SearchQuery & {
   id: string
-  keyword: string
   started: number
   state: 'pending' | 'ready' | 'empty' | 'failed'
   ids: string[]
@@ -30,13 +29,13 @@ function readTasks(key: string): SearchTask[] {
 
 function finish(task: SearchTask): SearchTask {
   if (!navigator.onLine) return { ...task, state: 'failed' }
-  const ids = selectVideos(DOUYIN_SAMPLE, TODAY, task.keyword, defaults).map(v => v.id)
+  const ids = selectVideos(DOUYIN_SAMPLE, TODAY, task.keyword, { ...defaults, category: task.category }).map(v => v.id)
   return { ...task, ids, state: ids.length ? 'ready' : 'empty' }
 }
 
 const TaskContext = createContext<{
   tasks: SearchTask[]
-  start: (keyword: string) => void
+  start: (query: SearchQuery) => void
   remove: (id: string) => void
   markSeen: (id: string) => void
 } | null>(null)
@@ -64,7 +63,7 @@ export default function SearchTasks({ children }: { children: ReactNode }) {
       const failed = result.state === 'failed'
       const id = notify({
         title: failed ? '抖音检索失败' : '视频检索完成',
-        desc: `「${result.keyword}」${failed ? '请检查网络后重试' : ready ? `找到 ${result.ids.length} 个视频` : '暂无相关视频'}`,
+        desc: `「${queryLabel(result)}」${failed ? '请检查网络后重试' : ready ? `找到 ${result.ids.length} 个视频` : '暂无相关视频'}`,
         tone: failed ? 'error' : ready ? 'success' : 'info',
         action: {
           label: ready ? '查看结果' : '查看任务',
@@ -77,11 +76,11 @@ export default function SearchTasks({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timer)
   }, [tasks, key, notices])
 
-  const start = (keyword: string) => {
+  const start = ({ keyword, category }: SearchQuery) => {
     const started = Date.now()
-    const task: SearchTask = { id: String(started), keyword, started, state: 'pending', ids: [], seen: false }
+    const task: SearchTask = { id: String(started), keyword, category, started, state: 'pending', ids: [], seen: false }
     setTasks(items => {
-      const others = items.filter(t => normalize(t.keyword) !== normalize(keyword))
+      const others = items.filter(t => queryKey(t) !== queryKey(task))
       return [task, ...others]
     })
   }

@@ -43,8 +43,8 @@ import SearchHistory, { Elapsed } from "./SearchHistory"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
 import {
-  defaults, normalize, orders, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
-  type Order, type Period, type Subscription,
+  defaults, orders, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
+  type Order, type Period, type SearchQuery, type Subscription,
 } from "./discovery"
 import {
   DOUYIN_SAMPLE,
@@ -69,10 +69,10 @@ const resultDefaults = { period: resultPeriods[0], order: orders[0] }
 export default function InspirationPage() {
   const key = `inspiration:subscriptions:v1:${useUser().id}:${useSpaceId()}`
   const [subscriptions, setSubscriptions] = useState(() => readSubscriptions(key))
-  const [editor, setEditor] = useState<{ initial?: Subscription; keyword: string; videos: Inspo[] } | null>(null)
+  const [editor, setEditor] = useState<{ initial?: Subscription; query: SearchQuery; videos: Inspo[] } | null>(null)
   const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [selected, setSelected] = useState('')
-  const [draft, setDraft] = useState<string | null>(null)
+  const [draft, setDraft] = useState<SearchQuery | null>(null)
   const [history, setHistory] = useState(false)
   const [range, setRange] = useState(() => lastDays(7, TODAY))
   const [resultFilters, setResultFilters] = useState<{ period: Period; order: Order }>(resultDefaults)
@@ -86,8 +86,8 @@ export default function InspirationPage() {
   const mine = section === 'subscriptions' || section === 'search'
   const task = section === 'search' ? tasks.find(t => t.id === id) : undefined
   const preview = task?.state === 'ready' ? task : undefined
-  const current = subscriptions.find(s => s.keyword === selected)
-  const existing = preview && subscriptions.find(s => normalize(s.keyword) === normalize(preview.keyword))
+  const current = subscriptions.find(s => queryKey(s) === selected)
+  const existing = preview && subscriptions.find(s => queryKey(s) === queryKey(preview))
   const pending = tasks.filter(t => t.state === 'pending')
   const unread = tasks.filter(t => t.state !== 'pending' && !t.seen).length
   const showComposer = !subscriptions.length || draft !== null
@@ -137,18 +137,18 @@ export default function InspirationPage() {
     setHistory(false)
     navigate(`inspiration/search/${item.id}`)
   }
-  const compose = (keyword: string) => {
+  const compose = ({ keyword, category }: SearchQuery) => {
     setHistory(false)
-    setDraft(keyword)
+    setDraft({ keyword, category })
     navigate(subscriptionPath)
     showFirst()
   }
   const select = (sub: Subscription) => {
     changeTab(1)
-    setSelected(sub.keyword)
+    setSelected(queryKey(sub))
   }
   const edit = (sub: Subscription) => setEditor({
-    initial: sub, keyword: sub.keyword, videos: selectVideos(DOUYIN_SAMPLE, TODAY, sub.keyword, defaults),
+    initial: sub, query: sub, videos: selectVideos(DOUYIN_SAMPLE, TODAY, sub.keyword, { ...defaults, category: sub.category }),
   })
   const updateSubscriptions = (next: Subscription[], message: string) => {
     setSubscriptions(next)
@@ -168,8 +168,8 @@ export default function InspirationPage() {
       return
     }
     updateSubscriptions(updated, editor?.initial ? '已更新订阅' : replace
-      ? `已将「${replace.keyword}」替换为「${next.keyword}」`
-      : `已订阅「${next.keyword}」`)
+      ? `已将「${queryLabel(replace)}」替换为「${queryLabel(next)}」`
+      : `已订阅「${queryLabel(next)}」`)
     setEditor(null)
     select(next)
   }
@@ -243,7 +243,7 @@ export default function InspirationPage() {
                   onClick={() => {
                     if (existing) select(existing)
                     else if (remaining < 0) changeTab(1)
-                    else setEditor({ keyword: preview.keyword, videos: batch })
+                    else setEditor({ query: preview, videos: batch })
                   }}
                 >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
               </>
@@ -256,7 +256,7 @@ export default function InspirationPage() {
                   )}
                 </ActionBtn>
                 {subscriptions.length > 0 && (
-                  <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose('')}>
+                  <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose({ keyword: '' })}>
                     {showComposer ? '收起检索' : '检索视频'}
                   </ActionBtn>
                 )}
@@ -281,8 +281,8 @@ export default function InspirationPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <div role="status" className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-base font-semibold" title={pending[0].keyword}>{pending[0].keyword}</span>
-                      {pending.length > 1 && <span className="shrink-0 text-sm font-medium">等 {pending.length} 个关键词</span>}
+                      <span className="truncate text-base font-semibold" title={queryLabel(pending[0])}>{queryLabel(pending[0])}</span>
+                      {pending.length > 1 && <span className="shrink-0 text-sm font-medium">等 {pending.length} 个任务</span>}
                       <Tag tone="accent">检索中</Tag>
                     </div>
                     {pending.length === 1 && (
@@ -300,12 +300,12 @@ export default function InspirationPage() {
           )}
           {showComposer && (
             <DiscoveryBar
-              key={JSON.stringify(draft)} initial={draft ?? ''}
+              key={JSON.stringify(draft)} initial={draft ?? { keyword: '' }}
               fullBleed={section === 'subscriptions'}
               subscriptions={subscriptions} onSelect={select} onView={view}
               onClose={subscriptions.length ? () => setDraft(null) : undefined}
-              onSubmit={term => {
-                start(term)
+              onSubmit={query => {
+                start(query)
                 setDraft(null)
                 navigate(subscriptionPath)
                 showFirst()
@@ -326,9 +326,9 @@ export default function InspirationPage() {
                 {subscriptions.map(s => {
                   const active = s === current
                   return (
-                    <div key={s.keyword} className={`inline-flex h-8 min-w-0 max-w-full items-center rounded-sm hover:bg-surface-2 [&_button]:bg-transparent! ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
-                      <Btn s="sm" v="ghost" aria-pressed={active} className={`min-w-0 shrink! [&>span]:min-w-0 ${active ? 'text-accent!' : ''}`} onClick={() => setSelected(s.keyword)}>
-                        <span className="max-w-48 truncate" title={s.keyword}>{s.keyword}</span>
+                    <div key={queryKey(s)} className={`inline-flex h-8 min-w-0 max-w-full items-center rounded-sm hover:bg-surface-2 [&_button]:bg-transparent! ${active ? 'bg-accent-soft' : 'bg-surface'}`}>
+                      <Btn s="sm" v="ghost" aria-pressed={active} className={`min-w-0 shrink! [&>span]:min-w-0 ${active ? 'text-accent!' : ''}`} onClick={() => setSelected(queryKey(s))}>
+                        <span className="max-w-48 truncate" title={queryLabel(s)}>{queryLabel(s)}</span>
                         {s.paused && <span className="text-fg-3">已暂停</span>}
                       </Btn>
                     </div>
@@ -339,10 +339,10 @@ export default function InspirationPage() {
                 {section === 'subscriptions' && resultControls}
                 {current && (
                   <div role="group" aria-label="当前关键词的订阅操作" className="flex flex-wrap justify-end gap-2">
-                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`编辑「${current.keyword}」订阅`} aria-haspopup="dialog" onClick={() => edit(current)}>
+                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`编辑「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={() => edit(current)}>
                       <Pencil size={16} aria-hidden />编辑订阅
                     </Btn>
-                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`取消「${current.keyword}」订阅`} aria-haspopup="dialog" onClick={event => {
+                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`取消「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={event => {
                       cancelTrigger.current = event.currentTarget
                       setCancelTarget(current)
                     }}>
@@ -359,7 +359,7 @@ export default function InspirationPage() {
         <div className="anim-fade-up flex flex-wrap items-center gap-3 rounded-lg bg-surface p-5">
           <div className="min-w-0 flex-1 basis-48">
             <div className="flex items-center gap-2">
-              <span className="truncate text-lg font-semibold" title={preview.keyword}>{preview.keyword}</span>
+              <span className="truncate text-lg font-semibold" title={queryLabel(preview)}>{queryLabel(preview)}</span>
               <Tag tone={existing ? 'success' : 'accent'}>{existing ? '已订阅' : '检索结果'}</Tag>
             </div>
             <p className="mt-1 text-sm text-fg-2">
@@ -369,7 +369,7 @@ export default function InspirationPage() {
                 : `。还可订阅 ${remaining} 个关键词，确认订阅后才会定期推送。`)}
             </p>
           </div>
-          <Btn v="secondary" s="sm" onClick={() => compose(preview.keyword)}><Pencil size={16} />修改关键词</Btn>
+          <Btn v="secondary" s="sm" onClick={() => compose(preview)}><Pencil size={16} />修改关键词</Btn>
         </div>
       )}
       {preview && resultControls}
@@ -396,7 +396,7 @@ export default function InspirationPage() {
         <ConfirmModal
           open
           title="取消订阅？"
-          desc={`取消后，「${cancelTarget.keyword}」将从我的订阅中移除，不再接收该关键词的推送。`}
+          desc={`取消后，「${queryLabel(cancelTarget)}」将从我的订阅中移除，不再接收该订阅的推送。`}
           confirm="取消订阅"
           cancel="保留订阅"
           onClose={() => {
