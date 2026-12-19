@@ -1,34 +1,36 @@
 import { useState } from 'react'
 import {
-  ArrowRight, AuroraBg, Btn, Database, Modal, ModalBody, Panel, Span, Tag, TitleHead, useGrid,
+  AuroraBg, Btn, ChevronDown, ChevronRight, ChevronUp, Clapperboard, Database,
+  FileText, Panel, Pencil, Plus, ScrollArea, ShieldCheck, Sparkles, UploadIcon, useGrid,
 } from '@/aurora-kit'
 import { pointCount, type Base } from './model'
-import { CloseBtn } from './Panels'
 
-type Props = {
-  bases: Base[]
-  onNew: () => void
-  onUpload: (base: Base) => void
-  onReview: (base: Base) => void
-  onCreate: () => void
-}
+const steps = [
+  { title: '创建知识库', text: '按品牌或产品线分类建库', icon: Database, badge: Plus },
+  { title: '上传文档', text: '从业务资料中提取知识点', icon: FileText, badge: UploadIcon },
+  { title: '校对知识点', text: '核对原文，修正错误信息', icon: ShieldCheck, badge: Pencil },
+  { title: '去创作', text: '引用知识点生成视频脚本', icon: Clapperboard, badge: Sparkles },
+]
 
-export default function KnowledgeOverview({ bases, onNew, onUpload, onReview, onCreate }: Props) {
+export default function KnowledgeOverview({ bases, guideKey }: { bases: Base[]; guideKey: string }) {
   const { PAD } = useGrid()
-  const [picker, setPicker] = useState<'upload' | 'review' | null>(null)
-  const close = () => setPicker(null)
-  const pickerTitle = picker === 'upload' ? '选择文档要上传到的知识库' : '选择要校对的知识库'
+  const [hidden, setHidden] = useState(() => {
+    try { return sessionStorage.getItem(guideKey) === 'hidden' } catch { return false }
+  })
+  function toggleGuide() {
+    setHidden(!hidden)
+    try {
+      if (hidden) sessionStorage.removeItem(guideKey)
+      else sessionStorage.setItem(guideKey, 'hidden')
+    } catch {
+      // 浏览器禁用存储时，仍可在当前页面切换指引。
+    }
+  }
   const points = bases.reduce((total, base) => total + pointCount(base), 0)
   const stats = [
     { name: '知识库', count: bases.length, unit: '个' },
     { name: '已导入文档', count: bases.reduce((total, base) => total + base.docs.length, 0), unit: '份' },
     { name: '知识点', count: points, unit: '个' },
-  ]
-  const steps = [
-    { title: '创建知识库', text: '按品牌或产品线建库，填写名称、业务范围和描述。', action: onNew },
-    { title: '上传文档', text: '上传 TXT、MD、CSV 等文档，自动提取商品卖点和品牌规范。', action: bases.length ? () => setPicker('upload') : null },
-    { title: '校对知识点', text: '对照原文核实商品参数和价格，修正错误，停用过期内容。', action: points ? () => setPicker('review') : null, manual: true },
-    { title: '去创作', text: '在编导产线选择知识库，描述创作需求，生成标注来源的视频脚本。', action: onCreate, primary: true },
   ]
 
   return (
@@ -58,61 +60,45 @@ export default function KnowledgeOverview({ bases, onNew, onUpload, onReview, on
         </dl>
       </header>
 
-      <section className="g-sec" aria-labelledby="knowledge-guide">
-        <div>
-          <p id="knowledge-guide" role="heading" aria-level={2} className="text-xl font-bold tracking-tight">使用指引</p>
-          <p className="mt-1 text-sm text-fg-2">四步把业务资料变成短视频脚本</p>
+      <section aria-label="使用指引">
+        <div className="flex items-center justify-end gap-3">
+          {!hidden && (
+            <div className="mr-auto flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
+              <p className="text-sm text-fg-2">四步把业务资料变成可问答的脚本知识</p>
+            </div>
+          )}
+          <Btn s="sm" v="ghost" className="gap-1! px-2!" aria-expanded={!hidden} aria-controls="knowledge-guide" onClick={toggleGuide}>
+            {hidden ? <>显示指引<ChevronDown size={16} aria-hidden /></> : <>隐藏指引<ChevronUp size={16} aria-hidden /></>}
+          </Btn>
         </div>
-        <div className="g-row">
-          {steps.map(({ title, text, manual, primary, action }, i) => (
-            <Span key={title} n={6} className="@max-4xl:col-span-12! @max-lg:col-span-full!">
-              <Panel pad={false} className={`group/step relative h-full p-4 @min-5xl:px-5 ${manual ? 'bg-linear-to-b from-accent/10 to-transparent' : ''} ${action ? 'transition-shadow hover:shadow-[var(--shadow-2)]' : ''}`}>
-                <div className="flex gap-3 @min-lg:block">
-                  <span className="num text-sm leading-6 font-bold text-accent">0{i + 1}</span>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between gap-2 @min-lg:mt-1">
-                      <span className={`inline-flex items-center gap-1 font-semibold ${primary ? 'text-accent' : ''}`}>
-                        {title}
-                        {action && <ArrowRight size={16} aria-hidden className={`text-accent transition-all group-hover/step:translate-x-1 ${primary ? '' : 'opacity-0 group-focus-within/step:opacity-100 group-hover/step:opacity-100'}`} />}
+        <div id="knowledge-guide" hidden={hidden} className="mt-2">
+          <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
+            <ScrollArea axis="x" drag={false} showScrollbar>
+              <ol className="flex min-w-4xl py-5">
+                {steps.map(({ title, text, icon: Icon, badge: Badge }, i) => (
+                  <li key={title} className="relative flex flex-1 items-center justify-center gap-3 @min-5xl:gap-4">
+                    <span aria-hidden className="relative grid size-12 shrink-0 place-items-center rounded-full bg-linear-to-br from-accent/10 to-blue/20 text-accent @min-5xl:size-14">
+                      <Icon size={32} />
+                      <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-full bg-surface/90 text-blue shadow-[var(--shadow-1)] backdrop-blur-sm">
+                        <Badge size={16} />
                       </span>
-                      {manual && <Tag tone="accent">人工确认</Tag>}
+                    </span>
+                    <div>
+                      <p className="flex items-center gap-2 text-sm font-semibold @min-5xl:text-base">
+                        <span aria-hidden className="num bg-linear-to-br from-accent to-blue bg-clip-text text-xl leading-6 font-bold text-transparent">0{i + 1}</span>
+                        {title}
+                      </p>
+                      <p className="mt-1 text-xs text-fg-2 @min-5xl:text-sm">{text}</p>
                     </div>
-                    <p id={`guide-step-${i}`} className="mt-1 text-sm leading-5 text-fg-2">{text}</p>
-                  </div>
-                </div>
-                {action && (
-                  <Btn v="ghost" className="absolute! inset-0 h-full! w-full rounded-lg! hover:bg-transparent! focus-visible:ring-accent/35! active:scale-100! active:bg-transparent!"
-                    aria-describedby={`guide-step-${i}`} aria-haspopup={primary ? undefined : 'dialog'} onClick={action}>
-                    <span className="sr-only">{title}</span>
-                  </Btn>
-                )}
-              </Panel>
-            </Span>
-          ))}
+                    {i < steps.length - 1 && <ChevronRight aria-hidden size={24} className="absolute right-0 translate-x-1/2 text-accent/40" />}
+                  </li>
+                ))}
+              </ol>
+            </ScrollArea>
+          </Panel>
         </div>
       </section>
-
-      {picker && (
-        <Modal open size="sm" label={pickerTitle} onClose={close}>
-          <TitleHead title={pickerTitle} right={<CloseBtn close={close} />} />
-          <ModalBody>
-            <div className="flex flex-col gap-2">
-              {bases.map(base => (
-                <Btn key={base.id} v="secondary" s="lg" disabled={picker === 'review' && !pointCount(base)}
-                  className="justify-start! px-3!" onClick={() => {
-                    close()
-                    if (picker === 'upload') onUpload(base)
-                    else onReview(base)
-                  }}>
-                  <Database size={16} /><span className="min-w-0 flex-1 truncate text-left" title={base.name}>{base.name}</span>
-                  <span className="text-xs font-normal text-fg-2">{picker === 'upload' ? `${base.docs.length} 份文档` : `${pointCount(base)} 个知识点`}</span>
-                  <ArrowRight size={16} />
-                </Btn>
-              ))}
-            </div>
-          </ModalBody>
-        </Modal>
-      )}
     </>
   )
 }

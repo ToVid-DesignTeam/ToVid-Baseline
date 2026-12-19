@@ -117,7 +117,7 @@ function Filter({ label, options, value, select }: { label: string; options: str
 
 export default function KnowledgePage() {
   const [id, tab, docId, pointId] = useSubPath()
-  const { bases, store } = useKnowledge()
+  const { key, bases, store } = useKnowledge()
   const base = bases.find(b => b.id === id)
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
@@ -207,9 +207,7 @@ export default function KnowledgePage() {
         </Panel>
       ) : (
         <>
-          <KnowledgeOverview bases={bases} onNew={() => show({ kind: 'form' })}
-            onUpload={base => show({ kind: 'upload', base })} onReview={base => navigate(`${home}/${base.id}/points`)}
-            onCreate={createWithKnowledge} />
+          <KnowledgeOverview key={key} bases={bases} guideKey={`wx:knowledge:guide:${key}`} />
           <div className="mt-4 flex items-center gap-2">
             <p role="heading" aria-level={2} className="text-xl font-bold tracking-tight">知识库</p>
             <span className="num text-base font-semibold text-fg-3">{visible.length}</span>
