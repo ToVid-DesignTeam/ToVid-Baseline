@@ -15,7 +15,7 @@ import { productsOf, reply, scriptText, suggest, type Script, type Sources, type
 
 function Output({ script, version, created, open }: { script: Script; version: number; created: boolean; open: () => void }) {
   return (
-    <div className="mt-4 rounded-md bg-surface-2 p-5">
+    <div className="mt-4 rounded-md bg-surface-2 p-3 @min-lg:p-5">
       <div className="flex flex-wrap items-center gap-2">
         <Clapperboard size={20} className="text-accent" />
         <span className="min-w-0 truncate text-base font-semibold">{script.product} · 短视频脚本</span>
@@ -23,8 +23,8 @@ function Output({ script, version, created, open }: { script: Script; version: n
       </div>
       <div className="my-2 divide-y divide-line">
         {script.scenes.map(scene => (
-          <div key={scene.name} className="flex gap-5 py-4 text-sm leading-6">
-            <div className="w-20 shrink-0">
+          <div key={scene.name} className="flex flex-col gap-2 py-4 text-sm leading-6 @min-lg:flex-row @min-lg:gap-5">
+            <div className="flex shrink-0 items-baseline gap-2 @min-lg:w-20 @min-lg:flex-col @min-lg:gap-0">
               <p className="font-semibold">{scene.name}</p>
               <span className="num text-xs text-fg-3">{scene.start}–{scene.end}s</span>
             </div>
@@ -115,7 +115,8 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
     [...productsOf(bases, scope).slice(0, 3), '先写通用脚本']
   let version = 0
   return (
-    <div className="flex h-full min-h-0 flex-col p-4">
+    <div className="@container flex h-full min-h-0 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col p-3 @min-lg:p-4">
       {task && (
         <div className="flex shrink-0 items-center gap-2 px-1 pt-1 pb-3">
           <MessageSquare size={16} className="text-fg-3" />
@@ -126,14 +127,14 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
       {!last ? (
         <div className="scroll-hover flex min-h-0 flex-1 flex-col overflow-y-auto pb-4">
           <div className="flex min-h-24 flex-1 items-center justify-center">
-            <p role="heading" aria-level={1} className="text-2xl font-bold tracking-tight">今天有什么视频脚本要生成？</p>
+            <p role="heading" aria-level={1} className="text-center text-xl font-bold tracking-tight @min-lg:text-2xl">今天有什么视频脚本要生成？</p>
           </div>
           <div className="flex flex-col items-start gap-2">
             <p className="mb-0.5 text-sm font-medium text-fg-3">猜你喜欢</p>
             {suggest(bases, scope).map(s => (
-              <Btn key={s} v="ghost" className="max-w-full rounded-md! px-3! text-sm! font-medium! text-fg! ring-1 ring-line hover:text-accent! hover:ring-accent/30"
+              <Btn key={s} v="ghost" className="h-auto! min-h-10 max-w-full rounded-md! px-3! py-2 text-left text-sm! font-medium! text-fg! ring-1 ring-line hover:text-accent! hover:ring-accent/30"
                 onClick={() => { select(null); setText(s); composer.current?.querySelector('textarea')?.focus() }}>
-                <span className="truncate">{s}</span>
+                <span className="min-w-0 whitespace-normal">{s}</span>
               </Btn>
             ))}
           </div>
@@ -150,9 +151,9 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
                     <p className="text-sm leading-6 break-words whitespace-pre-wrap">{turn.request}</p>
                     <SourceTags sources={turn.sources} />
                   </div>
-                  <div className="flex items-start gap-3">
+                  <div className="flex flex-col items-start gap-2 @min-lg:flex-row @min-lg:gap-3">
                     <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-white"><Sparkles size={20} /></span>
-                    <div className="min-w-0 flex-1">
+                    <div className="w-full min-w-0 flex-1">
                       <p className="pt-1.5 text-sm font-semibold">编导智能体</p>
                       {waiting ? (
                         <div role="status" className="mt-3 flex items-center gap-2 text-sm text-fg-2">
@@ -163,7 +164,7 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
                           <p className="mt-2 text-sm leading-6 break-words">{turn.response}</p>
                           {turn.script && <Output script={turn.script} version={++version} created={created} open={() => openProject(turn, created)} />}
                           {turn === last && <div className="mt-3 flex flex-wrap gap-2">
-                            {quick.map(item => <Btn key={item} v="ghost" s="sm" className="bg-surface-2" onClick={() => send(item, sources)}>{item}</Btn>)}
+                            {quick.map(item => <Btn key={item} v="ghost" s="sm" className="max-w-full bg-surface-2" onClick={() => send(item, sources)}><span className="truncate">{item}</span></Btn>)}
                           </div>}
                         </>
                       )}
@@ -180,6 +181,7 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
           text={text} onText={setText} pending={pending} started={!!last} send={send}
           onScope={scope => { setScope(scope); if (task) save({ ...task, scope }) }} />
       </div>
+    </div>
     </div>
   )
 }

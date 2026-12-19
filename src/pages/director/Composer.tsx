@@ -121,7 +121,7 @@ export default function Composer({ bases, scope, onScope, sources, onSources, to
     }
   }
   const chip = (name: string, remove: () => void) => (
-    <Btn key={name} v="ghost" s="sm" className="max-w-64 bg-accent-soft px-2! text-accent!" title={`移除${name}`} onClick={remove}>
+    <Btn key={name} v="ghost" s="sm" className="max-w-full bg-accent-soft px-2! text-accent! @min-lg:max-w-64" title={`移除${name}`} onClick={remove}>
       <span className="truncate">{name}</span><X size={16} />
     </Btn>
   )
@@ -130,7 +130,7 @@ export default function Composer({ bases, scope, onScope, sources, onSources, to
     <div ref={box} className={`relative shrink-0 rounded-md bg-surface ring-1 transition-shadow ${popup ? 'ring-4 ring-accent/20' : 'ring-line-2 focus-within:ring-4 focus-within:ring-accent/20'}`}
       onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); addFiles(Array.from(e.dataTransfer.files)) }}>
       {popup && (
-        <Menu className="top-auto! right-0 bottom-full left-0 max-h-64 overflow-y-auto rounded-t-md! rounded-b-none! border-b border-line bg-surface! p-3! shadow-[var(--shadow-2)]">
+        <Menu className="top-auto! right-0 bottom-full left-0 max-h-[min(16rem,32dvh)] min-w-0! overflow-y-auto rounded-t-md! rounded-b-none! border-b border-line bg-surface! p-2! shadow-[var(--shadow-2)] @min-lg:p-3!">
           <p className="mb-1 px-2 text-xs font-medium text-fg-3">{tool === 'add' ? '添加' : tool === 'mention' ? '引用' : '选择技能'}</p>
           {tool === 'add' ? (
             <MenuItem onClick={() => upload.current?.querySelector('input')?.click()}><UploadIcon size={16} />上传文件或视频</MenuItem>
@@ -182,7 +182,7 @@ export default function Composer({ bases, scope, onScope, sources, onSources, to
           placeholder={started ? '继续描述修改要求，例如：改成 15 秒，开场更有反差' : '今天我能帮你做什么？'}
           value={text} onChange={s => { if (popup) close(); onText(s.slice(0, 2000)) }} />
       </div>
-      <div className="flex items-center gap-1 px-3 pt-1 pb-3">
+      <div className="flex items-center gap-1 px-2 pt-1 pb-3 @min-lg:px-3">
         {([
           ['add', '添加文件', <Plus size={20} />],
           ['mention', '引用商品、素材或知识库', <AtSign size={20} />],
@@ -191,10 +191,10 @@ export default function Composer({ bases, scope, onScope, sources, onSources, to
           <Btn key={id} v="ghost" s="sm" className={`w-8 rounded-full! px-0! text-fg! ${tool === id ? 'bg-surface-3' : ''}`}
             aria-label={label} title={label} aria-expanded={tool === id} onClick={() => select(tool === id ? null : id)}>{icon}</Btn>
         ))}
-        <span className="mx-2 h-4 w-px bg-line-2" />
-        <Btn s="sm" v="ghost" className={`max-w-72 rounded-full! ${scope?.length ? 'bg-accent-soft text-accent!' : 'bg-surface-2'}`}
-          onClick={() => select('knowledge')} title={names.join('、') || '选择知识库'}>
-          <Database size={16} /><span className="truncate">{scopeLabel}</span><ChevronDown size={16} />
+        <span className="mx-2 hidden h-4 w-px bg-line-2 @min-lg:block" />
+        <Btn s="sm" v="ghost" className={`min-w-8 max-w-72 shrink! gap-1! rounded-full! px-2! ${scope?.length ? 'bg-accent-soft text-accent!' : 'bg-surface-2'}`}
+          onClick={() => select('knowledge')} aria-label={`选择知识库：${scopeLabel}`} title={names.join('、') || scopeLabel}>
+          <Database size={16} /><span className="min-w-0 truncate">{scopeLabel}</span><ChevronDown size={16} className="hidden @min-lg:block" />
         </Btn>
         <Btn s="sm" className="ml-auto w-8 rounded-full! px-0!" aria-label="发送" title="发送（Enter），换行（Shift + Enter）" onClick={submit} disabled={!canSend}>
           <ArrowUp size={20} />

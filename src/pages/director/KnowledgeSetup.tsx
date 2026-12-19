@@ -20,9 +20,9 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
   const selected = bases.filter(b => ids.includes(b.id))
   const usable = selected.some(b => b.docs.some(d => d.points.some(p => availability(p) === '已启用')))
   return (
-    <div className="scroll-hover relative h-full overflow-y-auto">
+    <div className="scroll-hover @container relative h-full overflow-y-auto">
       <Btn v="ghost" s="sm" className="absolute top-4 right-4 w-8 px-0!" onClick={close} aria-label="返回编导对话"><X size={20} /></Btn>
-      <div className="mx-auto w-full max-w-4xl px-8 py-12">
+      <div className="mx-auto w-full max-w-4xl px-4 pt-14 pb-6 @min-lg:px-8 @min-lg:py-12">
         <div className="flex items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-accent text-white shadow-[var(--shadow-glow)]"><MessageCircle size={24} /></span>
           <div>
@@ -30,7 +30,7 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
             <p className="mt-1.5 text-sm leading-6 text-fg-2">选择本次任务要用的知识库，和编导智能体对话生成脚本。每次改稿都会参考最新资料，并标注引用来源。</p>
           </div>
         </div>
-        <div className="mt-8 mb-2 flex items-center justify-between">
+        <div className="mt-8 mb-2 flex flex-wrap items-center justify-between gap-1">
           <span className="text-sm font-semibold">任务名称</span>
           <span className="text-xs text-fg-3">选填，留空则按首条消息命名</span>
         </div>
@@ -67,7 +67,7 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
           </div>
         )}
         <div className="mt-8 flex flex-wrap items-center justify-end gap-4">
-          <p className="mr-auto flex flex-1 items-start gap-2 text-xs leading-5 text-fg-2">
+          <p className="mr-auto flex basis-full items-start gap-2 text-xs leading-5 text-fg-2 @min-lg:flex-1">
             <Info size={16} className="mt-0.5 shrink-0" />
             {selected.length && !usable ? '所选知识库暂无可用知识点，可以先对话，资料解析完成后再引用。' : '后续上传并解析的文档也会参与匹配，停用和已过期的内容除外。'}
           </p>

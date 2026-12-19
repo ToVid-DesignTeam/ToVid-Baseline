@@ -51,13 +51,15 @@ export default function App() {
   const fullscreen = FULLSCREEN.includes(active) && !hasAiReview
   // 画布编辑器等全屏页面完全隐藏导航
   const hideNav = !hasAiReview && ((active === 'canvas' && sub[0] === 'edit') || active === 'cockpit')
+  // 仅这两个支持窄屏的业务页面覆盖 GridLayout 的桌面最小宽度和栅格槽宽。
+  const responsive = !hasAiReview && (active === 'knowledge-base' || active === 'director-workflow')
   return (
     <SearchTasks key={space}>
       {fullscreen ? <Page /> : <>
       {/* 新人福利横幅位于全局布局之上并占位下推；GridLayout 根节点内联 100vh，此处以 !important 改为填满剩余高度 */}
       <div className="flex h-screen flex-col">
         <WelfareBanner hidden={hideNav} />
-        <div className="min-h-0 flex-1 [&>div]:!h-full">
+        <div className={`min-h-0 flex-1 [&>div]:!h-full ${responsive ? '@container/workspace [&>div>div]:min-w-0! @max-lg/workspace:[&>div>div>div:last-child>div>div>div:last-child]:gap-x-1! @max-lg/workspace:[&>div>div>div:last-child>div>div>div:last-child]:px-3!' : ''}`}>
           <GridLayout
             container={hideNav ? 'fluid' : (route.container ?? 'fluid')}
             hideNav={hideNav}

@@ -3,7 +3,7 @@ import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
   Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
   Plus, RefreshCw, Ring, ScrollArea, SearchAction, ShieldCheck, Sparkles, Tag, TopBar, Trash2, UnderlineTabs,
-  UploadIcon, toast, useGrid,
+  UploadIcon, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { availability, fileType, formatTime, normalize, pointCount, types, type Base, type Doc, type Entry, type Point } from './model'
@@ -57,16 +57,16 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
       </div>
       <p className="mx-5 mt-3 line-clamp-2 h-10 text-sm leading-5 break-all text-fg-2">{base.description || '暂无描述'}</p>
       <Btn v="ghost" className="absolute! inset-0 h-full! w-full rounded-lg! hover:bg-transparent! active:scale-100!" aria-label={`进入${base.name}`} onClick={() => open()}><span className="sr-only">{base.name}</span></Btn>
-      <div className="relative mx-5 mt-4 flex items-center rounded-sm bg-surface-2 py-1">
-        <Btn s="sm" v="ghost" className="flex-1 hover:text-accent!" onClick={() => open()}>
+      <div className="relative mx-3 mt-4 flex items-center rounded-sm bg-surface-2 py-1">
+        <Btn s="sm" v="ghost" className="flex-1 gap-1! px-1! hover:text-accent!" onClick={() => open()}>
           <FileText size={16} className="text-fg-3" />文档<span className="num text-base">{base.docs.length}</span>
         </Btn>
         <span className="h-4 w-px bg-line-2" />
-        <Btn s="sm" v="ghost" className="flex-1 hover:text-accent!" onClick={() => open(true)}>
+        <Btn s="sm" v="ghost" className="flex-1 gap-1! px-1! hover:text-accent!" onClick={() => open(true)}>
           <Lightbulb size={16} className="text-fg-3" />知识点<span className="num text-base">{pointCount(base)}</span>
         </Btn>
       </div>
-      <div className="flex items-center justify-between gap-2 px-5 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
         <BaseStatus base={base} />
         <span className="text-xs text-fg-3">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
       </div>
@@ -118,8 +118,6 @@ export default function KnowledgePage() {
   const [id, tab, docId, pointId] = useSubPath()
   const { bases, store } = useKnowledge()
   const base = bases.find(b => b.id === id)
-  const { USABLE } = useGrid()
-  const small = USABLE < 760
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
@@ -128,7 +126,7 @@ export default function KnowledgePage() {
   const [points, setPoints] = useState(tab === 'points')
   const [page, setPage] = useState(1)
   const [edge, setEdge] = useState({ start: true, end: true })
-  const frozen = `sticky right-0 transition-[background-color,box-shadow] ${edge.end ? '' : 'shadow-[var(--shadow-freeze-r)]'}`
+  const frozen = `@min-2xl:sticky right-0 transition-[background-color,box-shadow] ${edge.end ? '' : '@min-2xl:shadow-[var(--shadow-freeze-r)]'}`
   const [overlay, show] = useState<Overlay | null>(null)
   const close = () => show(null)
   const reset = () => { setSearch(''); setFilter(''); setLibrary(''); setSource(''); setPage(1) }
@@ -179,9 +177,9 @@ export default function KnowledgePage() {
   )
 
   const actions = (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {!base && <SearchAction value={query} placeholder="搜索知识库" onChange={v => { setQuery(v); reset() }} />}
-      <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>用知识库创作</ActionBtn>
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      {!base && <div className="max-w-full [&>div]:max-w-full"><SearchAction value={query} placeholder="搜索知识库" onChange={v => { setQuery(v); reset() }} /></div>}
+      <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>{base ? '用知识库创作' : '去创作'}</ActionBtn>
       {base ? (
         <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
       ) : (
@@ -191,9 +189,9 @@ export default function KnowledgePage() {
   )
 
   return (
-    <div className="g-sec content-start pb-10">
-      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <PageTitle name={title} />} right={!small && actions} />
-      {small && actions}
+    <div className="g-sec @container content-start pb-10">
+      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <PageTitle name="万象智库" />} right={actions}
+        className="@max-2xl:static @max-2xl:[&>div:last-child]:h-auto! @max-2xl:[&>div:last-child]:flex-col @max-2xl:[&>div:last-child]:items-start @max-2xl:[&>div:last-child]:gap-3 [&>div:last-child>div:first-child]:min-w-0 [&>div:last-child>div:first-child]:max-w-full" />
       {base ? (
         <Panel className="[&>div]:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -210,7 +208,7 @@ export default function KnowledgePage() {
         <>
           <p className="text-sm leading-6 text-fg-2">上传品牌和商品资料，提取知识点，创作时自动匹配并标注来源。<span className="ml-2 text-xs text-fg-3">本地演示</span></p>
           {visible.length > 0 ? (
-            <AutoGrid min={300} max={3}>
+            <AutoGrid min={250} max={8}>
               {visible.map(b => <BaseCard key={b.id} base={b} edit={() => show({ kind: 'form', base: b })} remove={() => show({ kind: 'delete', base: b })} />)}
             </AutoGrid>
           ) : (
@@ -224,12 +222,12 @@ export default function KnowledgePage() {
       )}
       {visible.length > 0 && (
         <Panel pad={false} className="mt-2">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-3 py-4 @min-2xl:px-5 @max-sm:[&_[role=tablist]]:gap-3">
             <UnderlineTabs tabs={[
               `${base ? '文档管理' : '全部文档'} (${visible.reduce((n, b) => n + b.docs.length, 0)})`,
               `${base ? '知识点管理' : '全部知识点'} (${visible.reduce((n, b) => n + pointCount(b), 0)})`,
             ]} value={points ? 1 : 0} onChange={i => changeTab(i === 1)} />
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
               <Field layout="icon" icon="search" value={search} placeholder={points ? '搜索知识点标题或内容' : '搜索文档名称'} className="w-52 max-w-full" onChange={v => { setSearch(v); setPage(1) }} />
               {!base && <Filter label="所属知识库" options={['全部知识库', ...visible.map(b => b.name)]} value={visible.find(b => b.id === library)?.name ?? '全部知识库'}
                 select={name => { setLibrary(visible.find(b => b.name === name)?.id ?? ''); setSource(''); setPage(1) }} />}
