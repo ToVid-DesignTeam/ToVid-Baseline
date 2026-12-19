@@ -22,7 +22,7 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
   return (
     <div className="scroll-hover @container relative h-full overflow-y-auto">
       <Btn v="ghost" s="sm" className="absolute top-4 right-4 w-8 px-0!" onClick={close} aria-label="返回编导对话"><X size={20} /></Btn>
-      <div className="mx-auto w-full max-w-4xl px-4 pt-14 pb-6 @min-lg:px-8 @min-lg:py-12">
+      <div className="mx-auto grid h-full w-full max-w-4xl grid-rows-[auto_auto_auto_auto_minmax(0,1fr)_auto] px-4 pt-12 pb-4 @min-lg:px-8 @min-lg:pt-8">
         <div className="flex items-start gap-4">
           <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-accent text-white shadow-[var(--shadow-glow)]"><MessageCircle size={24} /></span>
           <div>
@@ -30,17 +30,19 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
             <p className="mt-1.5 text-sm leading-6 text-fg-2">选择本次任务要用的知识库，和编导智能体对话生成脚本。每次改稿都会参考最新资料，并标注引用来源。</p>
           </div>
         </div>
-        <div className="mt-8 mb-2 flex flex-wrap items-center justify-between gap-1">
+        <div className="mt-4 mb-2 flex flex-wrap items-center justify-between gap-1">
           <span className="text-sm font-semibold">任务名称</span>
           <span className="text-xs text-fg-3">选填，留空则按首条消息命名</span>
         </div>
         <Field layout="none" inputRef={input} placeholder="例如：春夏新品短视频策划" value={name} onChange={setName} max={40} />
-        <div className="mt-6 mb-3 flex items-center justify-between">
+        <div className="mt-4 mb-3 flex items-center justify-between">
           <span className="text-sm font-semibold">加载知识库</span>
           <span className="text-xs text-fg-3">{selected.length ? `已选 ${selected.length} 个` : '可多选，至少选择 1 个'}</span>
         </div>
-        {bases.length ? (
-          <AutoGrid min={300} max={2} gap={12}>
+        <div role="region" aria-label="知识库卡片" tabIndex={bases.length ? 0 : undefined}
+          className="scroll-hover min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent">
+          {bases.length ? (
+            <AutoGrid min={300} max={2} gap={12} className="p-1">
             {bases.map(b => {
               const checked = ids.includes(b.id)
               const [Icon, color] = icons[b.id === 'brand' || b.id === 'creative' || b.id === 'rules' ? b.id : 'custom']
@@ -59,14 +61,15 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
                 </div>
               )
             })}
-          </AutoGrid>
-        ) : (
-          <div className="rounded-md bg-surface-2 py-12 text-center">
-            <p className="mb-3 text-sm text-fg-2">当前空间还没有知识库</p>
-            <Btn v="secondary" onClick={() => navigate('knowledge-base')}>前往万象智库</Btn>
-          </div>
-        )}
-        <div className="mt-8 flex flex-wrap items-center justify-end gap-4">
+            </AutoGrid>
+          ) : (
+            <div className="rounded-md bg-surface-2 p-3 text-center">
+              <p className="mb-3 text-sm text-fg-2">当前空间还没有知识库</p>
+              <Btn v="secondary" onClick={() => navigate('knowledge-base')}>前往万象智库</Btn>
+            </div>
+          )}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2 @min-lg:gap-4">
           <p className="mr-auto flex basis-full items-start gap-2 text-xs leading-5 text-fg-2 @min-lg:flex-1">
             <Info size={16} className="mt-0.5 shrink-0" />
             {selected.length && !usable ? '所选知识库暂无可用知识点，可以先对话，资料解析完成后再引用。' : '后续上传并解析的文档也会参与匹配，停用和已过期的内容除外。'}
