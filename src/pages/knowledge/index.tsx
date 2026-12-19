@@ -345,13 +345,7 @@ export default function KnowledgePage() {
                           <>
                             <td className="text-xs font-medium text-fg-2">{fileType(doc.name)}</td>
                             <td className="max-w-48 whitespace-normal"><DocState doc={doc} /></td>
-                            <td onClick={e => e.stopPropagation()}>
-                              {doc.points.length ? (
-                                <Btn s="sm" v="ghost" className="num gap-1! px-0! text-sm! text-accent!" aria-label={`查看 ${doc.name} 的 ${doc.points.length} 个知识点`} onClick={() => changeTab(true, doc)}>
-                                  {doc.points.length}<ArrowRight size={16} />
-                                </Btn>
-                              ) : <span className="text-fg-3">—</span>}
-                            </td>
+                            <td className="num cursor-default text-fg-2" onClick={e => e.stopPropagation()}>{doc.points.length}</td>
                           </>
                         )}
                         <td className="num text-fg-2">{formatTime(point?.updated ?? doc.uploaded)}</td>
