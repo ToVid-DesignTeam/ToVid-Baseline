@@ -1,7 +1,8 @@
 import type { ComponentType, ReactNode } from 'react'
-import { Database, Flame, GraduationCap, LayoutDashboard, WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
+import { Clapperboard, Database, Flame, GraduationCap, LayoutDashboard, WxAdCompass, WxAssetLibrary, WxCanvasStudio, WxDreamFactory, WxFeaturedWorks, WxInspirationHub, WxMyWorks, WxSmartCreate, WxToolbox } from '@/aurora-kit'
 import InspirationPage from '@/pages/inspiration'
 import KnowledgePage from '@/pages/knowledge'
+import DirectorPage from '@/pages/director'
 import FeaturedPage from '@/pages/featured'
 import { AcademyPage, FormulaPage } from '@/pages/community'
 import AssetsPage from '@/pages/assets'
@@ -49,6 +50,7 @@ export const routes: AppRoute[] = [
   { id: 'formula', en: 'Formula', group: 'discover', label: '爆款公式', icon: (p) => <Flame {...p} />, component: FormulaPage },
   { id: 'assets', en: 'Assets', group: 'discover', label: '资产库', icon: (p) => <WxAssetLibrary {...p} />, component: AssetsPage },
   { id: 'knowledge-base', en: 'Knowledge Base', group: 'discover', label: '万象智库', icon: (p) => <Database {...p} />, component: KnowledgePage, container: 'constrained' },
+  { id: 'director-workflow', en: 'Director', group: 'create', label: '编导产线', icon: (p) => <Clapperboard {...p} />, component: DirectorPage },
   { id: 'smart-create', en: 'Create', group: 'create', label: '万象智作', icon: (p) => <WxSmartCreate {...p} />, component: SmartCreatePage },
   { id: 'canvas', en: 'Canvas', group: 'create', label: '万象画布', icon: (p) => <WxCanvasStudio {...p} />, component: CanvasPage, container: 'constrained' },
   { id: 'dream-factory', en: 'Dream Factory', group: 'create', label: '一键梦工厂', icon: (p) => <WxDreamFactory {...p} />, component: DreamFactoryPage },

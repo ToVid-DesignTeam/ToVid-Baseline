@@ -166,7 +166,7 @@ export default function KnowledgePage() {
   const title = '万象智库-知识库'
   const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
     ? `${base.name} · ${doc.name}` : doc.name)
-  const onScript = () => navigate(`smart-create/free/knowledge-base${base ? `/${base.id}` : ''}`)
+  const createWithKnowledge = () => navigate(`director-workflow/knowledge${base ? `/${base.id}` : ''}`)
 
   if (id && !base) return (
     <div className="g-sec content-start">
@@ -181,7 +181,7 @@ export default function KnowledgePage() {
   const actions = (
     <div className="flex flex-wrap items-center justify-end gap-2">
       {!base && <SearchAction value={query} placeholder="搜索知识库" onChange={v => { setQuery(v); reset() }} />}
-      <ActionBtn icon={<Sparkles size={16} />} onClick={onScript}>商品营销脚本</ActionBtn>
+      <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>用知识库创作</ActionBtn>
       {base ? (
         <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
       ) : (

@@ -36,7 +36,7 @@ export function KnowledgeScope(props: MatchProps) {
   )
 }
 
-function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: MatchProps & { bases: Base[]; close: () => void }) {
+export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: MatchProps & { bases: Base[]; close: () => void }) {
   const [draft, setDraft] = useState<Scope>(scope?.filter(id => bases.some(b => b.id === id)))
   const preview = retrieve(bases, product, prompt, draft)
   const checked = draft ?? bases.map(b => b.id)
