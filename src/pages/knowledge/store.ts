@@ -67,7 +67,7 @@ function createStore(key: string, legacyKey: string) {
     await new Promise(resolve => setTimeout(resolve, 2200))
     patchDoc(baseId, doc.id, d => ({
       ...d, state: error ? '解析失败' : '已完成', source, error,
-      points: error ? [] : extract(source, Date.now()),
+      points: error ? [] : extract(source.filter(s => !d.deletedPointLocations?.includes(s.location)), Date.now()),
     }))
   }
   return {
@@ -98,6 +98,17 @@ function createStore(key: string, legacyKey: string) {
     savePoint(id: string, docId: string, point: Point) {
       patchDoc(id, docId, d => ({ ...d, points: d.points.map(p => p.id === point.id
         ? { ...point, edited: true, updated: Date.now() } : p) }))
+    },
+    deletePoint(id: string, docId: string, pointId: string) {
+      patchDoc(id, docId, doc => {
+        const point = doc.points.find(p => p.id === pointId)
+        if (!point) return doc
+        return {
+          ...doc,
+          points: doc.points.filter(p => p.id !== pointId),
+          deletedPointLocations: [...(doc.deletedPointLocations ?? []), point.location],
+        }
+      })
     },
   }
 }

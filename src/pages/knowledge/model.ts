@@ -15,6 +15,7 @@ export type Doc = {
   state: '待解析' | '解析中' | '已完成' | '解析失败'
   source: Source[]
   points: Point[]
+  deletedPointLocations?: string[]
   error?: string
   simulated?: boolean
 }

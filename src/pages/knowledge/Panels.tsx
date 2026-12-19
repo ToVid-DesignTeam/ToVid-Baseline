@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowRight, Btn, Check, CheckIcon, ChevronDown, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, RefreshCw,
-  Ring, Switch, Tag, TitleHead, UnderlineTabs, Upload, X, toast,
+  ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, RefreshCw,
+  Ring, Tag, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
 import { availability, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
@@ -286,6 +286,7 @@ function LinkUpload({ base, draft, change, loading, setLoading, close, submit }:
 export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint, onRetry }: Close & {
   entry: Entry; highlight?: string; onPoint: (p: Point) => void; onRetry: () => void
 }) {
+  const pointsByLocation = new Map(doc.points.map(point => [point.location, point]))
   return (
     <Drawer open side="right" width={560} label="查看文档" onClose={close}>
       <TitleHead title={doc.name} right={<CloseBtn close={close} />} />
@@ -301,8 +302,8 @@ export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint
             <p className="mt-6 mb-3 text-sm font-semibold">{doc.simulated ? '解析示例' : '原文片段'} · {doc.points.length} 个知识点</p>
             <div className="space-y-3">
               {doc.source.map((s, i) => {
-                const point = doc.points[i]
-                const focus = point?.id === highlight
+                const point = pointsByLocation.get(s.location)
+                const focus = !!point && point.id === highlight
                 return (
                   <div key={i} ref={el => { if (el && focus) el.scrollIntoView({ block: 'nearest' }) }}
                     className={`rounded-md p-4 ${focus ? 'bg-accent-soft' : 'bg-surface-2'}`}>
@@ -334,49 +335,112 @@ export function PointDrawer({ entry: { base, doc }, point, close, onSource }: Cl
   entry: Entry; point: Point; onSource: () => void
 }) {
   const { store } = useKnowledge()
+  const [editing, setEditing] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [title, setTitle] = useState(point.title)
   const [content, setContent] = useState(point.content)
   const [enabled, setEnabled] = useState(point.enabled)
-  const status = availability({ ...point, title, content, enabled })
-  const changed = title.trim() !== point.title || content.trim() !== point.content || point.enabled !== enabled
+  const titleInput = useRef<HTMLInputElement>(null)
+  const editAction = useRef<HTMLDivElement>(null)
+  const deleteAction = useRef<HTMLDivElement>(null)
+  const restoreFocus = useRef<'edit' | 'delete' | null>(null)
+  useEffect(() => {
+    if (editing) titleInput.current?.focus()
+    else if (!confirmingDelete && restoreFocus.current) {
+      const action = restoreFocus.current === 'delete' ? deleteAction : editAction
+      action.current?.querySelector('button')?.focus()
+      restoreFocus.current = null
+    }
+  }, [editing, confirmingDelete])
+  const status = availability(editing ? { ...point, title, content, enabled } : point)
+  const changed = title.trim() !== point.title.trim() || content.trim() !== point.content.trim() || point.enabled !== enabled
+  const finishEditing = () => {
+    restoreFocus.current = 'edit'
+    setEditing(false)
+  }
+  const drawerTitle = editing ? '编辑知识点' : '知识点详情'
+  if (confirmingDelete) return (
+    <ConfirmModal open tone="danger" title="删除知识点？" confirm="确认删除"
+      desc={`删除后，「${point.title}」将不再用于后续创作，且无法恢复。来源文档和已生成的内容不受影响。`}
+      onClose={() => {
+        restoreFocus.current = 'delete'
+        setConfirmingDelete(false)
+      }}
+      onConfirm={() => {
+        store.deletePoint(base.id, doc.id, point.id)
+        close()
+        toast.success('知识点已删除')
+      }} />
+  )
   return (
-    <Drawer open side="right" label="知识点详情" width={520} onClose={close}>
-      <TitleHead title="知识点详情" right={<CloseBtn close={close} />} />
+    <Drawer open side="right" label={drawerTitle} width={520} onClose={editing ? finishEditing : close}>
+      <TitleHead title={drawerTitle} right={<CloseBtn close={editing ? finishEditing : close} />} />
       <ModalBody>
         <div className="space-y-5">
           <div>
             <div className="mb-2 flex items-center gap-2"><Tag tone="accent">{point.kind}</Tag>{point.edited && <Tag>已编辑</Tag>}</div>
             <p className="mt-2 text-xs text-fg-3">{base.name} · 更新于 {formatTime(point.updated)}</p>
           </div>
-          <div className="space-y-3">
-            <Field label="知识点标题" value={title} onChange={setTitle} required />
-            <Field kind="textarea" label="知识点内容" value={content} rows={7} onChange={setContent} required />
-            <p className="text-xs leading-5 text-fg-2">保存只修改知识点，不改动来源文档。重新解析文档会覆盖手动编辑的内容和启用设置。</p>
-          </div>
+          {editing ? (
+            <div className="space-y-3">
+              <Field inputRef={titleInput} label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
+              <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} rows={7} onChange={setContent} required />
+              <p className="text-sm leading-5 text-fg-2">保存只修改知识点，不改动来源文档。重新解析文档会覆盖手动编辑的内容和启用设置。</p>
+            </div>
+          ) : (
+            <div className="space-y-4 rounded-md bg-surface-2 p-4">
+              <div>
+                <p className="text-sm text-fg-2">知识点标题</p>
+                <p className="mt-1 text-base font-semibold wrap-anywhere">{point.title}</p>
+              </div>
+              <div>
+                <p className="text-sm text-fg-2">知识点内容</p>
+                <p className="mt-1 text-sm leading-6 wrap-anywhere whitespace-pre-wrap">{point.content}</p>
+              </div>
+            </div>
+          )}
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <p className="text-sm font-semibold">启用知识点</p>
-              <p className="mt-1 text-xs text-fg-2" role="status">{status === '已启用' ? '相关任务可自动检索此知识点' : `${status}，不会用于新任务`}</p>
+              <p className="text-sm font-semibold">知识点状态</p>
+              <p className="mt-1 text-sm text-fg-2" role="status">{status === '已启用' ? '已启用，相关任务可自动检索' : `${status}，不会用于新任务`}</p>
             </div>
-            <Switch on={enabled} onChange={setEnabled} />
+            {editing && <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>}
           </div>
           <div className="rounded-md bg-surface-2 p-4">
             <p className="text-xs text-fg-2">来源文档 · {point.location}{doc.simulated && ' · 模拟解析'}</p>
             <p className="my-2 break-all text-sm font-semibold">{doc.name}</p>
-            <Btn s="sm" v="ghost" className="px-0! text-accent!" disabled={changed} onClick={onSource}>
+            <Btn s="sm" v="ghost" className="min-h-11 px-0! text-accent!" disabled={editing} onClick={onSource}>
               查看来源文档<ArrowRight size={16} />
             </Btn>
-            {changed && <p className="text-xs text-fg-2">请先保存修改，再查看来源。</p>}
+            {editing && <p className="text-sm text-fg-2">退出编辑后可查看来源。</p>}
           </div>
         </div>
       </ModalBody>
       <ModalFoot>
-        <Btn v="secondary" onClick={close}>取消</Btn>
-        <Btn disabled={!title.trim() || !content.trim() || !changed} onClick={() => {
-          store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim(), enabled })
-          toast.success('知识点已保存，新任务将使用最新设置')
-          close()
-        }}><CheckIcon size={16} />保存修改</Btn>
+        {editing ? (
+          <>
+            <Btn v="secondary" className="min-h-11" onClick={finishEditing}>取消</Btn>
+            <Btn className="min-h-11" disabled={!title.trim() || !content.trim() || !changed} onClick={() => {
+              store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim(), enabled })
+              toast.success('知识点已保存，新任务将使用最新设置')
+              finishEditing()
+            }}><CheckIcon size={16} />保存修改</Btn>
+          </>
+        ) : (
+          <>
+            <div ref={deleteAction} className="mr-auto">
+              <Btn v="ghost" className="min-h-11 text-danger!" onClick={() => setConfirmingDelete(true)}><Trash2 size={16} />删除</Btn>
+            </div>
+            <div ref={editAction}>
+              <Btn className="min-h-11" onClick={() => {
+                setTitle(point.title)
+                setContent(point.content)
+                setEnabled(point.enabled)
+                setEditing(true)
+              }}><Pencil size={16} />编辑</Btn>
+            </div>
+          </>
+        )}
       </ModalFoot>
     </Drawer>
   )

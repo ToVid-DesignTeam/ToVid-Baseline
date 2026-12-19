@@ -417,7 +417,7 @@ export default function KnowledgePage() {
           onClose={close} onConfirm={() => { store.retry(overlay.entry.base.id, overlay.entry.doc); changeTab(false); toast.info('已开始重新解析') }} />
       )}
       {overlay?.kind === 'view' && current && (selected ? (
-        <PointDrawer entry={current} point={selected} close={close} onSource={() => show({ kind: 'view', docId: current.doc.id, highlight: selected.id })} />
+        <PointDrawer key={selected.id} entry={current} point={selected} close={close} onSource={() => show({ kind: 'view', docId: current.doc.id, highlight: selected.id })} />
       ) : (
         <DocumentDrawer entry={current} highlight={overlay.highlight} close={close} onPoint={p => view(current.doc, p)}
           onRetry={() => show({ kind: 'retry', entry: current })} />
