@@ -1,11 +1,11 @@
 import { fmtDay, todayNo } from '@/aurora-kit'
-import type { Category } from './discovery'
+import type { Category, VideoTag } from './discovery'
 import calcium from './calcium.webp'
 import nutrition from './nutrition.webp'
 import coat from './coat.webp'
 
 /** 灵感视频示例数据（临时数据，接入内容接口后替换） */
-export type Inspo = { id: string; title: string; categories?: Category[]; photo: string; img: string; video: string; ratio: number; duration: number; author: string; avatar: string; fans: number; level: number; plays: number; likes: number; days: number }
+export type Inspo = { id: string; title: string; categories?: Category[]; videoTags?: Exclude<VideoTag, '类型不限'>[]; photo: string; img: string; video: string; ratio: number; duration: number; author: string; avatar: string; fans: number; level: number; plays: number; likes: number; days: number }
 
 /** 按比例裁切缩略图：ratio = 宽 / 高 */
 export const thumb = (id: string, ratio: number, w = 480) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&h=${Math.round(w / ratio)}&q=75`
@@ -115,7 +115,19 @@ function makeVideo([title, photo, ratio, , plays, likes]: typeof raw[number], i:
   return { id: `${source}${i}`, title, photo, img: photo.startsWith('photo-') ? thumb(photo, ratio) : photo, video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : olderDays[k - 53] }
 }
 
-export const DOUYIN_SAMPLE = examples.map(([categories, ...row], i) => ({ ...makeVideo(row, i, 'dy'), categories }))
+// 演示标签来自样例配置，不从播放量推算真实完播率或涨粉率。
+const sampleTags: Record<Exclude<VideoTag, '类型不限'>, string[]> = {
+  低粉爆款: ['dy0', 'dy5', 'dy6', 'dy12', 'dy16'],
+  高完播率: ['dy0', 'dy3', 'dy6', 'dy8', 'dy10', 'dy15'],
+  高涨粉率: ['dy1', 'dy3', 'dy5', 'dy7', 'dy11', 'dy16'],
+  高点赞率: ['dy4', 'dy7', 'dy8', 'dy9', 'dy11', 'dy15', 'dy17'],
+}
+
+export const DOUYIN_SAMPLE = examples.map(([categories, ...row], i) => {
+  const video = makeVideo(row, i, 'dy')
+  const videoTags = (Object.keys(sampleTags) as (keyof typeof sampleTags)[]).filter(tag => sampleTags[tag].includes(video.id))
+  return { ...video, categories, videoTags }
+})
 export const INSPOS: Inspo[] = [
   ...raw,
   ...moreCovers.map((cover, i) => [MORE_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.45 + ((i * 7) % 9) / 10)), Math.round(raw[i][5] * (0.45 + ((i * 5) % 9) / 10))] as typeof raw[number]),

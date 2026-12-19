@@ -42,9 +42,10 @@ import { useSearchTasks, type SearchTask } from "./SearchTasks"
 import SearchHistory, { Elapsed } from "./SearchHistory"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
+import VideoTagFilter from "./VideoTagFilter"
 import {
-  defaults, orders, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
-  type Order, type Period, type SearchQuery, type Subscription,
+  defaults, defaultVideoTag, orders, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
+  type Order, type Period, type SearchQuery, type Subscription, type VideoTag,
 } from "./discovery"
 import {
   DOUYIN_SAMPLE,
@@ -64,7 +65,7 @@ const SK_RATIOS = [9 / 16, 1, 3 / 4, 9 / 16, 4 / 3, 3 / 4, 9 / 16, 1]
 
 const subscriptionPath = 'inspiration/subscriptions'
 const resultPeriods: Period[] = ['不限', '近 1 天', '近 7 天', '近半年']
-const resultDefaults = { period: resultPeriods[0], order: orders[0] }
+const resultDefaults: { period: Period; order: Order; videoTag: VideoTag } = { period: resultPeriods[0], order: orders[0], videoTag: defaultVideoTag }
 
 export default function InspirationPage() {
   const key = `inspiration:subscriptions:v1:${useUser().id}:${useSpaceId()}`
@@ -75,7 +76,7 @@ export default function InspirationPage() {
   const [draft, setDraft] = useState<SearchQuery | null>(null)
   const [history, setHistory] = useState(false)
   const [range, setRange] = useState(() => lastDays(7, TODAY))
-  const [resultFilters, setResultFilters] = useState<{ period: Period; order: Order }>(resultDefaults)
+  const [resultFilters, setResultFilters] = useState(resultDefaults)
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const cancelTrigger = useRef<HTMLButtonElement>(null)
@@ -203,6 +204,7 @@ export default function InspirationPage() {
         value={resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
         onChange={value => setResultFilters(filters => ({ ...filters, period: value === '发布时间不限' ? '不限' : value as Period }))}
       />
+      {preview && <VideoTagFilter value={resultFilters.videoTag} onChange={videoTag => setResultFilters(filters => ({ ...filters, videoTag }))} />}
       <Dropdown
         label="排序方式"
         icon={<ArrowUpDown size={16} aria-hidden />}
@@ -362,7 +364,7 @@ export default function InspirationPage() {
               <span className="truncate text-lg font-semibold" title={queryLabel(preview)}>{queryLabel(preview)}</span>
               <Tag tone={existing ? 'success' : 'accent'}>{existing ? '已订阅' : '检索结果'}</Tag>
             </div>
-            <p className="mt-1 text-sm text-fg-2">
+            <p className="mt-1 text-sm text-fg-2" aria-live="polite">
               找到 {list.length} 个视频
               {!existing && (remaining < 0 ? `。已有订阅超过 ${SUBSCRIPTION_LIMIT} 条，请先管理订阅。`
                 : remaining === 0 ? `。已订满 ${SUBSCRIPTION_LIMIT} 个关键词，可替换一条已有订阅。`
@@ -377,6 +379,11 @@ export default function InspirationPage() {
         <Feed key={JSON.stringify([id, mine ? resultFilters : range, mine, selected])} items={list} onOpen={setCur} />
       ) : !mine ? (
         <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(range)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setRange(lastDays(30, TODAY)); showFirst() }} />
+      ) : preview && resultFilters.videoTag !== defaultVideoTag ? (
+        <Empty icon={<Search size={32} />} title="当前筛选下暂无视频"
+          detail={`未找到符合「${resultFilters.videoTag}」及所选发布时间的视频。`}
+          action="清除筛选"
+          onClick={() => setResultFilters(filters => ({ ...filters, period: '不限', videoTag: defaultVideoTag }))} />
       ) : showResultFilters && batch.length > 0 ? (
         <Empty icon={<CalendarDays size={32} />} title="所选时间内暂无视频"
           detail="放宽发布时间可查看本批结果中的其他视频。" action="查看全部时间"

@@ -3,6 +3,9 @@ import type { Inspo } from './data'
 
 export const periods = ['不限', '近 1 天', '近 7 天', '近 30 天', '近半年'] as const
 export const orders = ['综合排序', '点赞最多', '播放量最多'] as const
+export const videoTags = ['类型不限', '低粉爆款', '高完播率', '高涨粉率', '高点赞率'] as const
+export type VideoTag = (typeof videoTags)[number]
+export const defaultVideoTag = videoTags[0]
 export const categories = [
   '垂类不限', '剧情', '明星', '综艺', '电影', '电视剧', '音乐', '二次元',
   '游戏', '社会时政', '公益', '随拍', '舞蹈', '动物', '三农', '科技',
@@ -15,8 +18,8 @@ export type Category = Exclude<typeof categories[number], '垂类不限'>
 export type SearchQuery = { keyword: string; category?: Category }
 export type Period = (typeof periods)[number]
 export type Order = (typeof orders)[number]
-export type Filters = { period: Period | DateRange; order: Order; category?: Category }
-export type Subscription = SearchQuery & { period: Period; order: Order; paused: boolean; intervalDays?: 1 | 7 }
+export type Filters = { period: Period | DateRange; order: Order; category?: Category; videoTag?: VideoTag }
+export type Subscription = SearchQuery & { period: Period; order: Order; videoTag?: VideoTag; paused: boolean; intervalDays?: 1 | 7 }
 export const SUBSCRIPTION_LIMIT = 5
 export const defaults: Filters = { period: '不限', order: '综合排序' }
 
@@ -87,6 +90,7 @@ export function selectVideos(videos: Inspo[], today: number, keyword: string, fi
   }
   return videos
     .filter(v => (!filters.category || v.categories?.includes(filters.category)) &&
+      (!filters.videoTag || filters.videoTag === defaultVideoTag || v.videoTags?.includes(filters.videoTag)) &&
       inPeriod(v.days, filters.period, today) && (!term || matchKeyword(v, keyword)))
     .sort((a, b) => {
       if (filters.order === '点赞最多') return b.likes - a.likes

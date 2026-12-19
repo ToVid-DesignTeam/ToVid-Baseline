@@ -3,7 +3,8 @@ import {
   BellRing, Btn, Check, CheckIcon, ConfirmModal, Modal, ModalBody, ModalFoot, TitleHead, X,
 } from '@/aurora-kit'
 import { TODAY, type Inspo } from './data'
-import { orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, type Period, type SearchQuery, type Subscription } from './discovery'
+import { defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, type Period, type SearchQuery, type Subscription } from './discovery'
+import VideoTagFilter from './VideoTagFilter'
 
 const frequencies = [
   { days: 1, label: '每天更新' },
@@ -49,14 +50,15 @@ export default function SubscriptionDialog({ initial, subscriptions, query, vide
   const label = queryLabel(query)
   const [period, setPeriod] = useState<Period>(initial?.period ?? '不限')
   const [order, setOrder] = useState(initial?.order ?? orders[0])
+  const [videoTag, setVideoTag] = useState(initial?.videoTag ?? defaultVideoTag)
   const [intervalDays, setIntervalDays] = useState<IntervalDays>(initial?.intervalDays === 7 ? 7 : 1)
   const [confirm, setConfirm] = useState(false)
   const [replace, setReplace] = useState<Subscription>()
   const full = !initial && subscriptions.length === SUBSCRIPTION_LIMIT
-  const count = selectVideos(videos, TODAY, '', { order, period }).slice(0, 20).length
+  const count = selectVideos(videos, TODAY, '', { order, period, videoTag }).slice(0, 20).length
   const title = initial ? '编辑订阅' : full ? '替换订阅' : '订阅关键词'
   const save = () => {
-    onSave({ keyword: query.keyword, category: query.category, period, order, intervalDays, paused: initial?.paused ?? false }, full ? replace : undefined)
+    onSave({ keyword: query.keyword, category: query.category, period, order, videoTag, intervalDays, paused: initial?.paused ?? false }, full ? replace : undefined)
   }
 
   if (confirm && initial) {
@@ -114,6 +116,10 @@ export default function SubscriptionDialog({ initial, subscriptions, query, vide
           )}
           <Options label="发布时间" items={periods} value={period} onChange={setPeriod} />
           <Options label="排序方式" items={orders} value={order} onChange={setOrder} />
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-surface-2 px-3 py-1 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
+            <span className="text-sm text-fg-2">视频标签</span>
+            <VideoTagFilter value={videoTag} onChange={setVideoTag} />
+          </div>
           <div role="radiogroup" aria-label="更新频率">
             <p className="mb-2 text-xs text-fg-2">更新频率</p>
             <div className="flex gap-3">
@@ -137,7 +143,7 @@ export default function SubscriptionDialog({ initial, subscriptions, query, vide
             <div>
               <p className="font-semibold" aria-live="polite">
                 {initial?.paused ? '订阅已暂停，保存后仍将保持暂停' :
-                  count ? `当前有 ${count} 个视频符合推送条件` : '当前条件下暂无视频，可放宽发布时间'}
+                  count ? `当前有 ${count} 个视频符合推送条件` : '当前条件下暂无视频，可调整视频标签或发布时间'}
               </p>
               <p className="mt-1 text-xs leading-5 text-fg-2">
                 {initial?.paused ? '恢复后' : '订阅后'}，{intervalDays === 1 ? '每天' : '每 7 天'}从抖音更新一次，按所选条件向「我的订阅」推送最多 20 个视频。
