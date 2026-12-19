@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
-  ArrowRight, Btn, CheckIcon, Drawer, Field, FileText, ImageIcon, Modal, ModalBody, ModalFoot, RefreshCw,
-  Ring, Switch, Table2, Tag, TitleHead, Upload, Video, X, toast,
+  ArrowRight, Btn, Check, CheckIcon, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, RefreshCw,
+  Ring, Switch, Tag, TitleHead, Upload, X, toast,
 } from '@/aurora-kit'
 import { availability, fileType, formats, formatTime, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
@@ -12,25 +12,20 @@ export function CloseBtn({ close }: Close) {
 }
 
 const futureContentTypes = [
-  { id: 'media', label: '音视频', icon: Video },
-  { id: 'structured', label: '结构化文档', icon: Table2 },
+  { id: 'media', label: '音视频' },
+  { id: 'structured', label: '结构化文档' },
 ]
 
 function KnowledgeContentTypes() {
   return (
-    <div role="group" aria-labelledby="knowledge-content-type" className="space-y-2">
-      <p id="knowledge-content-type" className="text-sm font-medium text-fg-2">知识库内容</p>
-      <div className="flex flex-wrap gap-2">
-        <span className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-accent-soft px-3 text-sm font-semibold text-fg">
-          <ImageIcon size={16} aria-hidden />图像/富文本<CheckIcon size={16} aria-hidden />
-          <span className="sr-only">（当前支持）</span>
-        </span>
-        {futureContentTypes.map(({ id, label, icon: Icon }) => (
-          <div key={id} className="group/soon relative">
-            <Btn type="button" v="ghost" aria-disabled="true" aria-describedby={`knowledge-content-${id}`}
-              className="min-h-11 cursor-not-allowed! bg-surface-2 px-3! text-sm! text-fg-2! hover:bg-surface-2! focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-surface-2!">
-              <Icon size={16} aria-hidden />{label}
-            </Btn>
+    <div role="radiogroup" aria-labelledby="knowledge-content-type" className="space-y-1">
+      <p id="knowledge-content-type" className="text-sm font-medium text-fg-2">内容</p>
+      <div className="flex flex-wrap gap-x-4 [&_label]:min-h-11">
+        <Check radio on label="图像/富文本" />
+        {futureContentTypes.map(({ id, label }) => (
+          <div key={id} role="group" tabIndex={0} aria-label={label} aria-describedby={`knowledge-content-${id}`}
+            className="group/soon relative rounded-xs text-fg-2 focus-visible:outline-2 focus-visible:outline-accent [&>label]:opacity-100!">
+            <Check radio on={false} disabled label={label} />
             <span role="tooltip" id={`knowledge-content-${id}`}
               className="invisible absolute bottom-full left-0 z-10 mb-1 whitespace-nowrap rounded-sm bg-surface-3 px-2 py-1 text-sm text-fg shadow-[var(--shadow-2)] group-focus-within/soon:visible group-hover/soon:visible">
               敬请期待
@@ -68,13 +63,13 @@ export function BaseForm({ base, close, onCreated }: Close & { base?: Base; onCr
       <TitleHead title={title} right={<CloseBtn close={close} />} />
       <ModalBody>
         <div className="space-y-3">
-          <Field layout={base ? undefined : 'top'} label={base ? '知识库名称' : '知识库中文名称'} required placeholder="例如：售后政策知识库" max={40} value={name} onChange={setName}
+          <Field label={base ? '知识库名称' : '中文名称'} required placeholder="例如：售后政策知识库" max={40} value={name} onChange={setName}
             state={duplicate ? 'error' : 'default'} error="该知识库名称已存在" />
-          <Field layout={base ? undefined : 'top'} label="知识库英文名称" required={!base} placeholder="例如：after_sales_policy" max={64}
+          <Field label={base ? '知识库英文名称' : '英文名称'} required={!base} placeholder="例如：after_sales_policy" max={64}
             value={englishName} onChange={setEnglishName} state={englishError ? 'error' : 'default'} error={englishError} />
           {!base && !englishError && <p className="text-sm text-fg-2">以字母开头，可含字母、数字和下划线。</p>}
           {!!base && <Field label="业务范围" placeholder="例如：户外服饰、品牌运营" max={24} value={scope} onChange={setScope} />}
-          <Field layout={base ? undefined : 'top'} kind="textarea" label="知识库描述" required={!base} placeholder="例如：退换货、保修与安装规则" rows={3} max={240} value={description} onChange={setDescription} />
+          <Field kind="textarea" label={base ? '知识库描述' : '描述'} required={!base} placeholder="例如：退换货、保修与安装规则" rows={3} max={240} value={description} onChange={setDescription} />
           {!base && <KnowledgeContentTypes />}
         </div>
       </ModalBody>
