@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
 import { useSpaceId, useUser } from '@/app/user'
-import { classify, extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, type Base, type Doc, type Point } from './model'
+import { classify, extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, withFormatExamples, type Base, type Doc, type Point } from './model'
 
 // 本地演示：解析任务属于空间，切换页面不会中断，也不会写入另一个空间。
 function restore(key: string, legacyKey: string): Base[] {
+  const examplesKey = `${key}:format-examples-v1`
   try {
     const saved = localStorage.getItem(key)
     const data = JSON.parse(saved ?? localStorage.getItem(legacyKey) ?? 'null') as Base[] | null
@@ -23,12 +24,23 @@ function restore(key: string, legacyKey: string): Base[] {
           }
         }
       }
-      return data
+      if (localStorage.getItem(examplesKey)) return data
+      const updated = withFormatExamples(data)
+      try {
+        if (updated !== data) localStorage.setItem(key, JSON.stringify(updated))
+        localStorage.setItem(examplesKey, '1')
+      } catch { /* 浏览器存储不可用时仍展示本次补齐的示例 */ }
+      return updated
     }
   } catch {
     // 本地缓存不可用时仍可在内存中完成演示。
   }
-  return seedBases()
+  const seeded = seedBases()
+  try {
+    localStorage.setItem(key, JSON.stringify(seeded))
+    localStorage.setItem(examplesKey, '1')
+  } catch { /* 浏览器存储不可用时保留内存中的示例 */ }
+  return seeded
 }
 
 function createStore(key: string, legacyKey: string) {

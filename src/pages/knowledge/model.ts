@@ -67,7 +67,7 @@ function seedBuilder() {
 
 export function seedBases(): Base[] {
   const { base, doc } = seedBuilder()
-  return [
+  return withFormatExamples([
     base('brand', '山岚电商运营知识库', '户外服饰', '统一品牌表达、商品卖点和活动口径，用于短视频脚本与直播带货。', [
       doc('商品事实表（SKU 卖点表）.xlsx', [
         ['商品事实', '轻羽防晒衣 · 面料成分', '轻羽防晒衣采用 88% 锦纶和 12% 氨纶，袖口设有拇指孔。', sun],
@@ -125,7 +125,40 @@ export function seedBases(): Base[] {
       ], '解析服务超时，请重新解析。'),
     ]),
     ...seedExtraBases({ base, doc }),
-  ]
+  ])
+}
+
+const formatExamples = [
+  ['商品培训简报.ppt', '给新人讲解时，先介绍适用场景，再说明资料的查询路径。'],
+  ['户外出行手册.epub', '按行前准备、途中检查和收纳整理三个小节组织手册。'],
+  ['商品信息核对表.pdf', '发布前核对资料标题、更新时间和适用范围。'],
+  ['售后交接说明.doc', '交接时记录已处理事项和下一步负责人员。'],
+  ['品牌物料交付说明.docx', '交付前确认封面、正文和附录都对应同一版本。'],
+  ['拍摄当天记录.txt', '按拍摄顺序记录取景、补拍和待确认事项。'],
+  ['常见问题示例.faq.xlsx', '一行记录一个常见问题及其对应答复，方便后续查阅。'],
+  ['开场话术笔记.markdown', '分别整理场景引入、用户疑问和演示过渡。'],
+  ['内容发布清单.md', '提交前依次检查封面、字幕和来源说明。'],
+  ['季度内容复盘.pptx', '按目标、执行结果和下一轮计划展示季度复盘。'],
+  ['帮助中心页面.html', '页面按使用说明、常见问题和联系方式划分。'],
+  ['拍摄物料台账.xlsx', '每条物料记录包含名称、负责人和使用场次。'],
+  ['素材使用记录.csv', '按日期记录已使用的素材及对应的发布渠道。'],
+  ['客服问答记录.jsonl', '每条记录包含一个客户问题和一条答复。'],
+  ['品牌标志留白.png', '标志与相邻文字之间应保留足够留白，避免互相遮挡。'],
+  ['户外取景参考.jpeg', '取景时注意主体清晰，避免背景遮挡关键信息。'],
+  ['商品封面版式.webp', '封面标题和商品主体之间保留清晰的视觉间距。'],
+] as const
+
+export function withFormatExamples(bases: Base[]): Base[] {
+  if (!bases.some(base => base.id === 'brand')) return bases
+  const existing = new Set(bases.flatMap(base => base.docs.map(doc => fileType(doc.name))))
+  const { doc } = seedBuilder()
+  const missing = formatExamples.flatMap(([name, content]) => {
+    if (existing.has(fileType(name))) return []
+    const title = name.slice(0, -fileType(name).length - 1)
+    return [{ ...doc(`示例 · ${name}`, [['业务资料', title, content]]), simulated: true }]
+  })
+  return missing.length ? bases.map(base => base.id === 'brand'
+    ? { ...base, docs: [...base.docs, ...missing] } : base) : bases
 }
 
 export function seedExtraBases({ base, doc } = seedBuilder()): Base[] {
