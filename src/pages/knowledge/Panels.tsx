@@ -334,13 +334,19 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
       <ModalBody className="pt-0!">
         <p className="text-xs leading-5 break-all text-fg-2">{base.name} · {fileType(doc.name)} · {formatTime(doc.uploaded)} 上传</p>
         {doc.simulated && <p className="mt-3 text-xs text-warning">本地演示：以下为模拟提取的示例内容，不是文件原文。</p>}
+        <div className="mt-5 mb-3 flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <p className="text-sm font-semibold">
+            {doc.state === '已完成' && !doc.error ? `${doc.simulated ? '解析示例' : '原文片段'} · ${doc.points.length - manualPoints.length} 个知识点` : '知识点'}
+          </p>
+          <Btn s="sm" v="secondary" className="relative ml-auto after:absolute after:inset-x-0 after:-inset-y-1.5 focus-visible:outline-2 focus-visible:outline-accent" onClick={onAddPoint}>
+            <Plus size={16} />新增知识点
+          </Btn>
+        </div>
         {doc.error ? (
-          <p role="alert" className="mt-5 rounded-md bg-danger/10 p-4 text-sm text-danger">解析失败 · {doc.error}</p>
+          <p role="alert" className="rounded-md bg-danger/10 p-4 text-sm text-danger">解析失败 · {doc.error}</p>
         ) : doc.state !== '已完成' ? (
           <div role="status" className="flex items-center justify-center gap-3 py-16 text-sm"><Ring size={20} />{doc.state}，完成后将自动展示知识点</div>
         ) : (
-          <>
-            <p className="mt-6 mb-3 text-sm font-semibold">{doc.simulated ? '解析示例' : '原文片段'} · {doc.points.length - manualPoints.length} 个知识点</p>
             <div className="space-y-3">
               {doc.source.map((s, i) => {
                 const point = pointsByLocation.get(s.location)
@@ -358,7 +364,6 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
                 )
               })}
             </div>
-          </>
         )}
         {manualPoints.length > 0 && (
           <section className="mt-6 space-y-3" aria-label="手动新增的知识点">
@@ -378,7 +383,6 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
         <div className="flex flex-wrap justify-end gap-2">
           {(doc.error || doc.state === '已完成') && <Btn v="secondary" className="min-h-11" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>}
           <Btn v="secondary" className="min-h-11" onClick={close}>完成</Btn>
-          <Btn className="min-h-11" onClick={onAddPoint}><Plus size={16} />新增知识点</Btn>
         </div>
       </ModalFoot>
     </Drawer>
