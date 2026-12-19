@@ -47,7 +47,7 @@ function paragraphs(rows: Row[]) {
   }))
 }
 
-export function seedBases(): Base[] {
+function seedBuilder() {
   const now = Date.now()
   let n = 0
   const doc = (name: string, rows: Row[], error?: string): Doc => {
@@ -60,6 +60,11 @@ export function seedBases(): Base[] {
   }
   const base = (id: string, name: string, scope: string, description: string, docs: Doc[]): Base =>
     ({ id, name, scope, description, updated: docs[0].uploaded, docs })
+  return { base, doc }
+}
+
+export function seedBases(): Base[] {
+  const { base, doc } = seedBuilder()
   return [
     base('brand', '山岚电商运营知识库', '户外服饰', '统一品牌表达、商品卖点和活动口径，用于短视频脚本与直播带货。', [
       doc('商品事实表（SKU 卖点表）.xlsx', [
@@ -116,6 +121,46 @@ export function seedBases(): Base[] {
       doc('预算与审批规则.docx', [
         ['业务资料', '投放预算上限', '单条素材首次投放预算不超过 500 元，追加预算前需由运营负责人审核。'],
       ], '解析服务超时，请重新解析。'),
+    ]),
+    ...seedExtraBases({ base, doc }),
+  ]
+}
+
+export function seedExtraBases({ base, doc } = seedBuilder()): Base[] {
+  return [
+    base('examples-product', '云栖商品资料库', '家居用品', '归纳随行杯的商品规格、使用方法和短视频展示要点。', [
+      doc('随行杯商品规格.txt', [
+        ['商品事实', '随行杯 · 内胆与容量', '云栖随行杯采用 316 不锈钢内胆，容量 420 毫升。', '云栖随行杯'],
+        ['商品事实', '随行杯 · 杯盖设计', '杯盖配有安全锁，解锁后可单手按压开盖。', '云栖随行杯'],
+      ]),
+      doc('随行杯拍摄提示.md', [
+        ['营销方法', '单手开盖特写', '先拍拇指拨开安全锁，再切到按压开盖的特写，保留清晰的开盖声。', '云栖随行杯'],
+      ]),
+    ]),
+    base('examples-live', '直播运营话术库', '直播带货', '整理开场、商品演示和常见问题的直播话术。', [
+      doc('直播开场与商品演示.md', [
+        ['营销方法', '直播开场结构', '先交代今天要解决的选购问题，再介绍本场演示顺序。'],
+        ['营销方法', '讲解与演示同步', '每讲一个卖点就演示一个动作，避免镜头扫过商品时口播无关信息。'],
+        ['业务资料', '评论区答疑', '把反复出现的问题集中说明，不清楚的参数以商品详情页为准。'],
+      ]),
+    ]),
+    base('examples-support', '客服与售后知识库', '售后服务', '汇总物流、换货和商品使用咨询的客服回复口径。', [
+      doc('物流与换货答疑.txt', [
+        ['业务资料', '物流进度查询', '请用户在订单详情中查看配送进度；物流停滞时协助核实包裹状态。'],
+        ['业务资料', '换货处理提示', '先核对商品型号和换货原因，再说明订单页面提供的申请步骤。'],
+      ]),
+      doc('售后回复原则.md', [
+        ['品牌规范', '售后沟通语气', '先复述用户遇到的问题，再给出明确的下一步，避免做无法兑现的承诺。'],
+      ]),
+    ]),
+    base('examples-campaign', '活动策划与复盘库', '营销活动', '沉淀活动预热、素材分工和投放复盘的方法。', [
+      doc('活动预热方案.md', [
+        ['营销方法', '活动预热节奏', '首条视频引出使用场景，第二条集中演示卖点，活动当天发布简明购买指引。'],
+        ['营销方法', '素材分工建议', '将商品特写、场景演示和用户答疑拆成三类素材，按阶段发布。'],
+      ]),
+      doc('活动复盘清单.txt', [
+        ['业务资料', '创意复盘维度', '按开头镜头、商品露出时机和评论问题对比表现，记录下一轮可验证的改动。'],
+      ]),
     ]),
   ]
 }

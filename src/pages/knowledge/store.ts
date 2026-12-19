@@ -1,13 +1,20 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
 import { useSpaceId, useUser } from '@/app/user'
-import { extract, isText, readDocument, seedBases, uid, type Base, type Doc, type Point } from './model'
+import { extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, type Base, type Doc, type Point } from './model'
 
 // 本地演示：解析任务属于空间，切换页面不会中断，也不会写入另一个空间。
-function restore(key: string): Base[] {
+function restore(key: string, legacyKey: string): Base[] {
   try {
-    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
+    const saved = localStorage.getItem(key)
+    const data = JSON.parse(saved ?? localStorage.getItem(legacyKey) ?? 'null') as Base[] | null
     if (Array.isArray(data) && data.every(b => typeof b?.name === 'string' && Array.isArray(b.docs))) {
+      if (saved === null) {
+        // 仅首次升级时补充新示例，不覆盖已有知识库，也不恢复旧版已删除的示例。
+        data.push(...seedExtraBases().filter(example => !data.some(b =>
+          b.id === example.id || normalize(b.name) === normalize(example.name))))
+        try { localStorage.setItem(key, JSON.stringify(data)) } catch { /* 保留已读取的数据 */ }
+      }
       for (const base of data) {
         for (const doc of base.docs) {
           if (doc.state === '待解析' || doc.state === '解析中') {
@@ -24,8 +31,8 @@ function restore(key: string): Base[] {
   return seedBases()
 }
 
-function createStore(key: string) {
-  let bases = restore(key)
+function createStore(key: string, legacyKey: string) {
+  let bases = restore(key, legacyKey)
   let warned = false
   const listeners = new Set<() => void>()
   function commit(next: Base[]) {
@@ -100,7 +107,7 @@ export const useKnowledgeKey = () => `${useUser().id}:${useSpaceId()}`
 
 export function useKnowledge() {
   const key = useKnowledgeKey()
-  if (!spaces.has(key)) spaces.set(key, createStore(`wx:knowledge:v1:${key}`))
+  if (!spaces.has(key)) spaces.set(key, createStore(`wx:knowledge:v2:${key}`, `wx:knowledge:v1:${key}`))
   const store = spaces.get(key)!
   const bases = useSyncExternalStore(store.subscribe, store.snapshot)
   return { key, bases, store }

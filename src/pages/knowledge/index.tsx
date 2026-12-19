@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
-  Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
+  ChevronDown, ChevronUp, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
   Plus, RefreshCw, Ring, ScrollArea, SearchAction, ShieldCheck, Sparkles, Tag, TopBar, Trash2, UnderlineTabs,
   UploadIcon, toast,
 } from '@/aurora-kit'
@@ -72,6 +72,61 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
         <span className="text-xs text-fg-3">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
       </div>
     </Panel>
+  )
+}
+
+const cardGrid = { min: 250, max: 8, gap: 16 }
+
+function BaseGallery({ bases, query, edit, remove }: {
+  bases: Base[]; query: string; edit: (base: Base) => void; remove: (base: Base) => void
+}) {
+  const region = useRef<HTMLDivElement>(null)
+  const [columns, setColumns] = useState(cardGrid.max)
+  const [expanded, setExpanded] = useState(false)
+  const hasMore = bases.length > columns
+  const isExpanded = hasMore && expanded
+
+  useLayoutEffect(() => {
+    const el = region.current
+    if (!el) return
+    const { min, max, gap } = cardGrid
+    const measure = () => setColumns(Math.max(1, Math.min(max, Math.floor((el.clientWidth + gap) / (min + gap)))))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <section aria-labelledby="knowledge-gallery-title" className="mt-4 space-y-2">
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3">
+        <div className="flex items-center gap-2">
+          <p id="knowledge-gallery-title" role="heading" aria-level={2} className="text-xl font-bold tracking-tight">知识库</p>
+          <span className="num text-base font-semibold text-fg-3">{bases.length}</span>
+        </div>
+        {hasMore && (
+          <Btn v="ghost" className="min-h-11 px-3! text-sm! focus-visible:outline-2 focus-visible:outline-accent"
+            aria-controls="knowledge-gallery-cards" aria-expanded={isExpanded}
+            onClick={() => setExpanded(open => !open)}>
+            {isExpanded ? '收起' : `展开（${bases.length - columns}）`}
+            {isExpanded ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+          </Btn>
+        )}
+      </div>
+      <div ref={region} id="knowledge-gallery-cards">
+        {bases.length > 0 ? (
+          <AutoGrid {...cardGrid} rows={isExpanded ? undefined : 1}>
+            {bases.map(b => <BaseCard key={b.id} base={b} edit={() => edit(b)} remove={() => remove(b)} />)}
+          </AutoGrid>
+        ) : (
+          <Panel className="py-12 text-center">
+            <Database size={40} className="mx-auto text-accent" />
+            <p className="mt-4 text-base font-semibold">{query ? '没有匹配的知识库' : '还没有知识库'}</p>
+            <p className="mt-2 text-sm text-fg-2">{query ? '换个名称或业务范围试试。' : '点击右上角「新建知识库」，开始整理业务资料。'}</p>
+          </Panel>
+        )}
+      </div>
+    </section>
   )
 }
 
@@ -208,21 +263,8 @@ export default function KnowledgePage() {
       ) : (
         <>
           <KnowledgeOverview key={key} bases={bases} guideKey={`wx:knowledge:guide:${key}`} />
-          <div className="mt-4 flex items-center gap-2">
-            <p role="heading" aria-level={2} className="text-xl font-bold tracking-tight">知识库</p>
-            <span className="num text-base font-semibold text-fg-3">{visible.length}</span>
-          </div>
-          {visible.length > 0 ? (
-            <AutoGrid min={250} max={8}>
-              {visible.map(b => <BaseCard key={b.id} base={b} edit={() => show({ kind: 'form', base: b })} remove={() => show({ kind: 'delete', base: b })} />)}
-            </AutoGrid>
-          ) : (
-            <Panel className="py-12 text-center">
-              <Database size={40} className="mx-auto text-accent" />
-              <p className="mt-4 text-base font-semibold">{query ? '没有匹配的知识库' : '还没有知识库'}</p>
-              <p className="mt-2 text-sm text-fg-2">{query ? '换个名称或业务范围试试。' : '点击右上角「新建知识库」，开始整理业务资料。'}</p>
-            </Panel>
-          )}
+          <BaseGallery key={normalize(query)} bases={visible} query={query}
+            edit={base => show({ kind: 'form', base })} remove={base => show({ kind: 'delete', base })} />
         </>
       )}
       {visible.length > 0 && (
