@@ -256,7 +256,7 @@ export default function KnowledgePage() {
       {!base && (
         <Btn v="ghost" className="relative h-9! gap-1.5! bg-surface px-3! font-normal! tracking-normal! shadow-[var(--shadow-card)] after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-surface-2!"
           aria-expanded={!guideHidden} aria-controls="knowledge-guide" onClick={toggleGuide}>
-          {guideHidden ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+          <Lightbulb size={16} aria-hidden />
           {guideHidden ? '显示指引' : '隐藏指引'}
         </Btn>
       )}
