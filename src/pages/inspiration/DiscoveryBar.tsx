@@ -140,7 +140,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
       )}
       <div className="@container relative mx-auto max-w-2xl text-center">
         <div style={{ fontSize: "40px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
-          从<span className="text-brand">站外</span>发现新灵感
+          {fullBleed ? <>发现 <span className="text-brand">新灵感</span></> : <>从<span className="text-brand">站外</span>发现新灵感</>}
         </div>
         <p className="mt-2 text-sm text-fg-2">
           {subscriptions.length >= SUBSCRIPTION_LIMIT
