@@ -1,6 +1,5 @@
-import { useState } from 'react'
 import {
-  AuroraBg, Btn, ChevronDown, ChevronRight, ChevronUp, Clapperboard, Database,
+  AuroraBg, ChevronRight, Clapperboard, Database,
   FileText, Panel, Pencil, Plus, ScrollArea, ShieldCheck, Sparkles, UploadIcon, useGrid,
 } from '@/aurora-kit'
 import { pointCount, type Base } from './model'
@@ -12,20 +11,8 @@ const steps = [
   { title: '去创作', text: '引用知识点生成视频脚本', icon: Clapperboard, badge: Sparkles },
 ]
 
-export default function KnowledgeOverview({ bases, guideKey }: { bases: Base[]; guideKey: string }) {
+export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[]; guideHidden: boolean }) {
   const { PAD } = useGrid()
-  const [hidden, setHidden] = useState(() => {
-    try { return sessionStorage.getItem(guideKey) === 'hidden' } catch { return false }
-  })
-  function toggleGuide() {
-    setHidden(!hidden)
-    try {
-      if (hidden) sessionStorage.removeItem(guideKey)
-      else sessionStorage.setItem(guideKey, 'hidden')
-    } catch {
-      // 浏览器禁用存储时，仍可在当前页面切换指引。
-    }
-  }
   const points = bases.reduce((total, base) => total + pointCount(base), 0)
   const stats = [
     { name: '知识库', count: bases.length, unit: '个' },
@@ -60,19 +47,12 @@ export default function KnowledgeOverview({ bases, guideKey }: { bases: Base[]; 
         </dl>
       </header>
 
-      <section aria-label="使用指引">
-        <div className="flex items-center justify-end gap-3">
-          {!hidden && (
-            <div className="mr-auto flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
-              <p className="text-sm text-fg-2">四步把业务资料变成可问答的脚本知识</p>
-            </div>
-          )}
-          <Btn s="sm" v="ghost" className="gap-1! px-2!" aria-expanded={!hidden} aria-controls="knowledge-guide" onClick={toggleGuide}>
-            {hidden ? <>显示指引<ChevronDown size={16} aria-hidden /></> : <>隐藏指引<ChevronUp size={16} aria-hidden /></>}
-          </Btn>
+      <section id="knowledge-guide" aria-label="使用指引" hidden={guideHidden}>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
+          <p className="text-sm text-fg-2">四步把业务资料变成可问答的脚本知识</p>
         </div>
-        <div id="knowledge-guide" hidden={hidden} className="mt-2">
+        <div className="mt-2">
           <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
             <ScrollArea axis="x" drag={false} showScrollbar>
               <ol className="flex min-w-4xl py-5">

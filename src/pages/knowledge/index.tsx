@@ -171,10 +171,27 @@ function Filter({ label, options, value, select }: { label: string; options: str
   )
 }
 
+function readGuideHidden(key: string) {
+  try { return sessionStorage.getItem(key) === 'hidden' } catch { return false }
+}
+
 export default function KnowledgePage() {
   const [id, tab, docId, pointId] = useSubPath()
   const { key, bases, store } = useKnowledge()
   const base = bases.find(b => b.id === id)
+  const guideKey = `wx:knowledge:guide:${key}`
+  const [guidePreference, setGuidePreference] = useState<{ key: string; hidden: boolean } | null>(null)
+  const guideHidden = guidePreference?.key === guideKey ? guidePreference.hidden : readGuideHidden(guideKey)
+  function toggleGuide() {
+    const hidden = !guideHidden
+    setGuidePreference({ key: guideKey, hidden })
+    try {
+      if (hidden) sessionStorage.setItem(guideKey, 'hidden')
+      else sessionStorage.removeItem(guideKey)
+    } catch {
+      // 浏览器禁用存储时，仍可在当前页面切换指引。
+    }
+  }
   const [query, setQuery] = useState('')
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
@@ -236,6 +253,13 @@ export default function KnowledgePage() {
   const actions = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {!base && <div className="max-w-full [&>div]:max-w-full"><SearchAction value={query} placeholder="搜索知识库" onChange={v => { setQuery(v); reset() }} /></div>}
+      {!base && (
+        <Btn v="ghost" className="relative h-9! gap-1.5! bg-surface px-3! font-normal! tracking-normal! shadow-[var(--shadow-card)] after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-surface-2!"
+          aria-expanded={!guideHidden} aria-controls="knowledge-guide" onClick={toggleGuide}>
+          {guideHidden ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
+          {guideHidden ? '显示指引' : '隐藏指引'}
+        </Btn>
+      )}
       <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>{base ? '用知识库创作' : '去创作'}</ActionBtn>
       {base ? (
         <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
@@ -263,7 +287,7 @@ export default function KnowledgePage() {
         </Panel>
       ) : (
         <>
-          <KnowledgeOverview key={key} bases={bases} guideKey={`wx:knowledge:guide:${key}`} />
+          <KnowledgeOverview bases={bases} guideHidden={guideHidden} />
           <BaseGallery key={normalize(query)} bases={visible} query={query}
             edit={base => show({ kind: 'form', base })} remove={base => show({ kind: 'delete', base })} />
         </>
