@@ -331,11 +331,28 @@ export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint
   )
 }
 
-export function PointDrawer({ entry: { base, doc }, point, close, onSource }: Close & {
-  entry: Entry; point: Point; onSource: () => void
+export function DeletePointConfirm({ entry: { base, doc }, point, close, onDeleted }: Close & {
+  entry: Entry; point: Point; onDeleted: () => void
 }) {
   const { store } = useKnowledge()
-  const [editing, setEditing] = useState(false)
+  return (
+    <ConfirmModal open tone="danger" title="删除知识点？" confirm="确认删除"
+      desc={`删除后，「${point.title}」将不再用于后续创作，且无法恢复。来源文档和已生成的内容不受影响。`}
+      onClose={close}
+      onConfirm={() => {
+        store.deletePoint(base.id, doc.id, point.id)
+        onDeleted()
+        toast.success('知识点已删除')
+      }} />
+  )
+}
+
+export function PointDrawer({ entry, point, close, onSource, startEditing = false }: Close & {
+  entry: Entry; point: Point; onSource: () => void; startEditing?: boolean
+}) {
+  const { base, doc } = entry
+  const { store } = useKnowledge()
+  const [editing, setEditing] = useState(startEditing)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [title, setTitle] = useState(point.title)
   const [content, setContent] = useState(point.content)
@@ -360,16 +377,10 @@ export function PointDrawer({ entry: { base, doc }, point, close, onSource }: Cl
   }
   const drawerTitle = editing ? '编辑知识点' : '知识点详情'
   if (confirmingDelete) return (
-    <ConfirmModal open tone="danger" title="删除知识点？" confirm="确认删除"
-      desc={`删除后，「${point.title}」将不再用于后续创作，且无法恢复。来源文档和已生成的内容不受影响。`}
-      onClose={() => {
+    <DeletePointConfirm entry={entry} point={point} onDeleted={close}
+      close={() => {
         restoreFocus.current = 'delete'
         setConfirmingDelete(false)
-      }}
-      onConfirm={() => {
-        store.deletePoint(base.id, doc.id, point.id)
-        close()
-        toast.success('知识点已删除')
       }} />
   )
   return (
