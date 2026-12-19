@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowRight, Btn, Check, CheckIcon, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, RefreshCw,
-  Ring, Switch, Tag, TitleHead, Upload, X, toast,
+  ArrowRight, Btn, Check, CheckIcon, ChevronDown, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, RefreshCw,
+  Ring, Switch, Tag, TitleHead, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
-import { availability, fileType, formats, formatTime, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
+import { availability, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
+import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
 
 type Close = { close: () => void }
@@ -80,9 +81,50 @@ export function BaseForm({ base, close, onCreated }: Close & { base?: Base; onCr
   )
 }
 
+type LinkDraft = { address: string; name?: string; suffix?: string }
+
 export function UploadForm({ base, close, done }: Close & { base: Base; done: () => void }) {
   const { store } = useKnowledge()
+  const [tab, setTab] = useState(0)
   const [files, setFiles] = useState<File[]>([])
+  const [draft, setDraft] = useState<LinkDraft>({ address: '' })
+  const [loading, setLoading] = useState(false)
+  const submit = (batch: File[]) => {
+    store.upload(base.id, batch)
+    done()
+    toast.success(`已上传 ${batch.length} 份文档，正在排队解析`)
+  }
+  return (
+    <Modal open label="上传文档" width={540} onClose={close}>
+      <TitleHead title="上传文档" right={<CloseBtn close={close} />} />
+      <div className="mt-3 flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6">
+        <div inert={loading}>
+          <UnderlineTabs tabs={['本地上传', '网页链接']} value={tab} onChange={setTab} />
+        </div>
+        <div className="flex min-w-0 items-center gap-1.5 text-xs text-fg-2" title={`上传至「${base.name}」`}>
+          <Database size={16} className="shrink-0" />
+          <span className="truncate">上传至「{base.name}」</span>
+        </div>
+      </div>
+      {tab === 0 ? (
+        <>
+          <ModalBody>
+            <LocalFiles base={base} files={files} setFiles={setFiles} />
+          </ModalBody>
+          <ModalFoot>
+            <Btn v="secondary" onClick={close}>取消</Btn>
+            <Btn disabled={!files.length} onClick={() => submit(files)}>上传并解析</Btn>
+          </ModalFoot>
+        </>
+      ) : (
+        <LinkUpload base={base} draft={draft} change={setDraft} loading={loading} setLoading={setLoading}
+          close={close} submit={file => submit([file])} />
+      )}
+    </Modal>
+  )
+}
+
+function LocalFiles({ base, files, setFiles }: { base: Base; files: File[]; setFiles: (files: File[]) => void }) {
   const [error, setError] = useState('')
   const [batch, setBatch] = useState(0)
   function add(list: File[]) {
@@ -90,7 +132,7 @@ export function UploadForm({ base, close, done }: Close & { base: Base; done: ()
     const errors: string[] = []
     for (const file of list) {
       if (!formats.includes(fileType(file.name))) errors.push(`${file.name} 格式不支持`)
-      else if (file.size > 10 * 1024 * 1024) errors.push(`${file.name} 超过 10 MB`)
+      else if (file.size > maxDocumentSize) errors.push(`${file.name} 超过 10 MB`)
       else if ([...base.docs, ...next].some(d => normalize(d.name) === normalize(file.name))) errors.push(`已有同名文件「${file.name}」`)
       else next.push(file)
     }
@@ -99,50 +141,145 @@ export function UploadForm({ base, close, done }: Close & { base: Base; done: ()
     setBatch(b => b + 1)
   }
   return (
-    <Modal open label="上传文档" width={540} onClose={close}>
-      <TitleHead title="上传文档" right={<CloseBtn close={close} />} />
-      <ModalBody>
-        <p className="mb-3 truncate text-sm text-fg-2">上传至「{base.name}」</p>
-        {/* Kit 的 Upload 没有文件回调，捕获原生选择和拖放事件，统一在此校验及展示文件队列。 */}
-        <div className="[&_[role=button]>span:last-of-type>span:last-child]:hidden"
-          onChangeCapture={e => {
-            if (e.target instanceof HTMLInputElement) {
-              e.stopPropagation()
-              add(Array.from(e.target.files ?? []))
-            }
-          }}
-          onDropCapture={e => {
-            e.preventDefault()
+    <>
+      {/* Kit 的 Upload 没有文件回调，捕获原生选择和拖放事件，统一在此校验及展示文件队列。 */}
+      <div className="[&_[role=button]>span:last-of-type>span:last-child]:hidden"
+        onChangeCapture={e => {
+          if (e.target instanceof HTMLInputElement) {
             e.stopPropagation()
-            add(Array.from(e.dataTransfer.files))
-          }}>
-          <Upload key={batch} />
-        </div>
-        <p className="mt-3 text-xs leading-5 text-fg-2">
-          每份不超过 10 MB。TXT、MD、CSV 按行提取文本；PDF、DOCX、XLSX 使用示例内容模拟解析。解析结果仅保存在本机浏览器。
-        </p>
-        {error && <p role="alert" className="mt-2 text-xs break-all text-danger">{error}</p>}
-        <div className="mt-3 space-y-2">
-          {files.map(f => (
-            <div key={f.name} className="flex items-center gap-2 rounded-sm bg-surface-2 px-3 py-1 text-sm">
-              <FileText size={16} className="shrink-0 text-accent" />
-              <span className="min-w-0 flex-1 truncate">{f.name}</span>
-              <span className="num text-xs text-fg-3">{Math.ceil(f.size / 1024)} KB</span>
-              <Btn s="sm" v="ghost" className="w-8 px-0!" aria-label={`移除${f.name}`} onClick={() => { setFiles(files.filter(item => item !== f)); setError('') }}><X size={16} /></Btn>
+            add(Array.from(e.target.files ?? []))
+          }
+        }}
+        onDropCapture={e => {
+          e.preventDefault()
+          e.stopPropagation()
+          add(Array.from(e.dataTransfer.files))
+        }}>
+        <Upload key={batch} />
+      </div>
+      <p className="mt-3 text-xs leading-5 text-fg-2">
+        每份不超过 10 MB。TXT、MD、CSV 按行提取文本；PDF、DOCX、XLSX 使用示例内容模拟解析。解析结果仅保存在本机浏览器。
+      </p>
+      {error && <p role="alert" className="mt-2 text-xs break-all text-danger">{error}</p>}
+      <div className="mt-3 space-y-2">
+        {files.map(f => (
+          <div key={f.name} className="flex items-center gap-2 rounded-sm bg-surface-2 px-3 py-1 text-sm">
+            <FileText size={16} className="shrink-0 text-accent" />
+            <span className="min-w-0 flex-1 truncate">{f.name}</span>
+            <span className="num text-xs text-fg-3">{Math.ceil(f.size / 1024)} KB</span>
+            <Btn s="sm" v="ghost" className="w-8 px-0!" aria-label={`移除${f.name}`} onClick={() => { setFiles(files.filter(item => item !== f)); setError('') }}><X size={16} /></Btn>
+          </div>
+        ))}
+      </div>
+      {!files.length && !base.docs.some(d => d.name === sampleName) && (
+        <Btn s="sm" v="ghost" className="px-0! text-accent!" onClick={() => add([new File([sampleText], sampleName)])}>
+          <FileText size={16} />使用示例文档 · 云栖随行杯
+        </Btn>
+      )}
+    </>
+  )
+}
+
+function LinkUpload({ base, draft, change, loading, setLoading, close, submit }: Close & {
+  base: Base; draft: LinkDraft; change: (draft: LinkDraft) => void
+  loading: boolean; setLoading: (loading: boolean) => void; submit: (file: File) => void
+}) {
+  const [showFormats, setShowFormats] = useState(false)
+  const [touched, setTouched] = useState(false)
+  const [error, setError] = useState('')
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+  const url = downloadUrl(draft.address)
+  const suggestion = suggestedFile(url)
+  const name = draft.name ?? suggestion?.name ?? ''
+  const suffix = draft.suffix ?? suggestion?.suffix ?? ''
+  const trimmed = name.trim()
+  const stem = suffix && trimmed.toLowerCase().endsWith(`.${suffix}`)
+    ? trimmed.slice(0, -suffix.length - 1).trim() : trimmed
+  const filename = stem && suffix ? `${stem}.${suffix}` : ''
+  const invalidUrl = touched && !!draft.address && !url
+  const nameError = /[\\/:*?"<>|]/.test(name) || (name && (!stem || stem.endsWith('.')))
+    ? '请填写有效的文件名，不要包含路径或特殊符号。'
+    : filename && base.docs.some(d => normalize(d.name) === normalize(filename))
+      ? '知识库中已有同名文件，请修改文件名称。' : ''
+  const update = (patch: Partial<LinkDraft>) => {
+    setError('')
+    change({ ...draft, ...patch })
+  }
+  const upload = async () => {
+    if (!url || !filename || nameError || loading) return
+    setLoading(true)
+    setShowFormats(false)
+    setError('')
+    const controller = new AbortController()
+    request.current = controller
+    const timeout = setTimeout(() => controller.abort('timeout'), 30000)
+    try {
+      const file = await downloadDocument(url, filename, controller.signal)
+      if (!controller.signal.aborted) submit(file)
+    } catch (reason) {
+      if (controller.signal.reason === 'timeout') setError('下载超时，请重试或改用本地上传。')
+      else if (!controller.signal.aborted) {
+        setError(reason instanceof TypeError || !(reason instanceof Error)
+          ? '无法读取链接，请检查网络和网站的跨域访问权限，或下载文件后使用本地上传。'
+          : reason.message)
+      }
+    } finally {
+      clearTimeout(timeout)
+      controller.abort()
+      request.current = null
+      setLoading(false)
+    }
+  }
+  return (
+    <>
+      <ModalBody>
+        <div className="space-y-3">
+          <div onBlur={() => setTouched(true)}>
+            <Field label="下载链接" type="url" required autoComplete="off" placeholder="请输入 https:// 或 http:// 链接"
+              value={draft.address} onChange={address => update({ address })}
+              state={loading ? 'disabled' : invalidUrl ? 'error' : 'default'} error="请输入有效的 HTTP 或 HTTPS 网址，不要包含账号和密码。" />
+            {!invalidUrl && <p className="mt-1.5 text-xs leading-5 text-fg-2">请使用无需登录即可直接下载的公开链接，单个文件不超过 10 MB。</p>}
+          </div>
+          <Field label="文件名称" required placeholder="请输入文件名" value={name} onChange={value => update({ name: value })}
+            state={loading ? 'disabled' : nameError ? 'error' : 'default'} error={nameError}
+            suffix={<>
+              <span className="h-5 w-px shrink-0 bg-fg-3/30" />
+              <Btn v="ghost" s="sm" disabled={loading} aria-expanded={showFormats} aria-label={`选择文件后缀${suffix ? `，当前为 ${suffix}` : ''}`}
+                className={`mx-1 min-w-24 justify-between! gap-1! px-2! ${suffix ? 'text-fg!' : 'text-fg-3!'}`}
+                onClick={() => setShowFormats(!showFormats)}>
+                {suffix ? `.${suffix}` : '选择后缀'}<ChevronDown size={16} className={showFormats ? 'rotate-180' : ''} />
+              </Btn>
+            </>} />
+          {showFormats && (
+            <div role="group" aria-label="文件后缀" className="flex flex-wrap gap-2 rounded-md bg-surface-2 p-3">
+              {linkFormats.map(ext => (
+                <Btn key={ext} s="sm" v={ext === suffix ? 'primary' : 'secondary'} aria-pressed={ext === suffix}
+                  onClick={() => { update({ suffix: ext }); setShowFormats(false) }}>{ext}</Btn>
+              ))}
             </div>
-          ))}
+          )}
+          {filename && !nameError && (
+            <div className="flex items-center gap-2 rounded-sm bg-surface-2 px-3 py-2.5 text-sm">
+              <FileText size={16} className="shrink-0 text-accent" />
+              <span className="truncate" title={filename}>{filename}</span>
+            </div>
+          )}
+          <p className="text-xs leading-5 text-fg-2">
+            {!suffix ? 'TXT、MD、MARKDOWN、CSV、JSONL 按行提取文本，其他格式使用示例内容模拟解析。'
+              : isText(`file.${suffix}`) ? '按行提取文本，请使用 UTF-8 编码。' : '该格式使用示例内容模拟解析，不提取文件原文。'}
+            解析结果仅保存在本机浏览器。
+          </p>
+          {error && <p role="alert" className="text-xs leading-5 text-danger">{error}</p>}
         </div>
-        {!files.length && !base.docs.some(d => d.name === sampleName) && (
-          <Btn s="sm" v="ghost" className="px-0! text-accent!" onClick={() => add([new File([sampleText], sampleName)])}>
-            <FileText size={16} />使用示例文档 · 云栖随行杯
-          </Btn>
-        )}
       </ModalBody>
       <ModalFoot>
         <Btn v="secondary" onClick={close}>取消</Btn>
-        <Btn disabled={!files.length} onClick={() => { store.upload(base.id, files); done(); toast.success(`已上传 ${files.length} 份文档，正在排队解析`) }}>上传并解析</Btn>
+        <Btn disabled={!url || !filename || !!nameError || loading} onClick={upload}>
+          {loading ? <><Ring size={16} />正在下载</> : '上传并解析'}
+        </Btn>
       </ModalFoot>
-    </Modal>
+    </>
   )
 }
 

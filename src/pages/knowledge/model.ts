@@ -33,7 +33,7 @@ export const formatTime = (time: number) => new Date(time).toLocaleString('zh-CN
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,
 }).replace(/\//g, '-')
 export const pointCount = (base: Base) => base.docs.reduce((n, d) => n + d.points.length, 0)
-export const fileType = (name: string) => name.split('.').pop()!.toUpperCase()
+export const fileType = (name: string) => /\.faq\.xlsx$/i.test(name) ? 'FAQ.XLSX' : name.split('.').pop()!.toUpperCase()
 export const normalize = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s/g, '')
 
 export function extract(source: Source[], updated: number): Point[] {
@@ -183,14 +183,15 @@ function classify(text: string): Kind {
   return '业务资料'
 }
 
-export const formats = ['TXT', 'MD', 'CSV', 'PDF', 'DOCX', 'XLSX']
-export const isText = (name: string) => ['TXT', 'MD', 'CSV'].includes(fileType(name))
+export const formats = ['TXT', 'MD', 'CSV', 'PDF', 'DOCX', 'XLSX', 'FAQ.XLSX']
+export const maxDocumentSize = 10 * 1024 * 1024
+export const isText = (name: string) => ['TXT', 'MD', 'MARKDOWN', 'CSV', 'JSONL'].includes(fileType(name))
 
 export async function readDocument(file: File): Promise<Source[]> {
   if (!file.size) return []
   if (!isText(file.name)) {
     // 二进制文档只演示解析流程，不把示例参数冒充用户文件中的事实。
-    const title = file.name.replace(/\.[^.]+$/, '')
+    const title = file.name.slice(0, -fileType(file.name).length - 1)
     return paragraphs([
       [classify(title), `${title} · 应用范围`, `围绕「${title}」展示真实使用场景，强调可验证的商品细节。`],
       ['营销方法', '卖点展示方式', '先展示用户痛点，再用实拍细节回应问题，最后引导查看商品详情。'],
