@@ -119,10 +119,9 @@ export default function InspirationPage() {
     if (preview) return preview.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
     return subscriptionFeed(DOUYIN_SAMPLE, TODAY, current ? [current] : subscriptions)
   }, [preview, range, mine, current, subscriptions])
-  const list = useMemo(() => mine
+  const list = useMemo(() => preview
     ? selectVideos(batch, TODAY, '', resultFilters)
-    : batch, [batch, mine, resultFilters])
-  const showResultFilters = !!preview || (section === 'subscriptions' && subscriptions.length > 0)
+    : batch, [batch, preview, resultFilters])
 
   const changeTab = (index: number) => {
     setSelected('')
@@ -338,7 +337,6 @@ export default function InspirationPage() {
                 })}
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
-                {section === 'subscriptions' && resultControls}
                 {current && (
                   <div role="group" aria-label="当前关键词的订阅操作" className="flex flex-wrap justify-end gap-2">
                     <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`编辑「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={() => edit(current)}>
@@ -384,7 +382,7 @@ export default function InspirationPage() {
           detail={`未找到符合「${resultFilters.videoTag}」及所选发布时间的视频。`}
           action="清除筛选"
           onClick={() => setResultFilters(filters => ({ ...filters, period: '不限', videoTag: defaultVideoTag }))} />
-      ) : showResultFilters && batch.length > 0 ? (
+      ) : preview && batch.length > 0 ? (
         <Empty icon={<CalendarDays size={32} />} title="所选时间内暂无视频"
           detail="放宽发布时间可查看本批结果中的其他视频。" action="查看全部时间"
           onClick={() => setResultFilters(filters => ({ ...filters, period: '不限' }))} />
