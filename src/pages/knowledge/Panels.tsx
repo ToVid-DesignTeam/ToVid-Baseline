@@ -331,7 +331,7 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
         <span className="pointer-events-none absolute bottom-0.5 left-6 flex">{icon}</span>
         <TitleHead title={doc.name} right={<CloseBtn close={close} />} />
       </div>
-      <ModalBody>
+      <ModalBody className="pt-0!">
         <p className="text-xs leading-5 break-all text-fg-2">{base.name} · {fileType(doc.name)} · {formatTime(doc.uploaded)} 上传</p>
         {doc.simulated && <p className="mt-3 text-xs text-warning">本地演示：以下为模拟提取的示例内容，不是文件原文。</p>}
         {doc.error ? (
@@ -440,7 +440,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
   return (
     <Drawer open side="right" label={drawerTitle} width={520} onClose={editing ? finishEditing : close}>
       <TitleHead title={drawerTitle} right={<CloseBtn close={editing ? finishEditing : close} />} />
-      <ModalBody>
+      <ModalBody className="pt-0!">
         <div className="space-y-5">
           <div>
             {point.edited && <Tag>已编辑</Tag>}
