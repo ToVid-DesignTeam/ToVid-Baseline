@@ -411,7 +411,7 @@ export default function KnowledgePage() {
                             {!point && doc.state === '解析失败'
                               ? <Btn s="sm" v="ghost" className="text-accent!" onClick={() => show({ kind: 'retry', entry })}>重新解析</Btn>
                               : <Btn s="sm" v="ghost" className={`text-accent! ${point ? 'min-h-11 focus-visible:outline-2 focus-visible:outline-accent' : ''}`} aria-label={point ? `查看 ${point.title}` : undefined} onClick={() => view(doc, point)}>查看</Btn>}
-                            <div className={`[&>div]:translate-x-0! [&>div]:opacity-100! ${point ? '[&_button]:min-w-11 [&_button]:min-h-11 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent' : ''}`}>
+                            <div className={`[&>div]:translate-x-0! [&>div]:opacity-100! ${point ? 'ml-1 [&>div>button]:relative [&>div>button]:after:absolute [&>div>button]:after:-inset-2 [&>div>button]:focus-visible:outline-2 [&>div>button]:focus-visible:outline-accent' : ''}`}>
                               <MoreMenu title={point?.title ?? doc.name} actions={point ? [
                                 { label: '编辑', icon: <Pencil size={16} />, onSelect: () => show({ kind: 'view', docId: doc.id, pointId: point.id, startEditing: true }) },
                                 { label: '删除', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove-point', entry, point }) },
