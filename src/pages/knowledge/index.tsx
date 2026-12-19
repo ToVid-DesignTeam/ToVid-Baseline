@@ -191,7 +191,7 @@ export default function KnowledgePage() {
 
   return (
     <div className="g-sec @container relative isolate content-start pb-10">
-      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <div className="flex items-center gap-2"><PageTitle name="万象智库" /><Tag>本地演示</Tag></div>} right={actions}
+      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <div className="flex items-center gap-2"><PageTitle name="万象智库" /></div>} right={actions}
         className="@max-2xl:static @max-2xl:[&>div:last-child]:h-auto! @max-2xl:[&>div:last-child]:flex-col @max-2xl:[&>div:last-child]:items-start @max-2xl:[&>div:last-child]:gap-3 [&>div:last-child>div:first-child]:min-w-0 [&>div:last-child>div:first-child]:max-w-full" />
       {base ? (
         <Panel className="[&>div]:p-5">
