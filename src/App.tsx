@@ -53,10 +53,10 @@ export default function App() {
   const sidebarGroups = useMemo(
     () => groups.map((group) => {
       if (group.id === 'create') return { ...group, items: [DIRECTOR_NAV_ITEM, ...group.items] }
-      if (group.id === 'discover' && isEnterprise) return { ...group, items: [...group.items, KNOWLEDGE_NAV_ITEM] }
+      if (group.id === 'discover') return { ...group, items: [...group.items, KNOWLEDGE_NAV_ITEM] }
       return group
     }),
-    [groups, isEnterprise],
+    [groups],
   )
   const goFromSidebar = (id: string) => {
     if (id === DIRECTOR_NAV_ITEM.id) {
@@ -64,7 +64,7 @@ export default function App() {
       return
     }
     if (id === KNOWLEDGE_NAV_ITEM.id) {
-      if (isEnterprise) toast.info('万象智库暂未开放')
+      toast.info('万象智库暂未开放')
       return
     }
     navigate(id)
