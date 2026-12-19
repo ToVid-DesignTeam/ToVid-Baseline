@@ -175,7 +175,7 @@ export const sampleText = `商品名称：云栖随行杯
 画面规范：在通勤地铁口实拍单手开盖动作，接杯盖安全锁特写。
 禁用词：避免使用「永不漏水」「永久保温」等绝对化承诺。`
 
-function classify(text: string): Kind {
+export function classify(text: string): Kind {
   if (/禁用|禁止|不得|不能|避免|合规|规范要求/.test(text)) return '合规规则'
   if (/到手价|原价|现价|售价|价格|优惠|折扣|满减|活动价|赠品|买一送一|[¥￥]|\d+\s*(?:元|折)/.test(text)) return '价格优惠'
   if (/品牌|称呼|人群|语气|视觉|口号|画面规范/.test(text)) return '品牌规范'

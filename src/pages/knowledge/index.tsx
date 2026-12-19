@@ -6,7 +6,7 @@ import {
   UploadIcon, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { availability, fileType, formatTime, normalize, pointCount, types, type Base, type Doc, type Entry, type Point } from './model'
+import { availability, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
@@ -226,7 +226,7 @@ export default function KnowledgePage() {
   const rows: (Entry & { point?: Point })[] = points
     ? allDocs.filter(e => !source || e.doc.id === source)
       .flatMap(e => e.doc.points.map(point => ({ ...e, point })))
-      .filter(({ point }) => (!filter || point.kind === filter) && normalize(point.title + point.content).includes(normalize(search)))
+      .filter(({ point }) => normalize(point.title + point.content).includes(normalize(search)))
       .sort((a, b) => b.point.updated - a.point.updated)
     : allDocs.filter(({ doc }) => (!filter || doc.state === filter) && normalize(doc.name).includes(normalize(search)))
   const pages = Math.max(1, Math.ceil(rows.length / pageSize))
@@ -237,7 +237,7 @@ export default function KnowledgePage() {
   const view = (doc: Doc, point?: Point) => show({ kind: 'view', docId: doc.id, pointId: point?.id })
   const headings = [
     points ? '知识点' : '文档名称', ...(!base ? ['所属知识库'] : []),
-    ...(points ? ['来源文档', '类型', '状态', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
+    ...(points ? ['来源文档', '状态', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
   ]
   const title = '万象智库-知识库'
   const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
@@ -309,8 +309,8 @@ export default function KnowledgePage() {
                 select={name => { setLibrary(visible.find(b => b.name === name)?.id ?? ''); setSource(''); setPage(1) }} />}
               {points && <Filter label="来源文档" options={['全部文档', ...names]} value={names[allDocs.findIndex(e => e.doc.id === source)] ?? '全部文档'}
                 select={name => { setSource(allDocs[names.indexOf(name)]?.doc.id ?? ''); setPage(1) }} />}
-              <Filter label={points ? '知识类型' : '解析状态'} options={points ? ['全部类型', ...types] : states}
-                value={filter || (points ? '全部类型' : '全部状态')} select={v => { setFilter(v.startsWith('全部') ? '' : v); setPage(1) }} />
+              {!points && <Filter label="解析状态" options={states}
+                value={filter || '全部状态'} select={v => { setFilter(v === '全部状态' ? '' : v); setPage(1) }} />}
             </div>
           </div>
           {rows.length ? (
@@ -339,7 +339,6 @@ export default function KnowledgePage() {
                         {point ? (
                           <>
                             <td className="max-w-44 truncate text-fg-2" title={doc.name}>{doc.name}</td>
-                            <td><Tag>{point.kind}</Tag></td>
                             <td><Tag tone={!point.enabled ? 'neutral' : status === '已启用' ? 'success' : 'warning'}>{status}</Tag></td>
                           </>
                         ) : (

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
 import { useSpaceId, useUser } from '@/app/user'
-import { extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, type Base, type Doc, type Point } from './model'
+import { classify, extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, type Base, type Doc, type Point } from './model'
 
 // 本地演示：解析任务属于空间，切换页面不会中断，也不会写入另一个空间。
 function restore(key: string, legacyKey: string): Base[] {
@@ -98,17 +98,17 @@ function createStore(key: string, legacyKey: string) {
       void parse(id, doc)
     },
     deleteDoc: (id: string, docId: string) => update(id, b => ({ ...b, docs: b.docs.filter(d => d.id !== docId) })),
-    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content' | 'kind' | 'enabled'>) {
+    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content' | 'enabled'>) {
       const title = fields.title.trim()
       const content = fields.content.trim()
       if (!title || !content || !bases.find(b => b.id === id)?.docs.some(d => d.id === docId)) return
-      const point: Point = { ...fields, title, content, id: uid(), location: '手动新增', updated: Date.now(), manual: true }
+      const point: Point = { title, content, enabled: fields.enabled, kind: classify(`${title} ${content}`), id: uid(), location: '手动新增', updated: Date.now(), manual: true }
       patchDoc(id, docId, doc => ({ ...doc, points: [point, ...doc.points] }))
       return point
     },
     savePoint(id: string, docId: string, point: Point) {
       patchDoc(id, docId, d => ({ ...d, points: d.points.map(p => p.id === point.id
-        ? { ...point, edited: true, updated: Date.now() } : p) }))
+        ? { ...point, kind: p.manual ? classify(`${point.title} ${point.content}`) : p.kind, edited: true, updated: Date.now() } : p) }))
     },
     deletePoint(id: string, docId: string, pointId: string) {
       patchDoc(id, docId, doc => {

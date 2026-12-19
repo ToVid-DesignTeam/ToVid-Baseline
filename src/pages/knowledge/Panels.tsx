@@ -3,7 +3,7 @@ import {
   ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, Plus, RefreshCw,
   Ring, Tag, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
-import { availability, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, types, type Base, type Entry, type Point } from './model'
+import { availability, classify, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
 
@@ -289,7 +289,6 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
   const { store } = useKnowledge()
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [kind, setKind] = useState<Point['kind']>('业务资料')
   const [enabled, setEnabled] = useState(true)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { input.current?.focus() }, [])
@@ -304,15 +303,6 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
           </div>
           <Field inputRef={input} className="[&_input]:min-h-11 [&:has(input)>div]:min-h-11" label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
           <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} onChange={setContent} rows={5} required />
-          <div role="group" aria-label="知识点类型">
-            <p className="mb-2 text-sm text-fg-2">知识点类型</p>
-            <div className="flex flex-wrap gap-2">
-              {types.map(type => (
-                <Btn key={type} s="sm" v={kind === type ? 'outline' : 'secondary'} aria-pressed={kind === type}
-                  className={`min-h-11 ${kind === type ? 'border-accent! text-accent!' : ''}`} onClick={() => setKind(type)}>{type}</Btn>
-              ))}
-            </div>
-          </div>
           <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>
           <p className="text-sm text-fg-2">手动新增的知识点不修改文档原文，重新解析时会保留。</p>
         </div>
@@ -320,7 +310,7 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
       <ModalFoot>
         <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
         <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
-          const point = store.createPoint(base.id, doc.id, { title, content, kind, enabled })
+          const point = store.createPoint(base.id, doc.id, { title, content, enabled })
           if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
           toast.success('知识点已新增')
           onCreated(point)
@@ -357,9 +347,6 @@ export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint
                     className={`rounded-md p-4 ${focus ? 'bg-accent-soft' : 'bg-surface-2'}`}>
                     <div className="mb-2 flex items-center gap-2 text-xs text-fg-2">
                       <span>{s.location}</span>
-                      {!(base.id === 'brand' && doc.name === '商品事实表（SKU 卖点表）.xlsx' && !doc.simulated && s.kind === '商品事实') && (
-                        <Tag tone="accent">{s.kind}</Tag>
-                      )}
                       {point && <Btn s="sm" v="ghost" className="ml-auto px-1! text-accent!" onClick={() => onPoint(point)}>查看知识点<ArrowRight size={16} /></Btn>}
                     </div>
                     <p className="text-sm font-semibold break-all">{s.product && `${s.product} · `}{s.title}</p>
@@ -433,7 +420,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       restoreFocus.current = null
     }
   }, [editing, confirmingDelete])
-  const status = availability(editing ? { ...point, title, content, enabled } : point)
+  const status = availability(editing ? { ...point, title, content, enabled, kind: point.manual ? classify(`${title} ${content}`) : point.kind } : point)
   const changed = title.trim() !== point.title.trim() || content.trim() !== point.content.trim() || point.enabled !== enabled
   const finishEditing = () => {
     restoreFocus.current = 'edit'
@@ -453,7 +440,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       <ModalBody>
         <div className="space-y-5">
           <div>
-            <div className="mb-2 flex items-center gap-2"><Tag tone="accent">{point.kind}</Tag>{point.edited && <Tag>已编辑</Tag>}</div>
+            {point.edited && <Tag>已编辑</Tag>}
             <p className="mt-2 text-xs text-fg-3">{base.name} · 更新于 {formatTime(point.updated)}</p>
           </div>
           {editing ? (
