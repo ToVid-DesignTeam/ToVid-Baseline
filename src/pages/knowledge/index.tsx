@@ -144,11 +144,11 @@ type Overlay =
   | { kind: 'new-point'; entry: Entry; returnToDoc?: boolean; highlight?: string }
   | { kind: 'view'; docId: string; pointId?: string; highlight?: string; startEditing?: boolean }
 
-function DocState({ doc }: { doc: Doc }) {
+function DocState({ doc, hideError }: { doc: Doc; hideError?: boolean }) {
   return (
     <div className="flex flex-col items-start gap-1">
       <DocumentStatus state={doc.state} />
-      {doc.error && <span className="text-sm text-fg-2">{doc.error}</span>}
+      {doc.error && !hideError && <span className="text-sm text-fg-2">{doc.error}</span>}
     </div>
   )
 }
@@ -393,7 +393,9 @@ export default function KnowledgePage() {
                         ) : (
                           <>
                             <td className="text-xs font-medium text-fg-2">{fileType(doc.name)}</td>
-                            <td className="max-w-48 whitespace-normal"><DocState doc={doc} /></td>
+                            <td className="max-w-48 whitespace-normal">
+                              <DocState doc={doc} hideError={base?.id === 'rules' && doc.name === '预算与审批规则.docx' && doc.error === '解析服务超时，请重新解析。'} />
+                            </td>
                             <td className="num cursor-default text-fg-2" onClick={e => e.stopPropagation()}>{doc.points.length}</td>
                           </>
                         )}
