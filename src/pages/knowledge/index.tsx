@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
   ChevronDown, ChevronUp, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
@@ -155,13 +155,62 @@ function DocState({ doc }: { doc: Doc }) {
   )
 }
 
+const documentTones: Record<string, [string, string]> = {
+  XLSX: ['success', 'success'], 'FAQ.XLSX': ['success', 'blue'], CSV: ['success', 'success'],
+  DOC: ['success', 'blue'], DOCX: ['blue', 'blue'], PDF: ['danger', 'danger'],
+  PPT: ['warning', 'danger'], PPTX: ['warning', 'pink'], TXT: ['warning', 'warning'],
+  EPUB: ['violet', 'accent'], MD: ['accent', 'blue'], MARKDOWN: ['blue', 'accent'],
+  HTML: ['pink', 'danger'], JSONL: ['violet', 'pink'],
+  PNG: ['pink', 'violet'], JPEG: ['warning', 'danger'], WEBP: ['blue', 'violet'],
+}
+
 function DocumentName({ doc }: { doc: Doc }) {
+  const id = useId()
   const ext = fileType(doc.name)
-  const color = ext === 'PDF' ? 'bg-danger/10 text-danger' : ['XLSX', 'CSV'].includes(ext) ? 'bg-success/10 text-success' :
-    ext === 'DOCX' ? 'bg-blue/10 text-blue' : 'bg-accent-soft text-accent'
+  const label = ext === 'MARKDOWN' ? 'MD' : ext === 'FAQ.XLSX' ? 'FAQ' : ext
+  const [top, bottom] = documentTones[ext] ?? ['accent', 'blue']
+  const paper = 'M8.5 1H25L37 13V33.5Q37 39 31.5 39H8.5Q3 39 3 33.5V6.5Q3 1 8.5 1Z'
   return (
     <div className="flex items-center gap-3">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-sm ${color}`}><FileText size={20} /></span>
+      <span aria-hidden="true" className="relative size-10 shrink-0 text-white">
+        <svg viewBox="0 0 40 40" className="size-full">
+          <defs>
+            <linearGradient id={`${id}-paper`} x1="25%" y1="0%" x2="75%" y2="100%" colorInterpolation="sRGB">
+              <stop stopColor={`var(--${top})`} />
+              <stop offset="1" stopColor={`var(--${bottom})`} />
+            </linearGradient>
+            <linearGradient id={`${id}-light`} x2="35%" y2="100%">
+              <stop stopColor="currentColor" stopOpacity=".42" />
+              <stop offset=".52" stopColor="currentColor" stopOpacity="0" />
+              <stop offset=".87" stopColor="var(--color-black)" stopOpacity=".18" />
+              <stop offset="1" stopColor="var(--color-black)" stopOpacity=".04" />
+            </linearGradient>
+            <linearGradient id={`${id}-fold`} x1="0%" y1="100%" x2="65%" y2="35%">
+              <stop stopColor="currentColor" stopOpacity=".78" />
+              <stop offset="1" stopColor="currentColor" stopOpacity=".38" />
+            </linearGradient>
+          </defs>
+          <path d={paper} fill={`url(#${id}-paper)`} />
+          <path d={paper} fill={`url(#${id}-light)`} stroke="currentColor" strokeOpacity=".23" />
+          <path d="M25 1V9Q25 13 29 13H37V18L26 15Q23 14 23.5 10Z" className="fill-black/10" />
+          <path d="M25 1V9Q25 13 29 13H37Z" fill={`url(#${id}-fold)`} />
+          <g fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" opacity=".72">
+            {['XLSX', 'FAQ.XLSX', 'CSV'].includes(ext) ? (
+              <path d="M8 8H17M8 13H21" strokeDasharray="1.5 4" />
+            ) : ['PNG', 'JPEG', 'WEBP', 'PPT', 'PPTX'].includes(ext) ? (
+              <>
+                <circle cx="10" cy="8" r="1.6" fill="currentColor" stroke="none" />
+                <path d="M8 15L12 12L14 13.5L18 9L22 14" />
+              </>
+            ) : (
+              <path d="M8 8H19M8 13H14" />
+            )}
+          </g>
+        </svg>
+        <span className="absolute inset-x-0 top-1/2 grid h-4 place-items-center rounded-xs bg-linear-to-br from-white/40 via-white/15 to-white/25 shadow-[var(--shadow-1)] ring-1 ring-white/40 ring-inset backdrop-blur-xs backdrop-saturate-150">
+          <span className={`text-xs leading-none font-bold tracking-tight ${label.length > 3 ? 'scale-90' : ''}`}>{label}</span>
+        </span>
+      </span>
       <span className="truncate font-medium" title={doc.name}>{doc.name}</span>
     </div>
   )
