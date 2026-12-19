@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { AppNav, Clapperboard, Database, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, toast, type NavGroup, type NavItem } from './aurora-kit'
+import { AppNav, Clapperboard, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, toast, type NavGroup, type NavItem } from './aurora-kit'
 import { GridLayout } from './aurora-kit/grid-kit'
 import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
@@ -20,7 +20,6 @@ const LOGOS = {
 }
 
 const DIRECTOR_NAV_ITEM: NavItem = { id: 'director-workflow', label: '编导产线', en: 'Director Workflow', icon: (props) => <Clapperboard {...props} /> }
-const KNOWLEDGE_NAV_ITEM: NavItem = { id: 'knowledge-base', label: '万象智库', en: 'Knowledge Base', icon: (props) => <Database {...props} /> }
 
 export default function App() {
   const theme = useTheme()
@@ -53,7 +52,6 @@ export default function App() {
   const sidebarGroups = useMemo(
     () => groups.map((group) => {
       if (group.id === 'create') return { ...group, items: [DIRECTOR_NAV_ITEM, ...group.items] }
-      if (group.id === 'discover') return { ...group, items: [...group.items, KNOWLEDGE_NAV_ITEM] }
       return group
     }),
     [groups],
@@ -61,10 +59,6 @@ export default function App() {
   const goFromSidebar = (id: string) => {
     if (id === DIRECTOR_NAV_ITEM.id) {
       toast.info('编导产线即将上线')
-      return
-    }
-    if (id === KNOWLEDGE_NAV_ITEM.id) {
-      toast.info('万象智库暂未开放')
       return
     }
     navigate(id)

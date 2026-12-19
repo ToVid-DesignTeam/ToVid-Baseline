@@ -1,0 +1,355 @@
+import { useEffect, useState } from 'react'
+import {
+  ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
+  Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
+  Plus, RefreshCw, Ring, ScrollArea, SearchAction, ShieldCheck, Sparkles, Tag, TopBar, Trash2, UnderlineTabs,
+  UploadIcon, toast, useGrid,
+} from '@/aurora-kit'
+import { navigate, useSubPath } from '@/app/router'
+import { availability, fileType, formatTime, normalize, pointCount, types, type Base, type Doc, type Entry, type Point } from './model'
+import { useKnowledge } from './store'
+import { BaseForm, DocumentDrawer, PointDrawer, UploadForm } from './Panels'
+
+const home = 'knowledge-base'
+const pageSize = 10
+const states = ['全部状态', '待解析', '解析中', '已完成', '解析失败']
+const looks = {
+  brand: [BrainCircuit, 'bg-accent-soft text-accent'],
+  creative: [Clapperboard, 'bg-blue/10 text-blue'],
+  rules: [ShieldCheck, 'bg-success/10 text-success'],
+  custom: [Database, 'bg-accent-soft text-accent'],
+} as const
+
+function Identity({ base }: { base: Base }) {
+  const [Icon, tone] = looks[base.id === 'brand' || base.id === 'creative' || base.id === 'rules' ? base.id : 'custom']
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span className={`grid size-11 shrink-0 place-items-center rounded-md ${tone}`}><Icon size={24} /></span>
+      <div className="min-w-0">
+        <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
+        <p className="mt-1 truncate text-xs text-fg-3">{base.scope || '通用业务'}</p>
+      </div>
+    </div>
+  )
+}
+
+function BaseStatus({ base }: { base: Base }) {
+  const busy = base.docs.some(d => d.state === '待解析' || d.state === '解析中')
+  const failed = base.docs.some(d => d.state === '解析失败')
+  const usable = base.docs.some(d => d.points.some(p => availability(p) === '已启用'))
+  const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
+    usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
+  return <span className="inline-flex items-center gap-1.5 text-xs text-fg-2"><span className={`size-1.5 rounded-full ${color}`} />{label}</span>
+}
+
+function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
+  const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
+  return (
+    <Panel pad={false} className="group/c relative h-full transition-shadow hover:shadow-[var(--shadow-2)]">
+      <div className="flex items-center justify-between gap-2 px-5 pt-5">
+        <Identity base={base} />
+        <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
+          <MoreMenu title={base.name} actions={[
+            { label: '编辑知识库', icon: <Pencil size={16} />, onSelect: edit },
+            { label: '删除知识库', icon: <Trash2 size={16} />, danger: true, onSelect: remove },
+          ]} />
+        </div>
+      </div>
+      <p className="mx-5 mt-3 line-clamp-2 h-10 text-sm leading-5 break-all text-fg-2">{base.description || '暂无描述'}</p>
+      <Btn v="ghost" className="absolute! inset-0 h-full! w-full rounded-lg! hover:bg-transparent! active:scale-100!" aria-label={`进入${base.name}`} onClick={() => open()}><span className="sr-only">{base.name}</span></Btn>
+      <div className="relative mx-5 mt-4 flex items-center rounded-sm bg-surface-2 py-1">
+        <Btn s="sm" v="ghost" className="flex-1 hover:text-accent!" onClick={() => open()}>
+          <FileText size={16} className="text-fg-3" />文档<span className="num text-base">{base.docs.length}</span>
+        </Btn>
+        <span className="h-4 w-px bg-line-2" />
+        <Btn s="sm" v="ghost" className="flex-1 hover:text-accent!" onClick={() => open(true)}>
+          <Lightbulb size={16} className="text-fg-3" />知识点<span className="num text-base">{pointCount(base)}</span>
+        </Btn>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-5 py-4">
+        <BaseStatus base={base} />
+        <span className="text-xs text-fg-3">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
+      </div>
+    </Panel>
+  )
+}
+
+type Overlay =
+  | { kind: 'form'; base?: Base }
+  | { kind: 'delete'; base: Base }
+  | { kind: 'upload'; base: Base }
+  | { kind: 'remove' | 'retry'; entry: Entry }
+  | { kind: 'view'; docId: string; pointId?: string; highlight?: string }
+
+function DocState({ doc }: { doc: Doc }) {
+  const tone = { '解析中': 'accent', '解析失败': 'danger', '已完成': 'success', '待解析': 'warning' } as const
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Tag tone={tone[doc.state]}>
+        {doc.state === '解析中' ? <Ring size={16} /> : <span className="size-1.5 rounded-full bg-current" />}
+        {doc.state}
+      </Tag>
+      {doc.error && <span className="text-xs text-danger">{doc.error}</span>}
+    </div>
+  )
+}
+
+function DocumentName({ doc }: { doc: Doc }) {
+  const ext = fileType(doc.name)
+  const color = ext === 'PDF' ? 'bg-danger/10 text-danger' : ['XLSX', 'CSV'].includes(ext) ? 'bg-success/10 text-success' :
+    ext === 'DOCX' ? 'bg-blue/10 text-blue' : 'bg-accent-soft text-accent'
+  return (
+    <div className="flex items-center gap-3">
+      <span className={`grid size-9 shrink-0 place-items-center rounded-sm ${color}`}><FileText size={20} /></span>
+      <span className="truncate font-medium" title={doc.name}>{doc.name}</span>
+    </div>
+  )
+}
+
+function Filter({ label, options, value, select }: { label: string; options: string[]; value: string; select: (s: string) => void }) {
+  return (
+    <div className="max-w-full [&_button>span]:max-w-36 [&_button>span]:truncate [&_div>div]:max-h-72 [&_div>div]:max-w-72 [&_div>div]:overflow-auto">
+      <Dropdown icon={<ListFilter size={16} />} label={label} value={value} options={options} onChange={select} />
+    </div>
+  )
+}
+
+export default function KnowledgePage() {
+  const [id, tab, docId, pointId] = useSubPath()
+  const { bases, store } = useKnowledge()
+  const base = bases.find(b => b.id === id)
+  const { USABLE } = useGrid()
+  const small = USABLE < 760
+  const [query, setQuery] = useState('')
+  const [search, setSearch] = useState('')
+  const [filter, setFilter] = useState('')
+  const [library, setLibrary] = useState('')
+  const [source, setSource] = useState('')
+  const [points, setPoints] = useState(tab === 'points')
+  const [page, setPage] = useState(1)
+  const [edge, setEdge] = useState({ start: true, end: true })
+  const frozen = `sticky right-0 transition-[background-color,box-shadow] ${edge.end ? '' : 'shadow-[var(--shadow-freeze-r)]'}`
+  const [overlay, show] = useState<Overlay | null>(null)
+  const close = () => show(null)
+  const reset = () => { setSearch(''); setFilter(''); setLibrary(''); setSource(''); setPage(1) }
+  const changeTab = (next: boolean, doc?: Doc) => {
+    reset()
+    setPoints(next)
+    if (doc) setSource(doc.id)
+    close()
+  }
+  useEffect(() => {
+    changeTab(tab === 'points')
+    setQuery('')
+    if (tab === 'source' && docId) show({ kind: 'view', docId, highlight: pointId })
+  }, [id, tab, docId, pointId])
+
+  const visible = base ? [base] : bases.filter(b => normalize(`${b.name}${b.scope}${b.description}`).includes(normalize(query)))
+  const allDocs = visible.filter(b => !library || b.id === library)
+    .flatMap(base => base.docs.map(doc => ({ base, doc }))).sort((a, b) => b.doc.uploaded - a.doc.uploaded)
+  const rows: (Entry & { point?: Point })[] = points
+    ? allDocs.filter(e => !source || e.doc.id === source)
+      .flatMap(e => e.doc.points.map(point => ({ ...e, point })))
+      .filter(({ point }) => (!filter || point.kind === filter) && normalize(point.title + point.content).includes(normalize(search)))
+      .sort((a, b) => b.point.updated - a.point.updated)
+    : allDocs.filter(({ doc }) => (!filter || doc.state === filter) && normalize(doc.name).includes(normalize(search)))
+  const pages = Math.max(1, Math.ceil(rows.length / pageSize))
+  const cur = Math.min(page, pages)
+  const current = overlay?.kind === 'view' ? allDocs.find(e => e.doc.id === overlay.docId) : undefined
+  const selected = overlay?.kind === 'view' && current?.doc.points.find(p => p.id === overlay.pointId)
+  const upload = () => base && show({ kind: 'upload', base })
+  const view = (doc: Doc, point?: Point) => show({ kind: 'view', docId: doc.id, pointId: point?.id })
+  const headings = [
+    points ? '知识点' : '文档名称', ...(!base ? ['所属知识库'] : []),
+    ...(points ? ['来源文档', '类型', '状态', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
+  ]
+  const title = '万象智库-知识库'
+  const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
+    ? `${base.name} · ${doc.name}` : doc.name)
+  const onScript = () => navigate(`smart-create/free/knowledge-base${base ? `/${base.id}` : ''}`)
+
+  if (id && !base) return (
+    <div className="g-sec content-start">
+      <TopBar left={<PageTitle name={title} />} />
+      <Panel className="py-10 text-center">
+        <p className="mb-4 text-fg-2">该知识库已删除或当前空间无权访问</p>
+        <Btn v="secondary" onClick={() => navigate(home)}>返回知识库列表</Btn>
+      </Panel>
+    </div>
+  )
+
+  const actions = (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {!base && <SearchAction value={query} placeholder="搜索知识库" onChange={v => { setQuery(v); reset() }} />}
+      <ActionBtn icon={<Sparkles size={16} />} onClick={onScript}>商品营销脚本</ActionBtn>
+      {base ? (
+        <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
+      ) : (
+        <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => show({ kind: 'form' })}>新建知识库</ActionBtn>
+      )}
+    </div>
+  )
+
+  return (
+    <div className="g-sec content-start pb-10">
+      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <PageTitle name={title} />} right={!small && actions} />
+      {small && actions}
+      {base ? (
+        <Panel className="[&>div]:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Identity base={base} />
+            <div className="flex flex-wrap items-center gap-3">
+              <BaseStatus base={base} />
+              <Btn s="sm" v="secondary" onClick={() => show({ kind: 'form', base })}><Pencil size={16} />编辑信息</Btn>
+              <Btn s="sm" v="ghost" className="w-8 px-0! hover:text-danger!" aria-label="删除知识库" onClick={() => show({ kind: 'delete', base })}><Trash2 size={16} /></Btn>
+            </div>
+          </div>
+          {base.description && <p className="mt-3 text-sm leading-6 break-all text-fg-2">{base.description}</p>}
+        </Panel>
+      ) : (
+        <>
+          <p className="text-sm leading-6 text-fg-2">上传品牌和商品资料，提取知识点，创作时自动匹配并标注来源。<span className="ml-2 text-xs text-fg-3">本地演示</span></p>
+          {visible.length > 0 ? (
+            <AutoGrid min={300} max={3}>
+              {visible.map(b => <BaseCard key={b.id} base={b} edit={() => show({ kind: 'form', base: b })} remove={() => show({ kind: 'delete', base: b })} />)}
+            </AutoGrid>
+          ) : (
+            <Panel className="py-12 text-center">
+              <Database size={40} className="mx-auto text-accent" />
+              <p className="mt-4 text-base font-semibold">{query ? '没有匹配的知识库' : '还没有知识库'}</p>
+              <p className="mt-2 text-sm text-fg-2">{query ? '换个名称或业务范围试试。' : '点击右上角「新建知识库」，开始整理业务资料。'}</p>
+            </Panel>
+          )}
+        </>
+      )}
+      {visible.length > 0 && (
+        <Panel pad={false} className="mt-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <UnderlineTabs tabs={[
+              `${base ? '文档管理' : '全部文档'} (${visible.reduce((n, b) => n + b.docs.length, 0)})`,
+              `${base ? '知识点管理' : '全部知识点'} (${visible.reduce((n, b) => n + pointCount(b), 0)})`,
+            ]} value={points ? 1 : 0} onChange={i => changeTab(i === 1)} />
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <Field layout="icon" icon="search" value={search} placeholder={points ? '搜索知识点标题或内容' : '搜索文档名称'} className="w-52 max-w-full" onChange={v => { setSearch(v); setPage(1) }} />
+              {!base && <Filter label="所属知识库" options={['全部知识库', ...visible.map(b => b.name)]} value={visible.find(b => b.id === library)?.name ?? '全部知识库'}
+                select={name => { setLibrary(visible.find(b => b.name === name)?.id ?? ''); setSource(''); setPage(1) }} />}
+              {points && <Filter label="来源文档" options={['全部文档', ...names]} value={names[allDocs.findIndex(e => e.doc.id === source)] ?? '全部文档'}
+                select={name => { setSource(allDocs[names.indexOf(name)]?.doc.id ?? ''); setPage(1) }} />}
+              <Filter label={points ? '知识类型' : '解析状态'} options={points ? ['全部类型', ...types] : states}
+                value={filter || (points ? '全部类型' : '全部状态')} select={v => { setFilter(v.startsWith('全部') ? '' : v); setPage(1) }} />
+            </div>
+          </div>
+          {rows.length ? (
+            <ScrollArea axis="x" showScrollbar onEdge={setEdge}>
+              <table className="w-full min-w-max text-left text-sm [&_td]:px-4 [&_td]:py-3 [&_th]:px-4 [&_th]:py-3 [&_th]:font-medium">
+                <thead className="bg-surface-2 text-xs text-fg-2">
+                  <tr>{headings.map(h => h === '操作'
+                    ? <th key={h} data-wheel-skip className={`${frozen} bg-surface-2 text-right`}>{h}</th>
+                    : <th key={h} className="first:pl-5!">{h}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.slice((cur - 1) * pageSize, cur * pageSize).map(({ doc, base: b, point }) => {
+                    const entry = { base: b, doc }
+                    const status = point && availability(point)
+                    return (
+                      <tr key={point?.id ?? doc.id} className="group/c cursor-pointer transition-colors hover:bg-surface-2/60" onClick={() => view(doc, point)}>
+                        <td className="max-w-72 pl-5!">
+                          {point ? (
+                            <>
+                              <span className="block truncate font-medium" title={point.title}>{point.title}</span>
+                              <span className="mt-1 block truncate text-xs text-fg-2">{point.content}</span>
+                            </>
+                          ) : <DocumentName doc={doc} />}
+                        </td>
+                        {!base && <td className="max-w-44 truncate text-fg-2" title={b.name}>{b.name}</td>}
+                        {point ? (
+                          <>
+                            <td className="max-w-44 truncate text-fg-2" title={doc.name}>{doc.name}</td>
+                            <td><Tag>{point.kind}</Tag></td>
+                            <td><Tag tone={!point.enabled ? 'neutral' : status === '已启用' ? 'success' : 'warning'}>{status}</Tag></td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="text-xs font-medium text-fg-2">{fileType(doc.name)}</td>
+                            <td className="max-w-48 whitespace-normal"><DocState doc={doc} /></td>
+                            <td onClick={e => e.stopPropagation()}>
+                              {doc.points.length ? (
+                                <Btn s="sm" v="ghost" className="num gap-1! px-0! text-sm! text-accent!" aria-label={`查看 ${doc.name} 的 ${doc.points.length} 个知识点`} onClick={() => changeTab(true, doc)}>
+                                  {doc.points.length}<ArrowRight size={16} />
+                                </Btn>
+                              ) : <span className="text-fg-3">—</span>}
+                            </td>
+                          </>
+                        )}
+                        <td className="num text-fg-2">{formatTime(point?.updated ?? doc.uploaded)}</td>
+                        <td data-wheel-skip className={`${frozen} bg-surface group-hover/c:bg-surface-2`} onClick={e => e.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1">
+                            {!point && doc.state === '解析失败'
+                              ? <Btn s="sm" v="ghost" className="text-accent!" onClick={() => show({ kind: 'retry', entry })}>重新解析</Btn>
+                              : <Btn s="sm" v="ghost" className="text-accent!" onClick={() => view(doc, point)}>{point ? '查看详情' : '查看'}</Btn>}
+                            {!point && (
+                              <div className="[&>div]:translate-x-0! [&>div]:opacity-100!">
+                                <MoreMenu title={doc.name} actions={[
+                                  ...(doc.state === '已完成' ? [{ label: '重新解析', icon: <RefreshCw size={16} />, onSelect: () => show({ kind: 'retry', entry }) }] : []),
+                                  ...(doc.state === '解析失败' ? [{ label: '查看文档', icon: <FileText size={16} />, onSelect: () => view(doc) }] : []),
+                                  { label: '删除文档', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove', entry }) },
+                                ]} />
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </ScrollArea>
+          ) : (
+            <div className="flex flex-col items-center gap-3 px-5 py-14 text-center">
+              <div className="grid size-16 place-items-center rounded-lg bg-accent-soft text-accent">{points ? <Lightbulb size={32} /> : <FileText size={32} />}</div>
+              {search || filter || library || source ? (
+                <><span>没有符合条件的{points ? '知识点' : '文档'}</span><Btn v="secondary" s="sm" onClick={reset}>清除筛选</Btn></>
+              ) : (
+                <>
+                  <p className="font-semibold">{points ? '暂无知识点' : '还没有文档'}</p>
+                  <p className="text-sm text-fg-2">文档解析完成后，提取的知识点会自动用于相关创作。</p>
+                  {base && !base.docs.length && <Btn onClick={upload}><UploadIcon size={16} />上传第一份文档</Btn>}
+                </>
+              )}
+            </div>
+          )}
+          {pages > 1 && <footer className="flex h-14 items-center border-t border-line px-4"><Pager className="flex-1" cur={cur} pages={pages} total={rows.length} onGo={setPage} /></footer>}
+        </Panel>
+      )}
+      {overlay?.kind === 'form' && <BaseForm base={overlay.base} close={close} onCreated={id => navigate(`${home}/${id}`)} />}
+      {overlay?.kind === 'upload' && <UploadForm base={overlay.base} close={close} done={() => changeTab(false)} />}
+      {overlay?.kind === 'delete' && (
+        <ConfirmModal open title="删除知识库？" desc={`「${overlay.base.name}」及其中的 ${overlay.base.docs.length} 份文档、${pointCount(overlay.base)} 个知识点将永久删除。关联任务和项目不再检索该库，历史生成结果保留，但无法回查原文。`}
+          onClose={close} onConfirm={() => {
+            store.deleteBase(overlay.base.id)
+            reset()
+            if (base) navigate(home)
+            toast.success('知识库已删除')
+          }} />
+      )}
+      {overlay?.kind === 'remove' && (
+        <ConfirmModal open title="删除文档？" desc={`「${overlay.entry.doc.name}」及关联的 ${overlay.entry.doc.points.length} 个知识点将被删除，后续任务无法再引用，历史结果不受影响。`}
+          onClose={close} onConfirm={() => {
+            store.deleteDoc(overlay.entry.base.id, overlay.entry.doc.id)
+            toast.success('文档和关联知识点已删除')
+          }} />
+      )}
+      {overlay?.kind === 'retry' && (
+        <ConfirmModal open title="重新解析文档？" tone="warning" confirm="重新解析"
+          desc={`将根据「${overlay.entry.doc.name}」的原文重新提取知识点，已有的手动修改和启用设置会被覆盖。`}
+          onClose={close} onConfirm={() => { store.retry(overlay.entry.base.id, overlay.entry.doc); changeTab(false); toast.info('已开始重新解析') }} />
+      )}
+      {overlay?.kind === 'view' && current && (selected ? (
+        <PointDrawer entry={current} point={selected} close={close} onSource={() => show({ kind: 'view', docId: current.doc.id, highlight: selected.id })} />
+      ) : (
+        <DocumentDrawer entry={current} highlight={overlay.highlight} close={close} onPoint={p => view(current.doc, p)}
+          onRetry={() => show({ kind: 'retry', entry: current })} />
+      ))}
+    </div>
+  )
+}

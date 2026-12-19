@@ -1,10 +1,12 @@
-import { useSyncExternalStore } from 'react'
+import { useMemo, useSyncExternalStore } from 'react'
 import type { SourceId } from '@/pages/works/store'
+import { useKnowledgeKey } from '@/pages/knowledge/store'
+import type { Brief } from './free/SelectScript'
 
 /** 第一步「选择爆款」的拆解状态：running 拆解中；done 完成；failed 失败 */
 export type Analysis = 'running' | 'done' | 'failed'
 /** 万象智作任务（项目）：cover 为最近一次生成内容的缩略图；尚未生成内容的任务没有 cover，显示缺省缩略图 */
-export type Project = { id: string; name: string; source: SourceId; createdAt: number; updatedAt: number; cover?: string; /** 所属文件夹；null 为全部项目根目录 */ folderId: string | null; /** 爆款拆解状态（仅元素工坊、逆向工坊、批量复刻） */ analysis?: Analysis }
+export type Project = { id: string; name: string; source: SourceId; createdAt: number; updatedAt: number; cover?: string; /** 所属文件夹；null 为全部项目根目录 */ folderId: string | null; /** 爆款拆解状态（仅元素工坊、逆向工坊、批量复刻） */ analysis?: Analysis; script?: { space: string; brief: Brief } }
 /** 第一步需要拆解爆款视频的来源 */
 const ANALYZED: SourceId[] = ['element', 'reverse', 'batch', 'reverse-batch']
 /** 任务是否处于「选择爆款 - 拆解中」 */
@@ -60,9 +62,27 @@ const set = (next: State) => {
   state = next
   subs.forEach((s) => s())
 }
-export const useSmartStore = () => useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state)
+export function useSmartStore() {
+  const space = useKnowledgeKey()
+  const data = useSyncExternalStore((f) => (subs.add(f), () => void subs.delete(f)), () => state)
+  return useMemo(() => ({ ...data, projects: data.projects.filter(p => !p.script || p.script.space === space) }), [space, data])
+}
 
 const patch = (id: string, p: Partial<Project>) => set({ ...state, projects: state.projects.map((x) => (x.id === id ? { ...x, ...p, updatedAt: Date.now() } : x)) })
+export function saveScriptProject(space: string, brief: Brief, id?: string) {
+  const script = { space, brief }
+  if (id && state.projects.some(p => p.id === id && p.script?.space === space)) {
+    patch(id, { script })
+    return id
+  }
+  const now = Date.now()
+  const project: Project = {
+    id: uid('script'), name: `${brief.productName || '商品营销'} · 营销脚本`, source: 'free',
+    createdAt: now, updatedAt: now, folderId: null, script,
+  }
+  set({ ...state, projects: [project, ...state.projects] })
+  return project.id
+}
 export const renameProject = (id: string, name: string) => patch(id, { name })
 export const moveProject = (id: string, folderId: string | null) => patch(id, { folderId })
 export const deleteProject = (id: string) => set({ ...state, projects: state.projects.filter((p) => p.id !== id) })

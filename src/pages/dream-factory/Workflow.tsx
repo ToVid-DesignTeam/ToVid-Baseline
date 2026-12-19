@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { scriptLines } from '@/pages/knowledge/model'
 import { Btn, CalendarDays, ChevronDown, Clock, Copy, Download, Eye, FileText, Film, Loader2, MediaDetail, Monitor, Play, RectangleVertical, Tag, copyText, toast } from '@/aurora-kit'
 import { ACTIONS, VIDEO_TYPES, avatarUrl, taskName, type AgentId, type Log, type Task, type Tone, type VideoType } from './store'
 import { Bar, fmtStamp, hhmm, pad } from './parts'
@@ -45,17 +46,19 @@ const CTAS = ['点击下方小黄车，今天下单有惊喜', '评论区告诉�
 function scriptsOf(t: Task): Script[] {
   const d = Math.max(2, Number(t.duration) || 15)
   const a = Math.max(1, Math.round(d * 0.2))
-  const b = Math.max(a + 1, d - Math.max(1, Math.round(d * 0.25)))
+  const b = d === 2 ? 1.5 : Math.max(a + 1, d - Math.max(1, Math.round(d * 0.25)))
   const seed = t.issue
+  const refs = t.knowledge?.references
+  const lines = refs?.length ? scriptLines(refs, t.product) : null
   return Array.from({ length: t.scripts }, (_, i) => {
     const type = t.types[i % t.types.length] ?? t.type
-    const hook = HOOK[type].replace('{p}', t.product || '这款商品')
+    const hook = lines && i === 0 ? lines.opening : HOOK[type].replace('{p}', t.product || '这款商品')
     const angle = ANGLES[(seed + i) % ANGLES.length]
-    const cta = CTAS[(seed + i) % CTAS.length]
+    const cta = lines?.closing ?? CTAS[(seed + i) % CTAS.length]
     const cuts: [number, number, string][] = [
-      [0, a, `开场钩子：${hook}`],
-      [a, Math.min(b, d), `${angle}${t.human ? `，数字人「${t.human.name}」出镜口播` : '，商品实拍为主'}`],
-      [Math.min(b, d), d, `结尾引导：${cta}`],
+      [0, a, `开场钩子：${hook}${lines?.scene ? `。场景参考：${lines.scene}` : ''}`],
+      [a, Math.min(b, d), `${angle}${t.human ? `，数字人「${t.human.name}」出镜口播` : '，商品实拍为主'}${lines ? `。${lines.direction} 口播：${lines.body}` : ''}`],
+      [Math.min(b, d), d, `结尾引导：${cta}${lines?.review ? ` 发布前核对：${lines.review}` : ''}`],
     ]
     return { no: i + 1, type, hook, angle, cta, shots: cuts.filter(([s, e]) => e > s).map(([s, e, x]) => [`${s}–${e}s`, x]) }
   })
@@ -162,7 +165,7 @@ const firstId = (id: CrewId) => `msg-agent-${id}-first`
 /** 任务详情页右侧主工作区左半部分（70%）：成员状态栏固定，群聊流独立滚动撑满剩余高度 */
 export default function Workflow({ t, logs, compact }: { t: Task; logs: Log[]; compact: boolean }) {
   const msgs = useMemo(() => buildChat(t, logs), [t, logs])
-  const scripts = useMemo(() => scriptsOf(t), [t.scripts, t.types, t.duration, t.product, t.human, t.issue]) // eslint-disable-line react-hooks/exhaustive-deps
+  const scripts = useMemo(() => scriptsOf(t), [t.scripts, t.types, t.duration, t.product, t.human, t.issue, t.knowledge]) // eslint-disable-line react-hooks/exhaustive-deps
   const live = t.status === 'running' || t.status === 'paused'
   const cur = CREW[crewNow(t)]
   // 分镜阶段已写完的份数：写完第 1 份即可在进度气泡中查看

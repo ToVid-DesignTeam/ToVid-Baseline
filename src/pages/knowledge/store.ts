@@ -1,0 +1,107 @@
+import { useSyncExternalStore } from 'react'
+import { toast } from '@/aurora-kit'
+import { useSpaceId, useUser } from '@/app/user'
+import { extract, isText, readDocument, seedBases, uid, type Base, type Doc, type Point } from './model'
+
+// 本地演示：解析任务属于空间，切换页面不会中断，也不会写入另一个空间。
+function restore(key: string): Base[] {
+  try {
+    const data = JSON.parse(localStorage.getItem(key) ?? 'null')
+    if (Array.isArray(data) && data.every(b => typeof b?.name === 'string' && Array.isArray(b.docs))) {
+      for (const base of data) {
+        for (const doc of base.docs) {
+          if (doc.state === '待解析' || doc.state === '解析中') {
+            doc.state = '解析失败'
+            doc.error = '解析被刷新中断，请重新解析。'
+          }
+        }
+      }
+      return data
+    }
+  } catch {
+    // 本地缓存不可用时仍可在内存中完成演示。
+  }
+  return seedBases()
+}
+
+function createStore(key: string) {
+  let bases = restore(key)
+  let warned = false
+  const listeners = new Set<() => void>()
+  function commit(next: Base[]) {
+    bases = next
+    try {
+      localStorage.setItem(key, JSON.stringify(next))
+    } catch {
+      if (!warned) toast.warning('浏览器存储不可用，本次变更仅在当前页面保留')
+      warned = true
+    }
+    listeners.forEach(f => f())
+  }
+  function update(id: string, fn: (b: Base) => Base) {
+    commit(bases.map(b => b.id === id ? { ...fn(b), updated: Date.now() } : b))
+  }
+  function patchDoc(baseId: string, docId: string, fn: (d: Doc) => Doc) {
+    if (!bases.find(b => b.id === baseId)?.docs.some(d => d.id === docId)) return
+    update(baseId, b => ({ ...b, docs: b.docs.map(d => d.id === docId ? fn(d) : d) }))
+  }
+  async function parse(baseId: string, doc: Doc, file?: File) {
+    const delay = new Promise(resolve => setTimeout(resolve, 700))
+    let source = doc.source
+    let error = ''
+    try {
+      if (file) source = await readDocument(file)
+      if (!source.length) error = '未识别到文本，请检查文件内容或使用 UTF-8 编码后重新上传。'
+    } catch (reason) {
+      error = reason instanceof RangeError ? '文本过长，请拆分为每份不超过 2,000 行、每行不超过 5,000 字的文档。' : '无法读取文件，请重新选择文件上传。'
+    }
+    await delay
+    patchDoc(baseId, doc.id, d => ({ ...d, state: '解析中', source }))
+    await new Promise(resolve => setTimeout(resolve, 2200))
+    patchDoc(baseId, doc.id, d => ({
+      ...d, state: error ? '解析失败' : '已完成', source, error,
+      points: error ? [] : extract(source, Date.now()),
+    }))
+  }
+  return {
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
+    snapshot: () => bases,
+    saveBase(info: Pick<Base, 'name' | 'description' | 'scope'>, id?: string) {
+      if (id) {
+        update(id, b => ({ ...b, ...info }))
+        return id
+      }
+      const created = { ...info, id: uid(), updated: Date.now(), docs: [] }
+      commit([created, ...bases])
+      return created.id
+    },
+    deleteBase: (id: string) => commit(bases.filter(b => b.id !== id)),
+    upload(id: string, files: File[]) {
+      const docs: Doc[] = files.map(file => ({
+        id: uid(), name: file.name, uploaded: Date.now(), state: '待解析', points: [], source: [], simulated: !isText(file.name),
+      }))
+      update(id, b => ({ ...b, docs: [...docs, ...b.docs] }))
+      docs.forEach((doc, i) => void parse(id, doc, files[i]))
+    },
+    retry(id: string, doc: Doc) {
+      patchDoc(id, doc.id, d => ({ ...d, state: '待解析', points: [], error: undefined }))
+      void parse(id, doc)
+    },
+    deleteDoc: (id: string, docId: string) => update(id, b => ({ ...b, docs: b.docs.filter(d => d.id !== docId) })),
+    savePoint(id: string, docId: string, point: Point) {
+      patchDoc(id, docId, d => ({ ...d, points: d.points.map(p => p.id === point.id
+        ? { ...point, edited: true, updated: Date.now() } : p) }))
+    },
+  }
+}
+
+const spaces = new Map<string, ReturnType<typeof createStore>>()
+export const useKnowledgeKey = () => `${useUser().id}:${useSpaceId()}`
+
+export function useKnowledge() {
+  const key = useKnowledgeKey()
+  if (!spaces.has(key)) spaces.set(key, createStore(`wx:knowledge:v1:${key}`))
+  const store = spaces.get(key)!
+  const bases = useSyncExternalStore(store.subscribe, store.snapshot)
+  return { key, bases, store }
+}
