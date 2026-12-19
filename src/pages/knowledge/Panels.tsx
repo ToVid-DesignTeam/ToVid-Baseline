@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, Plus, RefreshCw,
   Ring, Tag, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
@@ -320,14 +320,17 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
   )
 }
 
-export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint, onRetry, onAddPoint }: Close & {
-  entry: Entry; highlight?: string; onPoint: (p: Point) => void; onRetry: () => void; onAddPoint: () => void
+export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, onPoint, onRetry, onAddPoint }: Close & {
+  entry: Entry; icon: ReactNode; highlight?: string; onPoint: (p: Point) => void; onRetry: () => void; onAddPoint: () => void
 }) {
   const manualPoints = doc.points.filter(point => point.manual)
   const pointsByLocation = new Map(doc.points.filter(point => !point.manual).map(point => [point.location, point]))
   return (
     <Drawer open side="right" width={560} label="查看文档" onClose={close}>
-      <TitleHead title={doc.name} right={<CloseBtn close={close} />} />
+      <div className="relative shrink-0 [&_h3]:pl-10">
+        <span className="pointer-events-none absolute bottom-0.5 left-6 flex">{icon}</span>
+        <TitleHead title={doc.name} right={<CloseBtn close={close} />} />
+      </div>
       <ModalBody>
         <p className="text-xs leading-5 break-all text-fg-2">{base.name} · {fileType(doc.name)} · {formatTime(doc.uploaded)} 上传</p>
         {doc.simulated && <p className="mt-3 text-xs text-warning">本地演示：以下为模拟提取的示例内容，不是文件原文。</p>}

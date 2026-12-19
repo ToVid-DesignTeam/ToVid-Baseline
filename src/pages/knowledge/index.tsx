@@ -164,14 +164,13 @@ const documentTones: Record<string, [string, string]> = {
   PNG: ['pink', 'violet'], JPEG: ['warning', 'danger'], WEBP: ['blue', 'violet'],
 }
 
-function DocumentName({ doc }: { doc: Doc }) {
+function DocumentIcon({ name }: { name: string }) {
   const id = useId()
-  const ext = fileType(doc.name)
+  const ext = fileType(name)
   const label = ext === 'MARKDOWN' ? 'MD' : ext === 'FAQ.XLSX' ? 'FAQ' : ext
   const [top, bottom] = documentTones[ext] ?? ['accent', 'blue']
   const paper = 'M8.5 1H25L37 13V33.5Q37 39 31.5 39H8.5Q3 39 3 33.5V6.5Q3 1 8.5 1Z'
   return (
-    <div className="flex items-center gap-3">
       <span aria-hidden="true" className="relative size-7 shrink-0 text-white">
         <svg viewBox="0 0 40 40" className="size-full">
           <defs>
@@ -211,6 +210,13 @@ function DocumentName({ doc }: { doc: Doc }) {
           <span className={`shrink-0 text-xs leading-none font-bold tracking-tight ${label.length > 4 ? 'scale-x-65' : label.length > 3 ? 'scale-x-75' : ''}`}>{label}</span>
         </span>
       </span>
+  )
+}
+
+function DocumentName({ doc }: { doc: Doc }) {
+  return (
+    <div className="flex items-center gap-3">
+      <DocumentIcon name={doc.name} />
       <span className="truncate font-medium" title={doc.name}>{doc.name}</span>
     </div>
   )
@@ -474,7 +480,7 @@ export default function KnowledgePage() {
         <PointDrawer key={selected.id} entry={current} point={selected} startEditing={overlay.startEditing} close={close}
           onSource={() => show({ kind: 'view', docId: current.doc.id, highlight: selected.id })} />
       ) : (
-        <DocumentDrawer entry={current} highlight={overlay.highlight} close={close} onPoint={p => view(current.doc, p)}
+        <DocumentDrawer entry={current} icon={<DocumentIcon name={current.doc.name} />} highlight={overlay.highlight} close={close} onPoint={p => view(current.doc, p)}
           onAddPoint={() => show({ kind: 'new-point', entry: current, returnToDoc: true, highlight: overlay.highlight })}
           onRetry={() => show({ kind: 'retry', entry: current })} />
       ))}
