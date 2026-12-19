@@ -338,11 +338,11 @@ export default function InspirationPage() {
               </div>
               <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
                 {current && (
-                  <div role="group" aria-label="当前关键词的订阅操作" className="flex flex-wrap justify-end gap-2">
-                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`编辑「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={() => edit(current)}>
+                  <div role="group" aria-label="当前关键词的订阅操作" className="flex flex-wrap justify-end gap-x-2 gap-y-3">
+                    <Btn v="secondary" s="sm" className="relative text-sm! after:absolute after:-inset-y-1.5 after:inset-x-0" aria-label={`编辑「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={() => edit(current)}>
                       <Pencil size={16} aria-hidden />编辑订阅
                     </Btn>
-                    <Btn v="secondary" className="min-h-11 text-sm!" aria-label={`取消「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={event => {
+                    <Btn v="secondary" s="sm" className="relative text-sm! after:absolute after:-inset-y-1.5 after:inset-x-0" aria-label={`取消「${queryLabel(current)}」订阅`} aria-haspopup="dialog" onClick={event => {
                       cancelTrigger.current = event.currentTarget
                       setCancelTarget(current)
                     }}>
