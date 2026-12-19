@@ -45,14 +45,16 @@ function BaseStatus({ base }: { base: Base }) {
 
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
   const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
+  // 菜单通过 portal 渲染，从这组图标限定样式，不影响其他操作菜单。
+  const compactMenu = '[[role=menu]:has(>[role=menuitem]>&)]:w-fit! [[role=menuitem]:has(>&)]:w-fit!'
   return (
     <Panel pad={false} className="group/c relative h-full transition-shadow hover:shadow-[var(--shadow-2)]">
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
         <Identity base={base} />
         <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
-          <MoreMenu title={base.name} actions={[
-            { label: '编辑知识库', icon: <Pencil size={16} />, onSelect: edit },
-            { label: '删除知识库', icon: <Trash2 size={16} />, danger: true, onSelect: remove },
+          <MoreMenu title={base.name} place="below" actions={[
+            { label: '编辑', icon: <Pencil size={16} className={compactMenu} aria-hidden />, onSelect: edit },
+            { label: '删除', icon: <Trash2 size={16} className={compactMenu} aria-hidden />, danger: true, onSelect: remove },
           ]} />
         </div>
       </div>
