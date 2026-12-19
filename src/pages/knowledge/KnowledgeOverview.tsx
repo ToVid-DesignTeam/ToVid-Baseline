@@ -55,7 +55,7 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
           </div>
           <div>
             <ScrollArea axis="x" drag={false} showScrollbar>
-              <ol className="flex min-w-4xl py-5">
+              <ol className="flex min-w-4xl px-0 pb-[24px] pt-[24px]">
                 {steps.map(({ title, text, icon: Icon, badge: Badge }, i) => (
                   <li key={title} className="relative flex flex-1 items-center justify-center gap-3 @min-5xl:gap-4">
                     <span aria-hidden className="relative grid size-12 shrink-0 place-items-center rounded-full bg-linear-to-br from-accent/10 to-blue/20 text-accent @min-5xl:size-14">
