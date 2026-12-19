@@ -105,7 +105,7 @@ function BaseGallery({ bases, query, edit, remove }: {
           <span className="num text-base font-semibold text-fg-3">{bases.length}</span>
         </div>
         {hasMore && (
-          <Btn v="ghost" className="ml-auto min-h-11 gap-1! px-0! text-sm! hover:bg-transparent! focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-transparent!"
+          <Btn v="ghost" className="ml-auto min-h-11 gap-1! p-0! text-sm! hover:bg-transparent! focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-transparent!"
             aria-controls="knowledge-gallery-cards" aria-expanded={isExpanded}
             onClick={() => setExpanded(open => !open)}>
             {isExpanded ? '收起' : '展开'}
