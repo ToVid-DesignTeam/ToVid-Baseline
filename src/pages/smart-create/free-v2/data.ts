@@ -36,7 +36,7 @@ const SCENES = ['纯色棚拍背景', '居家客厅', '城市街景', '自然光
  * 第一镜为该幕画面描述 + 口播，其余为细节镜头；人物 / 商品 / 场景作为可绑定元素。
  */
 export function toAnalysis(b: Brief, rev: number): Analysis {
-  const product = b.product?.name ?? '主推商品'
+  const product = b.productName || b.product?.name || '主推商品'
   const start = Math.max(0, STYLES.findIndex((s) => s.id === b.style?.id))
   let t = 0
   let no = 0
@@ -65,6 +65,6 @@ export function toAnalysis(b: Brief, rev: number): Analysis {
     t += len
     return seg
   })
-  const video: VideoSource = { id: `free-v2-${rev}`, name: b.product?.name ?? '自主创作', from: 'work', duration: t, analyzed: true }
+  const video: VideoSource = { id: `free-v2-${rev}`, name: b.productName || b.product?.name || '自主创作', from: 'work', duration: t, analyzed: true }
   return { video, segments, sel: new Set(segments.flatMap((g) => g.shots.map((x) => x.no))), res: b.params.resolution, model: outputOf(b.params).model }
 }

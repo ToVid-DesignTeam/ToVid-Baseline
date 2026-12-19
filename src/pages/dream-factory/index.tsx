@@ -2,9 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ActionBtn, DateRangePicker, Plus, TopBar, UnderlineTabs, lastDays, toast, type DateRange } from '@/aurora-kit'
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { useAssets } from '@/pages/assets/store'
+import { retrieve } from '@/pages/knowledge/model'
+import { useKnowledge } from '@/pages/knowledge/store'
 import Dashboard from './Dashboard'
 import Detail, { type DetailActions } from './Detail'
-import { bindLibrary, createTask, launch, markTried, useFactory, validate, type Ref } from './store'
+import { bindLibrary, createTask, launch, markTried, matchPrompt, useFactory, validate, type Ref } from './store'
 
 const TABS = ['任务详情', '产能看板']
 const DETAIL = 0
@@ -29,6 +31,7 @@ function useCollapsedNav() {
 export default function DreamFactoryPage() {
   useCollapsedNav()
   const { tasks } = useFactory()
+  const { bases, key } = useKnowledge()
   const { items } = useAssets()
   const [tab, setTab] = useState(DETAIL)
   const [range, setRange] = useState<DateRange>(() => lastDays(7))
@@ -58,14 +61,20 @@ export default function DreamFactoryPage() {
     toast.warning('请先完善必填配置')
     return true
   }
+  const start = (id: string) => {
+    const task = tasks.find(t => t.id === id)
+    if (!task) return
+    const scope = task.knowledge?.space === key ? task.knowledge.scope : undefined
+    launch(id, { space: key, scope, references: retrieve(bases, task.product, matchPrompt(task), scope) })
+  }
   const actions: DetailActions = {
     onLaunch: (id) => {
       if (incomplete(id)) return
-      launch(id)
+      start(id)
       toast.success('数字员工已启动，Script Agent 开始撰写脚本')
     },
     onRetry: (id) => {
-      launch(id)
+      start(id)
       toast.success('任务已重新启动')
     },
   }

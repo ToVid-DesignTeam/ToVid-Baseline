@@ -775,16 +775,6 @@ export function ComboScriptDrawer({
 
       <ModalFoot note="保存后仅作用于当前组合脚本">
         <Btn
-          v="ghost"
-          onClick={() => {
-            setDraft(cloneScript(initialScript))
-            toast.info('已恢复为拆解初始脚本，点击保存生效')
-          }}
-        >
-          <RotateCcw size={16} />
-          恢复默认
-        </Btn>
-        <Btn
           v="primary"
           onClick={() => {
             if (combo) {
@@ -795,6 +785,16 @@ export function ComboScriptDrawer({
           }}
         >
           保存
+        </Btn>
+        <Btn
+          v="ghost"
+          onClick={() => {
+            setDraft(cloneScript(initialScript))
+            toast.info('已恢复为拆解初始脚本，点击保存生效')
+          }}
+        >
+          <RotateCcw size={16} />
+          恢复默认
         </Btn>
       </ModalFoot>
     </Drawer>

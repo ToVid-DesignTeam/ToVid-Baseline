@@ -99,7 +99,7 @@
 | `ShotDetail` | 带分镜信息的视频详情预览弹窗：外框同 `MediaDetail`（固定 `MEDIA.w × MEDIA.h`，左侧深色媒体区）；右侧 380 信息栏为纵向分区阅读流——标题 + 元信息胶囊 / 分区（标题在上、内容左对齐全宽）/ 按钮。分区四种类型：`text` 段落、`quote` 口播引用、`stats` 等分指标格（骨架：运镜 / 动作 / 节奏）、`slots` 可替换元素清单（创作空间）。内容多、含长文本的分镜 / 片段 / 脚本详情使用；普通素材详情仍用多媒体详情弹窗 `MediaDetail` | `open,onClose,label,media,heading?,title,meta?: ReactNode[],sections: ShotSection[],actions?` | `ds/modal.tsx` |
 | `ConfirmModal` | 信息确认弹窗：提示图标标题 + 说明 + 取消 / 确认；仅作信息提示，点击确认即执行（删除类不需要输入 DELETE 二次确认）。删除、离开未保存页面等需确认的操作使用它 | `open`，`onClose`，`onConfirm`（可返回 Promise，按钮显示处理中），`tone?`（默认 danger），`title`，`desc?`，`confirm?`，`cancel?`，`cost?`（设置后确认按钮为影豆扣除按钮 `CreditBtn`） | `ds/modal.tsx` |
 | `TipHead` / `TitleHead` / `TabHead` / `ModalBody` / `ModalFoot` | 弹窗标题区（提示 / 标题 / 选项卡）、内容区（内容过长滚动时与下方 `ModalFoot` 保持 24px 外间距）、底部操作区 | — | 同上 |
-| `Drawer` | 抽屉 | `side: right \| bottom`，`width?`（右侧抽屉自定义固定宽度） | 同上 |
+| `Drawer` | 抽屉：底部按钮左对齐，按主要操作 → 次要操作顺序传入 `ModalFoot`，说明文字放在操作之后。普通 `Modal` 的底部排列不变。 | `side: right \| bottom`，`width?`（右侧抽屉自定义固定宽度） | 同上 |
 | `sizeSpec` / `modalWidth()` | 弹窗宽度规范：sm 6 列 · md 9 列 · lg 14 列 · xl 18 列（批量列表编辑） | — | 同上 |
 
 ## 信息反馈（全局唯一实现）

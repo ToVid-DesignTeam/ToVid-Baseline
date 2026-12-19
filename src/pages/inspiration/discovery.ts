@@ -3,13 +3,43 @@ import type { Inspo } from './data'
 
 export const periods = ['不限', '近 1 天', '近 7 天', '近 30 天', '近半年'] as const
 export const orders = ['综合排序', '点赞最多', '播放量最多'] as const
+export const videoTags = ['类型不限', '低粉爆款', '高完播率', '高涨粉率', '高点赞率'] as const
+export type VideoTag = (typeof videoTags)[number]
+export const defaultVideoTag = videoTags[0]
+export const categories = [
+  '垂类不限', '剧情', '明星', '综艺', '电影', '电视剧', '音乐', '二次元',
+  '游戏', '社会时政', '公益', '随拍', '舞蹈', '动物', '三农', '科技',
+  '财经', '母婴', '亲子', '生活家居', '法律', '医疗健康', '科普', '情感',
+  '文化', '职场', '教育校园', '摄影摄像', '美食', '旅行', '时尚', '艺术',
+  '体育', '休闲娱乐', '汽车', '生活记录',
+] as const
+export type Category = Exclude<typeof categories[number], '垂类不限'>
+// 旧检索和订阅没有垂类字段，沿用不限垂类的行为。
+export type SearchQuery = { keyword: string; category?: Category }
 export type Period = (typeof periods)[number]
 export type Order = (typeof orders)[number]
-export type Filters = { period: Period | DateRange; order: Order }
-export type Subscription = { keyword: string; period: Period; order: Order; paused: boolean }
+export type Filters = { period: Period | DateRange; order: Order; category?: Category; videoTag?: VideoTag }
+export type Subscription = SearchQuery & { period: Period; order: Order; videoTag?: VideoTag; paused: boolean; intervalDays?: 1 | 7 }
+export const SUBSCRIPTION_LIMIT = 5
 export const defaults: Filters = { period: '不限', order: '综合排序' }
 
 export const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+export const queryKey = ({ keyword, category }: SearchQuery) => JSON.stringify([normalize(keyword), category])
+export const queryLabel = ({ keyword, category }: SearchQuery) => category ? `${keyword} · ${category}` : keyword
+
+export function saveSubscription(items: Subscription[], next: Subscription, previous?: Subscription): Subscription[] {
+  if (items.some(s => s !== previous && queryKey(s) === queryKey(next))) {
+    throw new Error('该关键词已订阅，无需重复添加')
+  }
+  if (previous && !items.includes(previous)) {
+    throw new Error('原订阅已变更，请重新选择')
+  }
+  // 保留历史超额订阅，允许修改原设置，但不再增加新关键词。
+  if ((!previous || queryKey(previous) !== queryKey(next)) && items.length - (previous ? 1 : 0) >= SUBSCRIPTION_LIMIT) {
+    throw new Error(`最多订阅 ${SUBSCRIPTION_LIMIT} 个关键词，请先调整已有订阅`)
+  }
+  return previous ? items.map(s => s === previous ? next : s) : [next, ...items]
+}
 
 // 示例库还没有行业标签，先用标题补齐常见商品类目，避免把作者所属行业当成视频内容。
 const topics: [RegExp, string][] = [
@@ -59,26 +89,14 @@ export function selectVideos(videos: Inspo[], today: number, keyword: string, fi
     return relevance + Math.log1p(v.likes) + Math.log1p(v.plays) * 0.5 - Math.log1p(v.days) * 0.65
   }
   return videos
-    .filter(v => inPeriod(v.days, filters.period, today) && (!term || matchKeyword(v, keyword)))
+    .filter(v => (!filters.category || v.categories?.includes(filters.category)) &&
+      (!filters.videoTag || filters.videoTag === defaultVideoTag || v.videoTags?.includes(filters.videoTag)) &&
+      inPeriod(v.days, filters.period, today) && (!term || matchKeyword(v, keyword)))
     .sort((a, b) => {
       if (filters.order === '点赞最多') return b.likes - a.likes
       if (filters.order === '播放量最多') return b.plays - a.plays
       return score(b) - score(a)
     })
-}
-
-// 综合推荐每三条优先放一条订阅结果，小众关键词不会因为播放量低而被淹没。
-export function recommendations(videos: Inspo[], today: number, filters: Filters, subscriptions: Subscription[]) {
-  const ranked = selectVideos(videos, today, '', filters)
-  if (filters.order !== '综合排序' || !subscriptions.length) return ranked
-  const preferred = subscriptionFeed(ranked, today, subscriptions)
-  const ids = new Set(preferred.map(v => v.id))
-  const other = ranked.filter(v => !ids.has(v.id))
-  const result: Inspo[] = []
-  while (preferred.length && other.length) {
-    result.push(...preferred.splice(0, 1), ...other.splice(0, 2))
-  }
-  return result.concat(preferred, other)
 }
 
 /** 每个关键词按自己的配置选出前 20 条，再交替合并，避免热门行业挤掉小众订阅。 */

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { todayNo, type DateRange } from '@/aurora-kit'
+import type { Reference, Scope } from '@/pages/knowledge/model'
 
 /* ================= 数字员工（多智能体） ================= */
 export type AgentId = 'script' | 'video' | 'edit'
@@ -46,6 +47,7 @@ export type Task = {
   productRef: Ref | null
   human: Ref | null
   idea: string
+  knowledge?: { space: string; scope: Scope; references?: Reference[] }
   ratio: Ratio
   /** 多选视频类型；type 为主类型（types[0]），供看板分布统计 */
   types: VideoType[]
@@ -69,6 +71,7 @@ export type Task = {
 }
 export const autoName = (t: Task) => `${t.product || '未选择商品'} - ${t.issue}期`
 export const taskName = (t: Task) => t.title?.trim() || autoName(t)
+export const matchPrompt = (t: Task) => [t.title, t.idea, ...t.types].filter(Boolean).join(' ')
 export const TITLE_MAX = 40
 
 export type Log = { id: number; at: number; agent: AgentId; tid: string; task: string; text: string; tone?: 'success' | 'danger' }
@@ -203,17 +206,17 @@ export function bindLibrary(products: Ref[], humans: Ref[]) {
 
 /* ================= 操作 ================= */
 /** 启动配置中 / 失败的任务：立即进入运行 */
-export function launch(id: string) {
+export function launch(id: string, knowledge: Task['knowledge']) {
   set((s) => {
     const t = s.tasks.find((x) => x.id === id)
     if (!t) return s
-    const nt: Task = { ...t, status: 'running', progress: 0, error: undefined, tried: false, startedAt: Date.now(), finishedAt: undefined, marks: [] }
+    const nt: Task = { ...t, knowledge, status: 'running', progress: 0, error: undefined, tried: false, startedAt: Date.now(), finishedAt: undefined, marks: [] }
     const next = { ...s, tasks: s.tasks.map((x) => (x.id === id ? nt : x)) }
     return log(next, 'script', nt, '接收任务，开始解析商品信息')
   })
 }
 
-type Editable = Partial<Pick<Task, 'title' | 'productRef' | 'human' | 'idea' | 'ratio' | 'types' | 'duration' | 'scripts'>>
+type Editable = Partial<Pick<Task, 'title' | 'productRef' | 'human' | 'idea' | 'ratio' | 'types' | 'duration' | 'scripts' | 'knowledge'>>
 export const updateConfig = (id: string, p: Editable) =>
   patch(id, (t) => {
     const n = { ...t, ...p }

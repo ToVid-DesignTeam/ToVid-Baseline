@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { AppNav, Clapperboard, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, toast, type NavGroup, type NavItem } from './aurora-kit'
+import { AppNav, FeedbackHost, WxLogoFullDark, WxLogoFullLight, WxLogoMarkDark, WxLogoMarkLight, type NavGroup } from './aurora-kit'
 import { GridLayout } from './aurora-kit/grid-kit'
 import { DEFAULT_ROUTE, FULLSCREEN, navGroups, routes } from './app/routes'
 import { navigate, useRoute, useSubPath } from './app/router'
@@ -11,14 +11,13 @@ import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import WelfareModal from './app/welfare/WelfareModal'
 import { AiTagReviewPage, useHasAiTagReviewPage } from './pages/assets/AssetTagDrawer'
+import SearchTasks from './pages/inspiration/SearchTasks'
 
 /** 深色主题用浅色 LOGO，浅色主题用深色 LOGO */
 const LOGOS = {
   dark: { full: WxLogoFullLight, mark: WxLogoMarkLight },
   light: { full: WxLogoFullDark, mark: WxLogoMarkDark },
 }
-
-const DIRECTOR_NAV_ITEM: NavItem = { id: 'director-workflow', label: '编导产线', en: 'Director Workflow', icon: (props) => <Clapperboard {...props} /> }
 
 export default function App() {
   const theme = useTheme()
@@ -30,7 +29,8 @@ export default function App() {
   const Page = route.component
   const space = useSpaceId()
   const currentSpace = useCurrentSpace()
-  const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
+  const isEnterprise = currentSpace.kind === 'enterprise'
+  const isEntAdmin = isEnterprise && currentSpace.role === '管理员'
   // 企业空间管理员视角下，「我的作品」菜单名称显示为「所有作品」
   const groups: NavGroup[] = useMemo(
     () =>
@@ -47,41 +47,27 @@ export default function App() {
       })),
     [isEntAdmin],
   )
-  const sidebarGroups = useMemo(
-    () => groups.map((group) => group.id === 'create' ? { ...group, items: [DIRECTOR_NAV_ITEM, ...group.items] } : group),
-    [groups],
-  )
-  const goFromSidebar = (id: string) => {
-    if (id === DIRECTOR_NAV_ITEM.id) {
-      toast.info('编导产线即将上线')
-      return
-    }
-    navigate(id)
-  }
   const switching = useSpaceSwitching()
-  if (FULLSCREEN.includes(active) && !hasAiReview)
-    return (
-      <>
-        <Page />
-        <FeedbackHost />
-      </>
-    )
+  const fullscreen = FULLSCREEN.includes(active) && !hasAiReview
   // 画布编辑器等全屏页面完全隐藏导航
   const hideNav = !hasAiReview && ((active === 'canvas' && sub[0] === 'edit') || active === 'cockpit')
+  // 仅这两个支持窄屏的业务页面覆盖 GridLayout 的桌面最小宽度和栅格槽宽。
+  const responsive = !hasAiReview && (active === 'knowledge-base' || active === 'director-workflow')
   return (
-    <>
+    <SearchTasks key={space}>
+      {fullscreen ? <Page /> : <>
       {/* 新人福利横幅位于全局布局之上并占位下推；GridLayout 根节点内联 100vh，此处以 !important 改为填满剩余高度 */}
       <div className="flex h-screen flex-col">
         <WelfareBanner hidden={hideNav} />
-        <div className="min-h-0 flex-1 [&>div]:!h-full">
+        <div className={`min-h-0 flex-1 [&>div]:!h-full ${responsive ? '@container/workspace [&>div>div]:min-w-0! @max-lg/workspace:[&>div>div>div:last-child>div>div>div:last-child]:gap-x-1! @max-lg/workspace:[&>div>div>div:last-child>div>div>div:last-child]:px-3!' : ''}`}>
           <GridLayout
             container={hideNav ? 'fluid' : (route.container ?? 'fluid')}
             hideNav={hideNav}
             navStyle={{ background: 'var(--nav)' }}
-            nav={(g) => <AppNav g={g} groups={sidebarGroups} active={active} onGo={goFromSidebar} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
+            nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
-            <NavAuto depth={sub.length || route.collapseNav || hasAiReview ? 1 : 0} />
+            <NavAuto depth={(active !== 'inspiration' && active !== 'director-workflow' && sub.length) || route.collapseNav || hasAiReview ? 1 : 0} />
             {/* 切换空间：内容区骨架屏过渡后按新空间重新挂载页面 */}
             <div className={hasAiReview ? 'hidden' : 'contents'}>{switching ? <SpaceSkeleton /> : <Page key={space} />}</div>
             {hasAiReview && <AiTagReviewPage fromLabel={route.label} />}
@@ -90,8 +76,9 @@ export default function App() {
         </div>
       </div>
       <SearchPalette groups={groups} onGo={navigate} />
+      </>}
       <FeedbackHost />
-    </>
+    </SearchTasks>
   )
 }
 

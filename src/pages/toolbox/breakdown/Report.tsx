@@ -338,7 +338,7 @@ const KINDS: Kind[] = [
   },
 ]
 
-function report(v: Video) {
+export function report(v: Video) {
   const h = [...v.id].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7)
   const kind = KINDS[h % KINDS.length]
   const d = v.duration ?? 30

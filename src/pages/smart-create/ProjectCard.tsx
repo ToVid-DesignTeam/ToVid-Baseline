@@ -29,8 +29,7 @@ export function ProjectCard({ p, listLayout }: { p: Project; listLayout?: { rati
   const [moving, setMoving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const s = sourceOf(p.source)
-  // TODO：各创作工具上线后进入对应任务
-  const open = () => toast.info(`${s.name} 即将上线`)
+  const open = () => p.script ? navigate(`smart-create/free/project/${p.id}`) : toast.info(`${s.name} 即将上线`)
   const actions: CardAction[] = [
     { label: '打开', icon: ico(ExternalLink), group: listLayout ? 'view' : undefined, onSelect: open },
     { label: '移动至文件夹', icon: ico(FolderInput), group: listLayout ? 'edit' : undefined, onSelect: () => setMoving(true) },
