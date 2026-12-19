@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import {
-  BellRing, Btn, Check, CheckIcon, ConfirmModal, Modal, ModalBody, ModalFoot, TitleHead, X,
+  BellRing, Btn, Check, CheckIcon, ConfirmModal, Field, Modal, ModalBody, ModalFoot, TitleHead, X,
 } from '@/aurora-kit'
 import { TODAY, type Inspo } from './data'
-import { defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, type Period, type SearchQuery, type Subscription } from './discovery'
-import VideoTagFilter from './VideoTagFilter'
+import { defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, videoTags, type Period, type SearchQuery, type Subscription } from './discovery'
 
 const frequencies = [
   { days: 1, label: '每天更新' },
@@ -22,26 +21,23 @@ type Props = {
   onClose: () => void
 }
 
-function Options<T extends string>({ label, items, value, onChange }: {
+function InlineSelect<T extends string>({ label, items, value, onChange }: {
   label: string; items: readonly T[]; value: T; onChange: (value: T) => void
 }) {
   return (
     <div role="group" aria-label={label}>
-      <p className="mb-2 text-xs text-fg-2">{label}</p>
-      <div className="flex gap-1 rounded-sm bg-surface-2 p-1">
-        {items.map(item => (
-          <Btn
-            key={item}
-            v="ghost"
-            s="sm"
-            aria-pressed={item === value}
-            className={`flex-1 px-1! font-normal! ${item === value ? 'bg-surface-3! text-accent! shadow-[var(--shadow-1)]' : ''}`}
-            onClick={() => onChange(item)}
-          >
-            {item}
-          </Btn>
-        ))}
-      </div>
+      <Field
+        kind="select"
+        layout="inline"
+        label={label}
+        options={[...items]}
+        value={value}
+        className="[&>div]:min-h-11 [&>div:has(>button:focus-visible)]:ring-2 [&>div:has(>button:focus-visible)]:ring-accent"
+        onChange={selected => {
+          const option = items.find(item => item === selected)
+          if (option !== undefined) onChange(option)
+        }}
+      />
     </div>
   )
 }
@@ -114,12 +110,9 @@ export default function SubscriptionDialog({ initial, subscriptions, query, vide
               </p>
             </div>
           )}
-          <Options label="发布时间" items={periods} value={period} onChange={setPeriod} />
-          <Options label="排序方式" items={orders} value={order} onChange={setOrder} />
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-surface-2 px-3 py-1 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
-            <span className="text-sm text-fg-2">视频标签</span>
-            <VideoTagFilter value={videoTag} onChange={setVideoTag} />
-          </div>
+          <InlineSelect label="发布时间" items={periods} value={period} onChange={setPeriod} />
+          <InlineSelect label="排序方式" items={orders} value={order} onChange={setOrder} />
+          <InlineSelect label="视频标签" items={videoTags} value={videoTag} onChange={setVideoTag} />
           <div role="radiogroup" aria-label="更新频率">
             <p className="mb-2 text-xs text-fg-2">更新频率</p>
             <div className="flex gap-3">
