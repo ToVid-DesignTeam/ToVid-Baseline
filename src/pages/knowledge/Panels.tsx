@@ -303,18 +303,22 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
           </div>
           <Field inputRef={input} className="[&_input]:min-h-11 [&:has(input)>div]:min-h-11" label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
           <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} onChange={setContent} rows={5} required />
-          <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>
           <p className="text-sm text-fg-2">手动新增的知识点不修改文档原文，重新解析时会保留。</p>
         </div>
       </ModalBody>
       <ModalFoot>
-        <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
-        <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
-          const point = store.createPoint(base.id, doc.id, { title, content, enabled })
-          if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
-          toast.success('知识点已新增')
-          onCreated(point)
-        }}>创建知识点</Btn>
+        <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>
+          <div className="ml-auto flex flex-wrap justify-end gap-2">
+            <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
+            <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
+              const point = store.createPoint(base.id, doc.id, { title, content, enabled })
+              if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
+              toast.success('知识点已新增')
+              onCreated(point)
+            }}>创建知识点</Btn>
+          </div>
+        </div>
       </ModalFoot>
     </Modal>
   )
