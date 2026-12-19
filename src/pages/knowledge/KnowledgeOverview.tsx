@@ -48,12 +48,12 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
       </header>
 
       <section id="knowledge-guide" aria-label="使用指引" hidden={guideHidden}>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
-          <p className="text-sm text-fg-2">四步把业务资料变成可问答的脚本知识</p>
-        </div>
-        <div className="mt-2">
-          <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
+        <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-4">
+            <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
+            <p className="text-sm text-fg-2">四步把业务资料变成可问答的脚本知识</p>
+          </div>
+          <div>
             <ScrollArea axis="x" drag={false} showScrollbar>
               <ol className="flex min-w-4xl py-5">
                 {steps.map(({ title, text, icon: Icon, badge: Badge }, i) => (
@@ -76,8 +76,8 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
                 ))}
               </ol>
             </ScrollArea>
-          </Panel>
-        </div>
+          </div>
+        </Panel>
       </section>
     </>
   )
