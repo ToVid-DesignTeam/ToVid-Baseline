@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
   Btn, ChevronDown, ConfirmModal, Field, History, MessageSquare, Modal, ModalBody, ModalFoot, MoreMenu, PageTitle,
-  Panel, Pencil, Plus, TopBar, Trash2, WxHitBreakdown, nn, toast, useCompact,
+  Panel, Pencil, Plus, TopBar, Trash2, WxHitBreakdown, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { useKnowledge } from '../knowledge/store'
@@ -45,7 +45,6 @@ function TaskModal({ task, action, close, change }: {
 export default function DirectorPage() {
   const { bases, key } = useKnowledge()
   const [from, id] = useSubPath()
-  const compact = useCompact()
   const [tasks, setTasks] = useState(() => histories.get(key) ?? [])
   const [fresh, setFresh] = useState(0)
   const [tool, select] = useState<Tool>(null)
@@ -69,8 +68,8 @@ export default function DirectorPage() {
   const panel = 'min-h-0 overflow-hidden [&>div]:h-full'
   return (
     <div className="g-sec @container/director">
-    <div className="g-row h-(--app-vh) min-h-120 grid-rows-[minmax(0,1fr)] py-6 @max-3xl/director:grid-rows-[auto_minmax(0,1fr)] @max-3xl/director:gap-y-2 @max-3xl/director:py-3">
-      <div style={nn(5, 6, compact)} className="min-h-0 @max-3xl/director:col-span-full!">
+    <div className="g-row h-(--app-vh) min-h-120 grid-cols-1! grid-rows-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 py-3 @min-3xl/director:grid-cols-[calc(var(--spacing)*60)_minmax(0,1fr)]! @min-3xl/director:grid-rows-[minmax(0,1fr)] @min-3xl/director:py-6">
+      <div className="col-span-1! min-h-0 w-60 max-w-full justify-self-start">
         <Panel pad={false} className={`${panel} h-full`}>
           <div className="flex h-full flex-col px-3 pb-3 @max-3xl/director:px-2 @max-3xl/director:py-2">
             <TopBar className="mt-0! px-2 @max-3xl/director:hidden" left={<div className="flex items-center gap-2"><History size={16} /><PageTitle name="任务列表" /></div>} />
@@ -116,7 +115,7 @@ export default function DirectorPage() {
           </div>
         </Panel>
       </div>
-      <div style={nn(19, 18, compact)} className="min-h-0 @max-3xl/director:col-span-full!">
+      <div className="col-span-1! min-h-0">
         <Panel pad={false} className={`${panel} h-full`}>
           {from === 'knowledge' ? (
             <KnowledgeSetup key={id ?? 'all'} bases={bases} initial={id} close={start}
