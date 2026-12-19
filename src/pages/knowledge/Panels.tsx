@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, Plus, RefreshCw,
-  Ring, Tag, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
+  Ring, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
 import { fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import DocumentStatus from './DocumentStatus'
+import KnowledgeBadge from './KnowledgeBadge'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
 
@@ -451,7 +452,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       <ModalBody className="pt-0!">
         <div className="space-y-5">
           <div>
-            {point.edited && <Tag>已编辑</Tag>}
+            {point.edited && <KnowledgeBadge>已编辑</KnowledgeBadge>}
             <p className="mt-2 text-xs text-fg-3">{base.name} · 更新于 {formatTime(point.updated)}</p>
           </div>
           {editing ? (

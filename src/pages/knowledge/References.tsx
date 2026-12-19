@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Btn, Check, Database, Drawer, ModalBody, ModalFoot, Tag, TitleHead } from '@/aurora-kit'
+import { ArrowRight, Btn, Check, Database, Drawer, ModalBody, ModalFoot, TitleHead } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { canReference, retrieve, type Base, type Reference, type Scope } from './model'
 import { CloseBtn } from './Panels'
+import KnowledgeBadge from './KnowledgeBadge'
 import { useKnowledge } from './store'
 
 type MatchProps = {
@@ -28,7 +29,7 @@ export function KnowledgeScope(props: MatchProps) {
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-sm bg-surface-2 px-3 py-1.5 text-xs">
       <span className="inline-flex items-center gap-2 font-medium"><Database size={16} className="text-accent" />万象智库</span>
-      <Tag tone={scope?.length === 0 ? 'neutral' : 'accent'}>{mode}</Tag>
+      <KnowledgeBadge tone={scope?.length === 0 ? 'neutral' : 'accent'}>{mode}</KnowledgeBadge>
       <span className="min-w-0 flex-1 basis-44 truncate text-fg-2" title={summary}>{summary}</span>
       <Btn s="sm" v="ghost" className="px-1! text-accent!" onClick={() => setOpen(true)}>调整范围<ArrowRight size={16} /></Btn>
       {open && <ScopeDrawer {...props} bases={bases} close={() => setOpen(false)} />}
@@ -106,9 +107,9 @@ export default function References({ refs, disabled }: { refs: Reference[]; disa
                 return (
                   <div key={ref.pointId} className="rounded-md bg-surface-2 p-4 break-all">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Tag tone="accent">{usage[ref.kind]}</Tag>
-                      {ref.simulated && <Tag>模拟解析</Tag>}
-                      {status && <Tag tone="warning">{status}</Tag>}
+                      <KnowledgeBadge tone="accent">{usage[ref.kind]}</KnowledgeBadge>
+                      {ref.simulated && <KnowledgeBadge>模拟解析</KnowledgeBadge>}
+                      {status && <KnowledgeBadge tone="warning">{status}</KnowledgeBadge>}
                     </div>
                     <p className="mt-3 text-base font-semibold">{ref.title}</p>
                     <p className="mt-2 text-sm leading-6 whitespace-pre-wrap">{ref.content}</p>

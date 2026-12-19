@@ -11,6 +11,7 @@ import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
 import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './DocumentStatus'
+import KnowledgeBadge from './KnowledgeBadge'
 
 const home = 'knowledge-base'
 const pageSize = 10
@@ -41,7 +42,7 @@ function BaseStatus({ base }: { base: Base }) {
   const usable = base.docs.some(d => d.points.some(p => canReference(p)))
   const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
     usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
-  return <span className="inline-flex items-center gap-1.5 text-xs text-fg-2"><span className={`size-1.5 rounded-full ${color}`} />{label}</span>
+  return <KnowledgeBadge><span aria-hidden className={`size-1.5 rounded-full ${color}`} />{label}</KnowledgeBadge>
 }
 
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
