@@ -8,7 +8,7 @@ const steps = [
   { title: '创建知识库', text: '按品牌或产品线分类建库', icon: Database, badge: Plus },
   { title: '上传文档', text: '从业务资料中提取知识点', icon: FileText, badge: UploadIcon },
   { title: '校对知识点', text: '核对原文，修正错误信息', icon: ShieldCheck, badge: Pencil },
-  { title: '去创作', text: '引用知识点生成视频脚本', icon: Clapperboard, badge: Sparkles },
+  { title: '去创作', text: '引用知识点生成内容', icon: Clapperboard, badge: Sparkles },
 ]
 
 export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[]; guideHidden: boolean }) {
@@ -51,7 +51,7 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
         <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-4">
             <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
-            <p className="text-sm text-fg-2">四步把业务资料变成可问答的脚本知识</p>
+            <p className="text-sm text-fg-2">四步把业务资料变成可问答的知识</p>
           </div>
           <div>
             <ScrollArea axis="x" drag={false} showScrollbar>
