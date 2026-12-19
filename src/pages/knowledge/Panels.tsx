@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import {
-  ArrowRight, Btn, CheckIcon, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, RefreshCw,
-  Ring, Switch, Tag, TitleHead, Upload, X, toast,
+  ArrowRight, Btn, CheckIcon, Drawer, Field, FileText, ImageIcon, Modal, ModalBody, ModalFoot, RefreshCw,
+  Ring, Switch, Table2, Tag, TitleHead, Upload, Video, X, toast,
 } from '@/aurora-kit'
 import { availability, fileType, formats, formatTime, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
@@ -11,15 +11,54 @@ export function CloseBtn({ close }: Close) {
   return <Btn s="sm" v="ghost" className="w-8 px-0!" aria-label="关闭" onClick={close}><X size={20} /></Btn>
 }
 
+const futureContentTypes = [
+  { id: 'media', label: '音视频', icon: Video },
+  { id: 'structured', label: '结构化文档', icon: Table2 },
+]
+
+function KnowledgeContentTypes() {
+  return (
+    <div role="group" aria-labelledby="knowledge-content-type" className="space-y-2">
+      <p id="knowledge-content-type" className="text-sm font-medium text-fg-2">知识库内容</p>
+      <div className="flex flex-wrap gap-2">
+        <span className="inline-flex min-h-11 items-center gap-2 rounded-sm bg-accent-soft px-3 text-sm font-semibold text-fg">
+          <ImageIcon size={16} aria-hidden />图像/富文本<CheckIcon size={16} aria-hidden />
+          <span className="sr-only">（当前支持）</span>
+        </span>
+        {futureContentTypes.map(({ id, label, icon: Icon }) => (
+          <div key={id} className="group/soon relative">
+            <Btn type="button" v="ghost" aria-disabled="true" aria-describedby={`knowledge-content-${id}`}
+              className="min-h-11 cursor-not-allowed! bg-surface-2 px-3! text-sm! text-fg-2! hover:bg-surface-2! focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-surface-2!">
+              <Icon size={16} aria-hidden />{label}
+            </Btn>
+            <span role="tooltip" id={`knowledge-content-${id}`}
+              className="invisible absolute bottom-full left-0 z-10 mb-1 whitespace-nowrap rounded-sm bg-surface-3 px-2 py-1 text-sm text-fg shadow-[var(--shadow-2)] group-focus-within/soon:visible group-hover/soon:visible">
+              敬请期待
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function BaseForm({ base, close, onCreated }: Close & { base?: Base; onCreated: (id: string) => void }) {
   const { store, bases } = useKnowledge()
   const [name, setName] = useState(base?.name ?? '')
+  const [englishName, setEnglishName] = useState(base?.englishName ?? '')
   const [description, setDescription] = useState(base?.description ?? '')
   const [scope, setScope] = useState(base?.scope ?? '')
   const title = base ? '编辑知识库' : '新建知识库'
   const duplicate = bases.some(b => b.id !== base?.id && normalize(b.name) === normalize(name))
+  const englishError = !englishName ? '' : !/^[a-z][a-z0-9_]{0,63}$/i.test(englishName)
+    ? '以字母开头，仅可含字母、数字和下划线，最多 64 位'
+    : bases.some(b => b.id !== base?.id && b.englishName?.toLowerCase() === englishName.toLowerCase())
+      ? '该英文名称已存在'
+      : ''
+  const canSave = !!name.trim() && !duplicate && !englishError && (!!base || (!!englishName && !!description.trim()))
   const save = () => {
-    const id = store.saveBase({ name: name.trim(), description: description.trim(), scope: scope.trim() }, base?.id)
+    if (!canSave) return
+    const id = store.saveBase({ name: name.trim(), englishName: englishName || undefined, description: description.trim(), scope: scope.trim() }, base?.id)
     toast.success(base ? '知识库已更新' : '知识库已创建')
     close()
     if (!base) onCreated(id)
@@ -29,15 +68,19 @@ export function BaseForm({ base, close, onCreated }: Close & { base?: Base; onCr
       <TitleHead title={title} right={<CloseBtn close={close} />} />
       <ModalBody>
         <div className="space-y-3">
-          <Field label="知识库名称" required placeholder="例如：山岚电商运营知识库" max={40} value={name} onChange={setName}
+          <Field layout={base ? undefined : 'top'} label={base ? '知识库名称' : '知识库中文名称'} required placeholder="例如：售后政策知识库" max={40} value={name} onChange={setName}
             state={duplicate ? 'error' : 'default'} error="该知识库名称已存在" />
-          <Field label="业务范围" placeholder="例如：户外服饰、品牌运营" max={24} value={scope} onChange={setScope} />
-          <Field kind="textarea" label="描述" placeholder="说明适用的品牌、产品和业务场景，帮助 AI 自动匹配" rows={4} max={240} value={description} onChange={setDescription} />
+          <Field layout={base ? undefined : 'top'} label="知识库英文名称" required={!base} placeholder="例如：after_sales_policy" max={64}
+            value={englishName} onChange={setEnglishName} state={englishError ? 'error' : 'default'} error={englishError} />
+          {!base && !englishError && <p className="text-sm text-fg-2">以字母开头，可含字母、数字和下划线。</p>}
+          {!!base && <Field label="业务范围" placeholder="例如：户外服饰、品牌运营" max={24} value={scope} onChange={setScope} />}
+          <Field layout={base ? undefined : 'top'} kind="textarea" label="知识库描述" required={!base} placeholder="例如：退换货、保修与安装规则" rows={3} max={240} value={description} onChange={setDescription} />
+          {!base && <KnowledgeContentTypes />}
         </div>
       </ModalBody>
       <ModalFoot>
         <Btn v="secondary" onClick={close}>取消</Btn>
-        <Btn disabled={!name.trim() || duplicate} onClick={save}>{base ? '保存修改' : '创建知识库'}</Btn>
+        <Btn disabled={!canSave} onClick={save}>{base ? '保存修改' : '创建知识库'}</Btn>
       </ModalFoot>
     </Modal>
   )

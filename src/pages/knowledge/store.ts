@@ -73,7 +73,7 @@ function createStore(key: string, legacyKey: string) {
   return {
     subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
     snapshot: () => bases,
-    saveBase(info: Pick<Base, 'name' | 'description' | 'scope'>, id?: string) {
+    saveBase(info: Pick<Base, 'name' | 'englishName' | 'description' | 'scope'>, id?: string) {
       if (id) {
         update(id, b => ({ ...b, ...info }))
         return id

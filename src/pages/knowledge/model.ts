@@ -21,6 +21,7 @@ export type Doc = {
 export type Base = {
   id: string
   name: string
+  englishName?: string
   description: string
   scope: string
   updated: number
