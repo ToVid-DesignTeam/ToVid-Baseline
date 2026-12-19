@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Panel, Tag } from './ui'
 import { nn, spanPx, useCompact, useGrid } from './layout'
@@ -49,6 +49,7 @@ const useViewport = () => {
 
 /* ================= Primitive ================= */
 type Variant = 'panel' | 'media' | 'bare'
+const InDrawer = createContext(false)
 
 /**
  * 弹窗容器（最高层级，覆盖导航栏）。
@@ -114,7 +115,9 @@ export function Modal({ open, onClose, size = 'md', variant = 'panel', dismissib
           className={`m-panel flex max-h-full flex-col outline-none ${variant === 'bare' ? '' : 'pointer-events-auto overflow-hidden rounded-lg bg-surface shadow-[0_24px_80px_-12px_rgba(0,0,0,.7)]'}`}
         >
           {/* 弹窗内表单默认内嵌标签 */}
-          <FieldLayout value="inline">{children}</FieldLayout>
+          <InDrawer.Provider value={false}>
+            <FieldLayout value="inline">{children}</FieldLayout>
+          </InDrawer.Provider>
         </div>
       </div>
     </div>,
@@ -185,8 +188,17 @@ export function Body({ children, className = '', style }: { children: ReactNode;
   return <div className={`scroll-hover min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6 [&:has(+footer)]:mb-6 [&:has(+footer)]:pb-0 ${className}`} style={style}>{children}</div>
 }
 
-/** 按钮区：居右排列，按钮按内容宽度，不撑满 */
+/** 按钮区：普通弹窗居右；抽屉居左，子项按主操作在先的顺序传入。 */
 export function Foot({ children, note }: { children: ReactNode; note?: ReactNode }) {
+  const inDrawer = useContext(InDrawer)
+  if (inDrawer) {
+    return (
+      <footer className="flex shrink-0 flex-wrap items-center justify-start gap-2 px-6 pb-6">
+        {children}
+        {note && <div className="ml-auto min-w-0 text-sm text-fg-2">{note}</div>}
+      </footer>
+    )
+  }
   return (
     <footer className="flex shrink-0 items-center justify-end gap-2 px-6 pb-6">
       {note && <div className="mr-auto text-[12px] text-fg-3">{note}</div>}
@@ -1035,7 +1047,9 @@ export function Drawer({ open, onClose, side, width: widthProp, label, children 
             <span className="h-1 w-10 rounded-full bg-fg-3/40" />
           </div>
         )}
-        <FieldLayout value="inline">{children}</FieldLayout>
+        <InDrawer.Provider value>
+          <FieldLayout value="inline">{children}</FieldLayout>
+        </InDrawer.Provider>
       </div>
     </div>,
     document.body,
@@ -1071,8 +1085,8 @@ function RightDrawerDemo() {
           <Field layout="inline" kind="select" label="格式" value="Figma" options={['Figma', 'Sketch', 'Adobe XD', 'Blender']} />
         </Body>
         <Foot note={`已选 ${on.length} 个分类`}>
-          <Btn v="ghost" onClick={() => setOn([])}>重置</Btn>
           <Btn onClick={() => { m.hide(); toast('已应用筛选') }}>应用</Btn>
+          <Btn v="ghost" onClick={() => setOn([])}>重置</Btn>
         </Foot>
       </Drawer>
     </>
@@ -1110,8 +1124,8 @@ function BottomDrawerDemo() {
           </div>
         </Body>
         <Foot>
-          <Btn v="ghost" onClick={m.hide}>取消</Btn>
           <Btn onClick={() => { m.hide(); toast(`开始下载 · ${fmts[sel][0]}`) }}>下载</Btn>
+          <Btn v="ghost" onClick={m.hide}>取消</Btn>
         </Foot>
       </Drawer>
     </>

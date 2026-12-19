@@ -497,7 +497,7 @@ export function Sheet({ title, tabs, tab = 0, onTab, tools, foot, onClose, child
         </div>
       </header>
       <div className="flex min-h-0 flex-1">{children}</div>
-      {foot && <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">{foot}</footer>}
+      {foot && <footer className="flex shrink-0 flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-line px-6 py-4">{foot}</footer>}
     </div>
   )
 }
@@ -555,7 +555,7 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
     upSaved.current = false
   }, [open])
   // 在线录音 Tab：内容与交互同素材库 · 在线录音弹窗，保存至素材库并直接选用为当前音色
-  const rec = useVoiceRecorder({ active: open && tab === 2, parent: null, place: '素材库', onClose, onSaved: (a) => onPick(voiceOf(a)) })
+  const rec = useVoiceRecorder({ active: open && tab === 2, parent: null, place: '素材库', onClose, onSaved: (a) => onPick(voiceOf(a)), primaryFirst: true })
   const closeDrawer = () => {
     if (upFile?.file && !upSaved.current) URL.revokeObjectURL(upFile.file)
     rec.close()
@@ -610,21 +610,21 @@ export function VoiceDrawer({ open, onClose, current, onPick }: { open: boolean;
         foot={
           tab === 1 ? (
             <>
-              <span className="text-[12px] text-fg-3">{upFile ? '保存至「素材库」' : '上传音频并填写音色信息后即可保存'}</span>
-              <div className="flex items-center gap-2">
-                <Btn v="ghost" onClick={closeDrawer}>
-                  取消
-                </Btn>
+              <div className="flex flex-wrap items-center gap-2">
                 <Btn disabled={!upFile} onClick={saveUpload}>
                   <CheckIcon size={16} />
                   保存
                 </Btn>
+                <Btn v="ghost" onClick={closeDrawer}>
+                  取消
+                </Btn>
               </div>
+              <span className="ml-auto min-w-0 text-sm text-fg-2">{upFile ? '保存至「素材库」' : '上传音频并填写音色信息后即可保存'}</span>
             </>
           ) : tab === 2 ? (
             <>
-              <span className="text-[12px] text-fg-3">{rec.note}</span>
-              <div className="flex items-center gap-2">{rec.actions}</div>
+              <div className="flex flex-wrap items-center gap-2">{rec.actions}</div>
+              <span className="ml-auto min-w-0 text-sm text-fg-2">{rec.note}</span>
             </>
           ) : undefined
         }
@@ -720,7 +720,13 @@ function RefDrawer({ open, onClose, value, onConfirm }: { open: boolean; onClose
   }
   const foot = (
     <>
-      <div className="flex min-w-0 items-center gap-3">
+      <div className="flex flex-wrap gap-2">
+        <Btn onClick={() => (onConfirm(picked), onClose())}>确认</Btn>
+        <Btn v="ghost" onClick={onClose}>
+          取消
+        </Btn>
+      </div>
+      <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3">
         <div className="flex gap-1.5">
           {Array.from({ length: MAX_REFS }, (_, i) => {
             const r = picked[i]
@@ -739,12 +745,6 @@ function RefDrawer({ open, onClose, value, onConfirm }: { open: boolean; onClose
         <span className="truncate text-[13px] text-fg-3">
           已选择 <span className="num font-medium text-fg">{picked.length}</span> / {MAX_REFS} 张{full && '（已达上限）'}
         </span>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <Btn v="ghost" onClick={onClose}>
-          取消
-        </Btn>
-        <Btn onClick={() => (onConfirm(picked), onClose())}>确认</Btn>
       </div>
     </>
   )

@@ -73,8 +73,8 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: 
         )) : <p className="text-sm text-fg-2">{draft?.length === 0 ? '本次生成不使用知识库。' : empty}</p>}
       </ModalBody>
       <ModalFoot>
-        <Btn v="secondary" onClick={close}>取消</Btn>
         <Btn onClick={() => { onChange(draft); close() }}>应用范围</Btn>
+        <Btn v="secondary" onClick={close}>取消</Btn>
       </ModalFoot>
     </Drawer>
   )
@@ -123,8 +123,8 @@ export default function References({ refs, disabled }: { refs: Reference[]; disa
             </div>
           </ModalBody>
           <ModalFoot>
-            <Btn v="secondary" onClick={() => navigate('knowledge-base')}>进入万象智库</Btn>
             <Btn onClick={close}>完成</Btn>
+            <Btn v="secondary" onClick={() => navigate('knowledge-base')}>进入万象智库</Btn>
           </ModalFoot>
         </Drawer>
       )}

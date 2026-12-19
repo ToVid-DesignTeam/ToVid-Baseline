@@ -67,7 +67,7 @@ export function VoiceMetaForm({
   )
 }
 
-export function useVoiceRecorder({ active, parent, place, onClose, onSaved }: { active: boolean; parent: string | null; place: string; onClose: () => void; onSaved?: (a: Asset) => void }) {
+export function useVoiceRecorder({ active, parent, place, onClose, onSaved, primaryFirst = false }: { active: boolean; parent: string | null; place: string; onClose: () => void; onSaved?: (a: Asset) => void; primaryFirst?: boolean }) {
   const player = usePlayer()
   const [phase, setPhase] = useState<StudioPhase>('idle')
   const [take, setTake] = useState<Take | null>(null)
@@ -126,17 +126,14 @@ export function useVoiceRecorder({ active, parent, place, onClose, onSaved }: { 
     />
   )
   const note = take ? `保存至「${place}」` : '录制完成后即可保存'
-  const actions = (
-    <>
-      <Btn v="ghost" onClick={close}>
-        取消
-      </Btn>
-      <Btn disabled={!take} onClick={save}>
-        <CheckIcon size={16} />
-        保存
-      </Btn>
-    </>
+  const cancelAction = <Btn key="cancel" v="ghost" onClick={close}>取消</Btn>
+  const saveAction = (
+    <Btn key="save" disabled={!take} onClick={save}>
+      <CheckIcon size={16} />
+      保存
+    </Btn>
   )
+  const actions = primaryFirst ? [saveAction, cancelAction] : [cancelAction, saveAction]
   return { phase, close, studio, note, actions }
 }
 

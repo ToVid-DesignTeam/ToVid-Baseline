@@ -1940,24 +1940,24 @@ export function AssetTagDrawer({
         )}
 
         {/* 底部固定操作栏 */}
-        <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
-          <span className="text-[12px] text-fg-3">
+        <footer className="flex shrink-0 flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-line px-6 py-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <Btn v="primary" disabled={aiRunning} onClick={save}>
+              确认应用
+            </Btn>
+            <Btn v="ghost" onClick={handleClose}>
+              {aiRunning ? '后台运行并退出' : '取消'}
+            </Btn>
+          </div>
+          <span className="ml-auto min-w-0 text-sm text-fg-2">
             {aiRunning ? (
-              'AI 正在打标签中，您可点击右侧「后台运行并退出」先去处理其他事务'
+              'AI 正在打标签中，可点击「后台运行并退出」先去处理其他事务。'
             ) : (
               <>
                 已选 <span className="num font-semibold text-fg">{picked.length}</span> 个标签（确认后将同步展示在详情与卡片中）
               </>
             )}
           </span>
-          <div className="flex items-center gap-2">
-            <Btn v="ghost" onClick={handleClose}>
-              {aiRunning ? '后台运行并退出' : '取消'}
-            </Btn>
-            <Btn v="primary" disabled={aiRunning} onClick={save}>
-              确认应用
-            </Btn>
-          </div>
         </footer>
       </div>
     </Drawer>
@@ -2404,8 +2404,16 @@ export function BatchTagDrawer({
               </main>
             </div>
 
-            <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
-              <div className="flex items-center gap-3 text-[12px]">
+            <footer className="flex shrink-0 flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-line px-6 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <Btn v="primary" disabled={picked.length === 0} onClick={saveManual}>
+                  统一应用到 {targets.length} 个资产
+                </Btn>
+                <Btn v="ghost" onClick={onClose}>
+                  取消
+                </Btn>
+              </div>
+              <div className="ml-auto flex min-w-0 flex-wrap items-center gap-3 text-[12px]">
                 <span className="text-fg-3">应用方式：</span>
                 <div role="radiogroup" aria-label="批量应用方式" className="inline-flex items-center rounded-sm bg-surface-2 p-0.5">
                   {(
@@ -2428,14 +2436,6 @@ export function BatchTagDrawer({
                     </button>
                   ))}
                 </div>
-              </div>
-              <div className="flex items-center gap-2">
-                <Btn v="ghost" onClick={onClose}>
-                  取消
-                </Btn>
-                <Btn v="primary" disabled={picked.length === 0} onClick={saveManual}>
-                  统一应用到 {targets.length} 个资产
-                </Btn>
               </div>
             </footer>
           </>
@@ -2569,19 +2569,19 @@ export function BatchTagDrawer({
               </ul>
             </div>
 
-            <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line px-6 py-4">
-              <span className="text-[12px] text-fg-3">
-                AI 已完成 <span className="num font-semibold text-fg">{doneCount} / {targets.length}</span> 个资产，共勾选{' '}
-                <span className="num font-semibold text-accent">{totalAiSelected}</span> 个专属标签待写入各自资产
-              </span>
-              <div className="flex items-center gap-2">
-                <Btn v="ghost" onClick={onClose}>
-                  取消
-                </Btn>
+            <footer className="flex shrink-0 flex-wrap items-center justify-start gap-x-4 gap-y-2 border-t border-line px-6 py-4">
+              <div className="flex flex-wrap items-center gap-2">
                 <Btn v="primary" disabled={totalAiSelected === 0 || hasPendingAi} onClick={saveAi}>
                   {hasPendingAi ? '正在排队分析…' : `确认应用专属标签（${doneCount} 个资产）`}
                 </Btn>
+                <Btn v="ghost" onClick={onClose}>
+                  取消
+                </Btn>
               </div>
+              <span className="ml-auto min-w-0 text-sm text-fg-2">
+                AI 已完成 <span className="num font-semibold text-fg">{doneCount} / {targets.length}</span> 个资产，共勾选{' '}
+                <span className="num font-semibold text-accent">{totalAiSelected}</span> 个专属标签待写入各自资产
+              </span>
             </footer>
           </>
         )}

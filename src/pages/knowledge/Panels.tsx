@@ -387,10 +387,17 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
         )}
       </ModalBody>
       <ModalFoot>
-        <div className="flex flex-wrap justify-end gap-2">
-          {(doc.error || doc.state === '已完成') && <Btn v="secondary" className="min-h-11" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>}
-          <Btn v="secondary" className="min-h-11" onClick={close}>完成</Btn>
-        </div>
+        {doc.state === '解析失败' ? (
+          <>
+            <Btn className="min-h-11" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>
+            <Btn v="secondary" className="min-h-11" onClick={close}>完成</Btn>
+          </>
+        ) : (
+          <>
+            <Btn className="min-h-11" onClick={close}>完成</Btn>
+            {doc.state === '已完成' && <Btn v="secondary" className="min-h-11" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>}
+          </>
+        )}
       </ModalFoot>
     </Drawer>
   )
@@ -486,24 +493,24 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       <ModalFoot>
         {editing ? (
           <>
-            <Btn v="secondary" className="min-h-11" onClick={finishEditing}>取消</Btn>
             <Btn className="min-h-11" disabled={!title.trim() || !content.trim() || !changed} onClick={() => {
               store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim() })
               toast.success('知识点已保存，新任务将匹配最新内容')
               finishEditing()
             }}><CheckIcon size={16} />保存修改</Btn>
+            <Btn v="secondary" className="min-h-11" onClick={finishEditing}>取消</Btn>
           </>
         ) : (
           <>
-            <div ref={deleteAction} className="mr-auto">
-              <Btn v="ghost" className="min-h-11 text-danger!" onClick={() => setConfirmingDelete(true)}><Trash2 size={16} />删除</Btn>
-            </div>
             <div ref={editAction}>
               <Btn className="min-h-11" onClick={() => {
                 setTitle(point.title)
                 setContent(point.content)
                 setEditing(true)
               }}><Pencil size={16} />编辑</Btn>
+            </div>
+            <div ref={deleteAction}>
+              <Btn v="ghost" className="min-h-11 text-danger!" onClick={() => setConfirmingDelete(true)}><Trash2 size={16} />删除</Btn>
             </div>
           </>
         )}
