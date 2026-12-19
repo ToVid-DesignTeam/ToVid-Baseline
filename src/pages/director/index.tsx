@@ -74,10 +74,6 @@ export default function DirectorPage() {
           <div className="flex h-full flex-col px-3 pb-3 @max-3xl/director:px-2 @max-3xl/director:py-2">
             <TopBar className="mt-0! px-2 @max-3xl/director:hidden" left={<div className="flex items-center gap-2"><History size={16} /><PageTitle name="任务列表" /></div>} />
             <div className="flex flex-col gap-2 @max-3xl/director:flex-row @max-3xl/director:flex-wrap @max-3xl/director:gap-1 @max-3xl/director:[&>button]:min-h-11 @max-3xl/director:[&>button]:px-2!">
-              <Btn v="ghost" className="hidden gap-1! @max-3xl/director:inline-flex" aria-expanded={historyOpen}
-                aria-controls="director-history" onClick={() => { select(null); setHistoryOpen(open => !open) }}>
-                <History size={16} />任务<span className="sr-only">列表</span><ChevronDown size={16} className={historyOpen ? 'rotate-180' : ''} />
-              </Btn>
               <Btn v="secondary" s="sm" className="h-9! bg-surface-2! text-sm! hover:bg-surface-3!" onClick={start}><Plus size={16} />新建任务</Btn>
               <Btn v="secondary" s="sm" className="h-9! bg-surface-2! text-sm! hover:bg-surface-3!" onClick={() => {
                 if (from === 'knowledge') navigate(home)
