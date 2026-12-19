@@ -172,7 +172,7 @@ function DocumentName({ doc }: { doc: Doc }) {
   const paper = 'M8.5 1H25L37 13V33.5Q37 39 31.5 39H8.5Q3 39 3 33.5V6.5Q3 1 8.5 1Z'
   return (
     <div className="flex items-center gap-3">
-      <span aria-hidden="true" className="relative size-10 shrink-0 text-white">
+      <span aria-hidden="true" className="relative size-8 shrink-0 text-white">
         <svg viewBox="0 0 40 40" className="size-full">
           <defs>
             <linearGradient id={`${id}-paper`} x1="25%" y1="0%" x2="75%" y2="100%" colorInterpolation="sRGB">
@@ -207,7 +207,7 @@ function DocumentName({ doc }: { doc: Doc }) {
             )}
           </g>
         </svg>
-        <span className="absolute inset-x-0 top-1/2 grid h-4 place-items-center rounded-xs bg-linear-to-br from-white/40 via-white/15 to-white/25 shadow-[var(--shadow-1)] ring-1 ring-white/40 ring-inset backdrop-blur-xs backdrop-saturate-150">
+        <span className="absolute inset-x-0 top-1/2 grid h-3.5 place-items-center rounded-xs bg-linear-to-br from-white/40 via-white/15 to-white/25 shadow-[var(--shadow-1)] ring-1 ring-white/40 ring-inset backdrop-blur-xs backdrop-saturate-150">
           <span className={`text-xs leading-none font-bold tracking-tight ${label.length > 3 ? 'scale-90' : ''}`}>{label}</span>
         </span>
       </span>
