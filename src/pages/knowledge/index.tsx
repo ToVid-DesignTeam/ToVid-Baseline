@@ -260,7 +260,7 @@ export default function KnowledgePage() {
           {guideHidden ? '显示指引' : '隐藏指引'}
         </Btn>
       )}
-      <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>{base ? '用知识库创作' : '去创作'}</ActionBtn>
+      <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>去创作</ActionBtn>
       {base ? (
         <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
       ) : (
