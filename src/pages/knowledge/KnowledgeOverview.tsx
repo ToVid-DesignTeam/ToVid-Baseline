@@ -50,7 +50,7 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
       <section id="knowledge-guide" aria-label="使用指引" hidden={guideHidden}>
         <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-4">
-            <p role="heading" aria-level={2} className="text-lg font-bold tracking-tight">使用指引</p>
+            <p role="heading" aria-level={2} className="font-bold tracking-tight leading-(--text-lg--line-height) text-[18px]">使用指引</p>
             <p className="text-sm text-fg-2">四步把业务资料变成可问答的知识</p>
           </div>
           <div>
