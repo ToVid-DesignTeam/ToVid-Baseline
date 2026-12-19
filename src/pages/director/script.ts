@@ -1,4 +1,4 @@
-import { canReference, normalize, retrieve, scriptLines, uid, type Base, type Reference, type Scope } from '../knowledge/model'
+import { availability, normalize, retrieve, scriptLines, uid, type Base, type Reference, type Scope } from '../knowledge/model'
 
 export type Sources = {
   product?: { id: string; name: string }
@@ -31,7 +31,7 @@ export function productsOf(bases: Base[], scope: Scope) {
     if (scope && !scope.includes(base.id)) continue
     for (const doc of base.docs) {
       for (const point of doc.points) {
-        if (point.product && canReference(point)) names.add(point.product)
+        if (point.product && availability(point) === '已启用') names.add(point.product)
       }
     }
   }

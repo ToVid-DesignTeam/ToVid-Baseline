@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowRight, Btn, Check, Database, Drawer, ModalBody, ModalFoot, Tag, TitleHead } from '@/aurora-kit'
 import { navigate } from '@/app/router'
-import { canReference, retrieve, type Base, type Reference, type Scope } from './model'
+import { availability, retrieve, type Base, type Reference, type Scope } from './model'
 import { CloseBtn } from './Panels'
 import { useKnowledge } from './store'
 
@@ -44,7 +44,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: 
     <Drawer open side="right" width={480} label="知识库使用范围" onClose={close}>
       <TitleHead title="知识库使用范围" right={<CloseBtn close={close} />} />
       <ModalBody>
-        <p className="mb-4 text-sm leading-6 text-fg-2">根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。</p>
+        <p className="mb-4 text-sm leading-6 text-fg-2">根据商品与创作需求自动匹配，无需逐条选择。停用、过期或价格有效期不明的知识不会参与本次生成。</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Check radio label="全部知识库 · 自动匹配" on={!draft} onChange={() => setDraft(undefined)} />
           <Check radio label="本次不使用" on={draft?.length === 0} onChange={() => setDraft([])} />
@@ -52,7 +52,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: 
         <div className="my-4 space-y-2">
           {bases.map(b => {
             const active = checked.includes(b.id)
-            const count = b.docs.reduce((n, d) => n + d.points.filter(p => canReference(p)).length, 0)
+            const count = b.docs.reduce((n, d) => n + d.points.filter(p => availability(p) === '已启用').length, 0)
             return (
               <div key={b.id} className="rounded-md bg-surface-2 p-3 break-all">
                 <Check label={b.name} on={active} onChange={() => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])} />
@@ -102,6 +102,7 @@ export default function References({ refs, disabled }: { refs: Reference[]; disa
                 const doc = base?.docs.find(d => d.id === ref.docId)
                 const current = doc?.points.find(p => p.id === ref.pointId)
                 const status = !doc ? '来源已删除' : !current ? '文档已重新解析' :
+                  availability(current) !== '已启用' ? availability(current) :
                   current.title !== ref.title || current.content !== ref.content ? '知识点已更新' : ''
                 return (
                   <div key={ref.pointId} className="rounded-md bg-surface-2 p-4 break-all">
