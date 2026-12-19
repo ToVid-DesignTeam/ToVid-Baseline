@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, RefreshCw,
+  ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, Plus, RefreshCw,
   Ring, Tag, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
-import { availability, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
+import { availability, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, types, type Base, type Entry, type Point } from './model'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
 
@@ -283,10 +283,58 @@ function LinkUpload({ base, draft, change, loading, setLoading, close, submit }:
   )
 }
 
-export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint, onRetry }: Close & {
-  entry: Entry; highlight?: string; onPoint: (p: Point) => void; onRetry: () => void
+export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close & {
+  entry: Entry; onCreated: (point: Point) => void
 }) {
-  const pointsByLocation = new Map(doc.points.map(point => [point.location, point]))
+  const { store } = useKnowledge()
+  const [title, setTitle] = useState('')
+  const [content, setContent] = useState('')
+  const [kind, setKind] = useState<Point['kind']>('业务资料')
+  const [enabled, setEnabled] = useState(true)
+  const input = useRef<HTMLInputElement>(null)
+  useEffect(() => { input.current?.focus() }, [])
+  return (
+    <Modal open label="新建知识点" width={520} onClose={close}>
+      <TitleHead title="新建知识点" right={<CloseBtn close={close} />} />
+      <ModalBody>
+        <div className="space-y-3">
+          <div className="flex items-start gap-2 rounded-md bg-surface-2 p-3 text-sm">
+            <FileText size={16} className="mt-0.5 shrink-0 text-accent" />
+            <p className="min-w-0 wrap-anywhere"><span className="text-fg-2">来源文档：</span>{doc.name}<span className="mt-1 block text-fg-2">{base.name}</span></p>
+          </div>
+          <Field inputRef={input} className="[&_input]:min-h-11 [&:has(input)>div]:min-h-11" label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
+          <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} onChange={setContent} rows={5} required />
+          <div role="group" aria-label="知识点类型">
+            <p className="mb-2 text-sm text-fg-2">知识点类型</p>
+            <div className="flex flex-wrap gap-2">
+              {types.map(type => (
+                <Btn key={type} s="sm" v={kind === type ? 'outline' : 'secondary'} aria-pressed={kind === type}
+                  className={`min-h-11 ${kind === type ? 'border-accent! text-accent!' : ''}`} onClick={() => setKind(type)}>{type}</Btn>
+              ))}
+            </div>
+          </div>
+          <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>
+          <p className="text-sm text-fg-2">手动新增的知识点不修改文档原文，重新解析时会保留。</p>
+        </div>
+      </ModalBody>
+      <ModalFoot>
+        <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
+        <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
+          const point = store.createPoint(base.id, doc.id, { title, content, kind, enabled })
+          if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
+          toast.success('知识点已新增')
+          onCreated(point)
+        }}>创建知识点</Btn>
+      </ModalFoot>
+    </Modal>
+  )
+}
+
+export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint, onRetry, onAddPoint }: Close & {
+  entry: Entry; highlight?: string; onPoint: (p: Point) => void; onRetry: () => void; onAddPoint: () => void
+}) {
+  const manualPoints = doc.points.filter(point => point.manual)
+  const pointsByLocation = new Map(doc.points.filter(point => !point.manual).map(point => [point.location, point]))
   return (
     <Drawer open side="right" width={560} label="查看文档" onClose={close}>
       <TitleHead title={doc.name} right={<CloseBtn close={close} />} />
@@ -299,7 +347,7 @@ export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint
           <div role="status" className="flex items-center justify-center gap-3 py-16 text-sm"><Ring size={20} />{doc.state}，完成后将自动展示知识点</div>
         ) : (
           <>
-            <p className="mt-6 mb-3 text-sm font-semibold">{doc.simulated ? '解析示例' : '原文片段'} · {doc.points.length} 个知识点</p>
+            <p className="mt-6 mb-3 text-sm font-semibold">{doc.simulated ? '解析示例' : '原文片段'} · {doc.points.length - manualPoints.length} 个知识点</p>
             <div className="space-y-3">
               {doc.source.map((s, i) => {
                 const point = pointsByLocation.get(s.location)
@@ -322,10 +370,26 @@ export function DocumentDrawer({ entry: { base, doc }, highlight, close, onPoint
             </div>
           </>
         )}
+        {manualPoints.length > 0 && (
+          <section className="mt-6 space-y-3" aria-label="手动新增的知识点">
+            <p className="text-sm font-semibold">手动新增 · {manualPoints.length} 个知识点</p>
+            {manualPoints.map(point => (
+              <div key={point.id} ref={el => { if (el && point.id === highlight) el.scrollIntoView({ block: 'nearest' }) }}
+                className={`rounded-md p-4 ${point.id === highlight ? 'bg-accent-soft' : 'bg-surface-2'}`}>
+                <p className="text-sm font-semibold wrap-anywhere">{point.title}</p>
+                <p className="mt-1 text-sm leading-6 wrap-anywhere whitespace-pre-wrap text-fg-2">{point.content}</p>
+                <Btn s="sm" v="ghost" className="mt-1 min-h-11 px-0! text-accent!" onClick={() => onPoint(point)}>查看知识点<ArrowRight size={16} /></Btn>
+              </div>
+            ))}
+          </section>
+        )}
       </ModalBody>
       <ModalFoot>
-        {(doc.error || doc.state === '已完成') && <Btn v="secondary" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>}
-        <Btn onClick={close}>完成</Btn>
+        <div className="flex flex-wrap justify-end gap-2">
+          {(doc.error || doc.state === '已完成') && <Btn v="secondary" className="min-h-11" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>}
+          <Btn v="secondary" className="min-h-11" onClick={close}>完成</Btn>
+          <Btn className="min-h-11" onClick={onAddPoint}><Plus size={16} />新增知识点</Btn>
+        </div>
       </ModalFoot>
     </Drawer>
   )
@@ -396,7 +460,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
             <div className="space-y-3">
               <Field inputRef={titleInput} label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
               <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} rows={7} onChange={setContent} required />
-              <p className="text-sm leading-5 text-fg-2">保存只修改知识点，不改动来源文档。重新解析文档会覆盖手动编辑的内容和启用设置。</p>
+              <p className="text-sm leading-5 text-fg-2">保存只修改知识点，不改动来源文档。{point.manual ? '重新解析不会覆盖此知识点。' : '重新解析文档会覆盖此知识点的手动修改和启用设置。'}</p>
             </div>
           ) : (
             <div className="space-y-4 rounded-md bg-surface-2 p-4">
@@ -418,7 +482,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
             {editing && <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>}
           </div>
           <div className="rounded-md bg-surface-2 p-4">
-            <p className="text-xs text-fg-2">来源文档 · {point.location}{doc.simulated && ' · 模拟解析'}</p>
+            <p className="text-xs text-fg-2">来源文档 · {point.location}{!point.manual && doc.simulated && ' · 模拟解析'}</p>
             <p className="my-2 break-all text-sm font-semibold">{doc.name}</p>
             <Btn s="sm" v="ghost" className="min-h-11 px-0! text-accent!" disabled={editing} onClick={onSource}>
               查看来源文档<ArrowRight size={16} />

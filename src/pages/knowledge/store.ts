@@ -67,7 +67,10 @@ function createStore(key: string, legacyKey: string) {
     await new Promise(resolve => setTimeout(resolve, 2200))
     patchDoc(baseId, doc.id, d => ({
       ...d, state: error ? '解析失败' : '已完成', source, error,
-      points: error ? [] : extract(source.filter(s => !d.deletedPointLocations?.includes(s.location)), Date.now()),
+      points: [
+        ...d.points.filter(point => point.manual),
+        ...(error ? [] : extract(source.filter(s => !d.deletedPointLocations?.includes(s.location)), Date.now())),
+      ],
     }))
   }
   return {
@@ -91,10 +94,18 @@ function createStore(key: string, legacyKey: string) {
       docs.forEach((doc, i) => void parse(id, doc, files[i]))
     },
     retry(id: string, doc: Doc) {
-      patchDoc(id, doc.id, d => ({ ...d, state: '待解析', points: [], error: undefined }))
+      patchDoc(id, doc.id, d => ({ ...d, state: '待解析', points: d.points.filter(point => point.manual), error: undefined }))
       void parse(id, doc)
     },
     deleteDoc: (id: string, docId: string) => update(id, b => ({ ...b, docs: b.docs.filter(d => d.id !== docId) })),
+    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content' | 'kind' | 'enabled'>) {
+      const title = fields.title.trim()
+      const content = fields.content.trim()
+      if (!title || !content || !bases.find(b => b.id === id)?.docs.some(d => d.id === docId)) return
+      const point: Point = { ...fields, title, content, id: uid(), location: '手动新增', updated: Date.now(), manual: true }
+      patchDoc(id, docId, doc => ({ ...doc, points: [point, ...doc.points] }))
+      return point
+    },
     savePoint(id: string, docId: string, point: Point) {
       patchDoc(id, docId, d => ({ ...d, points: d.points.map(p => p.id === point.id
         ? { ...point, edited: true, updated: Date.now() } : p) }))
@@ -106,7 +117,7 @@ function createStore(key: string, legacyKey: string) {
         return {
           ...doc,
           points: doc.points.filter(p => p.id !== pointId),
-          deletedPointLocations: [...(doc.deletedPointLocations ?? []), point.location],
+          deletedPointLocations: point.manual ? doc.deletedPointLocations : [...(doc.deletedPointLocations ?? []), point.location],
         }
       })
     },

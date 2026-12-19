@@ -8,7 +8,7 @@ import {
 import { navigate, useSubPath } from '@/app/router'
 import { availability, fileType, formatTime, normalize, pointCount, types, type Base, type Doc, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
-import { BaseForm, DeletePointConfirm, DocumentDrawer, PointDrawer, UploadForm } from './Panels'
+import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
 
 const home = 'knowledge-base'
@@ -139,6 +139,7 @@ type Overlay =
   | { kind: 'upload'; base: Base }
   | { kind: 'remove' | 'retry'; entry: Entry }
   | { kind: 'remove-point'; entry: Entry; point: Point }
+  | { kind: 'new-point'; entry: Entry; returnToDoc?: boolean; highlight?: string }
   | { kind: 'view'; docId: string; pointId?: string; highlight?: string; startEditing?: boolean }
 
 function DocState({ doc }: { doc: Doc }) {
@@ -365,6 +366,7 @@ export default function KnowledgePage() {
                                 { label: '编辑', icon: <Pencil size={16} />, onSelect: () => show({ kind: 'view', docId: doc.id, pointId: point.id, startEditing: true }) },
                                 { label: '删除', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove-point', entry, point }) },
                               ] : [
+                                { label: '新增知识点', icon: <Plus size={16} />, onSelect: () => show({ kind: 'new-point', entry }) },
                                 ...(doc.state === '已完成' ? [{ label: '重新解析', icon: <RefreshCw size={16} />, onSelect: () => show({ kind: 'retry', entry }) }] : []),
                                 ...(doc.state === '解析失败' ? [{ label: '查看文档', icon: <FileText size={16} />, onSelect: () => view(doc) }] : []),
                                 { label: '删除文档', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove', entry }) },
@@ -416,9 +418,14 @@ export default function KnowledgePage() {
       {overlay?.kind === 'remove-point' && (
         <DeletePointConfirm entry={overlay.entry} point={overlay.point} close={close} onDeleted={close} />
       )}
+      {overlay?.kind === 'new-point' && (
+        <NewPointForm entry={overlay.entry}
+          close={() => show(overlay.returnToDoc ? { kind: 'view', docId: overlay.entry.doc.id, highlight: overlay.highlight } : null)}
+          onCreated={point => show(overlay.returnToDoc ? { kind: 'view', docId: overlay.entry.doc.id, highlight: point.id } : null)} />
+      )}
       {overlay?.kind === 'retry' && (
         <ConfirmModal open title="重新解析文档？" tone="warning" confirm="重新解析"
-          desc={`将根据「${overlay.entry.doc.name}」的原文重新提取知识点，已有的手动修改和启用设置会被覆盖。`}
+          desc={`将根据「${overlay.entry.doc.name}」的原文重新提取知识点。原文提取的知识点会重置，手动新增的知识点会保留。`}
           onClose={close} onConfirm={() => { store.retry(overlay.entry.base.id, overlay.entry.doc); changeTab(false); toast.info('已开始重新解析') }} />
       )}
       {overlay?.kind === 'view' && current && (selected ? (
@@ -426,6 +433,7 @@ export default function KnowledgePage() {
           onSource={() => show({ kind: 'view', docId: current.doc.id, highlight: selected.id })} />
       ) : (
         <DocumentDrawer entry={current} highlight={overlay.highlight} close={close} onPoint={p => view(current.doc, p)}
+          onAddPoint={() => show({ kind: 'new-point', entry: current, returnToDoc: true, highlight: overlay.highlight })}
           onRetry={() => show({ kind: 'retry', entry: current })} />
       ))}
     </div>

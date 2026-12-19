@@ -7,7 +7,7 @@ export type Source = {
   kind: Kind
   product?: string
 }
-export type Point = Source & { id: string; enabled: boolean; updated: number; edited?: boolean }
+export type Point = Source & { id: string; enabled: boolean; updated: number; edited?: boolean; manual?: boolean }
 export type Doc = {
   id: string
   name: string
@@ -282,8 +282,8 @@ export function retrieve(bases: Base[], product: string, prompt: string, scope: 
     const baseScore = score(base.name + base.scope + base.description)
     const named = !!scope || mentions(text, base.name)
     for (const doc of base.docs) {
-      if (doc.state !== '已完成') continue
       for (const point of doc.points) {
+        if (!point.manual && doc.state !== '已完成') continue
         if (availability(point) !== '已启用') continue
         if (point.product && !fits(point.product)) continue
         if (products.length && !brandFit && !named) continue
@@ -299,7 +299,7 @@ export function retrieve(bases: Base[], product: string, prompt: string, scope: 
         candidates.push({
           rank: rank + (point.edited ? 12 : 0) + (point.product ? 2 : 0),
           ref: { baseId: base.id, baseName: base.name, docId: doc.id, docName: doc.name, pointId: point.id,
-            title: point.title, content: point.content, kind: point.kind, location: point.location, product: point.product, simulated: doc.simulated },
+            title: point.title, content: point.content, kind: point.kind, location: point.location, product: point.product, simulated: !point.manual && doc.simulated },
         })
       }
     }
