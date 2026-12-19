@@ -68,7 +68,6 @@ export function BaseForm({ base, close, onCreated }: Close & { base?: Base; onCr
           <Field label={base ? '知识库英文名称' : '英文名称'} required={!base} placeholder="例如：after_sales_policy" max={64}
             value={englishName} onChange={setEnglishName} state={englishError ? 'error' : 'default'} error={englishError} />
           {!base && !englishError && <p className="text-sm text-fg-2">以字母开头，可含字母、数字和下划线。</p>}
-          {!!base && <Field label="业务范围" placeholder="例如：户外服饰、品牌运营" max={24} value={scope} onChange={setScope} />}
           <Field kind="textarea" label={base ? '知识库描述' : '描述'} required={!base} placeholder="例如：退换货、保修与安装规则" rows={3} max={240} value={description} onChange={setDescription} />
           {!base && <KnowledgeContentTypes />}
         </div>
