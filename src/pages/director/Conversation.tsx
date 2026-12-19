@@ -129,7 +129,7 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
           <div className="flex min-h-24 flex-1 items-center justify-center">
             <p role="heading" aria-level={1} className="text-center text-xl font-bold tracking-tight @min-lg:text-2xl">今天有什么视频脚本要生成？</p>
           </div>
-          <div className="flex flex-col items-start gap-2">
+          <div className="flex flex-col items-start gap-2 px-1">
             <p className="mb-0.5 text-sm font-medium text-fg-3">猜你喜欢</p>
             {suggest(bases, scope).map(s => (
               <Btn key={s} v="ghost" className="h-auto! min-h-10 max-w-full rounded-md! px-3! py-2 text-left text-sm! font-medium! text-fg! ring-1 ring-line hover:text-accent! hover:ring-accent/30"
