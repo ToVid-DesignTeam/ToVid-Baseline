@@ -3,7 +3,7 @@ import {
   ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, Plus, RefreshCw,
   Ring, Tag, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
-import { availability, classify, fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
+import { fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
 
@@ -289,7 +289,6 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
   const { store } = useKnowledge()
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [enabled, setEnabled] = useState(true)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => { input.current?.focus() }, [])
   return (
@@ -303,22 +302,17 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
           </div>
           <Field inputRef={input} className="[&_input]:min-h-11 [&:has(input)>div]:min-h-11" label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
           <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} onChange={setContent} rows={5} required />
-          <p className="text-sm text-fg-2">手动新增的知识点不修改文档原文，重新解析时会保留。</p>
+          <p className="text-sm text-fg-2">新增后会自动参与相关创作匹配，不修改文档原文，重新解析时也会保留。</p>
         </div>
       </ModalBody>
       <ModalFoot>
-        <div className="flex w-full flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>
-          <div className="ml-auto flex flex-wrap justify-end gap-2">
-            <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
-            <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
-              const point = store.createPoint(base.id, doc.id, { title, content, enabled })
-              if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
-              toast.success('知识点已新增')
-              onCreated(point)
-            }}>创建知识点</Btn>
-          </div>
-        </div>
+        <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
+        <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
+          const point = store.createPoint(base.id, doc.id, { title, content })
+          if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
+          toast.success('知识点已新增')
+          onCreated(point)
+        }}>创建知识点</Btn>
       </ModalFoot>
     </Modal>
   )
@@ -418,7 +412,6 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [title, setTitle] = useState(point.title)
   const [content, setContent] = useState(point.content)
-  const [enabled, setEnabled] = useState(point.enabled)
   const titleInput = useRef<HTMLInputElement>(null)
   const editAction = useRef<HTMLDivElement>(null)
   const deleteAction = useRef<HTMLDivElement>(null)
@@ -431,8 +424,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       restoreFocus.current = null
     }
   }, [editing, confirmingDelete])
-  const status = availability(editing ? { ...point, title, content, enabled, kind: point.manual ? classify(`${title} ${content}`) : point.kind } : point)
-  const changed = title.trim() !== point.title.trim() || content.trim() !== point.content.trim() || point.enabled !== enabled
+  const changed = title.trim() !== point.title.trim() || content.trim() !== point.content.trim()
   const finishEditing = () => {
     restoreFocus.current = 'edit'
     setEditing(false)
@@ -458,7 +450,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
             <div className="space-y-3">
               <Field inputRef={titleInput} label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
               <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} rows={7} onChange={setContent} required />
-              <p className="text-sm leading-5 text-fg-2">保存只修改知识点，不改动来源文档。{point.manual ? '重新解析不会覆盖此知识点。' : '重新解析文档会覆盖此知识点的手动修改和启用设置。'}</p>
+              <p className="text-sm leading-5 text-fg-2">保存只修改知识点，不改动来源文档。{point.manual ? '重新解析不会覆盖此知识点。' : '重新解析文档会覆盖此知识点的手动修改。'}</p>
             </div>
           ) : (
             <div className="space-y-4 rounded-md bg-surface-2 p-4">
@@ -472,13 +464,6 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
               </div>
             </div>
           )}
-          <div className="flex items-center gap-4">
-            <div className="flex-1">
-              <p className="text-sm font-semibold">知识点状态</p>
-              <p className="mt-1 text-sm text-fg-2" role="status">{status === '已启用' ? '已启用，相关任务可自动检索' : `${status}，不会用于新任务`}</p>
-            </div>
-            {editing && <div className="[&_label]:min-h-11"><Check label="启用知识点" on={enabled} onChange={() => setEnabled(!enabled)} /></div>}
-          </div>
           <div className="rounded-md bg-surface-2 p-4">
             <p className="text-xs text-fg-2">来源文档 · {point.location}{!point.manual && doc.simulated && ' · 模拟解析'}</p>
             <p className="my-2 break-all text-sm font-semibold">{doc.name}</p>
@@ -494,8 +479,8 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
           <>
             <Btn v="secondary" className="min-h-11" onClick={finishEditing}>取消</Btn>
             <Btn className="min-h-11" disabled={!title.trim() || !content.trim() || !changed} onClick={() => {
-              store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim(), enabled })
-              toast.success('知识点已保存，新任务将使用最新设置')
+              store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim() })
+              toast.success('知识点已保存，新任务将匹配最新内容')
               finishEditing()
             }}><CheckIcon size={16} />保存修改</Btn>
           </>
@@ -508,7 +493,6 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
               <Btn className="min-h-11" onClick={() => {
                 setTitle(point.title)
                 setContent(point.content)
-                setEnabled(point.enabled)
                 setEditing(true)
               }}><Pencil size={16} />编辑</Btn>
             </div>
