@@ -67,7 +67,7 @@ function Row({ label, included = true, value, note, showEmptyValue, pending, fes
       {unlocked ? (
         <span className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-x-2">
           {value && <span className="num font-semibold text-[color:var(--offer,var(--fg))]">{value}</span>}
-          <Tag tone="accent">双旦限免</Tag>
+          <Tag tone="accent">双旦期间限免</Tag>
         </span>
       ) : pending ? (
         <span className="ml-auto flex"><Tag tone="warning">待开发</Tag></span>
