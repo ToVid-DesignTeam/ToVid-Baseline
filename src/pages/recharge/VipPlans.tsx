@@ -133,6 +133,7 @@ function PlanCard({ plan, status, period, festival, onBuy, onSales }: { plan: Pl
   const annual = planPrice(plan, 'year', seats)
   const offer = festival ? festivalOffer(plan, period) : undefined
   const monthBeans = offer?.monthly ?? plan.beans
+  const periodBeans = offer?.total ?? plan.beans * p.months
   const name = festival && plan.tier === '个人' ? '标准版' : plan.name
 
   const buy = () => {
@@ -146,7 +147,7 @@ function PlanCard({ plan, status, period, festival, onBuy, onSales }: { plan: Pl
       type: isCur ? '续费' : up ? '升级' : '购买',
       label: `会员${verb} · ${name} · ${p.name}${seatTxt}`,
       content: isCur ? `${plan.tier}会员 · ${p.name}续费${seatTxt}` : up ? `${user.tier}会员升级${plan.tier}会员 · ${p.name}${seatTxt}` : `开通${plan.tier}会员 · ${p.name}`,
-      beans: offer?.total ?? plan.beans * p.months,
+      beans: periodBeans,
       beansNote: p.months > 1 ? `每月发放 ${monthBeans.toLocaleString()} × ${p.months} 个月` : '开通后立即到账',
       original,
       pay,
@@ -223,6 +224,7 @@ function PlanCard({ plan, status, period, festival, onBuy, onSales }: { plan: Pl
       <PricingCard
         product={plan}
         offer={offer}
+        periodBeans={periodBeans}
         festivalPerks={festival && !free}
         festivalPersonal={festival && !isEntTier(plan.tier)}
         current={isCur}
