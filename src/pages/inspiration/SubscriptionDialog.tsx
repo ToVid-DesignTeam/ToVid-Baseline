@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import {
-  BellRing, Btn, Check, CheckIcon, ConfirmModal, Field, Modal, ModalBody, ModalFoot, TitleHead, X,
+  BellRing, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Dropdown, Field, Modal, ModalBody, ModalFoot, TitleHead, X,
 } from '@/aurora-kit'
 import { DOUYIN_SAMPLE, TODAY } from './data'
-import { defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, videoTags, type SearchQuery, type Subscription } from './discovery'
+import { categories, defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, videoTags, type Category, type SearchQuery, type Subscription } from './discovery'
 
 const frequencies = [
   { days: 1, label: '每天更新' },
@@ -42,7 +42,7 @@ function InlineSelect<T extends string>({ label, items, value, onChange }: {
 }
 
 export default function SubscriptionDialog({ initial, subscriptions, query, onSave, onRemove, onClose }: Props) {
-  const label = queryLabel(query)
+  const [category, setCategory] = useState<Category | undefined>(query.category)
   const [period, setPeriod] = useState(query.period)
   const [order, setOrder] = useState(query.order)
   const [videoTag, setVideoTag] = useState(query.videoTag ?? defaultVideoTag)
@@ -50,10 +50,11 @@ export default function SubscriptionDialog({ initial, subscriptions, query, onSa
   const [confirm, setConfirm] = useState(false)
   const [replace, setReplace] = useState<Subscription>()
   const full = !initial && subscriptions.length === SUBSCRIPTION_LIMIT
-  const count = selectVideos(DOUYIN_SAMPLE, TODAY, query.keyword, { category: query.category, order, period, videoTag }).slice(0, 20).length
+  const nextQuery = { keyword: query.keyword, category, period, order, videoTag }
+  const count = selectVideos(DOUYIN_SAMPLE, TODAY, query.keyword, nextQuery).slice(0, 20).length
   const title = initial ? '编辑订阅' : full ? '替换订阅' : '订阅关键词'
   const save = () => {
-    onSave({ keyword: query.keyword, category: query.category, period, order, videoTag, intervalDays, paused: initial?.paused ?? false }, full ? replace : undefined)
+    onSave({ ...nextQuery, intervalDays, paused: initial?.paused ?? false }, full ? replace : undefined)
   }
 
   if (confirm && initial) {
@@ -61,7 +62,7 @@ export default function SubscriptionDialog({ initial, subscriptions, query, onSa
       <ConfirmModal
         open
         title="取消订阅？"
-        desc={`将从「我的订阅」移除「${label}」，不再推送相关视频。`}
+        desc={`将从「我的订阅」移除「${queryLabel(initial)}」，不再推送相关视频。`}
         confirm="取消订阅"
         cancel="保留订阅"
         onConfirm={() => onRemove(initial)}
@@ -79,7 +80,7 @@ export default function SubscriptionDialog({ initial, subscriptions, query, onSa
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-3 rounded-sm bg-surface-2 p-3 text-sm">
             <span className="shrink-0 text-fg-2">{full ? '新关键词' : '抖音关键词'}</span>
-            <span className="break-all font-semibold">{label}</span>
+            <span className="break-all font-semibold">{query.keyword}</span>
             {!initial && !full && (
               <span className="ml-auto shrink-0 text-xs text-fg-2">
                 订阅后 <span className="num font-semibold text-accent">{subscriptions.length + 1}/{SUBSCRIPTION_LIMIT}</span>
@@ -105,10 +106,26 @@ export default function SubscriptionDialog({ initial, subscriptions, query, onSa
                 ))}
               </div>
               <p className="mt-2 break-all text-xs text-fg-2" role="status">
-                {replace ? `确认后将取消「${queryLabel(replace)}」的订阅，改为订阅「${label}」。` : '确认替换前，原订阅保持不变。'}
+                {replace ? `确认后将取消「${queryLabel(replace)}」的订阅，改为订阅「${queryLabel(nextQuery)}」。` : '确认替换前，原订阅保持不变。'}
               </p>
             </div>
           )}
+          <div className="[&>div>button]:relative [&>div>button]:h-11! [&>div>button]:w-full [&>div>button]:gap-3! [&>div>button]:border [&>div>button]:border-line [&>div>button]:bg-surface-2! [&>div>button]:pr-9! [&>div>button]:text-sm! [&>div>button]:shadow-none! [&>div>button:focus-visible]:outline-2 [&>div>button:focus-visible]:outline-accent [&>div>button>span]:font-normal [&>div>div]:left-0 [&>div>div]:max-h-[min(14rem,35dvh)] [&>div>div]:overflow-y-auto [&>div>div]:overscroll-contain [&>div>div>button]:min-h-11 [&>div>div>button]:text-sm! [&>div>div>button:focus-visible]:outline-2 [&>div>div>button:focus-visible]:outline-accent [&>div>div>button:focus-visible]:-outline-offset-2">
+            <Dropdown
+              label="垂类"
+              icon={<>
+                <span aria-hidden className="text-fg-3">垂类</span>
+                <span aria-hidden className="h-5 w-px shrink-0 bg-fg-3/30" />
+                <ChevronDown size={16} aria-hidden className="absolute right-3 text-fg-3" />
+              </>}
+              options={[...categories]}
+              value={category ?? categories[0]}
+              onChange={value => {
+                const option = categories.find(item => item === value)
+                setCategory(option === categories[0] ? undefined : option)
+              }}
+            />
+          </div>
           <InlineSelect label="发布时间" items={periods} value={period} onChange={setPeriod} />
           <InlineSelect label="排序方式" items={orders} value={order} onChange={setOrder} />
           <InlineSelect label="视频标签" items={videoTags} value={videoTag} onChange={setVideoTag} />
@@ -135,7 +152,7 @@ export default function SubscriptionDialog({ initial, subscriptions, query, onSa
             <div>
               <p className="font-semibold" aria-live="polite">
                 {initial?.paused ? '订阅已暂停，保存后仍将保持暂停' :
-                  count ? `当前有 ${count} 个视频符合推送条件` : '当前条件下暂无视频，可调整视频标签或发布时间'}
+                  count ? `当前有 ${count} 个视频符合推送条件` : '当前条件下暂无视频，可调整垂类、视频标签或发布时间'}
               </p>
               <p className="mt-1 text-xs leading-5 text-fg-2">
                 {initial?.paused ? '恢复后' : '订阅后'}，{intervalDays === 1 ? '每天' : '每 7 天'}从抖音更新一次，按所选条件向「我的订阅」推送最多 20 个视频。
