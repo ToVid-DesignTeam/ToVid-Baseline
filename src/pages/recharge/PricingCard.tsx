@@ -8,7 +8,6 @@ import PerkList from './PerkList'
 type Props = {
   product: Plan | Edition
   offer?: FestivalOffer
-  periodBeans?: number
   festivalPerks?: boolean
   festivalPersonal?: boolean
   current?: boolean
@@ -28,7 +27,7 @@ const creator = '[--offer:var(--accent-press)] [--offer-end:color-mix(in_srgb,va
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
-export default function PricingCard({ product, offer, periodBeans, festivalPerks, festivalPersonal, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
+export default function PricingCard({ product, offer, festivalPerks, festivalPersonal, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
   const compact = useCompact()
   const subscription = 'tier' in product
   const recommended = subscription && product.recommended
@@ -43,11 +42,11 @@ export default function PricingCard({ product, offer, periodBeans, festivalPerks
       aria-label={label}
       className={`relative isolate grid min-w-0 grid-rows-subgrid gap-y-0 ${seats || children ? 'row-span-5' : 'row-span-4'} ${subscription ? 'mt-9' : ''} ${compact ? 'p-5' : 'p-6'} ${recommended ? (isFlagship ? flagship : creator) : ''}`}
     >
-      {recommended && periodBeans !== undefined && (
+      {recommended && (
         <div className={`absolute inset-x-0 -top-9 -z-20 h-14 rounded-t-xl ${promoFill}`}>
           <div className="flex h-9 items-center justify-center gap-2 text-sm font-semibold text-white">
             {isFlagship ? <Crown size={16} aria-hidden /> : <Sparkles size={16} aria-hidden />}
-            <span>{unit ? `${unit}付` : '本期'}共 <span className="num">{periodBeans.toLocaleString('zh-CN')}</span> 影豆</span>
+            {isFlagship ? '企业推荐 · 专属客户经理' : '创作推荐 · 含商用版权授权'}
           </div>
         </div>
       )}
