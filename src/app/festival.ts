@@ -5,8 +5,11 @@ const START = Date.parse('2026-12-24T00:00:00+08:00')
 const END = Date.parse('2027-01-16T00:00:00+08:00')
 export const FESTIVAL_PERCENT = { month: 0, quarter: 15, year: 25 }
 
+// Make 的预览部署用 `vite build --mode development`，此时 DEV 仍为 false。
+const canPreview = import.meta.env.DEV || import.meta.env.MODE === 'development'
+
 function readPreview() {
-  if (!import.meta.env.DEV) return false
+  if (!canPreview) return false
   try {
     return sessionStorage.getItem('recharge.festivalPreview') !== 'off'
   } catch {
@@ -21,12 +24,12 @@ let timer: number
 function status() {
   const now = Date.now()
   if (now >= END) return 'ended'
-  if (import.meta.env.DEV && !preview) return 'off'
+  if (canPreview && !preview) return 'off'
   return now < START ? 'upcoming' : 'live'
 }
 
 function isActive(phase: ReturnType<typeof status>) {
-  return phase === 'live' || (import.meta.env.DEV && phase === 'upcoming')
+  return phase === 'live' || (canPreview && phase === 'upcoming')
 }
 
 // 演示账户按用户和活动去重；预览不占用正式活动的首登机会。
@@ -82,7 +85,7 @@ export function useFestivalStatus() {
   return {
     active: isActive(phase),
     upcoming,
-    toggle: import.meta.env.DEV && phase !== 'ended' ? togglePreview : undefined,
+    toggle: canPreview && phase !== 'ended' ? togglePreview : undefined,
   }
 }
 
