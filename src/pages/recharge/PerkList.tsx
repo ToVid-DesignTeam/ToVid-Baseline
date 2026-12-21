@@ -126,12 +126,6 @@ export default function PerkList({ product, festival = false, compassOnly = fals
             <Row label="百宝箱 · 智能配乐" included={advanced} festival={festival} />
             <Row label="百宝箱 · 剪辑合成" />
             <Row label="爆款公式" included={advanced} festival={festival} />
-            {festival && (
-              <>
-                <Row label="全部模型与模板" />
-                <Row label="文案生成" value="免费不限量" />
-              </>
-            )}
           </Group>
           <Group title="提效与经营数据">
             <Row label="投放罗盘" included={enterprise} festival={festival} />
