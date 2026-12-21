@@ -1,5 +1,5 @@
 import { createContext, useContext, useId, useState, type ReactNode } from 'react'
-import { Btn, CheckCircle2, CheckIcon, ChevronDown, Tag, X } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, Tag, X } from '@/aurora-kit'
 import type { Edition, Plan } from './data'
 
 const Expanded = createContext(false)
@@ -51,15 +51,13 @@ type RowProps = {
   note?: string
   showEmptyValue?: boolean
   pending?: boolean
-  primary?: boolean
 }
 
-function Row({ label, included = true, value, note, showEmptyValue, pending, primary }: RowProps) {
-  const Check = primary ? CheckCircle2 : CheckIcon
+function Row({ label, included = true, value, note, showEmptyValue, pending }: RowProps) {
   return (
     <li className={`flex items-start gap-2 text-sm leading-5 ${included ? 'text-fg' : 'text-fg-3'}`}>
       {included
-        ? <Check size={16} variant={primary ? 'solid' : 'line'} className="mt-0.5 shrink-0 text-[color:var(--offer,var(--fg))]" />
+        ? <CheckIcon size={16} variant="line" className="mt-0.5 shrink-0 text-[color:var(--offer,var(--fg))]" />
         : <X size={16} className="mt-0.5 shrink-0" />}
       <span className="sr-only">{pending ? '待开发：' : included ? '包含：' : '不包含：'}</span>
       <span className="shrink-0">{label}</span>
@@ -91,13 +89,13 @@ export default function PerkList({ product, festival = false }: { product: Plan 
   return (
     <div aria-label="版本权益" role="group" className="min-w-0 px-1">
       <Group title="灵感与作品资产">
-        <Row primary label="灵感中心" />
-        <Row primary label="精选作品" />
-        <Row primary label="我的作品" />
-        <Row primary label="资产库" />
-        <Row primary label="存储空间" value={product.storage} note={expandable} />
-        <Row primary label="知识库空间" included={!!product.knowledge} value={product.knowledge} note={expandable} showEmptyValue />
-        <Row primary label="可去除水印" included={!trial} />
+        <Row label="灵感中心" />
+        <Row label="精选作品" />
+        <Row label="我的作品" />
+        <Row label="资产库" />
+        <Row label="存储空间" value={product.storage} note={expandable} />
+        <Row label="知识库空间" included={!!product.knowledge} value={product.knowledge} note={expandable} showEmptyValue />
+        <Row label="可去除水印" included={!trial} />
       </Group>
       {expanded && (
         <>
