@@ -223,6 +223,7 @@ function PlanCard({ plan, status, period, festival, onBuy, onSales }: { plan: Pl
       <PricingCard
         product={plan}
         offer={offer}
+        compassOnly={festival && !isEntTier(plan.tier)}
         current={isCur}
         price={pay}
         original={over ? undefined : original}

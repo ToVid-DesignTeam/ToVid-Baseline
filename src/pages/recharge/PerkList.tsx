@@ -83,7 +83,7 @@ function Row({ label, included = true, value, note, showEmptyValue, pending, fes
   )
 }
 
-export default function PerkList({ product, festival = false }: { product: Plan | Edition; festival?: boolean }) {
+export default function PerkList({ product, festival = false, compassOnly = false }: { product: Plan | Edition; festival?: boolean; compassOnly?: boolean }) {
   const expanded = useContext(Expanded)
   const tier = 'tier' in product ? product.tier : undefined
   const trial = tier === '免费体验'
@@ -135,15 +135,19 @@ export default function PerkList({ product, festival = false }: { product: Plan 
           </Group>
           <Group title="提效与经营数据">
             <Row label="投放罗盘" included={enterprise} festival={festival} />
-            <Row label="驾驶舱" included={enterprise || tier === '创作者'} pending={tier === '创作者'} festival={festival} />
-            <Row label="团队管理" included={enterprise} festival={festival} />
-            <Row
-              label="增加席位"
-              included={enterprise}
-              festival={festival}
-              value={seats && `含 ${seats.base} 席，最多 ${seats.max} 席`}
-              note={'emblem' in product ? `加购 ¥${product.seats.price} / 席` : undefined}
-            />
+            {!compassOnly && (
+              <>
+                <Row label="驾驶舱" included={enterprise || tier === '创作者'} pending={tier === '创作者'} festival={festival} />
+                <Row label="团队管理" included={enterprise} festival={festival} />
+                <Row
+                  label="增加席位"
+                  included={enterprise}
+                  festival={festival}
+                  value={seats && `含 ${seats.base} 席，最多 ${seats.max} 席`}
+                  note={'emblem' in product ? `加购 ¥${product.seats.price} / 席` : undefined}
+                />
+              </>
+            )}
           </Group>
         </>
       )}
