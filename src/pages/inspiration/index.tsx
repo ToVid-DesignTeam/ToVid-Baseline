@@ -132,6 +132,13 @@ export default function InspirationPage() {
     setSelected(queryKey(sub))
   }
   const edit = (sub: Subscription) => setEditor({ initial: sub, query: sub })
+  const subscribeDirectly = () => setEditor({ query: emptyQuery })
+  const closeEditor = () => {
+    setEditor(null)
+    if (editor?.query === emptyQuery) {
+      requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('[data-direct-subscribe]')?.focus({ preventScroll: true }))
+    }
+  }
   const updateSubscriptions = (next: Subscription[], message: string) => {
     setSubscriptions(next)
     try {
@@ -207,7 +214,7 @@ export default function InspirationPage() {
           </div>
         }
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {!mine ? (
               <FeedDateFilter range={range} max={TODAY} onChange={next => { setRange(next); showFirst() }} />
             ) : preview ? (
@@ -223,9 +230,16 @@ export default function InspirationPage() {
                 >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>}
               </>
             ) : subscriptions.length > 0 && (
-              <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
-                {showComposer ? '收起检索' : '检索视频'}
-              </ActionBtn>
+              <>
+                <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
+                  {showComposer ? '收起检索' : '检索视频'}
+                </ActionBtn>
+                {remaining >= 0 && (
+                  <Btn v="secondary" className="min-h-11 text-sm!" data-direct-subscribe="" aria-haspopup="dialog" onClick={subscribeDirectly}>
+                    <BellRing size={16} aria-hidden />{remaining === 0 ? '替换订阅' : '直接订阅关键词'}
+                  </Btn>
+                )}
+              </>
             )}
           </div>
         }
@@ -317,10 +331,11 @@ export default function InspirationPage() {
           detail="选择上方关键词，可查看或调整推送设置。" action="先看推荐" onClick={() => changeTab(0)} />
       ) : section === 'subscriptions' && (
         <Empty icon={<Bell size={32} className="text-accent" aria-hidden />} title="暂无订阅内容"
-          detail="订阅关键词后，系统会根据你订阅的关键词推送相关视频。" />
+          detail="无需先检索，订阅关键词后即可在这里查看相关视频。"
+          action="直接订阅关键词" opensSubscription onClick={subscribeDirectly} />
       )}
       {editor && (
-        <SubscriptionDialog {...editor} subscriptions={subscriptions} onSave={save} onClose={() => setEditor(null)} onRemove={removeSubscription} />
+        <SubscriptionDialog {...editor} subscriptions={subscriptions} onSave={save} onClose={closeEditor} onRemove={removeSubscription} />
       )}
       {cancelTarget && (
         <ConfirmModal
@@ -468,15 +483,18 @@ function Feed({
   )
 }
 
-function Empty({ icon, title, detail, action, onClick }: {
-  icon: ReactNode; title: string; detail: string; action?: string; onClick?: () => void
+function Empty({ icon, title, detail, action, opensSubscription, onClick }: {
+  icon: ReactNode; title: string; detail: string; action?: string; opensSubscription?: boolean; onClick?: () => void
 }) {
   return (
     <div className="relative flex min-h-60 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-6 text-center text-sm text-fg-3">
       {icon}
       <span className="text-base font-semibold text-fg">{title}</span>
       <p className="text-fg-2">{detail}</p>
-      {action && onClick && <Btn v="secondary" className="mt-3" onClick={onClick}>{action}</Btn>}
+      {action && onClick && (
+        <Btn v={opensSubscription ? 'primary' : 'secondary'} className={opensSubscription ? 'mt-3 min-h-11 text-sm!' : 'mt-3'}
+          data-direct-subscribe={opensSubscription ? '' : undefined} aria-haspopup={opensSubscription ? 'dialog' : undefined} onClick={onClick}>{action}</Btn>
+      )}
     </div>
   )
 }
