@@ -89,18 +89,6 @@ export default function PricingCard({ product, current, price, original, unit, p
             {subscription ? `${product.quota.label}，${product.quota.note}` : `月均 ${product.monthly} 影豆`}
           </p>
         </div>
-        {subscription && (
-          <>
-            <div className={`rounded-md px-4 py-2.5 ${tile}`}>
-              <div className="text-xs text-fg-2">最高导出清晰度</div>
-              <div className="num mt-1 text-lg leading-5 font-bold text-fg">{product.resolution}</div>
-            </div>
-            <div className={`rounded-md px-4 py-2.5 ${tile}`}>
-              <div className="text-xs text-fg-2">任务并发数</div>
-              <div className="mt-1 text-sm leading-5 text-fg"><span className="num text-lg leading-5 font-bold">{product.jobs}</span> 个</div>
-            </div>
-          </>
-        )}
       </div>
 
       <Btn
