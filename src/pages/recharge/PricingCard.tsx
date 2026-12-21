@@ -46,7 +46,7 @@ export default function PricingCard({ product, offer, festivalPerks, festivalPer
         <div className={`absolute inset-x-0 -top-9 -z-20 h-14 rounded-t-xl ${promoFill}`}>
           <div className="flex h-9 items-center justify-center gap-2 text-sm font-semibold text-white">
             {isFlagship ? <Crown size={16} aria-hidden /> : <Sparkles size={16} aria-hidden />}
-            {isFlagship ? '企业推荐 · 专属客户经理' : '创作推荐 · 含商用版权授权'}
+            {isFlagship ? '企业推荐\u00A0\u00A0' : '创作推荐\u00A0\u00A0'}
           </div>
         </div>
       )}
