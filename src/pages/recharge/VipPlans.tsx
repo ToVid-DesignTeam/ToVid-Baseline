@@ -60,7 +60,7 @@ export default function VipPlans({ group, onGroupChange, onBuy }: Props) {
 
   return (
     <>
-      <div onKeyDown={navigateOptions} className="flex justify-center [&_[role=tablist]]:gap-12 [&_[role=tab]]:text-xl [&_[role=tab]]:font-bold [&_[role=tab]>span]:hidden">
+      <div onKeyDown={navigateOptions} className="flex justify-center [&_[role=tablist]]:gap-12 [&_[role=tab]]:text-[22px] [&_[role=tab]]:font-bold [&_[role=tab]>span]:hidden">
         <UnderlineTabs tabs={GROUPS.map((g) => g.label)} value={selected} onChange={(i) => onGroupChange(GROUPS[i].key)} />
       </div>
       {!custom && <PeriodSwitch value={period} onChange={setPeriod} />}
@@ -97,8 +97,8 @@ function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period
       {PERIODS.map((o) => {
         const on = o.k === value
         return (
-          <Btn key={o.k} role="radio" aria-checked={on} tabIndex={on ? 0 : -1} v="ghost" onClick={() => onChange(o.k)}
-            className={`rounded-full! px-2! text-sm! ${on ? 'bg-surface-3! text-fg! shadow-[var(--shadow-2)] [[data-theme=light]_&]:bg-surface!' : 'hover:bg-surface/50!'}`}>
+          <Btn key={o.k} role="radio" aria-checked={on} tabIndex={on ? 0 : -1} v="ghost" s="sm" onClick={() => onChange(o.k)}
+            className={`relative rounded-full! px-2! text-sm! after:absolute after:inset-x-0 after:-inset-y-1.5 ${on ? 'bg-surface-3! text-fg! shadow-[var(--shadow-2)] [[data-theme=light]_&]:bg-surface!' : 'hover:bg-surface/50!'}`}>
             {o.name}
             {o.rate < 1 && <span className={`text-sm font-medium ${on ? 'text-blue' : 'text-fg-3'}`}>{o.rate * 10} 折</span>}
           </Btn>

@@ -30,7 +30,8 @@ export default function PricingCard({ product, current, price, original, unit, p
   const isFlagship = subscription && product.tier === '旗舰'
   const saving = (original ?? price) - price
   const tile = recommended ? 'bg-(--offer)/10' : 'bg-surface-2'
-  const label = `${product.name}${recommended ? '（推荐）' : ''}${current ? '（当前套餐）' : ''}${subscription ? '' : '（年度方案，联系销售开通）'}`
+  const title = subscription && product.tier === '个人' ? '标准版' : product.name
+  const label = `${title}${recommended ? '（推荐）' : ''}${current ? '（当前套餐）' : ''}${subscription ? '' : '（年度方案，联系销售开通）'}`
 
   return (
     <article
@@ -51,7 +52,7 @@ export default function PricingCard({ product, current, price, original, unit, p
         <div className="flex items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span role="heading" aria-level={3} className="text-xl font-bold text-fg">{product.name}</span>
+              <span role="heading" aria-level={3} className="text-xl font-bold text-fg">{title}</span>
               {current && <Tag tone="success">当前套餐</Tag>}
             </div>
             <p className="mt-1 text-sm text-fg-2">{product.desc}</p>
