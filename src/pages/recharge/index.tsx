@@ -13,15 +13,17 @@ import {
   takeRechargeFocus,
   type RechargeFocus,
 } from "@/app/recharge"
-import { daysToExpire, useUser } from "@/app/user"
+import { daysToExpire, useSpace, useUser } from "@/app/user"
 import BeanPacks from "./BeanPacks"
 import OrderModal from "./OrderModal"
 import MigrateModal from "./MigrateModal"
-import VipPlans from "./VipPlans"
+import VipPlans, { type PlanGroup } from "./VipPlans"
 import type { OrderDraft } from "./data"
 
 /** 充值中心：会员套餐购买 / 升级 + 影豆充值，购买时弹出确认订单 */
 export default function RechargePage() {
+  const space = useSpace()
+  const [group, setGroup] = useState<PlanGroup>(space)
   const [draft, setDraft] = useState<OrderDraft | null>(null)
   const [migrate, setMigrate] = useState(false)
   const vip = useRef<HTMLElement>(null)
@@ -41,10 +43,9 @@ export default function RechargePage() {
 
   return (
     <div className="g-sec relative isolate content-start pb-16">
-      {/* 顶部极光晕：让毛玻璃卡片有可透出的色彩层 */}
       <div
         aria-hidden
-        className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-160 opacity-70"
+        className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-104 opacity-35"
       />
       <TopBar left={<PageTitle name="充值中心" />} right={<Status />} />
 
@@ -52,9 +53,11 @@ export default function RechargePage() {
         refEl={vip}
         id="vip-title"
         title="会员套餐购买/升级"
-        desc="季付享 9 折、年付享 7.5 折，会员影豆按月发放"
+        desc={group === "custom"
+          ? "企业方案按年签约，联系销售获取方案详情与报价"
+          : "季付享 9 折、年付享 7.5 折，会员影豆按月发放"}
       >
-        <VipPlans onBuy={setDraft} />
+        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} />
       </Block>
 
       <Block
@@ -94,17 +97,17 @@ function Block({
   children: ReactNode
 }) {
   return (
-    <section ref={refEl} aria-labelledby={id} className="scroll-mt-24 pt-10">
-      <div className="mb-8 flex flex-col items-center text-center">
+    <section ref={refEl} aria-labelledby={id} className={`scroll-mt-24 ${id === "vip-title" ? "pt-2" : "pt-10"}`}>
+      <div className={`flex flex-col items-center text-center ${id === "vip-title" ? "mb-6" : "mb-8"}`}>
         <div
           id={id}
           role="heading"
           aria-level={2}
-          className="text-[24px] font-bold tracking-[-0.015em] text-fg"
+          className="text-5xl leading-tight font-bold tracking-tight text-fg"
         >
           {title}
         </div>
-        <p className="mt-2 text-[13px] text-fg-3">{desc}</p>
+        <p className="mt-2 text-base text-fg-2">{desc}</p>
       </div>
       {children}
     </section>

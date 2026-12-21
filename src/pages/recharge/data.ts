@@ -23,12 +23,10 @@ export type Perk = { text: string; on: boolean; hi?: string[] }
 export type Quota = { label: string; unit: string; note: string }
 /** 席位：默认内含席位（含管理员）、可自助购买的上限、加购单价（元 / 席 / 月，随周期折扣） */
 export type Seats = { base: number; max: number; price: number }
-export type Plan = { tier: Tier; name: string; desc: string; icon: LucideIcon; monthly: number; beans: number; quota: Quota; seats?: Seats; recommended?: boolean; perks: Perk[] }
+export type Plan = { tier: Tier; name: string; desc: string; icon: LucideIcon; monthly: number; beans: number; quota: Quota; resolution: string; jobs: number; seats?: Seats; recommended?: boolean; perks: Perk[] }
 
-/** 权益矩阵：同一行在各套餐中对应同一项能力，便于横向对比（影豆额度在卡片额度区块单独展示） */
-const perks = (res: string, jobs: number, flags: [boolean, boolean, boolean, boolean, boolean], seats?: string): Perk[] => [
-  { text: `最高 ${res} 导出`, on: true, hi: [res] },
-  { text: `${jobs} 个任务并发`, on: true, hi: [`${jobs} 个`] },
+/** 导出清晰度和并发量与影豆额度一起展示，其他权益按行对齐。 */
+const perks = (flags: [boolean, boolean, boolean, boolean, boolean], seats?: string): Perk[] => [
   { text: '爆款拆解与复刻', on: true, hi: ['爆款'] },
   { text: '万象智作全部模式', on: flags[0], hi: ['全部模式'] },
   { text: '无水印导出', on: flags[1], hi: ['无水印'] },
@@ -41,11 +39,11 @@ const perks = (res: string, jobs: number, flags: [boolean, boolean, boolean, boo
 const MONTHLY: Quota = { label: '每月发放', unit: '影豆 / 月', note: '有效期一个月，不累计' }
 
 export const PLANS: Plan[] = [
-  { tier: '免费体验', name: '体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, perks: perks('720P', 1, [false, false, false, false, false]) },
-  { tier: '个人', name: '个人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, perks: perks('1080P', 2, [true, true, false, false, false]) },
-  { tier: '创作者', name: '创作者版', desc: '专业内容创作者', icon: Zap, monthly: 360, beans: 1900, quota: MONTHLY, recommended: true, perks: perks('2K', 5, [true, true, true, true, false]) },
-  { tier: '团队', name: '团队版', desc: 'MCN / 品牌团队', icon: Users, monthly: 1600, beans: 8000, quota: MONTHLY, seats: { base: 3, max: 5, price: 500 }, perks: perks('4K', 10, [true, true, true, true, false], '团队协作 · 最多 5 个席位') },
-  { tier: '旗舰', name: '旗舰版', desc: 'MCN / 品牌机构', icon: Crown, monthly: 3750, beans: 20000, quota: MONTHLY, seats: { base: 8, max: 15, price: 450 }, perks: perks('4K', 20, [true, true, true, true, true], '团队协作 · 最多 15 个席位') },
+  { tier: '免费体验', name: '体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, resolution: '720P', jobs: 1, perks: perks([false, false, false, false, false]) },
+  { tier: '个人', name: '个人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, resolution: '1080P', jobs: 2, perks: perks([true, true, false, false, false]) },
+  { tier: '创作者', name: '创作者版', desc: '专业内容创作者', icon: Zap, monthly: 360, beans: 1900, quota: MONTHLY, recommended: true, resolution: '2K', jobs: 5, perks: perks([true, true, true, true, false]) },
+  { tier: '团队', name: '团队版', desc: 'MCN / 品牌团队', icon: Users, monthly: 1600, beans: 8000, quota: MONTHLY, seats: { base: 3, max: 5, price: 500 }, resolution: '4K', jobs: 10, perks: perks([true, true, true, true, false], '团队协作 · 最多 5 个席位') },
+  { tier: '旗舰', name: '旗舰版', desc: 'MCN / 品牌机构', icon: Crown, monthly: 3750, beans: 20000, quota: MONTHLY, recommended: true, seats: { base: 8, max: 15, price: 450 }, resolution: '4K', jobs: 20, perks: perks([true, true, true, true, true], '团队协作 · 最多 15 个席位') },
 ]
 
 export const periodOf = (k: Period) => PERIODS.find((p) => p.k === k)!
@@ -60,7 +58,7 @@ export const seatMonthly = (plan: Plan, k: Period) => (plan.seats?.price ?? 0) *
 /** 已购套餐加购席位：按当前周期剩余天数折算（每月按 30 天计），保留两位小数 */
 export const seatAddPrice = (plan: Plan, k: Period, add: number, days: number) => Math.round(((seatMonthly(plan, k) * add * days) / 30) * 100) / 100
 
-/* ---------------- 企业年度方案（团队版 · 年付下展示，仅展示，联系销售开通） ---------------- */
+/* ---------------- 定制采购（年度签约，联系销售开通） ---------------- */
 
 /** 企业年度方案：price 为万元 / 年，beans 为年度影豆（万），bonus 为充值权益 [充值（万元）, 得影豆（万）] */
 export type Edition = { name: string; desc: string; emblem: EditionEmblemKind; price: number; beans: number; monthly: string; perks: Perk[]; bonus: [number, number][] }
