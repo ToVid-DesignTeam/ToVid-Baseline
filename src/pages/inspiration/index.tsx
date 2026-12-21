@@ -232,12 +232,12 @@ export default function InspirationPage() {
               </>
             ) : subscriptions.length > 0 && (
               <>
-                <Btn v="secondary" className="min-h-11 text-sm!" aria-expanded={showComposer} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
+                <Btn v="secondary" className="relative h-9! text-sm! after:absolute after:-inset-y-1 after:inset-x-0" aria-expanded={showComposer} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
                   <Search size={16} aria-hidden />
                   {showComposer ? '收起检索' : '检索视频'}
                 </Btn>
                 {remaining >= 0 && (
-                  <Btn v="primary" className="min-h-11 text-sm!" data-direct-subscribe="" aria-haspopup="dialog" onClick={subscribeDirectly}>
+                  <Btn v="primary" className="relative h-9! text-sm! after:absolute after:-inset-y-1 after:inset-x-0" data-direct-subscribe="" aria-haspopup="dialog" onClick={subscribeDirectly}>
                     <BellRing size={16} aria-hidden />{remaining === 0 ? '替换订阅' : '订阅关键词'}
                   </Btn>
                 )}
