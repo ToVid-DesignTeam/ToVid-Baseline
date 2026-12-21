@@ -89,8 +89,9 @@ export default function PricingCard({ product, offer, festivalPerks, festivalPer
             <span className="num text-2xl leading-none font-bold">{(offer?.monthly ?? product.beans).toLocaleString('zh-CN')}</span>
             <span className="text-sm">{subscription ? product.quota.unit : '万影豆 / 年'}</span>
             {offer && (
-              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-linear-to-r from-[color-mix(in_hsl,var(--warning)_45%,var(--danger))] to-danger px-2.5 py-1 text-xs leading-4 font-semibold text-white">
-                <Gift size={16} variant="solid" />双旦加赠 {offer.percent}%
+              <span className="ml-auto inline-flex min-w-0 items-center gap-1 rounded-full bg-linear-to-r from-[color-mix(in_hsl,var(--warning)_45%,var(--danger))] to-danger px-2.5 py-1 text-xs leading-4 font-semibold text-white">
+                <Gift size={16} variant="solid" aria-hidden className="shrink-0" />
+                <span>{unit === '年' ? '全年' : '全季'}加赠 <span className="num">{offer.totalGift.toLocaleString('zh-CN')}</span> 影豆</span>
               </span>
             )}
           </div>
