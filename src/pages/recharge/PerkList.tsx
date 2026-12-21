@@ -49,11 +49,12 @@ type RowProps = {
   included?: boolean
   value?: string
   note?: string
+  showEmptyValue?: boolean
   pending?: boolean
   primary?: boolean
 }
 
-function Row({ label, included = true, value, note, pending, primary }: RowProps) {
+function Row({ label, included = true, value, note, showEmptyValue, pending, primary }: RowProps) {
   const Check = primary ? CheckCircle2 : CheckIcon
   return (
     <li className={`flex items-start gap-2 text-sm leading-5 ${included ? 'text-fg' : 'text-fg-3'}`}>
@@ -63,9 +64,9 @@ function Row({ label, included = true, value, note, pending, primary }: RowProps
       <span className="sr-only">{pending ? '待开发：' : included ? '包含：' : '不包含：'}</span>
       <span className="shrink-0">{label}</span>
       {pending ? (
-        <span className="ml-auto flex"><Tag tone="warning">个人版待开发</Tag></span>
+        <span className="ml-auto flex"><Tag tone="warning">待开发</Tag></span>
       ) : !included ? (
-        <span aria-hidden className="ml-auto">—</span>
+        showEmptyValue && <span aria-hidden className="ml-auto">—</span>
       ) : value && (
         <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-2 text-right">
           <span className="num font-semibold text-[color:var(--offer,var(--fg))]">{value}</span>
@@ -95,7 +96,7 @@ export default function PerkList({ product }: { product: Plan | Edition }) {
         <Row primary label="我的作品" />
         <Row primary label="资产库" />
         <Row primary label="存储空间" value={product.storage} note={expandable} />
-        <Row primary label="知识库空间" included={!!product.knowledge} value={product.knowledge} note={expandable} />
+        <Row primary label="知识库空间" included={!!product.knowledge} value={product.knowledge} note={expandable} showEmptyValue />
         <Row primary label="可去除水印" included={!trial} />
       </Group>
       {expanded && (
