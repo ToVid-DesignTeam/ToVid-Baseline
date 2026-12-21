@@ -77,7 +77,7 @@ export default function InspirationPage() {
   const [section, id] = useSubPath()
   const mine = section === 'subscriptions' || section === 'search'
   const task = mine && latest && (!latest.seen || (section === 'search' && latest.id === id)) ? latest : undefined
-  const preview = task?.state === 'ready' ? task : undefined
+  const preview = task?.state === 'ready' || task?.state === 'empty' ? task : undefined
   const current = subscriptions.find(s => queryKey(s) === selected)
   const existing = preview && subscriptions.find(s => queryKey(s) === queryKey(preview))
   const showComposer = !subscriptions.length || draft !== null
@@ -120,6 +120,11 @@ export default function InspirationPage() {
   const compose = ({ keyword, category, period, videoTag, order }: SearchQuery) => {
     setDraft({ keyword, category, period, videoTag, order })
     navigate(subscriptionPath)
+    showFirst()
+  }
+  const submitSearch = (query: SearchQuery) => {
+    start(query)
+    setDraft(null)
     showFirst()
   }
   const select = (sub: Subscription) => {
@@ -208,14 +213,14 @@ export default function InspirationPage() {
             ) : preview ? (
               <>
                 <ActionBtn icon={<ArrowLeft size={16} />} onClick={() => changeTab(1)}>返回订阅</ActionBtn>
-                <ActionBtn
+                {(existing || preview.state === 'ready') && <ActionBtn
                   primary="accent" icon={<BellRing size={16} />}
                   onClick={() => {
                     if (existing) select(existing)
                     else if (remaining < 0) changeTab(1)
                     else setEditor({ query: preview })
                   }}
-                >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
+                >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>}
               </>
             ) : subscriptions.length > 0 && (
               <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
@@ -234,11 +239,7 @@ export default function InspirationPage() {
               fullBleed={section === 'subscriptions'}
               subscriptions={subscriptions} onSelect={select}
               onClose={subscriptions.length ? () => setDraft(null) : undefined}
-              onSubmit={query => {
-                start(query)
-                setDraft(null)
-                showFirst()
-              }}
+              onSubmit={submitSearch}
             />
           )}
           {remaining < 0 && (
@@ -284,6 +285,10 @@ export default function InspirationPage() {
         </>
       )}
       {preview && (
+        <DiscoveryBar key={preview.id} initial={preview} fullBleed inResults
+          subscriptions={subscriptions} onSelect={select} onSubmit={submitSearch} />
+      )}
+      {preview && (
         <div className="anim-fade-up flex flex-wrap items-center gap-3 rounded-lg bg-surface p-5">
           <div className="min-w-0 flex-1 basis-48">
             <div className="flex items-center gap-2">
@@ -292,19 +297,18 @@ export default function InspirationPage() {
             </div>
             <p className="mt-1 text-sm text-fg-2" aria-live="polite">
               找到 {list.length} 个视频
-              {!existing && (remaining < 0 ? `。已有订阅超过 ${SUBSCRIPTION_LIMIT} 条，请先管理订阅。`
+              {list.length === 0 ? '。可以在上方放宽检索条件，或换个关键词再试。' : !existing && (remaining < 0 ? `。已有订阅超过 ${SUBSCRIPTION_LIMIT} 条，请先管理订阅。`
                 : remaining === 0 ? `。已订满 ${SUBSCRIPTION_LIMIT} 个关键词，可替换一条已有订阅。`
                 : `。还可订阅 ${remaining} 个关键词，确认订阅后才会定期推送。`)}
             </p>
           </div>
-          <Btn v="secondary" s="sm" onClick={() => compose(preview)}><Pencil size={16} />修改检索条件</Btn>
         </div>
       )}
       {list.length ? (
         <Feed key={JSON.stringify([section, id, mine ? selected : range])} items={list} onOpen={setCur} />
       ) : !mine ? (
         <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(range)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setRange(lastDays(30, TODAY)); showFirst() }} />
-      ) : current ? (
+      ) : preview ? null : current ? (
         <Empty icon={<Bell size={32} className="text-accent" />} title={current.paused ? '订阅已暂停' : '暂时没有符合条件的视频'}
           detail={current.paused ? '恢复后将按原有设置继续推送。' : '可以放宽发布时间，或等待下次更新。'}
           action={current.paused ? '恢复订阅' : '编辑订阅'} onClick={() => current.paused ? toggle(current) : edit(current)} />
@@ -342,7 +346,7 @@ export default function InspirationPage() {
 function RecommendationHero({ compact }: { compact: boolean }) {
   return (
     <header className={`relative text-center ${compact ? 'pt-5 pb-8' : 'pt-10 pb-14'}`}>
-      <div style={{ fontSize: "40px" }} role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
+      <div style={{ fontSize: "48px" }} role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
         <span className="inline-block text-brand">爆款灵感</span>，<span className="inline-block">一站汇集</span>
       </div>
       <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-fg-2">

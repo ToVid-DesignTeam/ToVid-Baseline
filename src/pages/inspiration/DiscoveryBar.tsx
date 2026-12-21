@@ -107,9 +107,10 @@ type Props = {
   onSelect: (sub: Subscription) => void
   onClose?: () => void
   fullBleed?: boolean
+  inResults?: boolean
 }
 
-export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onClose, fullBleed = false }: Props) {
+export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onClose, fullBleed = false, inResults = false }: Props) {
   const [batch, setBatch] = useState(0)
   const [value, setValue] = useState(initial.keyword)
   const [category, setCategory] = useState(initial.category)
@@ -121,31 +122,35 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   const term = value.trim()
   const query = { keyword: term, category, period, videoTag, order }
   const key = queryKey(query)
-  const subscribed = subscriptions.find(s => queryKey(s) === key && s.period === period &&
+  const subscribed = !inResults && subscriptions.find(s => queryKey(s) === key && s.period === period &&
     (s.videoTag ?? defaultVideoTag) === videoTag && s.order === order)
-  const action = subscribed ? '查看订阅' : '一键检索'
+  const action = inResults ? '重新检索' : subscribed ? '查看订阅' : '一键检索'
   const fill = (word: string) => {
     setValue(word)
     input.current?.focus()
   }
   useEffect(() => {
-    if (initial.keyword) input.current?.focus()
-  }, [initial.keyword])
+    if (!inResults && initial.keyword) input.current?.focus()
+  }, [initial.keyword, inResults])
   return (
-    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${compact ? 'py-8' : 'py-12'}`}>
+    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${inResults ? 'py-3' : compact ? 'py-8' : 'py-12'}`}>
       {!fullBleed && <AuroraBg speed={0.5} className="opacity-70" />}
       {onClose && (
         <Btn v="ghost" s="sm" className="absolute top-3 right-3 w-8 px-0!" aria-label="收起检索" onClick={onClose}><X size={20} /></Btn>
       )}
       <div className="@container relative mx-auto max-w-2xl text-center">
-        <div style={{ fontSize: "40px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
-          {fullBleed ? <>发现 <span className="text-brand">新灵感</span></> : <>从<span className="text-brand">站外</span>发现新灵感</>}
-        </div>
-        <p className="mt-2 text-sm text-fg-2">
-          {subscriptions.length >= SUBSCRIPTION_LIMIT
-            ? `已达 ${SUBSCRIPTION_LIMIT} 个关键词的订阅上限，仍可检索和预览视频。`
-            : `先检索站外视频，再从结果中订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
-        </p>
+        {!inResults && (
+          <>
+            <div style={{ fontSize: "48px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
+              {fullBleed ? <>发现 <span className="text-brand">新灵感</span></> : <>从<span className="text-brand">站外</span>发现新灵感</>}
+            </div>
+            <p className="mt-2 text-sm text-fg-2">
+              {subscriptions.length >= SUBSCRIPTION_LIMIT
+                ? `已达 ${SUBSCRIPTION_LIMIT} 个关键词的订阅上限，仍可检索和预览视频。`
+                : `先检索站外视频，再从结果中订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
+            </p>
+          </>
+        )}
         <form
           role="search"
           aria-label="从抖音检索视频"
@@ -155,7 +160,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             if (subscribed) onSelect(subscribed)
             else onSubmit(query)
           }}
-          className={`relative mt-6 flex items-center gap-1 rounded-lg bg-surface p-2 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
+          className={`relative ${inResults ? '' : 'mt-6'} flex items-center gap-1 rounded-lg bg-surface p-2 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
         >
           <CategorySelect value={category} onChange={next => {
             setCategory(next)
@@ -182,7 +187,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             <span className="hidden @min-md:inline">{action}</span>
           </Btn>
         </form>
-        <div role="group" aria-label="检索条件" className="mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
+        <div role="group" aria-label="检索条件" className={`mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent ${inResults ? '[&_button]:min-h-11 [&_button]:text-sm' : ''}`}>
           <Dropdown
             label="发布时间"
             icon={<CalendarDays size={16} aria-hidden />}
@@ -199,11 +204,11 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             onChange={value => setOrder(orders.find(item => item === value) ?? orders[0])}
           />
         </div>
-        <div role="status" className="mt-3 flex items-center justify-center gap-1 text-xs text-fg-2">
+        {(!inResults || term.length > 40) && <div role="status" className={`mt-3 flex items-center justify-center gap-1 text-fg-2 ${inResults ? 'text-sm' : 'text-xs'}`}>
           {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : (
             <><Clock size={16} />检索完成后自动显示结果，离开此页也会收到站内通知。</>
           )}
-        </div>
+        </div>}
         {!fullBleed && (
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-fg-2">
             <span>试试</span>
