@@ -40,8 +40,13 @@ export default function RechargePage() {
       })
     const first = takeRechargeFocus()
     if (first === "beans") go(first, false)
-    return onRechargeFocus((f) => (takeRechargeFocus(), go(f, true)))
-  }, [])
+    return onRechargeFocus((f) => {
+      takeRechargeFocus()
+      // 定制采购不参加双旦活动，从顶部通知进入时回到当前空间的订阅套餐。
+      if (f === "vip") setGroup(current => current === "custom" ? space : current)
+      go(f, true)
+    })
+  }, [space])
 
   return (
     <div className="g-sec relative isolate content-start pb-16">

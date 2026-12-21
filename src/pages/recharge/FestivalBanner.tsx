@@ -1,60 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Btn, ChevronRight, Clock, Eye, Gift, IconBtn, Modal, ModalBody, TitleHead, useCompact } from '@/aurora-kit'
 import artwork from './assets/double-festival.webp'
-import { FESTIVAL_END, FESTIVAL_PERCENT, FESTIVAL_START, festivalPhase } from './festival'
+import { FESTIVAL_PERCENT, useFestivalCountdown, useFestivalStatus } from '@/app/festival'
 
 // 仅在设计预览中可提前查看活动版。发布后按活动日期切换，预览选择不影响访客。
 export function useFestival() {
-  const [phase, setPhase] = useState(() => festivalPhase(Date.now()))
-  const [preview, setPreview] = useState(() => {
-    if (!import.meta.env.DEV) return false
-    try {
-      return sessionStorage.getItem('recharge.festivalPreview') !== 'off'
-    } catch {
-      return true
-    }
-  })
-
-  useEffect(() => {
-    if (phase === 'ended') return
-    const deadline = phase === 'upcoming' ? FESTIVAL_START : FESTIVAL_END
-    let timer: number
-    function sync() {
-      const now = Date.now()
-      setPhase(festivalPhase(now))
-      // 分段等待，避免较长的预热期超出浏览器定时器上限。
-      if (now < deadline) timer = window.setTimeout(sync, Math.min(deadline - now, 864e5))
-    }
-    sync()
-    return () => window.clearTimeout(timer)
-  }, [phase])
-
-  const active = import.meta.env.DEV ? preview && phase !== 'ended' : phase === 'live'
-  const toggle = () => {
-    setPreview(!preview)
-    try {
-      sessionStorage.setItem('recharge.festivalPreview', preview ? 'off' : 'on')
-    } catch {
-      // 禁用存储时仍可在当前页面切换。
-    }
-  }
-  const control = import.meta.env.DEV && phase !== 'ended' && (
+  const { active, upcoming, toggle } = useFestivalStatus()
+  const control = toggle && (
     <Btn v="ghost" s="sm" onClick={toggle} title={active ? '切换至常规版' : '切换至双旦活动版'}>
       <Eye size={16} />{active ? '预览常规版' : '预览双旦活动版'}
     </Btn>
   )
-  return { active, control, upcoming: phase === 'upcoming' }
+  return { active, control, upcoming }
 }
 
 function Countdown({ upcoming }: { upcoming: boolean }) {
-  const deadline = upcoming ? FESTIVAL_START : FESTIVAL_END
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const seconds = Math.max(0, Math.ceil((deadline - now) / 1000))
-  const parts = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60]
+  const parts = useFestivalCountdown(upcoming)
 
   return (
     <div className="shrink-0">
@@ -67,7 +28,7 @@ function Countdown({ upcoming }: { upcoming: boolean }) {
         {['天', '时', '分', '秒'].map((unit, i) => (
           <div key={unit} className="relative flex h-19 min-w-14 flex-col items-center justify-center gap-1 rounded-md bg-linear-to-b from-white/23 to-white/10 px-2 backdrop-blur-md">
             {i !== 0 && <span aria-hidden className="num absolute -left-4 flex w-4 justify-center text-2xl font-bold text-white/65">:</span>}
-            <span className="num text-4xl leading-none font-bold">{String(parts[i]).padStart(2, '0')}</span>
+            <span className="num text-4xl leading-none font-bold">{parts[i]}</span>
             <span className="text-xs font-medium text-white/80">{unit}</span>
           </div>
         ))}

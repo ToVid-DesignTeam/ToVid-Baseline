@@ -7,10 +7,10 @@ export const WELFARE_DAYS = 7
 
 export type WelfareProfile = { role: string; company: string; industry: string; size: string; name: string; phone: string; channel: string }
 
-/** claimed 已领取；banner 顶部横幅是否展示；open 表单弹窗是否打开 */
-type State = { claimed: boolean; banner: boolean; open: boolean; profile?: WelfareProfile }
+/** banner 控制新人福利这一条，dismissed 表示用户主动关闭了整个通知栏。 */
+type State = { claimed: boolean; banner: boolean; dismissed: boolean; open: boolean; profile?: WelfareProfile }
 
-let state: State = { claimed: false, banner: true, open: false }
+let state: State = { claimed: false, banner: true, dismissed: false, open: false }
 const subs = new Set<() => void>()
 const set = (p: Partial<State>) => {
   state = { ...state, ...p }
@@ -29,7 +29,7 @@ export const openWelfare = () => !state.claimed && set({ open: true })
 /** 关闭弹窗（提交成功或直接关闭）：顶部横幅同时收起；未领取时入口保留在用户悬浮卡片 */
 export const closeWelfare = () => set({ open: false, banner: false })
 
-export const dismissBanner = () => set({ banner: false })
+export const dismissBanner = () => set({ dismissed: true })
 
 /** 提交资料并发放新人影豆（演示环境：提交即视为审核通过） */
 export function claimWelfare(profile: WelfareProfile) {
