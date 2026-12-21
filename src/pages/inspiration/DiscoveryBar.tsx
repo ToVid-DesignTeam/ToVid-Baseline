@@ -147,7 +147,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             <p className="mt-2 text-sm text-fg-2">
               {subscriptions.length >= SUBSCRIPTION_LIMIT
                 ? `已达 ${SUBSCRIPTION_LIMIT} 个关键词的订阅上限，仍可检索和预览视频。`
-                : `先检索站外视频，再从结果中订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
+                : `检索站外视频，并可订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
             </p>
           </>
         )}
