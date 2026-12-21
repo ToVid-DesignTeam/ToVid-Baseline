@@ -124,7 +124,8 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   const key = queryKey(query)
   const subscribed = !inResults && subscriptions.find(s => queryKey(s) === key && s.period === period &&
     (s.videoTag ?? defaultVideoTag) === videoTag && s.order === order)
-  const action = inResults ? '重新检索' : subscribed ? '查看订阅' : '一键检索'
+  const action = subscribed ? '查看订阅' : '一键检索'
+  const homeFilters = fullBleed && !inResults
   const fill = (word: string) => {
     setValue(word)
     input.current?.focus()
@@ -187,22 +188,31 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             <span className="hidden @min-md:inline">{action}</span>
           </Btn>
         </form>
-        <div role="group" aria-label="检索条件" className={`mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent ${inResults ? '[&_button]:min-h-11 [&_button]:text-sm' : ''}`}>
-          <Dropdown
-            label="发布时间"
-            icon={<CalendarDays size={16} aria-hidden />}
-            options={periods.map(item => item === '不限' ? '发布时间不限' : item)}
-            value={period === '不限' ? '发布时间不限' : period}
-            onChange={value => setPeriod(periods.find(item => item === value) ?? '不限')}
-          />
-          <VideoTagFilter value={videoTag} onChange={setVideoTag} />
-          <Dropdown
-            label="排序方式"
-            icon={<ArrowUpDown size={16} aria-hidden />}
-            options={[orders[0], ...orders.slice(1).reverse()]}
-            value={order}
-            onChange={value => setOrder(orders.find(item => item === value) ?? orders[0])}
-          />
+        <div role="group" aria-label="检索条件" className={`mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent ${inResults || homeFilters ? '[&_button]:min-h-11 [&_button]:text-sm' : ''}`}>
+          {[
+            <Dropdown
+              key="period"
+              label="发布时间"
+              icon={<CalendarDays size={16} aria-hidden />}
+              options={periods.map(item => item === '不限' ? '发布时间不限' : item)}
+              value={period === '不限' ? '发布时间不限' : period}
+              onChange={value => setPeriod(periods.find(item => item === value) ?? '不限')}
+            />,
+            <VideoTagFilter key="tag" value={videoTag} onChange={setVideoTag} />,
+            <Dropdown
+              key="order"
+              label="排序方式"
+              icon={<ArrowUpDown size={16} aria-hidden />}
+              options={[orders[0], ...orders.slice(1).reverse()]}
+              value={order}
+              onChange={value => setOrder(orders.find(item => item === value) ?? orders[0])}
+            />,
+          ].map(filter => homeFilters ? (
+            <div key={filter.key} className="relative [&>div>button]:rounded-sm [&>div>button]:border [&>div>button]:border-line-2 [&>div>button]:bg-surface [&>div>button]:pr-9 [&>div>button]:shadow-none [&>div>button:hover]:border-fg-3/50 [&>div>button[aria-expanded=true]]:border-accent [&>div>button[aria-expanded=true]]:bg-accent-soft [&:has(button[aria-expanded=true])>svg]:rotate-180">
+              {filter}
+              <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-3.5 right-3 text-fg-2 motion-safe:transition-transform" />
+            </div>
+          ) : filter)}
         </div>
         {(!inResults || term.length > 40) && <div role="status" className={`mt-3 flex items-center justify-center gap-1 text-fg-2 ${inResults ? 'text-sm' : 'text-xs'}`}>
           {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : (
