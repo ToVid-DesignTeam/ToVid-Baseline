@@ -23,27 +23,29 @@ export type Perk = { text: string; on: boolean; hi?: string[] }
 export type Quota = { label: string; unit: string; note: string }
 /** 席位：默认内含席位（含管理员）、可自助购买的上限、加购单价（元 / 席 / 月，随周期折扣） */
 export type Seats = { base: number; max: number; price: number }
-export type Plan = { tier: Tier; name: string; desc: string; icon: LucideIcon; monthly: number; beans: number; quota: Quota; resolution: string; jobs: number; seats?: Seats; recommended?: boolean; perks: Perk[] }
-
-/** 导出清晰度和并发量与影豆额度一起展示，其他权益按行对齐。 */
-const perks = (flags: [boolean, boolean, boolean, boolean, boolean], seats?: string): Perk[] => [
-  { text: '爆款拆解与复刻', on: true, hi: ['爆款'] },
-  { text: '万象智作全部模式', on: flags[0], hi: ['全部模式'] },
-  { text: '无水印导出', on: flags[1], hi: ['无水印'] },
-  { text: '商用版权授权', on: flags[2], hi: ['商用版权'] },
-  { text: '数字人形象定制', on: flags[3], hi: ['形象定制'] },
-  { text: seats ?? '团队协作空间', on: !!seats, hi: seats ? [seats.replace('团队协作 · ', '')] : undefined },
-  { text: '专属客户经理', on: flags[4], hi: ['专属客户经理'] },
-]
+export type Capacity = `${number} ${'MB' | 'GB' | 'TB'}`
+export type Plan = {
+  tier: Tier
+  name: string
+  desc: string
+  icon: LucideIcon
+  monthly: number
+  beans: number
+  quota: Quota
+  storage: Capacity
+  knowledge?: Capacity
+  seats?: Seats
+  recommended?: boolean
+}
 
 const MONTHLY: Quota = { label: '每月发放', unit: '影豆 / 月', note: '有效期一个月，不累计' }
 
 export const PLANS: Plan[] = [
-  { tier: '免费体验', name: '体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, resolution: '720P', jobs: 1, perks: perks([false, false, false, false, false]) },
-  { tier: '个人', name: '个人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, resolution: '1080P', jobs: 2, perks: perks([true, true, false, false, false]) },
-  { tier: '创作者', name: '创作者版', desc: '专业内容创作者', icon: Zap, monthly: 360, beans: 1900, quota: MONTHLY, recommended: true, resolution: '2K', jobs: 5, perks: perks([true, true, true, true, false]) },
-  { tier: '团队', name: '团队版', desc: 'MCN / 品牌团队', icon: Users, monthly: 1600, beans: 8000, quota: MONTHLY, seats: { base: 3, max: 5, price: 500 }, resolution: '4K', jobs: 10, perks: perks([true, true, true, true, false], '团队协作 · 最多 5 个席位') },
-  { tier: '旗舰', name: '旗舰版', desc: 'MCN / 品牌机构', icon: Crown, monthly: 3750, beans: 20000, quota: MONTHLY, recommended: true, seats: { base: 8, max: 15, price: 450 }, resolution: '4K', jobs: 20, perks: perks([true, true, true, true, true], '团队协作 · 最多 15 个席位') },
+  { tier: '免费体验', name: '体验版', desc: '注册审核通过即开通', icon: Star, monthly: 0, beans: 200, quota: { label: '一次性发放', unit: '影豆', note: '有效期 7 天，不创建企业' }, storage: '1 GB', knowledge: '60 MB' },
+  { tier: '个人', name: '个人版', desc: '独立电商达人', icon: User, monthly: 180, beans: 900, quota: MONTHLY, storage: '5 GB' },
+  { tier: '创作者', name: '创作者版', desc: '专业内容创作者', icon: Zap, monthly: 360, beans: 1900, quota: MONTHLY, recommended: true, storage: '50 GB' },
+  { tier: '团队', name: '团队版', desc: 'MCN / 品牌团队', icon: Users, monthly: 1600, beans: 8000, quota: MONTHLY, storage: '1 TB', knowledge: '1 GB', seats: { base: 3, max: 5, price: 199 } },
+  { tier: '旗舰', name: '旗舰版', desc: 'MCN / 品牌机构', icon: Crown, monthly: 3750, beans: 20000, quota: MONTHLY, recommended: true, storage: '10 TB', knowledge: '2 GB', seats: { base: 8, max: 15, price: 199 } },
 ]
 
 export const periodOf = (k: Period) => PERIODS.find((p) => p.k === k)!

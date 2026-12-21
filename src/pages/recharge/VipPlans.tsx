@@ -3,6 +3,8 @@ import { AutoGrid, Btn, Headphones, Plus, UnderlineTabs, toast } from '@/aurora-
 import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import AddSeatModal from './AddSeatModal'
+import BenefitComparison from './BenefitComparison'
+import { planTitle } from './benefits'
 import { EditionCard } from './Editions'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import PricingCard from './PricingCard'
@@ -75,6 +77,7 @@ export default function VipPlans({ group, onGroupChange, onBuy }: Props) {
               ))}
         </AutoGrid>
       </div>
+      {!custom && <BenefitComparison />}
       <SalesModal topic={sales} onClose={() => setSales(null)} />
     </>
   )
@@ -110,6 +113,7 @@ function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period
 
 function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status: Status; period: Period; onBuy: (d: OrderDraft) => void; onSales: () => void }) {
   const user = useUser()
+  const title = planTitle(plan)
   const free = plan.monthly === 0
   const p = periodOf(period)
   const s = plan.seats
@@ -136,14 +140,14 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       id: orderId(),
       kind: 'vip',
       type: isCur ? '续费' : up ? '升级' : '购买',
-      label: `会员${verb} · ${plan.name} · ${p.name}${seatTxt}`,
+      label: `会员${verb} · ${title} · ${p.name}${seatTxt}`,
       content: isCur ? `${plan.tier}会员 · ${p.name}续费${seatTxt}` : up ? `${user.tier}会员升级${plan.tier}会员 · ${p.name}${seatTxt}` : `开通${plan.tier}会员 · ${p.name}`,
       beans: plan.beans * p.months,
       beansNote: p.months > 1 ? `每月发放 ${plan.beans.toLocaleString()} × ${p.months} 个月` : '开通后立即到账',
       original,
       pay,
       tier: plan.tier,
-      plan: plan.name,
+      plan: title,
       period: p.name,
       periodKey: period,
       monthBeans: plan.beans,
@@ -175,17 +179,17 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   const claim = () => {
     grantBeans(plan.beans)
     setClaimed(true)
-    toast.success(`已领取${plan.name}，${plan.beans} 影豆已到账，7 天内有效`)
+    toast.success(`已领取${title}，${plan.beans} 影豆已到账，7 天内有效`)
   }
 
   const labels: Record<Status, string> = {
-    current: free ? '当前套餐' : `续费${plan.name}`,
+    current: free ? '当前套餐' : `续费${title}`,
     included: '已包含在当前套餐',
     claim: claimed ? '已领取' : '免费领取',
-    open: `开通${plan.name}`,
-    upgrade: `升级至${plan.name}`,
+    open: `开通${title}`,
+    upgrade: `升级至${title}`,
   }
-  const priceNote = free ? '永久免费 · 无需订阅'
+  const priceNote = free ? '免费体验 7 天 · 无需订阅'
     : over ? '基础套餐价格，更多席位请咨询销售'
     : p.months > 1 ? `折合 ¥${yuan(pay / p.months)} / 月`
     : `年付享 7.5 折，立省 ¥${yuan(annual.original - annual.pay)}`
