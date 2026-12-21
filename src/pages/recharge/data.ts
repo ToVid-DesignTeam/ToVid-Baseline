@@ -10,11 +10,11 @@ import bean19999 from './assets/bean-19999.webp'
 /* ---------------- 会员套餐 ---------------- */
 
 export type Period = 'month' | 'quarter' | 'year'
-/** 付费周期：季付 9 折、年付 7.5 折 */
+/** 会员套餐付费周期与折扣 */
 export const PERIODS: { k: Period; name: string; unit: string; months: number; rate: number }[] = [
   { k: 'month', name: '月付', unit: '月', months: 1, rate: 1 },
   { k: 'quarter', name: '季付', unit: '季', months: 3, rate: 0.9 },
-  { k: 'year', name: '年付', unit: '年', months: 12, rate: 0.75 },
+  { k: 'year', name: '年付', unit: '年', months: 12, rate: 0.8 },
 ]
 
 /** 会员卡片的空间权益，未配置知识库容量表示不包含。 */
@@ -36,6 +36,7 @@ export const PLANS: Plan[] = [
 ]
 
 export const periodOf = (k: Period) => PERIODS.find((p) => p.k === k)!
+export const periodDiscount = (k: Period) => `${periodOf(k).rate * 10} 折`
 /** 周期应付金额（取整到元）与原价；团队版 / 旗舰版按席位总数计，超出默认席位的部分按加购单价计 */
 export const planPrice = (plan: Plan, k: Period, seats = plan.seats?.base ?? 0) => {
   const p = periodOf(k)

@@ -8,7 +8,7 @@ import { PerkDisclosure } from './PerkList'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import PricingCard from './PricingCard'
 import SeatStepper from './SeatStepper'
-import { EDITIONS, PERIODS, PLANS, orderId, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
+import { EDITIONS, PERIODS, PLANS, orderId, periodDiscount, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
 /** 相对当前套餐的状态：当前 / 已包含（同类低等级）/ 升级 / 开通 / 免费领取 */
 type Status = 'current' | 'included' | 'upgrade' | 'open' | 'claim'
@@ -103,7 +103,7 @@ function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period
           <Btn key={o.k} role="radio" aria-checked={on} tabIndex={on ? 0 : -1} v="ghost" s="sm" onClick={() => onChange(o.k)}
             className={`relative rounded-full! px-2! text-sm! after:absolute after:inset-x-0 after:-inset-y-1.5 ${on ? 'bg-surface-3! text-fg! shadow-[var(--shadow-2)] [[data-theme=light]_&]:bg-surface!' : 'hover:bg-surface/50!'}`}>
             {o.name}
-            {o.rate < 1 && <span className={`text-sm font-medium ${on ? 'text-blue' : 'text-fg-3'}`}>{o.rate * 10} 折</span>}
+            {o.rate < 1 && <span className={`text-sm font-medium ${on ? 'text-blue' : 'text-fg-3'}`}>{periodDiscount(o.k)}</span>}
           </Btn>
         )
       })}
@@ -191,7 +191,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   const priceNote = free ? '免费体验 7 天 · 无需订阅'
     : over ? '基础套餐价格，更多席位请咨询销售'
     : p.months > 1 ? `折合 ¥${yuan(pay / p.months)} / 月`
-    : `年付享 7.5 折，立省 ¥${yuan(annual.original - annual.pay)}`
+    : `年付享 ${periodDiscount('year')}，立省 ¥${yuan(annual.original - annual.pay)}`
 
   const seatOptions = s && (
     <section aria-label={`${plan.name}席位`} className="mt-4 text-sm text-fg">

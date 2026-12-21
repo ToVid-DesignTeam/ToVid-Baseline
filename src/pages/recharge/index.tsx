@@ -18,7 +18,7 @@ import BeanPacks from "./BeanPacks"
 import OrderModal from "./OrderModal"
 import MigrateModal from "./MigrateModal"
 import VipPlans, { type PlanGroup } from "./VipPlans"
-import type { OrderDraft } from "./data"
+import { periodDiscount, type OrderDraft } from "./data"
 
 /** 充值中心：会员套餐购买 / 升级 + 影豆充值，购买时弹出确认订单 */
 export default function RechargePage() {
@@ -55,7 +55,7 @@ export default function RechargePage() {
         title="会员套餐购买/升级"
         desc={group === "custom"
           ? "企业方案按年签约，联系销售获取方案详情与报价"
-          : "季付享 9 折、年付享 7.5 折，会员影豆按月发放"}
+          : `季付享 ${periodDiscount("quarter")}、年付享 ${periodDiscount("year")}，会员影豆按月发放`}
       >
         <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} />
       </Block>
