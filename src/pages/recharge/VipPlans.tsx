@@ -4,6 +4,7 @@ import { grantBeans } from '@/app/beans'
 import { TIERS, daysToExpire, isEntTier, useUser, type Tier } from '@/app/user'
 import AddSeatModal from './AddSeatModal'
 import { EditionCard } from './Editions'
+import { PerkDisclosure } from './PerkList'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import PricingCard from './PricingCard'
 import SeatStepper from './SeatStepper'
@@ -65,15 +66,17 @@ export default function VipPlans({ group, onGroupChange, onBuy }: Props) {
       </div>
       {!custom && <PeriodSwitch value={period} onChange={setPeriod} />}
       <div key={group} role="tabpanel" aria-label={GROUPS[selected].label} className="anim-fade-up mt-6 motion-reduce:animate-none!">
-        <AutoGrid min={280} max={custom ? EDITIONS.length : plans.length} className={`mx-auto ${enterprise ? 'max-w-4xl' : 'max-w-7xl'}`}>
-          {custom
-            ? EDITIONS.map((e) => (
-                <EditionCard key={e.name} e={e} onSales={() => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
-              ))
-            : plans.map((p) => (
-                <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
-              ))}
-        </AutoGrid>
+        <PerkDisclosure>
+          <AutoGrid min={280} max={custom ? EDITIONS.length : plans.length} className={`mx-auto ${enterprise ? 'max-w-4xl' : 'max-w-7xl'}`}>
+            {custom
+              ? EDITIONS.map((e) => (
+                  <EditionCard key={e.name} e={e} onSales={() => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
+                ))
+              : plans.map((p) => (
+                  <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
+                ))}
+          </AutoGrid>
+        </PerkDisclosure>
       </div>
       <SalesModal topic={sales} onClose={() => setSales(null)} />
     </>
@@ -185,7 +188,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
     open: `开通${plan.name}`,
     upgrade: `升级至${plan.name}`,
   }
-  const priceNote = free ? '永久免费 · 无需订阅'
+  const priceNote = free ? '免费体验 7 天 · 无需订阅'
     : over ? '基础套餐价格，更多席位请咨询销售'
     : p.months > 1 ? `折合 ¥${yuan(pay / p.months)} / 月`
     : `年付享 7.5 折，立省 ¥${yuan(annual.original - annual.pay)}`

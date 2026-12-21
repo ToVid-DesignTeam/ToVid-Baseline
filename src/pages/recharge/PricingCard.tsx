@@ -109,7 +109,7 @@ export default function PricingCard({ product, current, price, original, unit, p
       >
         {action}
       </Btn>
-      <PerkList perks={product.perks} />
+      <PerkList product={product} />
       {children}
     </article>
   )
