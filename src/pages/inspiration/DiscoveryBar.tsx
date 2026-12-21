@@ -108,9 +108,10 @@ type Props = {
   onClose?: () => void
   fullBleed?: boolean
   inResults?: boolean
+  paddingClassName?: string
 }
 
-export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onClose, fullBleed = false, inResults = false }: Props) {
+export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onClose, fullBleed = false, inResults = false, paddingClassName }: Props) {
   const [batch, setBatch] = useState(0)
   const [value, setValue] = useState(initial.keyword)
   const [category, setCategory] = useState(initial.category)
@@ -133,7 +134,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
     if (!inResults && initial.keyword) input.current?.focus()
   }, [initial.keyword, inResults])
   return (
-    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${inResults ? 'py-3' : compact ? 'py-8' : 'py-12'}`}>
+    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${paddingClassName ?? (inResults ? 'py-3' : compact ? 'py-8' : 'py-12')}`}>
       {!fullBleed && <AuroraBg speed={0.5} className="opacity-70" />}
       {onClose && (
         <Btn v="ghost" s="sm" className="absolute top-3 right-3 w-8 px-0!" aria-label="收起检索" onClick={onClose}><X size={20} /></Btn>

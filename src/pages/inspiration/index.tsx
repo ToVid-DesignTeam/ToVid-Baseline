@@ -253,6 +253,7 @@ export default function InspirationPage() {
             <DiscoveryBar
               key={JSON.stringify(draft)} initial={draft ?? emptyQuery}
               fullBleed={section === 'subscriptions'}
+              paddingClassName={section === 'subscriptions' ? 'pt-5' : undefined}
               subscriptions={subscriptions} onSelect={select}
               onSubmit={submitSearch}
             />
