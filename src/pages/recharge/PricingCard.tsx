@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { Btn, CheckIcon, Crown, Minus, Sparkles, Tag, WxBean, useCompact } from '@/aurora-kit'
+import { Btn, Crown, Sparkles, Tag, WxBean, useCompact } from '@/aurora-kit'
 import TierEmblem, { EditionEmblem } from '@/app/TierEmblem'
-import { paid, planTitle, tools } from './benefits'
-import type { Capacity, Edition, Plan } from './data'
+import type { Edition, Plan } from './data'
 import PerkList from './PerkList'
 
 type Props = {
@@ -24,22 +23,6 @@ const creator = '[--offer:var(--blue)] [--offer-end:color-mix(in_srgb,var(--blue
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
-function SpaceQuota({ name, value, expandable, tile }: { name: string; value?: Capacity; expandable: boolean; tile: string }) {
-  return (
-    <div className={`rounded-md px-4 py-2.5 ${tile}`}>
-      <div className="text-xs text-fg-2">{name}</div>
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-2 leading-5">
-        {value ? (
-          <>
-            <span className="num text-lg leading-5 font-bold text-fg">{value}</span>
-            {expandable && <span className="text-xs text-fg-2">可增购</span>}
-          </>
-        ) : <span className="text-sm text-fg-2">不包含</span>}
-      </div>
-    </div>
-  )
-}
-
 export default function PricingCard({ product, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
   const compact = useCompact()
   const subscription = 'tier' in product
@@ -47,7 +30,7 @@ export default function PricingCard({ product, current, price, original, unit, p
   const isFlagship = subscription && product.tier === '旗舰'
   const saving = (original ?? price) - price
   const tile = recommended ? 'bg-(--offer)/10' : 'bg-surface-2'
-  const title = subscription ? planTitle(product) : product.name
+  const title = subscription && product.tier === '个人' ? '标准版' : product.name
   const label = `${title}${recommended ? '（推荐）' : ''}${current ? '（当前套餐）' : ''}${subscription ? '' : '（年度方案，联系销售开通）'}`
 
   return (
@@ -59,7 +42,7 @@ export default function PricingCard({ product, current, price, original, unit, p
         <div className={`absolute inset-x-0 -top-9 -z-20 h-14 rounded-t-xl ${promoFill}`}>
           <div className="flex h-9 items-center justify-center gap-2 text-sm font-semibold text-white">
             {isFlagship ? <Crown size={16} aria-hidden /> : <Sparkles size={16} aria-hidden />}
-            {isFlagship ? `企业推荐 · ${product.storage} 团队存储空间` : '创作推荐 · 含编导产线与万象画布'}
+            {isFlagship ? '企业推荐 · 专属客户经理' : '创作推荐 · 含商用版权授权'}
           </div>
         </div>
       )}
@@ -108,8 +91,14 @@ export default function PricingCard({ product, current, price, original, unit, p
         </div>
         {subscription && (
           <>
-            <SpaceQuota name="存储空间" value={product.storage} expandable={paid(product)} tile={tile} />
-            <SpaceQuota name="知识库空间" value={product.knowledge} expandable={paid(product)} tile={tile} />
+            <div className={`rounded-md px-4 py-2.5 ${tile}`}>
+              <div className="text-xs text-fg-2">最高导出清晰度</div>
+              <div className="num mt-1 text-lg leading-5 font-bold text-fg">{product.resolution}</div>
+            </div>
+            <div className={`rounded-md px-4 py-2.5 ${tile}`}>
+              <div className="text-xs text-fg-2">任务并发数</div>
+              <div className="mt-1 text-sm leading-5 text-fg"><span className="num text-lg leading-5 font-bold">{product.jobs}</span> 个</div>
+            </div>
           </>
         )}
       </div>
@@ -120,19 +109,7 @@ export default function PricingCard({ product, current, price, original, unit, p
       >
         {action}
       </Btn>
-      {subscription ? (
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-fg-2">
-          <span className="inline-flex items-center gap-1">
-            <CheckIcon size={16} className="text-success" aria-hidden />
-            {tools.filter(tool => tool.value(product)).length} 项创作工具
-          </span>
-          <span className="inline-flex items-center gap-1">
-            {paid(product)
-              ? <><CheckIcon size={16} className="text-success" aria-hidden />可去除水印</>
-              : <><Minus size={16} className="text-fg-3" aria-hidden />不可去除水印</>}
-          </span>
-        </div>
-      ) : <PerkList perks={product.perks} />}
+      <PerkList perks={product.perks} />
       {children}
     </article>
   )
