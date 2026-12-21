@@ -77,14 +77,14 @@ function Row({ label, included = true, value, note, showEmptyValue, pending, pri
   )
 }
 
-export default function PerkList({ product }: { product: Plan | Edition }) {
+export default function PerkList({ product, festival = false }: { product: Plan | Edition; festival?: boolean }) {
   const expanded = useContext(Expanded)
   const tier = 'tier' in product ? product.tier : undefined
   const trial = tier === '免费体验'
   const seats = product.seats
   const enterprise = !!seats
   // 体验期开放全部工具，不能按套餐价格推断权限。
-  const batch = trial || enterprise
+  const batch = trial || enterprise || festival
   const advanced = batch || tier === '创作者'
   const expandable = trial ? undefined : '可增购'
 
@@ -119,6 +119,12 @@ export default function PerkList({ product }: { product: Plan | Edition }) {
             <Row label="百宝箱 · 智能配乐" included={advanced} />
             <Row label="百宝箱 · 剪辑合成" />
             <Row label="爆款公式" included={advanced} />
+            {festival && (
+              <>
+                <Row label="全部模型与模板" />
+                <Row label="文案生成" value="免费不限量" />
+              </>
+            )}
           </Group>
           <Group title="提效与经营数据">
             <Row label="投放罗盘" included={enterprise} />

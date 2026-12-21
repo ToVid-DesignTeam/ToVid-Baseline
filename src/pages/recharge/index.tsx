@@ -15,6 +15,7 @@ import {
 } from "@/app/recharge"
 import { daysToExpire, useSpace, useUser } from "@/app/user"
 import BeanPacks from "./BeanPacks"
+import FestivalBanner, { useFestival } from "./FestivalBanner"
 import OrderModal from "./OrderModal"
 import MigrateModal from "./MigrateModal"
 import VipPlans, { type PlanGroup } from "./VipPlans"
@@ -23,6 +24,7 @@ import { periodDiscount, type OrderDraft } from "./data"
 /** 充值中心：会员套餐购买 / 升级 + 影豆充值，购买时弹出确认订单 */
 export default function RechargePage() {
   const space = useSpace()
+  const festival = useFestival()
   const [group, setGroup] = useState<PlanGroup>(space)
   const [draft, setDraft] = useState<OrderDraft | null>(null)
   const [migrate, setMigrate] = useState(false)
@@ -47,17 +49,23 @@ export default function RechargePage() {
         aria-hidden
         className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-104 opacity-35"
       />
-      <TopBar left={<PageTitle name="充值中心" />} right={<Status />} />
+      <TopBar left={<PageTitle name="充值中心" />} right={
+        <div className="flex items-center gap-4">
+          <Status />
+          {festival.control}
+        </div>
+      } />
 
       <Block
         refEl={vip}
         id="vip-title"
         title="会员套餐购买/升级"
+        banner={festival.active && group !== "custom" && <FestivalBanner upcoming={festival.upcoming} />}
         desc={group === "custom"
           ? "企业方案按年签约，联系销售获取方案详情与报价"
           : `季付享 ${periodDiscount("quarter")}、年付享 ${periodDiscount("year")}，会员影豆按月发放`}
       >
-        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} />
+        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} festival={festival.active} />
       </Block>
 
       <Block
@@ -87,18 +95,21 @@ function Block({
   refEl,
   id,
   title,
+  banner,
   desc,
   children,
 }: {
   refEl: RefObject<HTMLElement | null>
   id: string
   title: string
+  banner?: ReactNode
   desc: string
   children: ReactNode
 }) {
   return (
     <section ref={refEl} aria-labelledby={id} className={`scroll-mt-24 ${id === "vip-title" ? "pt-2" : "pt-10"}`}>
-      <div className={`flex flex-col items-center text-center ${id === "vip-title" ? "mb-6" : "mb-8"}`}>
+      {banner && <div className="mb-6">{banner}</div>}
+      <div className={banner ? "sr-only" : `flex flex-col items-center text-center ${id === "vip-title" ? "mb-6" : "mb-8"}`}>
         <div
           id={id}
           role="heading"

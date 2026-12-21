@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
-import { Btn, Crown, Sparkles, Tag, WxBean, useCompact } from '@/aurora-kit'
+import { Btn, Crown, Gift, Sparkles, Tag, WxBean, useCompact } from '@/aurora-kit'
 import TierEmblem, { EditionEmblem } from '@/app/TierEmblem'
 import type { Edition, Plan } from './data'
+import type { FestivalOffer } from './festival'
 import PerkList from './PerkList'
 
 type Props = {
   product: Plan | Edition
+  offer?: FestivalOffer
   current?: boolean
   price: number
   original?: number
@@ -23,7 +25,7 @@ const creator = '[--offer:var(--accent-press)] [--offer-end:color-mix(in_srgb,va
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
-export default function PricingCard({ product, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
+export default function PricingCard({ product, offer, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
   const compact = useCompact()
   const subscription = 'tier' in product
   const recommended = subscription && product.recommended
@@ -82,12 +84,25 @@ export default function PricingCard({ product, current, price, original, unit, p
         <div className={`col-span-2 rounded-md px-4 py-3 ${tile}`}>
           <div className="flex items-center gap-1.5 text-fg">
             <WxBean size={20} />
-            <span className="num text-2xl leading-none font-bold">{product.beans.toLocaleString('zh-CN')}</span>
+            <span className="num text-2xl leading-none font-bold">{(offer?.monthly ?? product.beans).toLocaleString('zh-CN')}</span>
             <span className="text-sm">{subscription ? product.quota.unit : '万影豆 / 年'}</span>
+            {offer && (
+              <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-linear-to-r from-[color-mix(in_hsl,var(--warning)_45%,var(--danger))] to-danger px-2.5 py-1 text-xs leading-4 font-semibold text-white">
+                <Gift size={16} variant="solid" />双旦加赠 {offer.percent}%
+              </span>
+            )}
           </div>
-          <p className="mt-1.5 text-xs leading-5 text-fg-2">
-            {subscription ? `${product.quota.label}，${product.quota.note}` : `月均 ${product.monthly} 影豆`}
-          </p>
+          {offer ? (
+            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm leading-5 text-fg-2">
+              套餐 {product.beans.toLocaleString('zh-CN')}
+              <span className="font-semibold text-[color:var(--offer,var(--accent))]">+ 每月加赠 {offer.monthlyGift.toLocaleString('zh-CN')}</span>
+              <span className="ml-auto text-xs">{unit === '年' ? '全年' : '每季'}共 {offer.total.toLocaleString('zh-CN')}</span>
+            </p>
+          ) : (
+            <p className="mt-1.5 text-xs leading-5 text-fg-2">
+              {subscription ? `${product.quota.label}，${product.quota.note}` : `月均 ${product.monthly} 影豆`}
+            </p>
+          )}
         </div>
       </div>
 
@@ -97,7 +112,7 @@ export default function PricingCard({ product, current, price, original, unit, p
       >
         {action}
       </Btn>
-      <PerkList product={product} />
+      <PerkList product={product} festival={!!offer} />
       {children}
     </article>
   )

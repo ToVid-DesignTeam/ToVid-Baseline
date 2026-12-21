@@ -1,6 +1,7 @@
 import { Crown, Gift, Sparkles, Star, TrendingUp, User, Users, Zap, type LucideIcon } from '@/aurora-kit'
 import type { EditionEmblemKind } from '@/app/TierEmblem'
 import type { Tier } from '@/app/user'
+import type { FestivalOffer } from './festival'
 import bean199 from './assets/bean-199.webp'
 import bean599 from './assets/bean-599.webp'
 import bean1999 from './assets/bean-1999.webp'
@@ -127,6 +128,7 @@ export type OrderDraft = {
   plan?: string
   period?: string
   monthBeans?: number
+  offer?: FestivalOffer
   /** 团队版 / 旗舰版：需要企业空间（先填写企业名称） */
   enterprise?: boolean
   /** 团队版 / 旗舰版：购买后的席位总数（含管理员）；periodKey 为购买周期 */

@@ -8,6 +8,7 @@ import { PerkDisclosure } from './PerkList'
 import SalesModal, { type SalesTopic } from './SalesModal'
 import PricingCard from './PricingCard'
 import SeatStepper from './SeatStepper'
+import { festivalOffer } from './festival'
 import { EDITIONS, PERIODS, PLANS, orderId, periodDiscount, periodOf, planPrice, seatAddPrice, seatMonthly, type OrderDraft, type Period, type Plan } from './data'
 
 /** 相对当前套餐的状态：当前 / 已包含（同类低等级）/ 升级 / 开通 / 免费领取 */
@@ -33,6 +34,7 @@ export type PlanGroup = (typeof GROUPS)[number]['key']
 
 type Props = {
   group: PlanGroup
+  festival: boolean
   onGroupChange: (group: PlanGroup) => void
   onBuy: (draft: OrderDraft) => void
 }
@@ -50,7 +52,7 @@ function navigateOptions(event: KeyboardEvent<HTMLDivElement>) {
 }
 
 /** 个人与企业订阅共用付费周期；定制采购始终为年度签约。 */
-export default function VipPlans({ group, onGroupChange, onBuy }: Props) {
+export default function VipPlans({ group, onGroupChange, onBuy, festival }: Props) {
   const { tier } = useUser()
   const [period, setPeriod] = useState<Period>('year')
   const [sales, setSales] = useState<SalesTopic | null>(null)
@@ -73,7 +75,7 @@ export default function VipPlans({ group, onGroupChange, onBuy }: Props) {
                   <EditionCard key={e.name} e={e} onSales={() => setSales({ text: `${e.name}为年度签约方案，暂不支持在线购买。请扫码添加企业顾问，获取方案详情与报价。`, sub: '顾问将协助你签约开通' })} />
                 ))
               : plans.map((p) => (
-                  <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
+                  <PlanCard key={p.tier} plan={p} status={statusOf(p.tier, tier)} period={period} festival={festival} onBuy={onBuy} onSales={() => setSales(seatSales(p))} />
                 ))}
           </AutoGrid>
         </PerkDisclosure>
@@ -111,7 +113,7 @@ function PeriodSwitch({ value, onChange }: { value: Period; onChange: (k: Period
   )
 }
 
-function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status: Status; period: Period; onBuy: (d: OrderDraft) => void; onSales: () => void }) {
+function PlanCard({ plan, status, period, festival, onBuy, onSales }: { plan: Plan; status: Status; period: Period; festival: boolean; onBuy: (d: OrderDraft) => void; onSales: () => void }) {
   const user = useUser()
   const free = plan.monthly === 0
   const p = periodOf(period)
@@ -129,6 +131,9 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   const seats = s && !over ? (isCur ? owned : pick) : undefined
   const { pay, original } = planPrice(plan, period, seats)
   const annual = planPrice(plan, 'year', seats)
+  const offer = festival ? festivalOffer(plan, period) : undefined
+  const monthBeans = offer?.monthly ?? plan.beans
+  const name = festival && plan.tier === '个人' ? '标准版' : plan.name
 
   const buy = () => {
     const fromFree = user.tier === '免费体验'
@@ -139,17 +144,18 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
       id: orderId(),
       kind: 'vip',
       type: isCur ? '续费' : up ? '升级' : '购买',
-      label: `会员${verb} · ${plan.name} · ${p.name}${seatTxt}`,
+      label: `会员${verb} · ${name} · ${p.name}${seatTxt}`,
       content: isCur ? `${plan.tier}会员 · ${p.name}续费${seatTxt}` : up ? `${user.tier}会员升级${plan.tier}会员 · ${p.name}${seatTxt}` : `开通${plan.tier}会员 · ${p.name}`,
-      beans: plan.beans * p.months,
-      beansNote: p.months > 1 ? `每月发放 ${plan.beans.toLocaleString()} × ${p.months} 个月` : '开通后立即到账',
+      beans: offer?.total ?? plan.beans * p.months,
+      beansNote: p.months > 1 ? `每月发放 ${monthBeans.toLocaleString()} × ${p.months} 个月` : '开通后立即到账',
       original,
       pay,
       tier: plan.tier,
-      plan: plan.name,
+      plan: name,
       period: p.name,
       periodKey: period,
-      monthBeans: plan.beans,
+      monthBeans,
+      offer,
       enterprise: isEntTier(plan.tier),
       seats,
     })
@@ -182,11 +188,11 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
   }
 
   const labels: Record<Status, string> = {
-    current: free ? '当前套餐' : `续费${plan.name}`,
+    current: free ? '当前套餐' : `续费${name}`,
     included: '已包含在当前套餐',
     claim: claimed ? '已领取' : '免费领取',
-    open: `开通${plan.name}`,
-    upgrade: `升级至${plan.name}`,
+    open: `开通${name}`,
+    upgrade: `升级至${name}`,
   }
   const priceNote = free ? '免费体验 7 天 · 无需订阅'
     : over ? '基础套餐价格，更多席位请咨询销售'
@@ -216,6 +222,7 @@ function PlanCard({ plan, status, period, onBuy, onSales }: { plan: Plan; status
     <>
       <PricingCard
         product={plan}
+        offer={offer}
         current={isCur}
         price={pay}
         original={over ? undefined : original}
