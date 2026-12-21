@@ -8,6 +8,7 @@ import PerkList from './PerkList'
 type Props = {
   product: Plan | Edition
   offer?: FestivalOffer
+  festivalPerks?: boolean
   compassOnly?: boolean
   current?: boolean
   price: number
@@ -26,7 +27,7 @@ const creator = '[--offer:var(--accent-press)] [--offer-end:color-mix(in_srgb,va
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
-export default function PricingCard({ product, offer, compassOnly, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
+export default function PricingCard({ product, offer, festivalPerks, compassOnly, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
   const compact = useCompact()
   const subscription = 'tier' in product
   const recommended = subscription && product.recommended
@@ -113,7 +114,7 @@ export default function PricingCard({ product, offer, compassOnly, current, pric
       >
         {action}
       </Btn>
-      <PerkList product={product} festival={!!offer} compassOnly={compassOnly} />
+      <PerkList product={product} festival={festivalPerks} compassOnly={compassOnly} />
       {children}
     </article>
   )

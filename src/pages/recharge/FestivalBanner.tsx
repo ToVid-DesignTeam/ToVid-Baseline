@@ -77,11 +77,11 @@ export default function FestivalBanner({ upcoming }: { upcoming: boolean }) {
         <ModalBody className="space-y-5 pt-5 text-sm leading-6 text-fg-2">
           <div>
             <p className="mb-1 font-semibold text-fg">活动时间与适用套餐</p>
-            2026 年 12 月 24 日至 2027 年 1 月 15 日（北京时间），新购、续费或升级标准版、创作者版、团队版、旗舰版的季付或年付套餐均可参加。月付、定制采购及单独加购席位不参加。
+            2026 年 12 月 24 日至 2027 年 1 月 15 日（北京时间），新购、续费或升级标准版、创作者版、团队版、旗舰版的月付、季付或年付套餐，均可享双旦限免权益。定制采购及单独加购席位不参加。
           </div>
           <div>
             <p className="mb-1 font-semibold text-fg">季付加赠 {quarter}%，年付加赠 {year}%</p>
-            赠送影豆在原套餐每月额度上额外增加，分摊至订阅期的每个月。首月影豆在付款后立即到账，之后每月随套餐发放，当月有效，不累计。
+            仅季付和年付加赠影豆，月付不加赠。赠送影豆在原套餐每月额度上额外增加，分摊至订阅期的每个月。首月影豆在付款后立即到账，之后每月随套餐发放，当月有效，不累计。
           </div>
           <div>
             <p className="mb-1 font-semibold text-fg">订阅期内再享两项权益</p>
