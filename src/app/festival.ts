@@ -8,6 +8,11 @@ export const FESTIVAL_PERCENT = { month: 0, quarter: 15, year: 25 }
 // Make 的预览部署用 `vite build --mode development`，此时 DEV 仍为 false。
 const canPreview = import.meta.env.DEV || import.meta.env.MODE === 'development'
 
+// 演示站的专用预览链接：只影响带参数的页面，不改变普通访客的活动日期。
+const hasDemoPreviewLink = typeof window !== 'undefined' &&
+  window.location.hostname === 'robust-appeal-70840968.figma.site' &&
+  new URLSearchParams(window.location.search).get('festivalPreview') === '1'
+
 function readPreview() {
   if (!canPreview) return false
   try {
@@ -29,7 +34,7 @@ function status() {
 }
 
 function isActive(phase: ReturnType<typeof status>) {
-  return phase === 'live' || (canPreview && phase === 'upcoming')
+  return phase === 'live' || ((canPreview || hasDemoPreviewLink) && phase === 'upcoming')
 }
 
 // 演示账户按用户和活动去重；预览不占用正式活动的首登机会。
