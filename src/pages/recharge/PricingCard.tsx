@@ -9,7 +9,7 @@ type Props = {
   product: Plan | Edition
   offer?: FestivalOffer
   festivalPerks?: boolean
-  compassOnly?: boolean
+  festivalPersonal?: boolean
   current?: boolean
   price: number
   original?: number
@@ -27,7 +27,7 @@ const creator = '[--offer:var(--accent-press)] [--offer-end:color-mix(in_srgb,va
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
-export default function PricingCard({ product, offer, festivalPerks, compassOnly, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
+export default function PricingCard({ product, offer, festivalPerks, festivalPersonal, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
   const compact = useCompact()
   const subscription = 'tier' in product
   const recommended = subscription && product.recommended
@@ -114,7 +114,7 @@ export default function PricingCard({ product, offer, festivalPerks, compassOnly
       >
         {action}
       </Btn>
-      <PerkList product={product} festival={festivalPerks} compassOnly={compassOnly} />
+      <PerkList product={product} festival={festivalPerks} festivalPersonal={festivalPersonal} />
       {children}
     </article>
   )
