@@ -104,7 +104,7 @@ export default function PerkList({ product, festival = false, compassOnly = fals
         <Row label="资产库" />
         <Row label="存储空间" value={product.storage} note={expandable} />
         <Row label="知识库空间" included={!!product.knowledge} value={knowledgeGift ? '60 MB' : product.knowledge} note={expandable} showEmptyValue festival={knowledgeGift} />
-        <Row label="可去除水印" included={!trial} festival={festival} />
+        <Row label="无水印生成" included={!trial} festival={festival} />
       </Group>
       {expanded && (
         <>
