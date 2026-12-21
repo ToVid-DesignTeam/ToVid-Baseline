@@ -2,12 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   ActionBtn,
   ArrowLeft,
-  ArrowRight,
   ArrowUpDown,
   AuroraBg,
   Bell,
   BellRing,
-  History,
   Btn,
   CalendarDays,
   Clock,
@@ -23,7 +21,6 @@ import {
   Pencil,
   Play,
   RectangleHorizontal,
-  Ring,
   Search,
   Tag,
   TopBar,
@@ -38,8 +35,8 @@ import {
 } from "@/aurora-kit"
 import { useSpaceId, useUser } from "@/app/user"
 import { navigate, useSubPath } from "@/app/router"
-import { useSearchTasks, type SearchTask } from "./SearchTasks"
-import SearchHistory, { Elapsed } from "./SearchHistory"
+import { useSearchTasks } from "./SearchTasks"
+import SearchStatus from "./SearchStatus"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
 import VideoTagFilter from "./VideoTagFilter"
@@ -74,7 +71,6 @@ export default function InspirationPage() {
   const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<SearchQuery | null>(null)
-  const [history, setHistory] = useState(false)
   const [range, setRange] = useState(() => lastDays(7, TODAY))
   const [resultFilters, setResultFilters] = useState(resultDefaults)
   const [cur, setCur] = useState<Inspo | null>(null)
@@ -82,15 +78,13 @@ export default function InspirationPage() {
   const cancelTrigger = useRef<HTMLButtonElement>(null)
   const compact = useCompact()
   const { PAD } = useGrid()
-  const { tasks, start, markSeen } = useSearchTasks()
+  const { task: latest, start, cancel, markSeen } = useSearchTasks()
   const [section, id] = useSubPath()
   const mine = section === 'subscriptions' || section === 'search'
-  const task = section === 'search' ? tasks.find(t => t.id === id) : undefined
+  const task = mine && latest && (!latest.seen || (section === 'search' && latest.id === id)) ? latest : undefined
   const preview = task?.state === 'ready' ? task : undefined
   const current = subscriptions.find(s => queryKey(s) === selected)
   const existing = preview && subscriptions.find(s => queryKey(s) === queryKey(preview))
-  const pending = tasks.filter(t => t.state === 'pending')
-  const unread = tasks.filter(t => t.state !== 'pending' && !t.seen).length
   const showComposer = !subscriptions.length || draft !== null
   const remaining = SUBSCRIPTION_LIMIT - subscriptions.length
   const tabLabel = `我的订阅 (${subscriptions.length}/${SUBSCRIPTION_LIMIT})`
@@ -104,21 +98,22 @@ export default function InspirationPage() {
     setResultFilters(resultDefaults)
   }, [section, id])
   useEffect(() => {
-    if (section === 'search' && !preview) {
-      // “查看任务”通知指向没有结果页的任务，直接打开记录。
-      setHistory(!!task)
-      navigate(subscriptionPath)
-    } else if (!mine || preview) {
-      setHistory(false)
-      if (preview && !preview.seen) markSeen(preview.id)
+    if (!task) {
+      if (section === 'search') navigate(subscriptionPath)
+      return
     }
-  }, [section, task, preview, mine, markSeen])
+    // 从其他页面回到订阅时，直接打开尚未查看的本次检索。
+    if (task.state !== 'pending' && !task.seen) {
+      if (section !== 'search' || id !== task.id) navigate(`inspiration/search/${task.id}`)
+      else markSeen()
+    }
+  }, [section, id, task, markSeen])
 
   const batch = useMemo(() => {
     if (!mine) return selectVideos(INSPOS, TODAY, '', { ...defaults, period: range })
-    if (preview) return preview.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
+    if (task) return task.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
     return subscriptionFeed(DOUYIN_SAMPLE, TODAY, current ? [current] : subscriptions)
-  }, [preview, range, mine, current, subscriptions])
+  }, [task, range, mine, current, subscriptions])
   const list = useMemo(() => preview
     ? selectVideos(batch, TODAY, '', resultFilters)
     : batch, [batch, preview, resultFilters])
@@ -126,19 +121,13 @@ export default function InspirationPage() {
   const changeTab = (index: number) => {
     setSelected('')
     setDraft(null)
-    setHistory(false)
     setEditor(null)
     setCur(null)
     setResultFilters(resultDefaults)
     navigate(index === 1 ? subscriptionPath : 'inspiration')
     showFirst()
   }
-  const view = (item: SearchTask) => {
-    setHistory(false)
-    navigate(`inspiration/search/${item.id}`)
-  }
   const compose = ({ keyword, category }: SearchQuery) => {
-    setHistory(false)
     setDraft({ keyword, category })
     navigate(subscriptionPath)
     showFirst()
@@ -186,14 +175,26 @@ export default function InspirationPage() {
     showFirst()
   }
 
-  const searchUpdate = !mine && (pending.length > 0 || unread > 0) ? (
-    <Btn s="sm" v="ghost" className="min-w-0 shrink! rounded-full! bg-accent-soft text-accent!" aria-haspopup="dialog" onClick={() => {
-      changeTab(1)
-      setHistory(true)
-    }}>
-      {unread ? `${unread} 条检索更新` : <><Ring size={16} />{pending.length} 个检索中</>}
-    </Btn>
-  ) : null
+  const tabs = <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
+  if (task && !preview) {
+    return (
+      <div ref={root} className="g-sec relative min-h-[var(--app-vh)] grid-rows-[auto_1fr]">
+        <div aria-hidden className="pointer-events-none absolute inset-y-0" style={{ left: -PAD, right: -PAD }}>
+          <AuroraBg speed={0.5} className="opacity-60 motion-reduce:hidden" />
+        </div>
+        <TopBar left={tabs} />
+        <SearchStatus
+          key={task.id}
+          task={task}
+          onRetry={() => start(task)}
+          onEdit={() => {
+            if (task.state === 'pending') cancel()
+            compose(task)
+          }}
+        />
+      </div>
+    )
+  }
   const resultControls = (
     <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
       <Dropdown
@@ -228,8 +229,7 @@ export default function InspirationPage() {
         className={mine ? '[&>div:last-child]:h-auto! [&>div:last-child]:flex-wrap [&>div:last-child]:gap-y-2 [&>div:last-child]:py-2.5 [&>div:last-child>div:first-child]:basis-auto' : compact ? '[&>div:last-child]:gap-2' : undefined}
         left={
           <div className="flex items-center gap-3 [&>[role=tablist]]:gap-y-3!">
-            <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
-            {!compact && searchUpdate}
+            {tabs}
           </div>
         }
         right={
@@ -248,67 +248,26 @@ export default function InspirationPage() {
                   }}
                 >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
               </>
-            ) : (
-              <>
-                <ActionBtn icon={<History size={16} />} active={history} onClick={() => setHistory(true)}>
-                  检索记录
-                  {unread > 0 && (
-                    <span className="num rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent" aria-label={`${unread} 条未读记录`}>{unread}</span>
-                  )}
-                </ActionBtn>
-                {subscriptions.length > 0 && (
-                  <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose({ keyword: '' })}>
-                    {showComposer ? '收起检索' : '检索视频'}
-                  </ActionBtn>
-                )}
-              </>
+            ) : subscriptions.length > 0 && (
+              <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose({ keyword: '' })}>
+                {showComposer ? '收起检索' : '检索视频'}
+              </ActionBtn>
             )}
           </div>
         }
       />
-      {compact && searchUpdate && (
-        <div className="relative flex items-center">{searchUpdate}</div>
-      )}
       {!mine && <RecommendationHero compact={compact} />}
       {mine && !preview && (
         <>
-          <SearchHistory open={history} onClose={() => setHistory(false)} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
-          {section === 'subscriptions' && pending.length > 0 && (
-            <section aria-label="检索进度" className="anim-fade-up relative flex flex-wrap items-center gap-4 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-              <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">
-                <div className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-soft">
-                  <Ring size={24} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <div role="status" className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-base font-semibold" title={queryLabel(pending[0])}>{queryLabel(pending[0])}</span>
-                      {pending.length > 1 && <span className="shrink-0 text-sm font-medium">等 {pending.length} 个任务</span>}
-                      <Tag tone="accent">检索中</Tag>
-                    </div>
-                    {pending.length === 1 && (
-                      <span className="text-xs text-fg-2">已等待 <Elapsed started={pending[0].started} /></span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-sm leading-6 text-fg-2">检索可能需要十几分钟，可以先去看推荐。完成后会通过站内消息通知你。</p>
-                </div>
-              </div>
-              <div className="ml-auto flex flex-wrap justify-end gap-2">
-                <Btn v="ghost" aria-haspopup="dialog" onClick={() => setHistory(true)}>查看进度</Btn>
-                <Btn v="secondary" onClick={() => changeTab(0)}>先看推荐<ArrowRight size={16} aria-hidden /></Btn>
-              </div>
-            </section>
-          )}
           {showComposer && (
             <DiscoveryBar
               key={JSON.stringify(draft)} initial={draft ?? { keyword: '' }}
               fullBleed={section === 'subscriptions'}
-              subscriptions={subscriptions} onSelect={select} onView={view}
+              subscriptions={subscriptions} onSelect={select}
               onClose={subscriptions.length ? () => setDraft(null) : undefined}
               onSubmit={query => {
                 start(query)
                 setDraft(null)
-                navigate(subscriptionPath)
                 showFirst()
               }}
             />

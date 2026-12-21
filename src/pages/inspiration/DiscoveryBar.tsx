@@ -4,7 +4,6 @@ import {
   RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
 import { categories, queryKey, SUBSCRIPTION_LIMIT, type Category, type SearchQuery, type Subscription } from './discovery'
-import { useSearchTasks, type SearchTask } from './SearchTasks'
 
 const suggestions = [
   ['通勤穿搭', '美妆护肤', '跑鞋', '液体钙儿童'],
@@ -105,13 +104,11 @@ type Props = {
   onSubmit: (query: SearchQuery) => void
   subscriptions: Subscription[]
   onSelect: (sub: Subscription) => void
-  onView: (task: SearchTask) => void
   onClose?: () => void
   fullBleed?: boolean
 }
 
-export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onView, onClose, fullBleed = false }: Props) {
-  const { tasks } = useSearchTasks()
+export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onClose, fullBleed = false }: Props) {
   const [batch, setBatch] = useState(0)
   const [value, setValue] = useState(initial.keyword)
   const [category, setCategory] = useState(initial.category)
@@ -121,10 +118,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   const query = { keyword: term, category }
   const key = queryKey(query)
   const subscribed = subscriptions.find(s => queryKey(s) === key)
-  const existing = tasks.find(t => queryKey(t) === key)
-  const pending = existing?.state === 'pending'
-  const ready = existing?.state === 'ready'
-  const action = subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'
+  const action = subscribed ? '查看订阅' : '一键检索'
   const fill = (word: string) => {
     setValue(word)
     input.current?.focus()
@@ -152,13 +146,9 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
           aria-label="从抖音检索视频"
           onSubmit={event => {
             event.preventDefault()
-            if (!term || term.length > 40 || pending) return
+            if (!term || term.length > 40) return
             if (subscribed) onSelect(subscribed)
-            else if (ready) onView(existing)
-            else {
-              onSubmit(query)
-              setValue('')
-            }
+            else onSubmit(query)
           }}
           className={`relative mt-6 flex items-center gap-1 rounded-lg bg-surface p-2 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
         >
@@ -180,7 +170,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
           <Btn
             type="submit"
             aria-label={action}
-            disabled={!term || term.length > 40 || pending}
+            disabled={!term || term.length > 40}
             className={`rounded-md! @max-md:w-11 @max-md:px-0! ${fullBleed ? 'min-h-11 bg-linear-to-br from-[color-mix(in_srgb,var(--accent)_91%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_87%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
           >
             <Search size={16} aria-hidden />
@@ -188,8 +178,8 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
           </Btn>
         </form>
         <div role="status" className="mt-3 flex items-center justify-center gap-1 text-xs text-fg-2">
-          {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : pending ? '已有相同的检索任务，无需重复提交。' : ready ? '该关键词已有检索结果，可直接查看。' : (
-            <><Clock size={16} />检索可能需要十几分钟，可离开此页，完成后会在站内通知你。</>
+          {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : (
+            <><Clock size={16} />检索完成后自动显示结果，离开此页也会收到站内通知。</>
           )}
         </div>
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-fg-2">
