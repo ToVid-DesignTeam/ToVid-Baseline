@@ -110,7 +110,7 @@ export default function SubscriptionDialog({ initial, subscriptions, query, onSa
               </p>
             </div>
           )}
-          <div className="[&>div>button]:relative [&>div>button]:h-11! [&>div>button]:w-full [&>div>button]:gap-3! [&>div>button]:border [&>div>button]:border-line [&>div>button]:bg-surface-2! [&>div>button]:pr-9! [&>div>button]:text-sm! [&>div>button]:shadow-none! [&>div>button:focus-visible]:outline-2 [&>div>button:focus-visible]:outline-accent [&>div>button>span]:font-normal [&>div>div]:left-0 [&>div>div]:max-h-[min(14rem,35dvh)] [&>div>div]:overflow-y-auto [&>div>div]:overscroll-contain [&>div>div>button]:min-h-11 [&>div>div>button]:text-sm! [&>div>div>button:focus-visible]:outline-2 [&>div>div>button:focus-visible]:outline-accent [&>div>div>button:focus-visible]:-outline-offset-2">
+          <div className="[&>div>button]:relative [&>div>button]:h-11! [&>div>button]:w-full [&>div>button]:gap-3! [&>div>button]:border [&>div>button]:border-line-2 [&>div>button:hover]:border-fg-3/50 [&>div>button:is(:focus-visible,[aria-expanded=true])]:border-accent! [&>div>button:is(:focus-visible,[aria-expanded=true])]:ring-4 [&>div>button:is(:focus-visible,[aria-expanded=true])]:ring-accent/20 [&>div>button]:bg-surface-2! [&>div>button]:pr-9! [&>div>button]:text-sm! [&>div>button]:shadow-none [&>div>button>span]:font-normal [&>div>div]:left-0 [&>div>div]:max-h-[min(14rem,35dvh)] [&>div>div]:overflow-y-auto [&>div>div]:overscroll-contain [&>div>div>button]:min-h-11 [&>div>div>button]:text-sm! [&>div>div>button:focus-visible]:outline-2 [&>div>div>button:focus-visible]:outline-accent [&>div>div>button:focus-visible]:-outline-offset-2">
             <Dropdown
               label="垂类"
               icon={<>
