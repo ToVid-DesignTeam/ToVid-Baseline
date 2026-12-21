@@ -51,17 +51,25 @@ type RowProps = {
   note?: string
   showEmptyValue?: boolean
   pending?: boolean
+  festival?: boolean
 }
 
-function Row({ label, included = true, value, note, showEmptyValue, pending }: RowProps) {
+function Row({ label, included = true, value, note, showEmptyValue, pending, festival }: RowProps) {
+  const unlocked = festival && (!included || pending)
+  const available = included || unlocked
   return (
-    <li className={`flex items-start gap-2 text-sm leading-5 ${included ? 'text-fg' : 'text-fg-3'}`}>
-      {included
+    <li className={`flex items-start gap-2 text-sm leading-5 ${available ? 'text-fg' : 'text-fg-3'}`}>
+      {available
         ? <CheckIcon size={16} variant="line" className="mt-0.5 shrink-0 text-[color:var(--offer,var(--fg))]" />
         : <X size={16} className="mt-0.5 shrink-0" />}
-      <span className="sr-only">{pending ? '待开发：' : included ? '包含：' : '不包含：'}</span>
-      <span className="shrink-0">{label}</span>
-      {pending ? (
+      <span className="sr-only">{pending && !unlocked ? '待开发：' : available ? '包含：' : '不包含：'}</span>
+      <span className={unlocked ? 'min-w-0' : 'shrink-0'}>{label}</span>
+      {unlocked ? (
+        <span className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-x-2">
+          {value && <span className="num font-semibold text-[color:var(--offer,var(--fg))]">{value}</span>}
+          <Tag tone="accent">双旦限免</Tag>
+        </span>
+      ) : pending ? (
         <span className="ml-auto flex"><Tag tone="warning">待开发</Tag></span>
       ) : !included ? (
         showEmptyValue && <span aria-hidden className="ml-auto">—</span>
@@ -82,9 +90,10 @@ export default function PerkList({ product, festival = false }: { product: Plan 
   const seats = product.seats
   const enterprise = !!seats
   // 体验期开放全部工具，不能按套餐价格推断权限。
-  const batch = trial || enterprise || festival
+  const batch = trial || enterprise
   const advanced = batch || tier === '创作者'
   const expandable = trial ? undefined : '可增购'
+  const knowledgeGift = festival && (tier === '个人' || tier === '创作者')
 
   return (
     <div aria-label="版本权益" role="group" className="min-w-0 px-1">
@@ -94,29 +103,29 @@ export default function PerkList({ product, festival = false }: { product: Plan 
         <Row label="我的作品" />
         <Row label="资产库" />
         <Row label="存储空间" value={product.storage} note={expandable} />
-        <Row label="知识库空间" included={!!product.knowledge} value={product.knowledge} note={expandable} showEmptyValue />
-        <Row label="可去除水印" included={!trial} />
+        <Row label="知识库空间" included={!!product.knowledge} value={knowledgeGift ? '60 MB' : product.knowledge} note={expandable} showEmptyValue festival={knowledgeGift} />
+        <Row label="可去除水印" included={!trial} festival={festival} />
       </Group>
       {expanded && (
         <>
           <Group title="创作与制作工具">
-            <Row label="编导产线" included={advanced} />
+            <Row label="编导产线" included={advanced} festival={festival} />
             <Row label="万象制作 · 自主创作" />
             <Row label="万象制作 · 元素工坊" />
             <Row label="万象制作 · 逆向工坊" />
-            <Row label="万象制作 · 批量复刻" included={batch} />
-            <Row label="万象制作 · 批量克隆" included={batch} />
-            <Row label="万象制作 · 切片裂变" included={batch} />
-            <Row label="万象画布" included={advanced} />
-            <Row label="一键梦工厂" included={batch} />
+            <Row label="万象制作 · 批量复刻" included={batch} festival={festival} />
+            <Row label="万象制作 · 批量克隆" included={batch} festival={festival} />
+            <Row label="万象制作 · 切片裂变" included={batch} festival={festival} />
+            <Row label="万象画布" included={advanced} festival={festival} />
+            <Row label="一键梦工厂" included={batch} festival={festival} />
             <Row label="百宝箱 · 爆款拆解" />
-            <Row label="百宝箱 · 一键高清" included={advanced} />
-            <Row label="百宝箱 · 消除字幕" included={advanced} />
+            <Row label="百宝箱 · 一键高清" included={advanced} festival={festival} />
+            <Row label="百宝箱 · 消除字幕" included={advanced} festival={festival} />
             <Row label="百宝箱 · AI 生图" />
-            <Row label="百宝箱 · 动作复刻" included={advanced} />
-            <Row label="百宝箱 · 智能配乐" included={advanced} />
+            <Row label="百宝箱 · 动作复刻" included={advanced} festival={festival} />
+            <Row label="百宝箱 · 智能配乐" included={advanced} festival={festival} />
             <Row label="百宝箱 · 剪辑合成" />
-            <Row label="爆款公式" included={advanced} />
+            <Row label="爆款公式" included={advanced} festival={festival} />
             {festival && (
               <>
                 <Row label="全部模型与模板" />
@@ -125,12 +134,13 @@ export default function PerkList({ product, festival = false }: { product: Plan 
             )}
           </Group>
           <Group title="提效与经营数据">
-            <Row label="投放罗盘" included={enterprise} />
-            <Row label="驾驶舱" included={enterprise || tier === '创作者'} pending={tier === '创作者'} />
-            <Row label="团队管理" included={enterprise} />
+            <Row label="投放罗盘" included={enterprise} festival={festival} />
+            <Row label="驾驶舱" included={enterprise || tier === '创作者'} pending={tier === '创作者'} festival={festival} />
+            <Row label="团队管理" included={enterprise} festival={festival} />
             <Row
               label="增加席位"
               included={enterprise}
+              festival={festival}
               value={seats && `含 ${seats.base} 席，最多 ${seats.max} 席`}
               note={'emblem' in product ? `加购 ¥${product.seats.price} / 席` : undefined}
             />
