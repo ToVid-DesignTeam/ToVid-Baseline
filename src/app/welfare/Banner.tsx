@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Btn, ChevronLeft, ChevronRight, X } from '@/aurora-kit'
-import { FESTIVAL_PERCENT, useFestivalCountdown, useFestivalStatus } from '@/app/festival'
+import { FESTIVAL_PERCENT } from '@/app/festival'
 import { goRecharge } from '@/app/recharge'
 import artwork from '@/pages/recharge/assets/double-festival.webp'
 import { GiftGlyph } from './art'
@@ -21,20 +21,9 @@ const STARS = [
 const highlight = 'num mx-1 text-lg leading-none font-bold text-[color-mix(in_srgb,var(--warning)_60%,var(--color-white))]'
 const iconButton = 'size-7! rounded-full! p-0! text-white/85! hover:bg-white/15! hover:text-white! focus-visible:ring-white/50!'
 
-function FestivalNotice({ upcoming }: { upcoming: boolean }) {
-  const parts = useFestivalCountdown(upcoming)
-  const label = upcoming ? '距活动开始' : '距活动结束'
+function FestivalNotice() {
   return (
     <>
-      <span role="timer" aria-label={`${label} ${parts[0]} 天 ${parts[1]} 时 ${parts[2]} 分 ${parts[3]} 秒`} className="flex items-center gap-2 @max-3xl/notice:hidden">
-        <span className="text-xs font-medium text-white/90 @max-4xl/notice:hidden">{label}</span>
-        {parts.map((part, i) => (
-          <span key={i} className="num relative grid h-6 min-w-6 place-items-center rounded-xs bg-white/90 px-1 text-base leading-none font-bold text-[color-mix(in_srgb,var(--accent-press)_45%,var(--color-black))]">
-            {i > 0 && <span aria-hidden className="absolute -left-2 w-2 text-center text-white/75">:</span>}
-            {part}
-          </span>
-        ))}
-      </span>
       <span className="flex items-center gap-1">
         <img src={artwork} alt="" className="h-11 w-14 object-cover [mask-image:linear-gradient(to_right,transparent,black_24%,black_76%,transparent)] @max-2xl/notice:hidden" />
         <span className="font-bold">双旦<span className="@max-2xl/notice:hidden">会员礼遇</span></span>
@@ -66,14 +55,13 @@ function WelcomeNotice() {
 /** 两条营销通知共用一个固定高度的栏位，切换时不挤压下方内容。 */
 export default function WelfareBanner({ hidden }: { hidden?: boolean }) {
   const { banner, dismissed, claimed, open, festivalOpen } = useWelfare()
-  const { active, upcoming } = useFestivalStatus()
   const [second, setSecond] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const welcome = banner && !claimed
-  const show = !hidden && !dismissed && (active || welcome)
-  const rotate = active && welcome
-  const festival = active && (!welcome || !second)
+  const show = !hidden && !dismissed
+  const rotate = welcome
+  const festival = !welcome || !second
   const switchNotice = () => setSecond(value => !value)
 
   useEffect(() => {
@@ -129,9 +117,9 @@ export default function WelfareBanner({ hidden }: { hidden?: boolean }) {
             className="group h-full! w-full rounded-none! text-sm! font-medium! text-white! hover:bg-transparent! focus-visible:ring-inset active:scale-100! @max-5xl/notice:justify-start! @max-sm/notice:px-1!"
           >
             <span key={festival ? 'festival' : 'welcome'} className="anim-fade-up flex items-center motion-reduce:animate-none!">
-              {show && (festival ? <FestivalNotice upcoming={upcoming} /> : <WelcomeNotice />)}
+              {show && (festival ? <FestivalNotice /> : <WelcomeNotice />)}
               <span className="ml-4 rounded-sm bg-white px-3 py-1.5 text-xs font-bold text-accent-press transition-colors group-hover:bg-white/90 @max-xl/notice:ml-2 @max-lg/notice:hidden">
-                {festival ? (upcoming ? '查看活动' : '立即参与') : '立即领取'}
+                {festival ? '查看活动' : '立即领取'}
               </span>
             </span>
           </Btn>

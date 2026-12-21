@@ -15,7 +15,7 @@ import {
 } from "@/app/recharge"
 import { daysToExpire, useSpace, useUser } from "@/app/user"
 import BeanPacks from "./BeanPacks"
-import FestivalBanner, { useFestival } from "./FestivalBanner"
+import FestivalBanner from "./FestivalBanner"
 import OrderModal from "./OrderModal"
 import MigrateModal from "./MigrateModal"
 import VipPlans, { type PlanGroup } from "./VipPlans"
@@ -24,7 +24,6 @@ import { periodDiscount, type OrderDraft } from "./data"
 /** 充值中心：会员套餐购买 / 升级 + 影豆充值，购买时弹出确认订单 */
 export default function RechargePage() {
   const space = useSpace()
-  const festival = useFestival()
   const [group, setGroup] = useState<PlanGroup>(space)
   const [draft, setDraft] = useState<OrderDraft | null>(null)
   const [migrate, setMigrate] = useState(false)
@@ -54,23 +53,18 @@ export default function RechargePage() {
         aria-hidden
         className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-104 opacity-35"
       />
-      <TopBar left={<PageTitle name="充值中心" />} right={
-        <div className="flex items-center gap-4">
-          <Status />
-          {festival.control}
-        </div>
-      } />
+      <TopBar left={<PageTitle name="充值中心" />} right={<Status />} />
 
       <Block
         refEl={vip}
         id="vip-title"
         title="会员套餐购买/升级"
-        banner={festival.active && group !== "custom" && <FestivalBanner upcoming={festival.upcoming} />}
+        banner={group !== "custom" && <FestivalBanner />}
         desc={group === "custom"
           ? "企业方案按年签约，联系销售获取方案详情与报价"
           : `季付享 ${periodDiscount("quarter")}、年付享 ${periodDiscount("year")}，会员影豆按月发放`}
       >
-        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} festival={festival.active} />
+        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} festival />
       </Block>
 
       <Block
