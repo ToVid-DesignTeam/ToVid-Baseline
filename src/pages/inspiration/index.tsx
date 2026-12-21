@@ -312,9 +312,12 @@ export default function InspirationPage() {
         <Empty icon={<Bell size={32} className="text-accent" />} title={current.paused ? '订阅已暂停' : '暂时没有符合条件的视频'}
           detail={current.paused ? '恢复后将按原有设置继续推送。' : '可以放宽发布时间，或等待下次更新。'}
           action={current.paused ? '恢复订阅' : '编辑订阅'} onClick={() => current.paused ? toggle(current) : edit(current)} />
-      ) : subscriptions.length > 0 && (
+      ) : subscriptions.length > 0 ? (
         <Empty icon={<Bell size={32} />} title={subscriptions.every(s => s.paused) ? '所有订阅已暂停' : '暂时没有符合条件的视频'}
           detail="选择上方关键词，可查看或调整推送设置。" action="先看推荐" onClick={() => changeTab(0)} />
+      ) : section === 'subscriptions' && (
+        <Empty icon={<Bell size={32} className="text-accent" aria-hidden />} title="暂无订阅内容"
+          detail="订阅关键词后，系统会根据你订阅的关键词推送相关视频。" />
       )}
       {editor && (
         <SubscriptionDialog {...editor} subscriptions={subscriptions} onSave={save} onClose={() => setEditor(null)} onRemove={removeSubscription} />
@@ -466,14 +469,14 @@ function Feed({
 }
 
 function Empty({ icon, title, detail, action, onClick }: {
-  icon: ReactNode; title: string; detail: string; action: string; onClick: () => void
+  icon: ReactNode; title: string; detail: string; action?: string; onClick?: () => void
 }) {
   return (
-    <div className="relative flex min-h-60 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-6 text-sm text-fg-3">
+    <div className="relative flex min-h-60 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-6 text-center text-sm text-fg-3">
       {icon}
       <span className="text-base font-semibold text-fg">{title}</span>
       <p className="text-fg-2">{detail}</p>
-      <Btn v="secondary" className="mt-3" onClick={onClick}>{action}</Btn>
+      {action && onClick && <Btn v="secondary" className="mt-3" onClick={onClick}>{action}</Btn>}
     </div>
   )
 }
