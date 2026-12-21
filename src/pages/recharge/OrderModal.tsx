@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Btn, CheckCircle2, Copy, FIELD_GAP, Field, G, IconBtn, Info, Modal, ModalBody, ModalFoot, TitleHead, WxBean, WxLogoMarkDark, toast } from '@/aurora-kit'
 import { addOrder } from '@/pages/profile/Orders'
+import { grantBeans } from '@/app/beans'
 import { copyText } from '@/pages/profile/parts'
 import { navigate } from '@/app/router'
 import { isEntTier, setProfileSection, setSpace, updateUser, useUser, ymd } from '@/app/user'
@@ -40,6 +41,8 @@ export default function OrderModal({ draft, onClose, onMigrate }: { draft: Order
 
   const paid = () => {
     addOrder({ id: d.id, type: d.type, content: d.content, amount: d.pay, beans: d.beans, at: Date.now(), status: '已完成' })
+    // 模拟支付仅发放本月的加赠部分，不能把整个周期的赠豆一次发完。
+    if (d.offer) grantBeans(d.offer.monthlyGift)
     if (d.kind === 'seats' && d.seatAdd) {
       updateUser({ seats: d.seatAdd.to })
       toast.success(`支付成功，已增加 ${d.seatAdd.to - d.seatAdd.from} 个席位，团队现有 ${d.seatAdd.to} 个席位`)
@@ -234,9 +237,16 @@ function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onP
                   <span className="num">{d.seats}</span> 席（含管理员）
                 </Row>
               )}
-              <Row k="开通当月影豆">
-                <span className="num">{(d.monthBeans ?? 0).toLocaleString()}</span>
+              <Row k={d.offer ? '每月影豆' : '开通当月影豆'}>
+                <span className="num">{(d.monthBeans ?? 0).toLocaleString('zh-CN')}</span>
+                {d.offer && <span className="block text-xs font-medium text-accent">含双旦加赠 {d.offer.monthlyGift.toLocaleString('zh-CN')}</span>}
               </Row>
+              {d.offer && (
+                <Row k="本期影豆合计">
+                  <span className="num">{d.beans.toLocaleString('zh-CN')}</span>
+                  <span className="block text-xs text-fg-2">含加赠 {d.offer.totalGift.toLocaleString('zh-CN')}</span>
+                </Row>
+              )}
               <Row k="企业空间">{d.enterprise ? entName || '—' : '不涉及（个人空间）'}</Row>
             </>
           ) : (
@@ -262,7 +272,9 @@ function PayPanel({ d, entName, onPaid }: { d: OrderDraft; entName?: string; onP
           {(vip || seats) && (
             <p className="mt-4 flex items-start gap-1.5 text-[12px] leading-5 text-fg-3">
               <Info size={16} className="mt-0.5 shrink-0" />
-              {seats ? '加购席位按当前套餐剩余天数折算，付款后立即生效，到期后随套餐一并续费。' : '会员影豆按月发放，开通当月立即到账（入企业影豆池）。付款成功后创建企业空间，个人订户仍挂在个人空间。'}
+              {seats ? '加购席位按当前套餐剩余天数折算，付款后立即生效，到期后随套餐一并续费。'
+                : d.offer ? '首月影豆付款后立即到账，之后每月随套餐发放，含双旦加赠。当月有效，不累计。'
+                : '会员影豆按月发放，开通当月立即到账（入企业影豆池）。付款成功后创建企业空间，个人订户仍挂在个人空间。'}
             </p>
           )}
         </div>

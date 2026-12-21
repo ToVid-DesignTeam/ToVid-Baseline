@@ -228,6 +228,43 @@
 /* 聚焦流光：框体描边让位给下方 1px 流光环 */
 .login-glass.is-sweep > div > div:first-child { border-color: transparent; background-clip: padding-box; }
 
+/* 双旦首登：让 ActivityCard 的礼盒主视觉自然延伸到权益区。 */
+.festival-card {
+  @apply text-center text-white;
+  background: radial-gradient(ellipse at bottom left, var(--accent-press), transparent 68%),
+    linear-gradient(150deg, color-mix(in srgb, var(--accent-press) 24%, var(--color-black)) 48%, color-mix(in srgb, var(--blue) 55%, var(--color-black)));
+
+  & > div:first-child {
+    & > img {
+      mask-image: linear-gradient(to bottom, black 82%, transparent);
+    }
+    & > div { @apply hidden; }
+    & > span {
+      @apply top-4 left-4 px-3 py-1 text-sm text-accent-press tabular-nums;
+      font-family: var(--font-num);
+      background: var(--color-white) !important;
+    }
+  }
+
+  & > div:nth-child(2) {
+    @apply px-4 pt-0 pb-8;
+
+    & > div { @apply text-[32px] leading-10 font-extrabold tracking-tight; }
+    & > p {
+      @apply mt-2 text-sm leading-7 whitespace-pre-line text-white/85;
+    }
+    & > p::first-line {
+      @apply text-[clamp(14px,4.5vw,22px)] leading-9 font-bold;
+      color: color-mix(in srgb, var(--warning) 52%, var(--color-white));
+    }
+    & > button {
+      @apply mt-6 h-12 w-2/3 rounded-full bg-white text-base font-bold text-accent-press shadow-[var(--shadow-glow)] hover:bg-white/90;
+    }
+  }
+
+  & > button { @apply top-4 right-4 size-8 bg-white/15 hover:bg-white/25; }
+}
+
 /* 新人福利 · 顶部横幅与见面礼弹窗（纯 CSS 动效，颜色均取自令牌） */
 @keyframes wf-flow { to { transform: translateX(-50%); } }
 @keyframes wf-sweep { 0% { transform: translateX(-120%) skewX(-24deg); } 45%, 100% { transform: translateX(520%) skewX(-24deg); } }

@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Btn, Headphones, IconBtn, Info, Modal, ModalBody, ModalFoot, TitleHead } from '@/aurora-kit'
 import { daysToExpire, useUser } from '@/app/user'
 import SeatStepper from './SeatStepper'
-import { periodOf, seatAddPrice, seatMonthly, type Plan } from './data'
+import { periodDiscount, periodOf, seatAddPrice, seatMonthly, type Plan } from './data'
 
 const yuan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 2 })
 
@@ -65,7 +65,7 @@ export default function AddSeatModal({ open, plan, owned, onClose, onConfirm, on
             <li>加购席位按当前套餐剩余天数计费：每席 ¥{yuan(unit)}/月 × 剩余天数 ÷ 30。</li>
             <li>加购的席位与当前套餐同时到期（{user.expire}），不单独计算有效期。</li>
             <li>
-              套餐续费时按全部席位一并续费，超出内含 {s.base} 席的部分每席 ¥{s.price}/月，季付 9 折、年付 7.5 折。
+              套餐续费时按全部席位一并续费，超出内含 {s.base} 席的部分每席 ¥{s.price}/月，季付 {periodDiscount('quarter')}、年付 {periodDiscount('year')}。
             </li>
             <li>
               席位付款后立即生效，可在「团队管理」中添加成员；{plan.name}最多 {s.max} 个席位，更多请联系销售。
