@@ -2,17 +2,13 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   ActionBtn,
   ArrowLeft,
-  ArrowRight,
-  ArrowUpDown,
   AuroraBg,
   Bell,
   BellRing,
-  History,
   Btn,
   CalendarDays,
   Clock,
   ConfirmModal,
-  Dropdown,
   ExternalLink,
   FEED_CARD_EXTRA,
   FeedVideoCard,
@@ -23,7 +19,6 @@ import {
   Pencil,
   Play,
   RectangleHorizontal,
-  Ring,
   Search,
   Tag,
   TopBar,
@@ -38,14 +33,13 @@ import {
 } from "@/aurora-kit"
 import { useSpaceId, useUser } from "@/app/user"
 import { navigate, useSubPath } from "@/app/router"
-import { useSearchTasks, type SearchTask } from "./SearchTasks"
-import SearchHistory, { Elapsed } from "./SearchHistory"
+import { useSearchTasks } from "./SearchTasks"
+import SearchStatus from "./SearchStatus"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
-import VideoTagFilter from "./VideoTagFilter"
 import {
-  defaults, defaultVideoTag, orders, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
-  type Order, type Period, type SearchQuery, type Subscription, type VideoTag,
+  defaults, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
+  type SearchQuery, type Subscription,
 } from "./discovery"
 import {
   DOUYIN_SAMPLE,
@@ -64,33 +58,28 @@ const PAGE = 20
 const SK_RATIOS = [9 / 16, 1, 3 / 4, 9 / 16, 4 / 3, 3 / 4, 9 / 16, 1]
 
 const subscriptionPath = 'inspiration/subscriptions'
-const resultPeriods: Period[] = ['不限', '近 1 天', '近 7 天', '近半年']
-const resultDefaults: { period: Period; order: Order; videoTag: VideoTag } = { period: resultPeriods[0], order: orders[0], videoTag: defaultVideoTag }
+const emptyQuery: SearchQuery = { keyword: '', ...defaults }
 
 export default function InspirationPage() {
   const key = `inspiration:subscriptions:v1:${useUser().id}:${useSpaceId()}`
   const [subscriptions, setSubscriptions] = useState(() => readSubscriptions(key))
-  const [editor, setEditor] = useState<{ initial?: Subscription; query: SearchQuery; videos: Inspo[] } | null>(null)
+  const [editor, setEditor] = useState<{ initial?: Subscription; query: SearchQuery } | null>(null)
   const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [selected, setSelected] = useState('')
-  const [draft, setDraft] = useState<SearchQuery | null>(null)
-  const [history, setHistory] = useState(false)
+  const [draft, setDraft] = useState<SearchQuery | null>(emptyQuery)
   const [range, setRange] = useState(() => lastDays(7, TODAY))
-  const [resultFilters, setResultFilters] = useState(resultDefaults)
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const cancelTrigger = useRef<HTMLButtonElement>(null)
   const compact = useCompact()
   const { PAD } = useGrid()
-  const { tasks, start, markSeen } = useSearchTasks()
+  const { task: latest, start, cancel, markSeen } = useSearchTasks()
   const [section, id] = useSubPath()
   const mine = section === 'subscriptions' || section === 'search'
-  const task = section === 'search' ? tasks.find(t => t.id === id) : undefined
-  const preview = task?.state === 'ready' ? task : undefined
+  const task = mine && latest && (!latest.seen || (section === 'search' && latest.id === id)) ? latest : undefined
+  const preview = task?.state === 'ready' || task?.state === 'empty' ? task : undefined
   const current = subscriptions.find(s => queryKey(s) === selected)
   const existing = preview && subscriptions.find(s => queryKey(s) === queryKey(preview))
-  const pending = tasks.filter(t => t.state === 'pending')
-  const unread = tasks.filter(t => t.state !== 'pending' && !t.seen).length
   const showComposer = !subscriptions.length || draft !== null
   const remaining = SUBSCRIPTION_LIMIT - subscriptions.length
   const tabLabel = `我的订阅 (${subscriptions.length}/${SUBSCRIPTION_LIMIT})`
@@ -98,58 +87,59 @@ export default function InspirationPage() {
 
   useEffect(() => {
     showFirst()
+    if (section === 'subscriptions') setDraft(previous => previous ?? emptyQuery)
     setCur(null)
     setEditor(null)
     setCancelTarget(null)
-    setResultFilters(resultDefaults)
   }, [section, id])
   useEffect(() => {
-    if (section === 'search' && !preview) {
-      // “查看任务”通知指向没有结果页的任务，直接打开记录。
-      setHistory(!!task)
-      navigate(subscriptionPath)
-    } else if (!mine || preview) {
-      setHistory(false)
-      if (preview && !preview.seen) markSeen(preview.id)
+    if (!task) {
+      if (section === 'search') navigate(subscriptionPath)
+      return
     }
-  }, [section, task, preview, mine, markSeen])
+    // 从其他页面回到订阅时，直接打开尚未查看的本次检索。
+    if (task.state !== 'pending' && !task.seen) {
+      if (section !== 'search' || id !== task.id) navigate(`inspiration/search/${task.id}`)
+      else markSeen()
+    }
+  }, [section, id, task, markSeen])
 
-  const batch = useMemo(() => {
+  const list = useMemo(() => {
     if (!mine) return selectVideos(INSPOS, TODAY, '', { ...defaults, period: range })
-    if (preview) return preview.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
+    if (task) return task.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
     return subscriptionFeed(DOUYIN_SAMPLE, TODAY, current ? [current] : subscriptions)
-  }, [preview, range, mine, current, subscriptions])
-  const list = useMemo(() => preview
-    ? selectVideos(batch, TODAY, '', resultFilters)
-    : batch, [batch, preview, resultFilters])
+  }, [task, range, mine, current, subscriptions])
 
   const changeTab = (index: number) => {
     setSelected('')
-    setDraft(null)
-    setHistory(false)
+    setDraft(emptyQuery)
     setEditor(null)
     setCur(null)
-    setResultFilters(resultDefaults)
     navigate(index === 1 ? subscriptionPath : 'inspiration')
     showFirst()
   }
-  const view = (item: SearchTask) => {
-    setHistory(false)
-    navigate(`inspiration/search/${item.id}`)
-  }
-  const compose = ({ keyword, category }: SearchQuery) => {
-    setHistory(false)
-    setDraft({ keyword, category })
+  const compose = ({ keyword, category, period, videoTag, order }: SearchQuery) => {
+    setDraft({ keyword, category, period, videoTag, order })
     navigate(subscriptionPath)
+    showFirst()
+  }
+  const submitSearch = (query: SearchQuery) => {
+    start(query)
+    setDraft(null)
     showFirst()
   }
   const select = (sub: Subscription) => {
     changeTab(1)
     setSelected(queryKey(sub))
   }
-  const edit = (sub: Subscription) => setEditor({
-    initial: sub, query: sub, videos: selectVideos(DOUYIN_SAMPLE, TODAY, sub.keyword, { ...defaults, category: sub.category }),
-  })
+  const edit = (sub: Subscription) => setEditor({ initial: sub, query: sub })
+  const subscribeDirectly = () => setEditor({ query: emptyQuery })
+  const closeEditor = () => {
+    setEditor(null)
+    if (editor?.query === emptyQuery) {
+      requestAnimationFrame(() => root.current?.querySelector<HTMLButtonElement>('[data-direct-subscribe]')?.focus({ preventScroll: true }))
+    }
+  }
   const updateSubscriptions = (next: Subscription[], message: string) => {
     setSubscriptions(next)
     try {
@@ -186,33 +176,26 @@ export default function InspirationPage() {
     showFirst()
   }
 
-  const searchUpdate = !mine && (pending.length > 0 || unread > 0) ? (
-    <Btn s="sm" v="ghost" className="min-w-0 shrink! rounded-full! bg-accent-soft text-accent!" aria-haspopup="dialog" onClick={() => {
-      changeTab(1)
-      setHistory(true)
-    }}>
-      {unread ? `${unread} 条检索更新` : <><Ring size={16} />{pending.length} 个检索中</>}
-    </Btn>
-  ) : null
-  const resultControls = (
-    <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
-      <Dropdown
-        label="发布时间"
-        icon={<CalendarDays size={16} aria-hidden />}
-        options={resultPeriods.map(period => period === '不限' ? '发布时间不限' : period)}
-        value={resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
-        onChange={value => setResultFilters(filters => ({ ...filters, period: value === '发布时间不限' ? '不限' : value as Period }))}
-      />
-      {preview && <VideoTagFilter value={resultFilters.videoTag} onChange={videoTag => setResultFilters(filters => ({ ...filters, videoTag }))} />}
-      <Dropdown
-        label="排序方式"
-        icon={<ArrowUpDown size={16} aria-hidden />}
-        options={[orders[0], ...orders.slice(1).reverse()]}
-        value={resultFilters.order}
-        onChange={value => setResultFilters(filters => ({ ...filters, order: value as Order }))}
-      />
-    </div>
-  )
+  const tabs = <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
+  if (task && !preview) {
+    return (
+      <div ref={root} className="g-sec relative min-h-[var(--app-vh)] grid-rows-[auto_1fr]">
+        <div aria-hidden className="pointer-events-none absolute inset-y-0" style={{ left: -PAD, right: -PAD }}>
+          <AuroraBg speed={0.5} className="opacity-60 motion-reduce:hidden" />
+        </div>
+        <TopBar left={tabs} />
+        <SearchStatus
+          key={task.id}
+          task={task}
+          onRetry={() => start(task)}
+          onEdit={() => {
+            if (task.state === 'pending') cancel()
+            compose(task)
+          }}
+        />
+      </div>
+    )
+  }
   return (
     <div ref={root} className="g-sec relative content-start pb-10">
       {(!mine || (section === 'subscriptions' && showComposer)) && (
@@ -228,89 +211,51 @@ export default function InspirationPage() {
         className={mine ? '[&>div:last-child]:h-auto! [&>div:last-child]:flex-wrap [&>div:last-child]:gap-y-2 [&>div:last-child]:py-2.5 [&>div:last-child>div:first-child]:basis-auto' : compact ? '[&>div:last-child]:gap-2' : undefined}
         left={
           <div className="flex items-center gap-3 [&>[role=tablist]]:gap-y-3!">
-            <UnderlineTabs tabs={['为你推荐', tabLabel]} value={mine ? 1 : 0} onChange={changeTab} />
-            {!compact && searchUpdate}
+            {tabs}
           </div>
         }
         right={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {!mine ? (
               <FeedDateFilter range={range} max={TODAY} onChange={next => { setRange(next); showFirst() }} />
             ) : preview ? (
               <>
                 <ActionBtn icon={<ArrowLeft size={16} />} onClick={() => changeTab(1)}>返回订阅</ActionBtn>
-                <ActionBtn
+                {(existing || preview.state === 'ready') && <ActionBtn
                   primary="accent" icon={<BellRing size={16} />}
                   onClick={() => {
                     if (existing) select(existing)
                     else if (remaining < 0) changeTab(1)
-                    else setEditor({ query: preview, videos: batch })
+                    else setEditor({ query: preview })
                   }}
-                >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
+                >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>}
               </>
-            ) : (
+            ) : subscriptions.length > 0 && (
               <>
-                <ActionBtn icon={<History size={16} />} active={history} onClick={() => setHistory(true)}>
-                  检索记录
-                  {unread > 0 && (
-                    <span className="num rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent" aria-label={`${unread} 条未读记录`}>{unread}</span>
-                  )}
-                </ActionBtn>
-                {subscriptions.length > 0 && (
-                  <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose({ keyword: '' })}>
-                    {showComposer ? '收起检索' : '检索视频'}
-                  </ActionBtn>
+                <Btn v="secondary" className="relative h-9! text-sm! after:absolute after:-inset-y-1 after:inset-x-0" aria-expanded={showComposer} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
+                  <Search size={16} aria-hidden />
+                  {showComposer ? '收起检索' : '检索视频'}
+                </Btn>
+                {remaining >= 0 && (
+                  <Btn v="primary" className="relative h-9! text-sm! after:absolute after:-inset-y-1 after:inset-x-0" data-direct-subscribe="" aria-haspopup="dialog" onClick={subscribeDirectly}>
+                    <BellRing size={16} aria-hidden />{remaining === 0 ? '替换订阅' : '订阅关键词'}
+                  </Btn>
                 )}
               </>
             )}
           </div>
         }
       />
-      {compact && searchUpdate && (
-        <div className="relative flex items-center">{searchUpdate}</div>
-      )}
       {!mine && <RecommendationHero compact={compact} />}
       {mine && !preview && (
         <>
-          <SearchHistory open={history} onClose={() => setHistory(false)} onView={view} onEdit={compose} onBrowse={() => changeTab(0)} />
-          {section === 'subscriptions' && pending.length > 0 && (
-            <section aria-label="检索进度" className="anim-fade-up relative flex flex-wrap items-center gap-4 rounded-lg bg-surface p-5 shadow-[var(--shadow-card)]">
-              <div className="flex min-w-0 flex-1 basis-80 items-center gap-4">
-                <div className="grid size-12 shrink-0 place-items-center rounded-md bg-accent-soft">
-                  <Ring size={24} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <div role="status" className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-base font-semibold" title={queryLabel(pending[0])}>{queryLabel(pending[0])}</span>
-                      {pending.length > 1 && <span className="shrink-0 text-sm font-medium">等 {pending.length} 个任务</span>}
-                      <Tag tone="accent">检索中</Tag>
-                    </div>
-                    {pending.length === 1 && (
-                      <span className="text-xs text-fg-2">已等待 <Elapsed started={pending[0].started} /></span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-sm leading-6 text-fg-2">检索可能需要十几分钟，可以先去看推荐。完成后会通过站内消息通知你。</p>
-                </div>
-              </div>
-              <div className="ml-auto flex flex-wrap justify-end gap-2">
-                <Btn v="ghost" aria-haspopup="dialog" onClick={() => setHistory(true)}>查看进度</Btn>
-                <Btn v="secondary" onClick={() => changeTab(0)}>先看推荐<ArrowRight size={16} aria-hidden /></Btn>
-              </div>
-            </section>
-          )}
           {showComposer && (
             <DiscoveryBar
-              key={JSON.stringify(draft)} initial={draft ?? { keyword: '' }}
+              key={JSON.stringify(draft)} initial={draft ?? emptyQuery}
               fullBleed={section === 'subscriptions'}
-              subscriptions={subscriptions} onSelect={select} onView={view}
-              onClose={subscriptions.length ? () => setDraft(null) : undefined}
-              onSubmit={query => {
-                start(query)
-                setDraft(null)
-                navigate(subscriptionPath)
-                showFirst()
-              }}
+              paddingClassName={section === 'subscriptions' ? 'pt-5 pb-5' : undefined}
+              subscriptions={subscriptions} onSelect={select}
+              onSubmit={submitSearch}
             />
           )}
           {remaining < 0 && (
@@ -356,6 +301,10 @@ export default function InspirationPage() {
         </>
       )}
       {preview && (
+        <DiscoveryBar key={preview.id} initial={preview} fullBleed inResults
+          subscriptions={subscriptions} onSelect={select} onSubmit={submitSearch} />
+      )}
+      {preview && (
         <div className="anim-fade-up flex flex-wrap items-center gap-3 rounded-lg bg-surface p-5">
           <div className="min-w-0 flex-1 basis-48">
             <div className="flex items-center gap-2">
@@ -364,38 +313,31 @@ export default function InspirationPage() {
             </div>
             <p className="mt-1 text-sm text-fg-2" aria-live="polite">
               找到 {list.length} 个视频
-              {!existing && (remaining < 0 ? `。已有订阅超过 ${SUBSCRIPTION_LIMIT} 条，请先管理订阅。`
+              {list.length === 0 ? '。可以在上方放宽检索条件，或换个关键词再试。' : !existing && (remaining < 0 ? `。已有订阅超过 ${SUBSCRIPTION_LIMIT} 条，请先管理订阅。`
                 : remaining === 0 ? `。已订满 ${SUBSCRIPTION_LIMIT} 个关键词，可替换一条已有订阅。`
                 : `。还可订阅 ${remaining} 个关键词，确认订阅后才会定期推送。`)}
             </p>
           </div>
-          <Btn v="secondary" s="sm" onClick={() => compose(preview)}><Pencil size={16} />修改关键词</Btn>
         </div>
       )}
-      {preview && resultControls}
       {list.length ? (
-        <Feed key={JSON.stringify([id, mine ? resultFilters : range, mine, selected])} items={list} onOpen={setCur} />
+        <Feed key={JSON.stringify([section, id, mine ? selected : range])} items={list} onOpen={setCur} />
       ) : !mine ? (
         <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(range)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setRange(lastDays(30, TODAY)); showFirst() }} />
-      ) : preview && resultFilters.videoTag !== defaultVideoTag ? (
-        <Empty icon={<Search size={32} />} title="当前筛选下暂无视频"
-          detail={`未找到符合「${resultFilters.videoTag}」及所选发布时间的视频。`}
-          action="清除筛选"
-          onClick={() => setResultFilters(filters => ({ ...filters, period: '不限', videoTag: defaultVideoTag }))} />
-      ) : preview && batch.length > 0 ? (
-        <Empty icon={<CalendarDays size={32} />} title="所选时间内暂无视频"
-          detail="放宽发布时间可查看本批结果中的其他视频。" action="查看全部时间"
-          onClick={() => setResultFilters(filters => ({ ...filters, period: '不限' }))} />
-      ) : current ? (
+      ) : preview ? null : current ? (
         <Empty icon={<Bell size={32} className="text-accent" />} title={current.paused ? '订阅已暂停' : '暂时没有符合条件的视频'}
           detail={current.paused ? '恢复后将按原有设置继续推送。' : '可以放宽发布时间，或等待下次更新。'}
           action={current.paused ? '恢复订阅' : '编辑订阅'} onClick={() => current.paused ? toggle(current) : edit(current)} />
-      ) : subscriptions.length > 0 && (
+      ) : subscriptions.length > 0 ? (
         <Empty icon={<Bell size={32} />} title={subscriptions.every(s => s.paused) ? '所有订阅已暂停' : '暂时没有符合条件的视频'}
           detail="选择上方关键词，可查看或调整推送设置。" action="先看推荐" onClick={() => changeTab(0)} />
+      ) : section === 'subscriptions' && (
+        <Empty icon={<Bell size={32} className="text-accent" aria-hidden />} title="暂无订阅内容"
+          detail="无需先检索，订阅关键词后即可在这里查看相关视频。"
+          action="直接订阅关键词" opensSubscription onClick={subscribeDirectly} />
       )}
       {editor && (
-        <SubscriptionDialog {...editor} subscriptions={subscriptions} onSave={save} onClose={() => setEditor(null)} onRemove={removeSubscription} />
+        <SubscriptionDialog {...editor} subscriptions={subscriptions} onSave={save} onClose={closeEditor} onRemove={removeSubscription} />
       )}
       {cancelTarget && (
         <ConfirmModal
@@ -424,7 +366,7 @@ export default function InspirationPage() {
 function RecommendationHero({ compact }: { compact: boolean }) {
   return (
     <header className={`relative text-center ${compact ? 'pt-5 pb-8' : 'pt-10 pb-14'}`}>
-      <div style={{ fontSize: "40px" }} role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
+      <div style={{ fontSize: "48px" }} role="heading" aria-level={1} className={compact ? 'text-3xl font-extrabold tracking-tight' : 't-hero'}>
         <span className="inline-block text-brand">爆款灵感</span>，<span className="inline-block">一站汇集</span>
       </div>
       <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-fg-2">
@@ -543,15 +485,18 @@ function Feed({
   )
 }
 
-function Empty({ icon, title, detail, action, onClick }: {
-  icon: ReactNode; title: string; detail: string; action: string; onClick: () => void
+function Empty({ icon, title, detail, action, opensSubscription, onClick }: {
+  icon: ReactNode; title: string; detail: string; action?: string; opensSubscription?: boolean; onClick?: () => void
 }) {
   return (
-    <div className="relative flex min-h-60 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-6 text-sm text-fg-3">
+    <div className="relative flex min-h-60 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-6 text-center text-sm text-fg-3">
       {icon}
       <span className="text-base font-semibold text-fg">{title}</span>
       <p className="text-fg-2">{detail}</p>
-      <Btn v="secondary" className="mt-3" onClick={onClick}>{action}</Btn>
+      {action && onClick && (
+        <Btn v={opensSubscription ? 'primary' : 'secondary'} className={opensSubscription ? 'mt-3 min-h-11 text-sm!' : 'mt-3'}
+          data-direct-subscribe={opensSubscription ? '' : undefined} aria-haspopup={opensSubscription ? 'dialog' : undefined} onClick={onClick}>{action}</Btn>
+      )}
     </div>
   )
 }

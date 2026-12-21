@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  AuroraBg, Btn, CheckIcon, ChevronDown, Clock, DateRangePicker, Field, Menu,
+  ArrowUpDown, AuroraBg, Btn, CalendarDays, CheckIcon, ChevronDown, Clock, DateRangePicker, Dropdown, Field, Menu,
   RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
-import { categories, queryKey, SUBSCRIPTION_LIMIT, type Category, type SearchQuery, type Subscription } from './discovery'
-import { useSearchTasks, type SearchTask } from './SearchTasks'
+import { categories, defaultVideoTag, orders, periods, queryKey, SUBSCRIPTION_LIMIT, type Category, type SearchQuery, type Subscription } from './discovery'
+import VideoTagFilter from './VideoTagFilter'
 
 const suggestions = [
   ['通勤穿搭', '美妆护肤', '跑鞋', '液体钙儿童'],
@@ -105,62 +105,63 @@ type Props = {
   onSubmit: (query: SearchQuery) => void
   subscriptions: Subscription[]
   onSelect: (sub: Subscription) => void
-  onView: (task: SearchTask) => void
   onClose?: () => void
   fullBleed?: boolean
+  inResults?: boolean
+  paddingClassName?: string
 }
 
-export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onView, onClose, fullBleed = false }: Props) {
-  const { tasks } = useSearchTasks()
+export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelect, onClose, fullBleed = false, inResults = false, paddingClassName }: Props) {
   const [batch, setBatch] = useState(0)
   const [value, setValue] = useState(initial.keyword)
   const [category, setCategory] = useState(initial.category)
+  const [period, setPeriod] = useState(initial.period)
+  const [videoTag, setVideoTag] = useState(initial.videoTag ?? defaultVideoTag)
+  const [order, setOrder] = useState(initial.order)
   const input = useRef<HTMLInputElement>(null)
   const compact = useCompact()
   const term = value.trim()
-  const query = { keyword: term, category }
+  const query = { keyword: term, category, period, videoTag, order }
   const key = queryKey(query)
-  const subscribed = subscriptions.find(s => queryKey(s) === key)
-  const existing = tasks.find(t => queryKey(t) === key)
-  const pending = existing?.state === 'pending'
-  const ready = existing?.state === 'ready'
-  const action = subscribed ? '查看订阅' : pending ? '检索中' : ready ? '查看结果' : existing ? '重新检索' : '一键检索'
+  const subscribed = !inResults && subscriptions.find(s => queryKey(s) === key && s.period === period &&
+    (s.videoTag ?? defaultVideoTag) === videoTag && s.order === order)
+  const action = subscribed ? '查看订阅' : '一键检索'
   const fill = (word: string) => {
     setValue(word)
     input.current?.focus()
   }
   useEffect(() => {
-    if (initial.keyword) input.current?.focus()
-  }, [initial.keyword])
+    if (!inResults && initial.keyword) input.current?.focus()
+  }, [initial.keyword, inResults])
   return (
-    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${compact ? 'py-8' : 'py-12'}`}>
+    <section className={`anim-fade-up relative focus-within:z-20 ${fullBleed ? '' : 'rounded-xl bg-surface px-6'} ${paddingClassName ?? (inResults ? 'py-3' : compact ? 'py-8' : 'py-12')}`}>
       {!fullBleed && <AuroraBg speed={0.5} className="opacity-70" />}
       {onClose && (
         <Btn v="ghost" s="sm" className="absolute top-3 right-3 w-8 px-0!" aria-label="收起检索" onClick={onClose}><X size={20} /></Btn>
       )}
       <div className="@container relative mx-auto max-w-2xl text-center">
-        <div style={{ fontSize: "40px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
-          {fullBleed ? <>发现 <span className="text-brand">新灵感</span></> : <>从<span className="text-brand">站外</span>发现新灵感</>}
-        </div>
-        <p className="mt-2 text-sm text-fg-2">
-          {subscriptions.length >= SUBSCRIPTION_LIMIT
-            ? `已达 ${SUBSCRIPTION_LIMIT} 个关键词的订阅上限，仍可检索和预览视频。`
-            : `先检索站外视频，再从结果中订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
-        </p>
+        {!inResults && (
+          <>
+            <div style={{ fontSize: "48px" }} role="heading" aria-level={2} className={`font-bold tracking-tight ${compact ? 'text-2xl' : 'text-3xl'}`}>
+              {fullBleed ? <>发现 <span className="text-brand">新灵感</span></> : <>从<span className="text-brand">站外</span>发现新灵感</>}
+            </div>
+            <p className="mt-2 text-sm text-fg-2">
+              {subscriptions.length >= SUBSCRIPTION_LIMIT
+                ? `已达 ${SUBSCRIPTION_LIMIT} 个关键词的订阅上限，仍可检索和预览视频。`
+                : `检索站外视频，并可订阅关键词，最多可订阅 ${SUBSCRIPTION_LIMIT} 个。`}
+            </p>
+          </>
+        )}
         <form
           role="search"
           aria-label="从抖音检索视频"
           onSubmit={event => {
             event.preventDefault()
-            if (!term || term.length > 40 || pending) return
+            if (!term || term.length > 40) return
             if (subscribed) onSelect(subscribed)
-            else if (ready) onView(existing)
-            else {
-              onSubmit(query)
-              setValue('')
-            }
+            else onSubmit(query)
           }}
-          className={`relative mt-6 flex items-center gap-1 rounded-lg bg-surface p-2 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
+          className={`relative ${inResults ? '' : 'mt-6'} flex items-center gap-1 rounded-lg bg-surface p-2 text-left shadow-[var(--shadow-2)] transition-shadow focus-within:shadow-[var(--shadow-glow)] ${fullBleed ? 'border border-transparent [background:linear-gradient(var(--surface),var(--surface))_padding-box,linear-gradient(105deg,var(--accent),var(--blue)_52%,var(--pink))_border-box] focus-within:[background:var(--surface)] focus-within:border-[color-mix(in_srgb,var(--accent)_55%,var(--color-white))] focus-within:ring-4 focus-within:ring-accent/25 motion-reduce:transition-none' : ''}`}
         >
           <CategorySelect value={category} onChange={next => {
             setCategory(next)
@@ -180,27 +181,55 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
           <Btn
             type="submit"
             aria-label={action}
-            disabled={!term || term.length > 40 || pending}
+            disabled={!term || term.length > 40}
             className={`rounded-md! @max-md:w-11 @max-md:px-0! ${fullBleed ? 'min-h-11 bg-linear-to-br from-[color-mix(in_srgb,var(--accent)_91%,var(--color-black))] to-[color-mix(in_srgb,var(--blue)_87%,var(--color-black))] text-sm text-white! disabled:shadow-none enabled:hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent motion-reduce:transition-none' : 'px-6!'}`}
           >
             <Search size={16} aria-hidden />
             <span className="hidden @min-md:inline">{action}</span>
           </Btn>
         </form>
-        <div role="status" className="mt-3 flex items-center justify-center gap-1 text-xs text-fg-2">
-          {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : pending ? '已有相同的检索任务，无需重复提交。' : ready ? '该关键词已有检索结果，可直接查看。' : (
-            <><Clock size={16} />检索可能需要十几分钟，可离开此页，完成后会在站内通知你。</>
-          )}
-        </div>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-fg-2">
-          <span>试试</span>
-          {suggestions[batch].map(word => (
-            <Btn key={word} v="ghost" s="sm" className="rounded-full! bg-surface/65 font-normal! hover:bg-surface! hover:text-accent!" onClick={() => fill(word)}>{word}</Btn>
+        <div role="group" aria-label="检索条件" className="mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
+          {[
+            <Dropdown
+              key="period"
+              label="发布时间"
+              icon={<CalendarDays size={16} aria-hidden />}
+              options={periods.map(item => item === '不限' ? '发布时间不限' : item)}
+              value={period === '不限' ? '发布时间不限' : period}
+              onChange={value => setPeriod(periods.find(item => item === value) ?? '不限')}
+            />,
+            <VideoTagFilter key="tag" value={videoTag} onChange={setVideoTag} />,
+            <Dropdown
+              key="order"
+              label="排序方式"
+              icon={<ArrowUpDown size={16} aria-hidden />}
+              options={[orders[0], ...orders.slice(1).reverse()]}
+              value={order}
+              onChange={value => setOrder(orders.find(item => item === value) ?? orders[0])}
+            />,
+          ].map(filter => (
+            <div key={filter.key} className="relative [&>div>button]:relative [&>div>button]:h-9 [&>div>button]:rounded-sm [&>div>button]:border [&>div>button]:border-line-2 [&>div>button]:bg-surface [&>div>button]:pr-9 [&>div>button]:shadow-none [&>div>button]:after:absolute [&>div>button]:after:inset-x-0 [&>div>button]:after:-inset-y-1 [&>div>button:hover]:border-fg-3/50 [&>div>button[aria-expanded=true]]:border-accent [&>div>button[aria-expanded=true]]:bg-accent-soft [&:has(button[aria-expanded=true])>svg]:rotate-180">
+              {filter}
+              <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-2.5 right-3 text-fg-2 motion-safe:transition-transform" />
+            </div>
           ))}
-          <Btn s="sm" v="ghost" className="gap-1! px-2! font-normal!" onClick={() => setBatch((batch + 1) % suggestions.length)}>
-            <RefreshCw size={16} />换一批
-          </Btn>
         </div>
+        {(!inResults || term.length > 40) && <div role="status" className={`mt-3 flex items-center justify-center gap-1 text-fg-2 ${inResults ? 'text-sm' : 'text-xs'}`}>
+          {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : (
+            <><Clock size={16} />检索完成后自动显示结果，离开此页也会收到站内通知。</>
+          )}
+        </div>}
+        {!fullBleed && (
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-fg-2">
+            <span>试试</span>
+            {suggestions[batch].map(word => (
+              <Btn key={word} v="ghost" s="sm" className="rounded-full! bg-surface/65 font-normal! hover:bg-surface! hover:text-accent!" onClick={() => fill(word)}>{word}</Btn>
+            ))}
+            <Btn s="sm" v="ghost" className="gap-1! px-2! font-normal!" onClick={() => setBatch((batch + 1) % suggestions.length)}>
+              <RefreshCw size={16} />换一批
+            </Btn>
+          </div>
+        )}
       </div>
     </section>
   )
