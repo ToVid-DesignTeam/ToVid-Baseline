@@ -204,15 +204,17 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             <><Clock size={16} />检索完成后自动显示结果，离开此页也会收到站内通知。</>
           )}
         </div>
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-fg-2">
-          <span>试试</span>
-          {suggestions[batch].map(word => (
-            <Btn key={word} v="ghost" s="sm" className="rounded-full! bg-surface/65 font-normal! hover:bg-surface! hover:text-accent!" onClick={() => fill(word)}>{word}</Btn>
-          ))}
-          <Btn s="sm" v="ghost" className="gap-1! px-2! font-normal!" onClick={() => setBatch((batch + 1) % suggestions.length)}>
-            <RefreshCw size={16} />换一批
-          </Btn>
-        </div>
+        {!fullBleed && (
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-fg-2">
+            <span>试试</span>
+            {suggestions[batch].map(word => (
+              <Btn key={word} v="ghost" s="sm" className="rounded-full! bg-surface/65 font-normal! hover:bg-surface! hover:text-accent!" onClick={() => fill(word)}>{word}</Btn>
+            ))}
+            <Btn s="sm" v="ghost" className="gap-1! px-2! font-normal!" onClick={() => setBatch((batch + 1) % suggestions.length)}>
+              <RefreshCw size={16} />换一批
+            </Btn>
+          </div>
+        )}
       </div>
     </section>
   )
