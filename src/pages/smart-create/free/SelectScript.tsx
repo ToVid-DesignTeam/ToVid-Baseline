@@ -3,13 +3,16 @@ import { AutoGrid, Btn, CreditBtn, Field, FileText, MediaDetail, Package, Sparkl
 import { useGrid } from '@/aurora-kit/grid-kit'
 import { spendBeans } from '@/app/beans'
 import type { Asset } from '@/pages/assets/store'
+import { KnowledgeScope } from '@/pages/knowledge/References'
+import { marketingBrief, retrieve, scriptLines, type Reference, type Scope } from '@/pages/knowledge/model'
+import { useKnowledge } from '@/pages/knowledge/store'
 import { ProductCard } from '../reverse/Product'
 import { ProductPickerModal } from './ProductPickerModal'
 import { Segmented, Settings } from './Settings'
-import { DEFAULT_PARAMS, STYLES, STYLE_TABS, draftShots, parseShots, styleCover, type Params, type Shot, type Style } from './data'
+import { DEFAULT_PARAMS, STYLES, STYLE_TABS, draftShots, newShot, parseShots, styleCover, type Params, type Shot, type Style } from './data'
 
 /** 第一步产出：进入脚本编辑时带入 */
-export type Brief = { product: Asset | null; /** 产品名称（生成模式填写；选择商品时自动带入） */ productName?: string; /** 目标人群（生成模式填写） */ audience?: string; style: Style | null; params: Params; source: 'generate' | 'script'; shots: Shot[] }
+export type Brief = { product: Asset | null; /** 产品名称（生成模式填写；选择商品时自动带入） */ productName?: string; /** 目标人群（生成模式填写） */ audience?: string; style: Style | null; params: Params; source: 'generate' | 'script'; shots: Shot[]; prompt?: string; scope?: Scope; references?: Reference[] }
 
 /** 智能生成脚本消耗的影豆（演示） */
 export const SCRIPT_COST = 20
@@ -198,17 +201,22 @@ function useScriptFile() {
  * 第一步 · 生成脚本：生成脚本 / 已有脚本 → 选择商品 → 编辑器（Prompt，或粘贴脚本 / 上传文档）→ 视频风格。
  * 风格卡片「使用」后在编辑器顶部生成风格胶囊；「智能生成」扣除影豆、「开始解析」后立即进入脚本编辑（脚本编辑页展示生成中骨架屏）。
  */
-export default function SelectScript({ hidden, onDone, flushSegmented }: { hidden: boolean; onDone: (b: Brief) => void; flushSegmented?: boolean }) {
+export default function SelectScript({ hidden, onDone, flushSegmented, marketing, initial }: {
+  hidden: boolean; onDone: (b: Brief) => void; flushSegmented?: boolean; marketing?: { baseId?: string }; initial?: Brief
+}) {
   const grid = useGrid()
+  const { bases } = useKnowledge()
+  const [preset] = useState(() => marketing ? marketingBrief(bases, marketing.baseId) : undefined)
+  const [scope, setScope] = useState<Scope>(initial ? initial.scope : marketing?.baseId ? [marketing.baseId] : undefined)
   const [mode, setMode] = useState(0)
-  const [product, setProduct] = useState<Asset | null>(null)
-  const [prompt, setPrompt] = useState('')
-  const [productName, setProductName] = useState('')
-  const [audience, setAudience] = useState('')
+  const [product, setProduct] = useState<Asset | null>(initial?.product ?? null)
+  const [prompt, setPrompt] = useState(initial?.prompt ?? preset?.prompt ?? '')
+  const [productName, setProductName] = useState(initial?.productName ?? preset?.productName ?? '')
+  const [audience, setAudience] = useState(initial?.audience ?? '')
   const [script, setScript] = useState('')
-  const [params, setParams] = useState<Params>(DEFAULT_PARAMS)
+  const [params, setParams] = useState<Params>(initial?.params ?? DEFAULT_PARAMS)
   const [tab, setTab] = useState(0)
-  const [style, setStyle] = useState<Style | null>(null)
+  const [style, setStyle] = useState<Style | null>(initial?.style ?? null)
   const [preview, setPreview] = useState<Style | null>(null)
   const detailTrigger = useRef<HTMLElement | null>(null)
   const editor = useRef<HTMLDivElement>(null)
@@ -217,14 +225,18 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
   const gen = mode === 0
   const list = tab === 0 ? STYLES : STYLES.filter((s) => s.cat === STYLE_TABS[tab])
   const ready = gen ? !!product || !!prompt.trim() || !!productName.trim() : up.file ? true : !!script.trim()
+  const subject = productName.trim() || product?.name || ''
+  const request = `${prompt} ${audience}`
 
   const run = () => {
     if (gen && !spendBeans(SCRIPT_COST)) return void toast.warning('影豆余额不足')
     const parsed = gen ? [] : parseShots(up.file ? up.text : script)
-    const name = (gen && productName.trim()) || product?.name
-    const shots = parsed.length ? parsed : draftShots({ product: name, style, params })
+    const references = gen && flushSegmented ? retrieve(bases, subject, request, scope) : undefined
+    const name = (gen && subject) || product?.name || references?.find(ref => ref.product)?.product
+    const shots = references ? marketingShots(references, name || '这款商品', params.duration, style, audience) :
+      parsed.length ? parsed : draftShots({ product: name, style, params })
     if (gen) toast.info(`已扣除 ${SCRIPT_COST} 影豆，正在生成脚本`)
-    onDone({ product, productName: name, audience: gen ? audience.trim() || undefined : undefined, style, params, source: gen ? 'generate' : 'script', shots })
+    onDone({ product, productName: name, audience: gen ? audience.trim() || undefined : undefined, style, params, source: gen ? 'generate' : 'script', shots, prompt, scope, references })
   }
   const use = (s: Style) => {
     setStyle(s)
@@ -268,7 +280,7 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
       <ProductCard
         compact={flushSegmented}
         value={product}
-        onChange={(p) => (setProduct(p), p && !productName.trim() && setProductName(p.name))}
+        onChange={(p) => (setProduct(p), p && (!productName.trim() || productName === product?.name || productName === preset?.productName) && setProductName(p.name))}
         picker={(opts) => <ProductPickerModal {...opts} />}
       />
     </>
@@ -337,6 +349,11 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
           />
         )}
         {up.picker}
+        {gen && flushSegmented && (
+          <div className="mt-3">
+            <KnowledgeScope product={subject} prompt={request} scope={scope} onChange={setScope} />
+          </div>
+        )}
       </div>
 
       {gen && (
@@ -356,6 +373,19 @@ export default function SelectScript({ hidden, onDone, flushSegmented }: { hidde
       <StyleDetailModal style={preview} showExample={flushSegmented} onClose={closeDetails} onUse={(s) => (closeDetails(), use(s))} />
     </div>
   )
+}
+
+function marketingShots(refs: Reference[], product: string, duration: number, style: Style | null, audience: string) {
+  const { opening, body, scene, direction, review, closing } = scriptLines(refs, product)
+  const intro = `${style ? `【${style.name}】` : ''}${audience ? `面向${audience}，` : ''}镜头从日常使用场景推近到${product}`
+  const shots = [
+    [scene ? `${intro}。场景参考：${scene}` : intro, opening],
+    [`特写演示${product}的使用细节${direction ? `。品牌提示：${direction}` : ''}`, body],
+    [`拉远镜头，展示商品全貌，定格在商品详情入口${review ? `。发布前核对：${review}` : ''}`, closing],
+  ]
+  const cut = Math.max(1, Math.round(duration / 4))
+  const quote = (text: string) => text.replace(/[“"]([^”"]+)[”"]/g, '「$1」').replace(/[“”"]/g, '')
+  return shots.map(([scene, line], i) => newShot(`${quote(scene)}，配合口播“${quote(line)}”`, i === 1 ? duration - 2 * cut : cut))
 }
 
 /** 创意广场与工具栏共用的详情弹窗：展示示例视频和类型介绍，可直接应用当前类型。 */

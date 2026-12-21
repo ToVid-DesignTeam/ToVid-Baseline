@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronLeft, ChevronRight, Clapperboard, MessagesSquare, Mic, Play, ShieldCheck, type LucideIcon, AuroraBg, AutoGrid, Btn, Search, Tag, TopBar, UnderlineTabs, X, toast, useGrid, WxHitReplicate } from '@/aurora-kit'
 import { VideoPreview } from '@/pages/toolbox/hd/parts'
+import { navigate } from '@/app/router'
 
 /** 技能示例数据（临时数据，接入接口后替换） */
 type Cat = 'open' | 'trust' | 'dialog' | 'talk'
@@ -39,7 +40,7 @@ const RAW: ([Cat, string] | [Cat, string, string[], string])[] = [
   ['talk', '知识型卖点口播', ['口播'], '先提供有用的行业知识，再自然引出产品卖点，在提升停留时长的同时建立专业可信的账号形象。'],
   ['talk', '直播切片口播'],
 ]
-const SKILLS: Skill[] = RAW.map(([cat, name, tags = [], desc], i) =>
+export const SKILLS: Skill[] = RAW.map(([cat, name, tags = [], desc], i) =>
   desc
     ? {
         id: `s${i}`,
@@ -207,7 +208,7 @@ function SkillCard({ s }: { s: Skill }) {
         ))}
       </div>
 
-      <Btn v="primary" className="mt-4 w-full shadow-[var(--glow-accent)]" onClick={() => toast.info('编导产线即将上线')}>
+      <Btn v="primary" className="mt-4 w-full shadow-[var(--glow-accent)]" onClick={() => navigate(`director-workflow/skill/${s.id}`)}>
         <WxHitReplicate size={16} variant="solid" />
         立即使用
       </Btn>

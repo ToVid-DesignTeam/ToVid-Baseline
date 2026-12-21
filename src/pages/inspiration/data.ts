@@ -1,7 +1,11 @@
 import { fmtDay, todayNo } from '@/aurora-kit'
+import type { Category, VideoTag } from './discovery'
+import calcium from './calcium.webp'
+import nutrition from './nutrition.webp'
+import coat from './coat.webp'
 
 /** 灵感视频示例数据（临时数据，接入内容接口后替换） */
-export type Inspo = { id: string; title: string; photo: string; img: string; video: string; ratio: number; duration: number; author: string; avatar: string; fans: number; level: number; plays: number; likes: number; days: number }
+export type Inspo = { id: string; title: string; categories?: Category[]; videoTags?: Exclude<VideoTag, '类型不限'>[]; photo: string; img: string; video: string; ratio: number; duration: number; author: string; avatar: string; fans: number; level: number; plays: number; likes: number; days: number }
 
 /** 按比例裁切缩略图：ratio = 宽 / 高 */
 export const thumb = (id: string, ratio: number, w = 480) => `https://images.unsplash.com/${id}?auto=format&fit=crop&w=${w}&h=${Math.round(w / ratio)}&q=75`
@@ -62,32 +66,74 @@ const MORE_TITLES = [
   '城市骑行 vlog｜周末的 3 条宝藏路线', '精华水乳一套搞定，懒人护肤流程', '春季外套怎么选？这 5 件不踩雷', '白色板鞋清洁小技巧，旧鞋秒变新',
   '身体乳测评｜干皮秋冬救星', '低饱和穿搭，温柔感拉满', '夜跑装备清单，安全又好看', '护手霜这样拍，质感直接拉满',
   '微胖女生的显瘦穿搭公式', '开箱｜这双联名款到底值不值', '去闭口精华实测 28 天', '周末露营穿搭，舒适又出片',
-  '香氛蜡烛开箱，治愈感满满', '男生基础款衣橱，10 件就够', '口红试色｜黄皮显白的 6 个色号', '通勤包推荐，大容量还好看',
+  '香氛蜡烛开箱，治愈感满满', '男生基础款衣橱，10 件就够', 'Dior 迪奥口红试色｜黄皮显白的 6 个色号', '通勤包推荐，大容量还好看',
   '防晒喷雾实测，补涂超方便', '复古风穿搭｜跟着老电影学搭配', '洗发水红黑榜，油头星人必看', '一周 vlog｜上班族的精致早晨',
 ]
 
-/** 第三批标题：复用前 12 个画面，共 60 条 */
+/** 第三批标题 */
 const THIRD_TITLES = [
   '平价面膜横评，补水效果一目了然', '运动鞋这样拍，主图点击率翻倍', '早八通勤妆，10 分钟搞定', '小户型收纳好物，一次买齐',
   '保温杯开箱｜颜值与保温都在线', '香薰机测评，卧室氛围感拉满', '防晒衣怎么选？面料一看就懂', '无线耳机通勤实测，降噪够用吗',
   '冬季护肤流程，干皮不再起皮', '帆布包穿搭，一包多背', '一周便当 vlog｜省钱又健康', '男士洗面奶红黑榜，控油实测',
 ]
 
+// 扩展示例按商品类别复用封面，不再让穿搭、护肤等搜索结果沿用不相关的鞋类封面。
+const moreCovers = [11, 21, 1, 13, 4, 6, 2, 5, 0, 15, 19, 16, 7, 9, 14, 23, 17, 12, 20, 2, 14, 15, 8, 10]
+const thirdCovers = [0, 5, 18, 16, 13, 17, 7, 4, 3, 21, 10, 11]
+
 /** 今天的日序号，用于日期范围筛选 */
 export const TODAY = todayNo()
 
-/** 灵感视频列表：60 条，按播放数从高到低排列（列表位置即 TOP 排名）；days 为距今天数（默认近 7 天内 53 条，其余 7 条分布在 7 – 25 天前） */
+/** 独立的抖音检索响应样例。部分封面复用素材，视频条目不来自推荐流。 */
+const examples: [Category[], ...typeof raw[number]][] = [
+  [['母婴', '亲子'], '宝宝儿童钙红黑榜：液体钙怎么挑？', calcium, R.wide, 9, 448000, 1025],
+  [['母婴', '医疗健康', '科普'], '儿童补钙怎么选钙片？液体钙和钙片对比', nutrition, R.wide, 62, 248000, 1746],
+  [['时尚'], '冬季通勤穿搭｜加绒加厚羽绒服上身实测', coat, R.wide, 112, 1209, 1],
+  [['时尚', '职场'], '通勤穿搭｜同一件外套，上班和约会怎么搭？', raw[2][1], R.tall, 38, 732000, 18900],
+  [['时尚', '生活记录'], '美妆护肤好物开箱，适合干皮的精华搭配', raw[3][1], R.portrait, 52, 1580000, 38500],
+  [['体育'], '跑鞋横评｜新手第一双跑步鞋选哪款？', raw[1][1], R.tall, 56, 1420000, 33600],
+  [['时尚'], '小个子通勤穿搭，蓝白配色清爽一整天', raw[7][1], R.tall, 27, 369000, 7600],
+  [['时尚'], '春夏美妆护肤｜防晒霜实测，哪款不搓泥？', raw[14][1], R.portrait, 73, 641000, 17300],
+  [['体育', '生活记录'], '跑鞋开箱，城市慢跑一周后的真实感受', raw[5][1], R.wide, 45, 583000, 12300],
+  [['时尚'], '美妆好物开箱｜口红试色，通勤最常用的三个色号', raw[20][1], R.portrait, 32, 397000, 8930],
+  [['时尚'], '夏日护肤好物开箱，温和卸妆不紧绷', raw[11][1], R.tall, 41, 974000, 21700],
+  [['时尚', '随拍'], '通勤穿搭实拍｜基础款也能穿出松弛感', raw[15][1], R.tall, 32, 1150000, 34700],
+  [['生活家居'], '家居好物开箱，卧室香氛怎么选', raw[17][1], R.portrait, 48, 782000, 16300],
+  [['时尚'], '羽绒服穿搭分享，入冬第一件轻薄外套', raw[21][1], R.tall, 28, 260000, 6200],
+  [['生活记录'], '油头洗发水测评，真人实测控油效果', raw[8][1], R.square, 45, 432000, 9700],
+  [['旅行', '体育', '时尚'], '运动户外｜短途旅行跑鞋穿搭指南', raw[9][1], R.portrait, 23, 892000, 16500],
+  [['摄影摄像', '随拍'], '街拍教程｜城市夜景的三个拍摄机位', raw[4][1], R.wide, 49, 427000, 7560],
+  [['时尚'], '换季护肤流程，精华和面霜怎么叠涂', raw[0][1], R.square, 35, 927000, 20300],
+]
+
+/** days 为距今天数，保留跨月、半年前的样本供时间筛选。 */
+const olderDays = [7, 14, 25, 45, 100, 192, 236]
+function makeVideo([title, photo, ratio, , plays, likes]: typeof raw[number], i: number, source: string): Inspo {
+  const a = AUTHORS[(i * 3) % AUTHORS.length]
+  const [video, duration] = CLIPS[i % CLIPS.length]
+  const k = (i * 29) % 60
+  return { id: `${source}${i}`, title, photo, img: photo.startsWith('photo-') ? thumb(photo, ratio) : photo, video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : olderDays[k - 53] }
+}
+
+// 演示标签来自样例配置，不从播放量推算真实完播率或涨粉率。
+const sampleTags: Record<Exclude<VideoTag, '类型不限'>, string[]> = {
+  低粉爆款: ['dy0', 'dy5', 'dy6', 'dy12', 'dy16'],
+  高完播率: ['dy0', 'dy3', 'dy6', 'dy8', 'dy10', 'dy15'],
+  高涨粉率: ['dy1', 'dy3', 'dy5', 'dy7', 'dy11', 'dy16'],
+  高点赞率: ['dy4', 'dy7', 'dy8', 'dy9', 'dy11', 'dy15', 'dy17'],
+}
+
+export const DOUYIN_SAMPLE = examples.map(([categories, ...row], i) => {
+  const video = makeVideo(row, i, 'dy')
+  const videoTags = (Object.keys(sampleTags) as (keyof typeof sampleTags)[]).filter(tag => sampleTags[tag].includes(video.id))
+  return { ...video, categories, videoTags }
+})
 export const INSPOS: Inspo[] = [
   ...raw,
-  ...raw.map((r, i) => [MORE_TITLES[i], r[1], r[2], r[3], Math.round(r[4] * (0.45 + ((i * 7) % 9) / 10)), Math.round(r[5] * (0.45 + ((i * 5) % 9) / 10))] as typeof r),
-  ...raw.slice(0, 12).map((r, i) => [THIRD_TITLES[i], r[1], r[2], r[3], Math.round(r[4] * (0.3 + ((i * 3) % 7) / 10)), Math.round(r[5] * (0.3 + ((i * 4) % 7) / 10))] as typeof r),
+  ...moreCovers.map((cover, i) => [MORE_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.45 + ((i * 7) % 9) / 10)), Math.round(raw[i][5] * (0.45 + ((i * 5) % 9) / 10))] as typeof raw[number]),
+  ...thirdCovers.map((cover, i) => [THIRD_TITLES[i], raw[cover][1], raw[cover][2], raw[i][3], Math.round(raw[i][4] * (0.3 + ((i * 3) % 7) / 10)), Math.round(raw[i][5] * (0.3 + ((i * 4) % 7) / 10))] as typeof raw[number]),
 ]
-  .map(([title, id, ratio, , plays, likes], i) => {
-    const a = AUTHORS[(i * 3) % AUTHORS.length]
-    const [video, duration] = CLIPS[i % CLIPS.length]
-    const k = (i * 29) % 60
-    return { id: `i${i}`, title, photo: id, img: thumb(id, ratio), video, ratio, duration, author: a.name, avatar: a.avatar, fans: a.fans, level: a.level, plays, likes, days: k < 53 ? Math.floor(k / 8) : 7 + (k - 53) * 3 }
-  })
+  .map((row, i) => makeVideo(row, i, 'i'))
   .sort((a, b) => b.plays - a.plays)
 
 /** 播放 / 点赞：≥ 1 万显示为「x.x万」 */

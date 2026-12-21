@@ -583,9 +583,6 @@ export function NodePresetDrawer({
           )
         }
       >
-        <Btn v="ghost" onClick={onClose}>
-          取消
-        </Btn>
         <Btn
           v="primary"
           disabled={durInvalid}
@@ -595,6 +592,9 @@ export function NodePresetDrawer({
           }}
         >
           保存设置
+        </Btn>
+        <Btn v="ghost" onClick={onClose}>
+          取消
         </Btn>
       </ModalFoot>
     </Drawer>

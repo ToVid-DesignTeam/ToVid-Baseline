@@ -32,7 +32,9 @@ import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { PreviewModal } from '@/pages/assets/Modals'
 import HumanFamilyModal from '@/pages/assets/HumanFamilyModal'
 import { derivedOf, useAssets, type Asset } from '@/pages/assets/store'
-import { AGENTS, IDEA_MAX, RATIOS, SCRIPT_COUNTS, TITLE_MAX, VIDEO_TYPES, autoName, stageOf, taskName, updateConfig, useFactory, validate, type Ref, type Task, type VideoType } from './store'
+import References, { KnowledgeScope } from '@/pages/knowledge/References'
+import { useKnowledgeKey } from '@/pages/knowledge/store'
+import { AGENTS, IDEA_MAX, RATIOS, SCRIPT_COUNTS, TITLE_MAX, VIDEO_TYPES, autoName, matchPrompt, stageOf, taskName, updateConfig, useFactory, validate, type Ref, type Task, type VideoType } from './store'
 import { Bar, Seg, StatusTag, Thumb, fmtSpan } from './parts'
 import Workflow from './Workflow'
 
@@ -89,6 +91,7 @@ function shiftTask(t: Task, off: number): Task {
 
 export default function Detail({ sel, onSelect, onCreate, ...act }: Props) {
   const s = useFactory()
+  const space = useKnowledgeKey()
   const compact = useCompact()
   const offs = demoOffsets(s.tasks)
   // 列表：10 条示例 + 用户新建的任务；从看板「查看详情」进入的其他任务也临时显示，便于定位
@@ -96,7 +99,8 @@ export default function Detail({ sel, onSelect, onCreate, ...act }: Props) {
     .filter((t) => offs.has(t.id) || t.createdAt > LOADED || t.id === sel)
     .map((t) => shiftTask(t, offs.get(t.id) ?? 0))
     .sort((a, b) => b.createdAt - a.createdAt)
-  const cur = (sel ? list.find((t) => t.id === sel) : undefined) ?? list[0] ?? null
+  const selected = (sel ? list.find((t) => t.id === sel) : undefined) ?? list[0] ?? null
+  const cur = selected?.knowledge && selected.knowledge.space !== space ? { ...selected, knowledge: undefined } : selected
 
   return (
     <div className="g-row" style={{ height: 'calc(var(--app-vh) - 110px)', minHeight: 560, gridTemplateRows: 'minmax(0, 1fr)' }}>
@@ -190,6 +194,7 @@ function TaskRow({ t, on, onClick }: { t: Task; on: boolean; onClick: () => void
 const RATIO_ICON = { '9:16': WxRatio9x16, '16:9': WxRatio16x9, '4:3': WxRatio4x3, '3:4': WxRatio3x4 }
 
 function ConfigForm({ t, onLaunch }: DetailActions & { t: Task }) {
+  const space = useKnowledgeKey()
   const e = t.tried ? validate(t) : {}
   const [pick, setPick] = useState<'product' | 'human' | null>(null)
   const set = (patch: Parameters<typeof updateConfig>[1]) => updateConfig(t.id, patch)
@@ -267,6 +272,11 @@ function ConfigForm({ t, onLaunch }: DetailActions & { t: Task }) {
               error={e.idea}
               onChange={(v) => set({ idea: v.slice(0, IDEA_MAX) })}
             />
+          </div>
+          <div className="col-span-2">
+            <KnowledgeScope product={t.product} prompt={matchPrompt(t)}
+              scope={t.knowledge?.space === space ? t.knowledge.scope : undefined}
+              onChange={scope => set({ knowledge: { space, scope } })} />
           </div>
           <Field layout="inline" kind="select" label="脚本数量" value={`${t.scripts} 份`} options={SCRIPT_COUNTS.map((n) => `${n} 份`)} onChange={(v) => set({ scripts: parseInt(v, 10) || 3 })} />
           <Field
@@ -495,6 +505,7 @@ function Overview({ t, onRetry }: DetailActions & { t: Task }) {
           <div className="space-y-2">
             <RefCard label="产品" r={t.productRef} fallback={t.product || '未选择'} />
             <RefCard label="主角" r={t.human} fallback="未指定" round />
+            {t.knowledge?.references && <References refs={t.knowledge.references} disabled={t.knowledge.scope?.length === 0} />}
           </div>
         </Block>
 

@@ -1,38 +1,149 @@
-import { CheckIcon, X } from '@/aurora-kit'
-import type { Perk } from './data'
+import { createContext, useContext, useId, useState, type ReactNode } from 'react'
+import { Btn, CheckIcon, ChevronDown, Tag, X } from '@/aurora-kit'
+import type { Edition, Plan } from './data'
 
-/**
- * 权益列表（会员卡片与企业年度方案卡片共用）：顶部分割线；拥有项主题色细线对勾，未拥有项低透明度叉号 + 文字降噪；
- * 拥有项中的重点片段（Perk.hi）以主题色加粗高亮。
- */
-export default function PerkList({ perks }: { perks: Perk[] }) {
+const Expanded = createContext(false)
+
+/** 同一页签下的卡片一起展开，便于逐行对比。 */
+export function PerkDisclosure({ children }: { children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false)
+  const gridId = useId()
+
   return (
-    <ul className="mt-5 space-y-2.5 border-t border-line pt-5">
-      {perks.map((k) => (
-        <li key={k.text} className={`flex items-start gap-2 text-[13px] leading-5 ${k.on ? 'text-fg-2' : 'text-fg-3 opacity-60'}`}>
-          {k.on ? <CheckIcon size={16} className="mt-0.5 shrink-0 text-accent" /> : <X size={16} className="mt-0.5 shrink-0 opacity-60" />}
-          <span className="sr-only">{k.on ? '包含：' : '不包含：'}</span>
-          <PerkText k={k} />
-        </li>
-      ))}
-    </ul>
+    <>
+      <div id={gridId}>
+        <Expanded.Provider value={expanded}>{children}</Expanded.Provider>
+      </div>
+      <div className="mt-6 flex justify-center">
+        <Btn
+          v="secondary"
+          aria-controls={gridId}
+          aria-expanded={expanded}
+          className="scroll-mb-6 gap-1.5 rounded-full! px-5! text-sm! font-medium!"
+          onClick={event => {
+            const trigger = event.currentTarget
+            setExpanded(!expanded)
+            // 收起长列表后，保留触发按钮在视野中。
+            if (expanded) requestAnimationFrame(() => trigger.scrollIntoView({ block: 'end' }))
+          }}
+        >
+          {expanded ? '收起权益' : '更多权益'}
+          <ChevronDown size={16} className={`motion-safe:transition-transform ${expanded ? 'rotate-180' : ''}`} />
+        </Btn>
+      </div>
+    </>
   )
 }
 
-function PerkText({ k }: { k: Perk }) {
-  if (!k.hi?.length || !k.on) return <span>{k.text}</span>
-  const re = new RegExp(`(${k.hi.map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`)
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <span>
-      {k.text.split(re).map((part, i) =>
-        k.hi!.includes(part) ? (
-          <span key={i} className="font-semibold text-accent">
-            {part}
-          </span>
-        ) : (
-          part
-        ),
+    <div className="mt-5 border-t border-line pt-5">
+      <div role="heading" aria-level={4} className="text-sm font-bold text-fg">{title}</div>
+      <ul className="mt-3 space-y-2.5">{children}</ul>
+    </div>
+  )
+}
+
+type RowProps = {
+  label: string
+  included?: boolean
+  value?: string
+  note?: string
+  showEmptyValue?: boolean
+  pending?: boolean
+  festival?: boolean
+}
+
+function Row({ label, included = true, value, note, showEmptyValue, pending, festival }: RowProps) {
+  const unlocked = festival && (!included || pending)
+  const available = included || unlocked
+  return (
+    <li className={`flex items-start gap-2 text-sm leading-5 ${available ? 'text-fg' : 'text-fg-3'}`}>
+      {available
+        ? <CheckIcon size={16} variant="line" className="mt-0.5 shrink-0 text-[color:var(--offer,var(--fg))]" />
+        : <X size={16} className="mt-0.5 shrink-0" />}
+      <span className="sr-only">{pending && !unlocked ? '待开发：' : available ? '包含：' : '不包含：'}</span>
+      <span className={unlocked ? 'min-w-0' : 'shrink-0'}>{label}</span>
+      {unlocked ? (
+        <span className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-x-2">
+          {value && <span className="num font-semibold text-[color:var(--offer,var(--fg))]">{value}</span>}
+          <Tag tone="accent">双旦期间限免</Tag>
+        </span>
+      ) : pending ? (
+        <span className="ml-auto flex"><Tag tone="warning">待开发</Tag></span>
+      ) : !included ? (
+        showEmptyValue && <span aria-hidden className="ml-auto">—</span>
+      ) : value && (
+        <span className="ml-auto flex flex-wrap items-baseline justify-end gap-x-2 text-right">
+          <span className="num font-semibold text-[color:var(--offer,var(--fg))]">{value}</span>
+          {note && <span className="text-xs text-fg-2">{note}</span>}
+        </span>
       )}
-    </span>
+    </li>
+  )
+}
+
+export default function PerkList({ product, festival = false, festivalPersonal = false }: { product: Plan | Edition; festival?: boolean; festivalPersonal?: boolean }) {
+  const expanded = useContext(Expanded)
+  const tier = 'tier' in product ? product.tier : undefined
+  const trial = tier === '免费体验'
+  const seats = product.seats
+  const enterprise = !!seats
+  // 体验期开放全部工具，不能按套餐价格推断权限。
+  const batch = trial || enterprise
+  const advanced = batch || tier === '创作者'
+  const expandable = trial ? undefined : '可增购'
+  const knowledgeGift = festival && (tier === '个人' || tier === '创作者')
+
+  return (
+    <div aria-label="版本权益" role="group" className="min-w-0 px-1">
+      <Group title="灵感与作品资产">
+        <Row label="灵感中心" />
+        <Row label="精选作品" />
+        <Row label="我的作品" />
+        <Row label="资产库" />
+        <Row label="存储空间" value={product.storage} note={expandable} />
+        <Row label="知识库空间" included={!!product.knowledge} value={knowledgeGift ? '60 MB' : product.knowledge} note={expandable} showEmptyValue festival={knowledgeGift} />
+        <Row label="无水印生成" included={!trial} festival={festival} />
+      </Group>
+      {expanded && (
+        <>
+          <Group title="创作与制作工具">
+            <Row label="编导产线" included={advanced} festival={festival} />
+            <Row label="万象制作 · 自主创作" />
+            <Row label="万象制作 · 元素工坊" />
+            <Row label="万象制作 · 逆向工坊" />
+            <Row label="万象制作 · 批量复刻" included={batch} festival={festival} />
+            <Row label="万象制作 · 批量克隆" included={batch} festival={festival} />
+            <Row label="万象制作 · 切片裂变" included={batch} festival={festival} />
+            <Row label="万象画布" included={advanced} festival={festival} />
+            <Row label="一键梦工厂" included={batch} festival={festival} />
+            <Row label="百宝箱 · 爆款拆解" />
+            <Row label="百宝箱 · 一键高清" included={advanced} festival={festival} />
+            <Row label="百宝箱 · 消除字幕" included={advanced} festival={festival} />
+            <Row label="百宝箱 · AI 生图" />
+            <Row label="百宝箱 · 动作复刻" included={advanced} festival={festival} />
+            <Row label="百宝箱 · 智能配乐" included={advanced} festival={festival} />
+            <Row label="百宝箱 · 剪辑合成" />
+            <Row label="爆款公式" included={advanced} festival={festival} />
+          </Group>
+          <Group title="提效与经营数据">
+            <Row label="投放罗盘" included={enterprise} festival={festival || festivalPersonal} />
+            <Row
+              label="驾驶舱"
+              included={enterprise || (!festivalPersonal && tier === '创作者')}
+              pending={!festivalPersonal && tier === '创作者'}
+            />
+            <Row label="团队管理" included={enterprise} />
+            <Row
+              label="增加席位"
+              included={enterprise}
+              value={seats && `含 ${seats.base} 席，最多 ${seats.max} 席`}
+              note={'emblem' in product ? `加购 ¥${product.seats.price} / 席` : undefined}
+            />
+          </Group>
+        </>
+      )}
+    </div>
   )
 }

@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ArrowRight,
   Btn,
@@ -14,12 +20,12 @@ import {
   WxLogoMarkDark,
   copyText,
   toast,
-} from '@/aurora-kit'
-import { useUser } from '@/app/user'
-import type { Course } from './data'
-import { makeCertId, makeOrderCode, purchaseCourse, useAcademy } from './store'
+} from "@/aurora-kit";
+import { useUser } from "@/app/user";
+import type { Course } from "./data";
+import { makeCertId, makeOrderCode, purchaseCourse, useAcademy } from "./store";
 
-const CHECKOUT_STEPS = ['确认订单', '扫码支付', '支付成功']
+const CHECKOUT_STEPS = ["确认订单", "扫码支付", "支付成功"];
 
 /** 购买流程弹窗（涵盖页面 5 确认订单 → 页面 6 扫码支付 → 页面 7 支付成功） */
 export function CheckoutModal({
@@ -28,53 +34,58 @@ export function CheckoutModal({
   onStartLearning,
   onGoMyCourses,
 }: {
-  course: Course | null
-  onClose: () => void
-  onStartLearning: (c: Course) => void
-  onGoMyCourses: (c: Course) => void
+  course: Course | null;
+  onClose: () => void;
+  onStartLearning: (c: Course) => void;
+  onGoMyCourses: (c: Course) => void;
 }) {
-  const lastRef = useRef<Course | null>(course)
-  if (course) lastRef.current = course
-  const target = lastRef.current
+  const lastRef = useRef<Course | null>(course);
+  if (course) lastRef.current = course;
+  const target = lastRef.current;
 
-  const [step, setStep] = useState<0 | 1 | 2>(0)
-  const [verifying, setVerifying] = useState(false)
-  const [secondsLeft, setSecondsLeft] = useState(29 * 60 + 59)
-
-  useEffect(() => {
-    if (!course) return
-    setStep(0)
-    setVerifying(false)
-    setSecondsLeft(29 * 60 + 59)
-  }, [course])
+  const [step, setStep] = useState<0 | 1 | 2>(0);
+  const [verifying, setVerifying] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(29 * 60 + 59);
 
   useEffect(() => {
-    if (!course || step !== 1) return
+    if (!course) return;
+    setStep(0);
+    setVerifying(false);
+    setSecondsLeft(29 * 60 + 59);
+  }, [course]);
+
+  useEffect(() => {
+    if (!course || step !== 1) return;
     const timer = window.setInterval(() => {
-      setSecondsLeft((s) => Math.max(0, s - 1))
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [course, step])
+      setSecondsLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [course, step]);
 
-  if (!target) return null
+  if (!target) return null;
 
-  const orderId = makeOrderCode(target)
-  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
-  const ss = String(secondsLeft % 60).padStart(2, '0')
+  const orderId = makeOrderCode(target);
+  const mm = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+  const ss = String(secondsLeft % 60).padStart(2, "0");
 
   const handleSimulatePay = () => {
-    if (verifying || secondsLeft === 0) return
-    setVerifying(true)
+    if (verifying || secondsLeft === 0) return;
+    setVerifying(true);
     window.setTimeout(() => {
-      purchaseCourse(target.id, orderId)
-      setVerifying(false)
-      setStep(2)
-      toast.success(`已成功开通《${target.title}》`)
-    }, 450)
-  }
+      purchaseCourse(target.id, orderId);
+      setVerifying(false);
+      setStep(2);
+      toast.success(`已成功开通《${target.title}》`);
+    }, 450);
+  };
 
   return (
-    <Modal open={!!course} onClose={onClose} size="md" label={CHECKOUT_STEPS[step]}>
+    <Modal
+      open={!!course}
+      onClose={onClose}
+      size="md"
+      label={CHECKOUT_STEPS[step]}
+    >
       <TitleHead
         title={CHECKOUT_STEPS[step]}
         right={<IconBtn n="x" label="关闭" onClick={onClose} />}
@@ -95,10 +106,14 @@ export function CheckoutModal({
                 <span className="font-bold text-fg">{target.title}</span>
               </OrderRow>
               <OrderRow label="生效时间">
-                <span className="font-bold text-fg">支付成功后立即生效（永久有效）</span>
+                <span className="font-bold text-fg">
+                  支付成功后立即生效（永久有效）
+                </span>
               </OrderRow>
               <div className="flex items-center justify-between gap-4 py-4">
-                <dt className="shrink-0 text-[14px] font-bold text-fg">应付金额</dt>
+                <dt className="shrink-0 text-[14px] font-bold text-fg">
+                  应付金额
+                </dt>
                 <dd className="num text-[24px] leading-none font-bold text-accent">
                   ¥{target.price.toFixed(2)}
                 </dd>
@@ -125,65 +140,79 @@ export function CheckoutModal({
 
       {step === 1 && (
         <ModalBody className="pt-5">
-            <div key="qrcode" className="anim-fade-up flex flex-col items-center text-center">
-              <div className="text-[12px] text-fg-3">
-                订单编号 <span className="num text-fg-2">{orderId}</span>
-              </div>
-              <div className="mt-1.5 text-[14px] text-fg-2">
-                应付{' '}
-                <span className="num text-[22px] font-bold text-accent">¥{target.price}</span>
-                ，开通《{target.title}》
-              </div>
-
-              {/* 白底高对比支付二维码卡片 */}
-              <div
-                className={`mt-5 rounded-lg bg-white p-5 shadow-[var(--shadow-3)] transition-opacity ${
-                  secondsLeft === 0 ? 'opacity-35' : ''
-                }`}
-              >
-                <AcademyQrCode seed={target.price + target.totalMinutes} />
-              </div>
-
-              <div className="mt-4 text-[12px] leading-5 text-fg-3">
-                {secondsLeft > 0 ? (
-                  <p>
-                    请在 <span className="num font-semibold text-accent">{mm}:{ss}</span> 内使用微信或支付宝扫码支付。
-                  </p>
-                ) : (
-                  <p className="text-danger">支付已超时，请关闭后重新下单。</p>
-                )}
-              </div>
-
-              <div className="mt-5 w-full">
-                <Btn
-                  v="primary"
-                  s="lg"
-                  disabled={verifying || secondsLeft === 0}
-                  onClick={handleSimulatePay}
-                  className="w-full justify-center"
-                >
-                  {verifying ? (
-                    <>
-                      <Ring size={16} />
-                      正在确认支付状态…
-                    </>
-                  ) : (
-                    '模拟扫码支付成功'
-                  )}
-                </Btn>
-              </div>
+          <div
+            key="qrcode"
+            className="anim-fade-up flex flex-col items-center text-center"
+          >
+            <div className="text-[12px] text-fg-3">
+              订单编号 <span className="num text-fg-2">{orderId}</span>
             </div>
+            <div className="mt-1.5 text-[14px] text-fg-2">
+              应付{" "}
+              <span className="num text-[22px] font-bold text-accent">
+                ¥{target.price}
+              </span>
+              ，开通《{target.title}》
+            </div>
+
+            {/* 白底高对比支付二维码卡片 */}
+            <div
+              className={`mt-5 rounded-lg bg-white p-5 shadow-[var(--shadow-3)] transition-opacity ${
+                secondsLeft === 0 ? "opacity-35" : ""
+              }`}
+            >
+              <AcademyQrCode seed={target.price + target.totalMinutes} />
+            </div>
+
+            <div className="mt-4 text-[12px] leading-5 text-fg-3">
+              {secondsLeft > 0 ? (
+                <p>
+                  请在{" "}
+                  <span className="num font-semibold text-accent">
+                    {mm}:{ss}
+                  </span>{" "}
+                  内使用微信或支付宝扫码支付。
+                </p>
+              ) : (
+                <p className="text-danger">支付已超时，请关闭后重新下单。</p>
+              )}
+            </div>
+
+            <div className="mt-5 w-full">
+              <Btn
+                v="primary"
+                s="lg"
+                disabled={verifying || secondsLeft === 0}
+                onClick={handleSimulatePay}
+                className="w-full justify-center"
+              >
+                {verifying ? (
+                  <>
+                    <Ring size={16} />
+                    正在确认支付状态…
+                  </>
+                ) : (
+                  "模拟扫码支付成功"
+                )}
+              </Btn>
+            </div>
+          </div>
         </ModalBody>
       )}
 
       {step === 2 && (
         <>
           <ModalBody className="pt-7">
-            <div key="success" className="anim-fade-up flex flex-col items-center text-center">
+            <div
+              key="success"
+              className="anim-fade-up flex flex-col items-center text-center"
+            >
               <span className="grid size-16 place-items-center rounded-full bg-success/15 text-success">
                 <CheckCircle2 size={40} />
               </span>
-              <h3 className="mt-4 text-[20px] font-bold tracking-[-0.02em] text-fg">课程购买成功</h3>
+              <h3 className="mt-4 text-[20px] font-bold tracking-[-0.02em] text-fg">
+                课程购买成功
+              </h3>
               <p className="mt-2 text-[14px] text-fg-2">
                 《{target.title}》已加入「我的课程」，随时可按自己的节奏学习。
               </p>
@@ -192,7 +221,8 @@ export function CheckoutModal({
                 <div className="flex items-center justify-between">
                   <span className="text-fg-3">已解锁内容</span>
                   <span className="num font-semibold text-fg">
-                    全部 {target.lessons.length} 节高清课时（{target.durationText}）
+                    全部 {target.lessons.length} 节高清课时（
+                    {target.durationText}）
                   </span>
                 </div>
                 <div className="mt-2 flex items-center justify-between">
@@ -208,8 +238,8 @@ export function CheckoutModal({
             <Btn
               v="secondary"
               onClick={() => {
-                onClose()
-                onGoMyCourses(target)
+                onClose();
+                onGoMyCourses(target);
               }}
             >
               进入我的课程
@@ -217,8 +247,8 @@ export function CheckoutModal({
             <Btn
               v="primary"
               onClick={() => {
-                onClose()
-                onStartLearning(target)
+                onClose();
+                onStartLearning(target);
               }}
             >
               立即开始学习
@@ -228,27 +258,27 @@ export function CheckoutModal({
         </>
       )}
     </Modal>
-  )
+  );
 }
 
-const assetPathPrefix = `${import.meta.env.BASE_URL}assets`
-const imgCertGrain = `${assetPathPrefix}/bd996.png`
-const imgAcademyMark = `${assetPathPrefix}/00dfc.png`
-const imgLightTrail = `${assetPathPrefix}/2fd8f.svg`
-const imgCheckBadge = `${assetPathPrefix}/682c4.svg`
-const imgSealRing = `${assetPathPrefix}/0d166.svg`
-const imgCapIcon = `${assetPathPrefix}/6206d.svg`
-const imgCheckRow = `${assetPathPrefix}/2eec0.svg`
+const assetPathPrefix = `${import.meta.env.BASE_URL}assets`;
+const imgCertGrain = `${assetPathPrefix}/bd996.png`;
+const imgAcademyMark = `${assetPathPrefix}/00dfc.png`;
+const imgLightTrail = `${assetPathPrefix}/2fd8f.svg`;
+const imgCheckBadge = `${assetPathPrefix}/682c4.svg`;
+const imgSealRing = `${assetPathPrefix}/0d166.svg`;
+const imgCapIcon = `${assetPathPrefix}/6206d.svg`;
+const imgCheckRow = `${assetPathPrefix}/2eec0.svg`;
 
-const CERT_W = 607.5
-const CERT_H = 810
+const CERT_W = 607.5;
+const CERT_H = 810;
 
 function formatCertDate(ts: number) {
-  const d = new Date(ts)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}/${m}/${day}`
+  const d = new Date(ts);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}/${m}/${day}`;
 }
 
 /** 结业证书查看弹窗（完成全部课时 100% 后可随时查看与保存，内容严格还原 Figma 45:221 成就海报） */
@@ -257,48 +287,51 @@ export function CertificateModal({
   certId,
   onClose,
 }: {
-  course: Course | null
-  certId?: string
-  onClose: () => void
+  course: Course | null;
+  certId?: string;
+  onClose: () => void;
 }) {
-  const user = useUser()
-  const academy = useAcademy()
-  const lastRef = useRef<Course | null>(course)
-  if (course) lastRef.current = course
-  const target = lastRef.current
+  const user = useUser();
+  const academy = useAcademy();
+  const lastRef = useRef<Course | null>(course);
+  if (course) lastRef.current = course;
+  const target = lastRef.current;
 
-  const stageWrapRef = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.82)
+  const stageWrapRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.82);
 
   useLayoutEffect(() => {
-    if (!course) return
+    if (!course) return;
     const updateScale = () => {
-      const availW = stageWrapRef.current?.clientWidth || CERT_W
-      const availH = Math.max(380, window.innerHeight - 216)
-      const next = Math.min(1, availW / CERT_W, availH / CERT_H)
-      setScale(Math.round(next * 1000) / 1000)
-    }
-    updateScale()
-    const ro = new ResizeObserver(updateScale)
-    if (stageWrapRef.current) ro.observe(stageWrapRef.current)
-    window.addEventListener('resize', updateScale)
+      const availW = stageWrapRef.current?.clientWidth || CERT_W;
+      const availH = Math.max(380, window.innerHeight - 216);
+      const next = Math.min(1, availW / CERT_W, availH / CERT_H);
+      setScale(Math.round(next * 1000) / 1000);
+    };
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    if (stageWrapRef.current) ro.observe(stageWrapRef.current);
+    window.addEventListener("resize", updateScale);
     return () => {
-      ro.disconnect()
-      window.removeEventListener('resize', updateScale)
-    }
-  }, [course])
+      ro.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, [course]);
 
-  if (!target) return null
+  if (!target) return null;
 
-  const ownedRec = academy.owned[target.id]
-  const serial = certId ?? ownedRec?.certId ?? makeCertId(target.id)
-  const issuedDate = formatCertDate(ownedRec?.updatedAt ?? Date.now())
-  const totalLessons = target.lessons.length
-  const learnerName = user.name || '创作者'
+  const ownedRec = academy.owned[target.id];
+  const serial = certId ?? ownedRec?.certId ?? makeCertId(target.id);
+  const issuedDate = formatCertDate(ownedRec?.updatedAt ?? Date.now());
+  const totalLessons = target.lessons.length;
+  const learnerName = user.name || "创作者";
 
   return (
     <Modal open={!!course} onClose={onClose} width={656} label="官方结业证书">
-      <TitleHead title="结业认证证书" right={<IconBtn n="x" label="关闭" onClick={onClose} />} />
+      <TitleHead
+        title="结业认证证书"
+        right={<IconBtn n="x" label="关闭" onClick={onClose} />}
+      />
       <ModalBody className="pt-4">
         <div ref={stageWrapRef} className="flex w-full justify-center">
           <div
@@ -314,9 +347,9 @@ export function CertificateModal({
               style={{
                 width: CERT_W,
                 height: CERT_H,
-                backgroundColor: 'var(--cert-bg)',
+                backgroundColor: "var(--cert-bg)",
                 transform: `scale(${scale})`,
-                transformOrigin: 'top left',
+                transformOrigin: "top left",
               }}
             >
               {/* 背景光轨与星芒 */}
@@ -328,12 +361,16 @@ export function CertificateModal({
               <div
                 aria-hidden
                 className="pointer-events-none absolute top-0 left-0 h-[810px] w-[607.5px]"
-                style={{ backgroundImage: 'var(--cert-vignette)' }}
+                style={{ backgroundImage: "var(--cert-vignette)" }}
               />
 
               {/* 左上角噪点纹理层 */}
               <div className="pointer-events-none absolute top-0 left-0 h-[810px] w-[607.5px] overflow-hidden opacity-[0.09]">
-                <img alt="" className="absolute top-0 left-0 h-[20%] w-[26.67%] max-w-none" src={imgCertGrain} />
+                <img
+                  alt=""
+                  className="absolute top-0 left-0 h-[20%] w-[26.67%] max-w-none"
+                  src={imgCertGrain}
+                />
               </div>
 
               {/* 顶部祝贺标题区 */}
@@ -342,20 +379,24 @@ export function CertificateModal({
                   <div
                     className="inline-flex h-[34.425px] items-center gap-[8.1px] rounded-full border pl-[8.1px] pr-[16.2px]"
                     style={{
-                      backgroundColor: 'var(--cert-badge-bg)',
-                      borderColor: 'var(--cert-badge-border)',
-                      borderWidth: '1.013px',
+                      backgroundColor: "var(--cert-badge-bg)",
+                      borderColor: "var(--cert-badge-border)",
+                      borderWidth: "1.013px",
                     }}
                   >
                     <div
                       className="grid size-[22.275px] shrink-0 place-items-center rounded-full"
-                      style={{ backgroundImage: 'var(--cert-badge-check)' }}
+                      style={{ backgroundImage: "var(--cert-badge-check)" }}
                     >
-                      <img alt="" className="block max-w-none" src={imgCheckBadge} />
+                      <img
+                        alt=""
+                        className="block max-w-none"
+                        src={imgCheckBadge}
+                      />
                     </div>
                     <p
                       className="font-['Noto_Sans_SC:Medium'] text-[15.188px] leading-[22.781px] font-medium tracking-[2.1263px] whitespace-nowrap"
-                      style={{ color: 'var(--cert-badge-text)' }}
+                      style={{ color: "var(--cert-badge-text)" }}
                     >
                       课程已完成
                     </p>
@@ -373,7 +414,7 @@ export function CertificateModal({
                     >
                       <p
                         className="font-['Noto_Sans_SC:Black'] text-[81px] leading-[87.48px] font-black tracking-[-0.81px] whitespace-nowrap"
-                        style={{ color: 'var(--cert-title-glow)' }}
+                        style={{ color: "var(--cert-title-glow)" }}
                       >
                         完成学习！
                       </p>
@@ -381,7 +422,7 @@ export function CertificateModal({
                     <div className="absolute top-[-15.39px] left-0 h-[117.45px] w-[400.95px]">
                       <p
                         className="absolute top-[5.06px] left-0 bg-clip-text font-['Noto_Sans_SC:Black'] text-[72px] leading-[87.48px] font-black tracking-[-0.81px] whitespace-nowrap text-transparent"
-                        style={{ backgroundImage: 'var(--cert-title-grad)' }}
+                        style={{ backgroundImage: "var(--cert-title-grad)" }}
                       >
                         完成学习！
                       </p>
@@ -391,7 +432,9 @@ export function CertificateModal({
 
                 <p className="font-['Noto_Sans_SC:Regular'] text-[20.25px] leading-[30.375px] font-normal whitespace-nowrap text-white/72">
                   <span>从灵感到成片，你已完成全部 </span>
-                  <span className="font-['Noto_Sans_SC:Bold'] font-semibold text-white">{totalLessons}</span>
+                  <span className="font-['Noto_Sans_SC:Bold'] font-semibold text-white">
+                    {totalLessons}
+                  </span>
                   <span> 节课程</span>
                 </p>
               </div>
@@ -407,7 +450,7 @@ export function CertificateModal({
                       <div className="h-[74.925px] w-full overflow-hidden">
                         <p
                           className="truncate bg-clip-text font-['Noto_Sans_SC:Black'] text-[64.8px] leading-[74.52px] font-black whitespace-nowrap text-transparent"
-                          style={{ backgroundImage: 'var(--cert-name-grad)' }}
+                          style={{ backgroundImage: "var(--cert-name-grad)" }}
                         >
                           {learnerName}
                         </p>
@@ -421,18 +464,26 @@ export function CertificateModal({
                       <div
                         aria-hidden
                         className="absolute top-[12.15px] left-[12.15px] size-[85.05px] rounded-full blur-[24.3px]"
-                        style={{ backgroundColor: 'var(--cert-seal-glow)' }}
+                        style={{ backgroundColor: "var(--cert-seal-glow)" }}
                       />
                       <div className="absolute top-0 left-0 flex size-[109.35px] items-center justify-center">
                         <div className="-rotate-90">
-                          <img alt="" className="block max-w-none" src={imgSealRing} />
+                          <img
+                            alt=""
+                            className="block max-w-none"
+                            src={imgSealRing}
+                          />
                         </div>
                       </div>
                       <div
                         className="absolute top-[19.24px] left-[19.24px] grid size-[70.875px] place-items-center overflow-hidden rounded-full shadow-[var(--cert-seal-ring)]"
-                        style={{ backgroundImage: 'var(--cert-seal-bg)' }}
+                        style={{ backgroundImage: "var(--cert-seal-bg)" }}
                       >
-                        <img alt="" className="block max-w-none" src={imgCapIcon} />
+                        <img
+                          alt=""
+                          className="block max-w-none"
+                          src={imgCapIcon}
+                        />
                       </div>
                     </div>
                   </div>
@@ -457,13 +508,19 @@ export function CertificateModal({
                   <div className="flex shrink-0 items-center gap-[10.125px]">
                     <div
                       className="grid size-[24.3px] shrink-0 place-items-center rounded-full"
-                      style={{ backgroundImage: 'var(--cert-done-check)' }}
+                      style={{ backgroundImage: "var(--cert-done-check)" }}
                     >
-                      <img alt="" className="block max-w-none" src={imgCheckRow} />
+                      <img
+                        alt=""
+                        className="block max-w-none"
+                        src={imgCheckRow}
+                      />
                     </div>
                     <p className="font-['Noto_Sans_SC:Medium'] text-[19.238px] leading-[28.856px] font-medium whitespace-nowrap text-white/90">
                       <span>已完成全部 </span>
-                      <span className="font-['Noto_Sans_SC:Bold'] font-bold text-white">{totalLessons}</span>
+                      <span className="font-['Noto_Sans_SC:Bold'] font-bold text-white">
+                        {totalLessons}
+                      </span>
                       <span> 节学习</span>
                     </p>
                   </div>
@@ -471,7 +528,9 @@ export function CertificateModal({
                   <div className="h-[1.013px] min-w-px flex-1 bg-gradient-to-r from-white/25 to-transparent" />
 
                   <div className="flex shrink-0 items-baseline gap-1 font-['JetBrains_Mono:Medium'] text-[17.213px] leading-[25.819px] font-medium whitespace-nowrap">
-                    <span style={{ color: 'var(--cert-count-cyan)' }}>{totalLessons}</span>
+                    <span style={{ color: "var(--cert-count-cyan)" }}>
+                      {totalLessons}
+                    </span>
                     <span className="text-white/45">/</span>
                     <span className="text-white/45">{totalLessons}</span>
                   </div>
@@ -482,7 +541,11 @@ export function CertificateModal({
               <div className="absolute top-[709.76px] left-[48.6px] flex w-[510.3px] items-center justify-between border-t border-white/10 pt-[16.2px]">
                 <div className="flex shrink-0 items-center gap-[8px]">
                   <div className="relative size-[24px] shrink-0 overflow-hidden rounded-xs">
-                    <img alt="" className="size-full max-w-none object-cover" src={imgAcademyMark} />
+                    <img
+                      alt=""
+                      className="size-full max-w-none object-cover"
+                      src={imgAcademyMark}
+                    />
                   </div>
                   <p className="font-['Noto_Sans_SC:Bold'] text-[17.213px] leading-[25.819px] font-bold tracking-[0.6885px] whitespace-nowrap text-white/88">
                     万象拓影 · 学院
@@ -502,7 +565,7 @@ export function CertificateModal({
                   <dd className="flex items-center leading-[13.163px]">
                     <button
                       type="button"
-                      onClick={() => copyText(serial, '证书编号已复制')}
+                      onClick={() => copyText(serial, "证书编号已复制")}
                       title="点击复制证书编号"
                       className="flex cursor-pointer items-center p-0 font-['JetBrains_Mono:Regular'] text-[13.163px] leading-[13.163px] font-normal whitespace-nowrap text-white/62 transition-colors hover:text-white"
                     >
@@ -519,7 +582,7 @@ export function CertificateModal({
         note={
           <button
             type="button"
-            onClick={() => copyText(serial, '证书编号已复制')}
+            onClick={() => copyText(serial, "证书编号已复制")}
             className="inline-flex items-center gap-1 text-fg-3 transition-colors hover:text-accent"
           >
             <span>证书编号：{serial}</span>
@@ -533,8 +596,8 @@ export function CertificateModal({
         <Btn
           v="primary"
           onClick={() => {
-            toast.success(`《${target.title}》结业证书已保存至本地下载队列`)
-            onClose()
+            toast.success(`《${target.title}》结业证书已保存至本地下载队列`);
+            onClose();
           }}
         >
           <Download size={16} />
@@ -542,7 +605,7 @@ export function CertificateModal({
         </Btn>
       </ModalFoot>
     </Modal>
-  )
+  );
 }
 
 function OrderRow({ label, children }: { label: string; children: ReactNode }) {
@@ -551,20 +614,23 @@ function OrderRow({ label, children }: { label: string; children: ReactNode }) {
       <dt className="shrink-0 text-fg-3">{label}</dt>
       <dd className="min-w-0 text-right text-fg-2">{children}</dd>
     </div>
-  )
+  );
 }
 
 /** 确定性演示支付二维码矩阵（白底深色码点 + 品牌中心标识） */
 function AcademyQrCode({ seed }: { seed: number }) {
-  const n = 23
-  let s = 20260801 + seed * 97
-  const rand = () => ((s = (s * 16807) % 2147483647) / 2147483647)
-  const isFinder = (x: number, y: number) => (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8)
-  const isCenter = (x: number, y: number) => x >= 8 && x <= 14 && y >= 8 && y <= 14
-  let d = ''
+  const n = 23;
+  let s = 20260801 + seed * 97;
+  const rand = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const isFinder = (x: number, y: number) =>
+    (x < 8 && y < 8) || (x >= n - 8 && y < 8) || (x < 8 && y >= n - 8);
+  const isCenter = (x: number, y: number) =>
+    x >= 8 && x <= 14 && y >= 8 && y <= 14;
+  let d = "";
   for (let y = 0; y < n; y++) {
     for (let x = 0; x < n; x++) {
-      if (!isFinder(x, y) && !isCenter(x, y) && rand() < 0.52) d += `M${x} ${y}h1v1h-1z`
+      if (!isFinder(x, y) && !isCenter(x, y) && rand() < 0.52)
+        d += `M${x} ${y}h1v1h-1z`;
     }
   }
   for (const [x, y] of [
@@ -572,16 +638,25 @@ function AcademyQrCode({ seed }: { seed: number }) {
     [n - 7, 0],
     [0, n - 7],
   ]) {
-    d += `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`
+    d += `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`;
   }
   return (
-    <div role="img" aria-label="课程支付演示二维码" className="relative size-40">
-      <svg viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges" aria-hidden className="size-full text-black">
+    <div
+      role="img"
+      aria-label="课程支付演示二维码"
+      className="relative size-40"
+    >
+      <svg
+        viewBox={`0 0 ${n} ${n}`}
+        shapeRendering="crispEdges"
+        aria-hidden
+        className="size-full text-black"
+      >
         <path d={d} fill="currentColor" fillRule="evenodd" />
       </svg>
       <span className="absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-xs bg-white">
         <WxLogoMarkDark size={24} />
       </span>
     </div>
-  )
+  );
 }

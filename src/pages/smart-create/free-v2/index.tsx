@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { Breadcrumb, TopBar } from '@/aurora-kit'
-import { navigate } from '@/app/router'
+import { navigate, useSubPath } from '@/app/router'
+import References from '@/pages/knowledge/References'
+import { useKnowledgeKey } from '@/pages/knowledge/store'
+import { saveScriptProject, useSmartStore } from '../store'
 import { StepsBar, StepsProvider } from '../element/Chrome'
 import Editor from '../element/editor/Editor'
 import type { ActSnap } from '../element/editor/model'
@@ -23,13 +26,17 @@ import { STEP, STEPS, outputOf, toAnalysis } from './data'
  * 每次生成 / 解析脚本后重建后续步骤；各步骤到达后保持挂载（隐藏切换），返回上一步不丢失状态。
  */
 export default function FreeCreateV2() {
-  const [step, setStep] = useState<number>(STEP.script)
-  const [reached, setReached] = useState<number>(STEP.script)
-  const [brief, setBrief] = useState<Brief | null>(null)
-  const [data, setData] = useState<Analysis | null>(null)
+  const [, from, id] = useSubPath()
+  const space = useKnowledgeKey()
+  const { projects } = useSmartStore()
+  const initial = from === 'project' ? projects.find(p => p.id === id)?.script?.brief : undefined
+  const [step, setStep] = useState<number>(initial ? STEP.edit : STEP.script)
+  const [reached, setReached] = useState<number>(step)
+  const [brief, setBrief] = useState<Brief | null>(initial ?? null)
+  const [data, setData] = useState<Analysis | null>(() => initial ? toAnalysis(initial, 0) : null)
   const [rev, setRev] = useState(0)
   // 输出设置：选择模型 / 视频时长（只读）/ 视频比例 / 清晰度，默认带出第一步的创作参数，可在后续步骤的输出设置抽屉中修改
-  const [params, setParams] = useState<Params | null>(null)
+  const [params, setParams] = useState<Params | null>(initial?.params ?? null)
   const output = params && outputOf(params)
   // 脚本编辑同步的片段（片段生成的输入）；片段生成同步的片段（剪辑合成的视频素材）
   const [edited, setEdited] = useState<ActSnap[]>([])
@@ -39,6 +46,10 @@ export default function FreeCreateV2() {
   const go = (i: number) => (setStep(i), setReached((r) => Math.max(r, i)))
 
   const start = (b: Brief) => {
+    if (b.references) {
+      const projectId = saveScriptProject(space, b, initial ? id : undefined)
+      navigate(`smart-create/free/project/${projectId}`)
+    }
     const r = rev + 1
     setRev(r)
     setBrief(b)
@@ -50,14 +61,20 @@ export default function FreeCreateV2() {
     setReached(STEP.edit)
     setStep(STEP.edit)
   }
-  const name = brief?.product?.name ?? '自主创作'
+  const name = brief?.productName || brief?.product?.name || '自主创作'
   const extra = params && <OutputSettings value={params} onChange={setParams} withStyle={false} />
 
   return (
     <StepsProvider value={STEPS}>
       <div className="g-sec content-start">
-        <TopBar left={<Breadcrumb path={['万象智作', '自主创作']} onGo={(d) => d === 0 && navigate('smart-create')} />} right={<StepsBar step={step} onJump={setStep} />} />
-        <SelectScript hidden={step !== STEP.script} onDone={start} flushSegmented />
+        <TopBar left={
+          <div className="flex min-w-0 items-center gap-3">
+            <Breadcrumb path={['万象智作', from === 'knowledge-base' ? '商品营销脚本' : '自主创作']} onGo={(d) => d === 0 && navigate('smart-create')} />
+            {step !== STEP.script && brief?.references && <References refs={brief.references} disabled={brief.scope?.length === 0} />}
+          </div>
+        } right={<StepsBar step={step} onJump={setStep} />} />
+        <SelectScript hidden={step !== STEP.script} onDone={start} flushSegmented initial={initial}
+          marketing={from === 'knowledge-base' ? { baseId: id } : undefined} />
         {brief && data && params && output && (
           <>
             {/* 逆向工坊步骤内部按 0 / 2 跳转上一步 / 下一步，对应本流程的生成脚本 / 片段生成 */}

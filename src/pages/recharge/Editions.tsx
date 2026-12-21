@@ -1,68 +1,23 @@
-import { Btn, Headphones, WxBean } from '@/aurora-kit'
-import { EditionEmblem } from '@/app/TierEmblem'
-import PerkList from './PerkList'
+import { Headphones } from '@/aurora-kit'
+import PricingCard from './PricingCard'
 import type { Edition } from './data'
 
 const wan = (n: number) => n.toLocaleString('zh-CN', { maximumFractionDigits: 1 })
 
-/**
- * 企业年度方案卡片（团队版 · 年付下与团队版 / 旗舰版同排，只读，单独联系销售）：样式与会员卡片一致。
- * 7 行子网格与会员卡片逐行对齐：名称 → 年费 →（席位行留空）→ 年度影豆 → 联系销售 → 权益 → 充值权益。
- */
+/** 定制采购只接受年度签约，不参与订阅折扣。 */
 export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void }) {
   return (
-    <article
-      aria-label={`${e.name}（年度方案，联系销售开通）`}
-      className="relative row-span-7 grid grid-rows-subgrid gap-y-0 rounded-lg border border-line-2 bg-[var(--glass)] p-5 backdrop-blur-xl transition-[border-color,box-shadow] duration-300 ease-[var(--ease-ui8)] hover:border-[var(--border-strong)]"
+    <PricingCard
+      product={e}
+      price={Math.round(e.price * 10000)}
+      unit="年"
+      priceNote="年度签约 · 暂不支持在线购买"
+      action={<><Headphones size={16} />联系销售</>}
+      onAction={onSales}
     >
-      {/* ① 名称 + 适用客户：结构与会员卡片一致（48 徽章 + 名称同行，说明另起一行） */}
-      <div>
-        <div className="flex items-center gap-2.5">
-          <EditionEmblem kind={e.emblem} size={48} className="-my-2 -ml-1" />
-          <span className="min-w-0 flex-1 truncate text-[16px] font-bold text-fg">{e.name}</span>
-        </div>
-        <p className="mt-2 text-[12px] leading-5 text-fg-3">{e.desc}</p>
-      </div>
-
-      {/* ② 年费：完整金额展示（与会员卡片一致，不用「万」缩写） */}
-      <div className="mt-4">
-        <div className="flex items-baseline gap-1">
-          <span className="text-[16px] font-bold text-fg">¥</span>
-          <span className="num text-[36px] leading-none font-bold text-fg">{Math.round(e.price * 10000).toLocaleString()}</span>
-          <span className="text-[12px] text-fg-3">/年</span>
-        </div>
-        <div className="mt-2 text-[12px] leading-5 text-fg-3">年度签约 · 暂不支持在线购买</div>
-      </div>
-
-      {/* ③ 席位行：方案无自助席位配置，留空以对齐会员卡片 */}
-      <div />
-
-      {/* ④ 年度影豆 */}
-      <div className="mt-3 rounded-md bg-surface-2/60 p-3.5">
-        <div className="text-[12px] text-fg-3">年度影豆</div>
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <WxBean size={16} />
-          <span className="num text-[24px] leading-none font-bold text-fg">{wan(e.beans)}</span>
-          <span className="text-[12px] text-fg-2">万影豆 / 年</span>
-        </div>
-        <div className="mt-1.5 text-[12px] leading-5 text-fg-3">月均 {e.monthly}影豆</div>
-      </div>
-
-      {/* ⑤ 单独联系销售 */}
-      <div className="mt-5">
-        <Btn onClick={onSales} className="w-full gap-1.5">
-          <Headphones size={16} />
-          联系销售
-        </Btn>
-      </div>
-
-      {/* ⑥ 权益 */}
-      <PerkList perks={e.perks} />
-
-      {/* ⑦ 充值权益：充值金额 → 得影豆（窄卡片下也不折行） */}
-      <section aria-label={`${e.name}充值权益`} className="mt-5 rounded-md bg-surface-2/60 p-3.5">
-        <div className="text-[12px] text-fg-3">充值权益</div>
-        <table className="mt-2 w-full text-[12px]">
+      <section aria-label={`${e.name}充值权益`} className="mt-3 rounded-md bg-surface-2 p-4">
+        <div className="text-sm font-semibold text-fg">充值权益</div>
+        <table className="mt-2 w-full text-xs">
           <thead>
             <tr className="text-fg-3">
               <th scope="col" className="pb-1 text-left font-normal">
@@ -77,16 +32,16 @@ export function EditionCard({ e, onSales }: { e: Edition; onSales: () => void })
             {e.bonus.map(([pay, get]) => (
               <tr key={pay}>
                 <td className="py-1 text-fg-2">
-                  <span className="num text-[14px] font-bold text-fg">{wan(pay)}</span> 万元
+                  <span className="num text-sm font-bold text-fg">{wan(pay)}</span> 万元
                 </td>
                 <td className="py-1 text-right text-fg-2">
-                  <span className="num text-[14px] font-bold text-accent">{wan(get)}</span> 万
+                  <span className="num text-sm font-bold text-accent">{wan(get)}</span> 万
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </section>
-    </article>
+    </PricingCard>
   )
 }

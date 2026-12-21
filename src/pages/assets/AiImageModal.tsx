@@ -187,17 +187,17 @@ export function LibraryDrawer({ open, onClose, onConfirm }: { open: boolean; onC
   })
   const foot = (
     <>
-      <div className="flex min-w-0 items-center gap-3">
-        {picked ? <img src={picked.src} alt={picked.name} draggable={false} className="anim-fade-up size-10 rounded-sm object-cover" /> : <span className="size-10 rounded-sm bg-surface-2" />}
-        <span className="truncate text-[13px] text-fg-3">{picked ? <span className="text-fg">{picked.name}</span> : '请选择一张图片作为参考图'}</span>
-      </div>
-      <div className="flex shrink-0 gap-2">
-        <Btn v="ghost" onClick={onClose}>
-          取消
-        </Btn>
+      <div className="flex flex-wrap gap-2">
         <Btn disabled={!picked} onClick={() => picked && (onConfirm(picked), onClose())}>
           确认
         </Btn>
+        <Btn v="ghost" onClick={onClose}>
+          取消
+        </Btn>
+      </div>
+      <div className="ml-auto flex min-w-0 items-center gap-3">
+        {picked ? <img src={picked.src} alt={picked.name} draggable={false} className="anim-fade-up size-10 rounded-sm object-cover" /> : <span className="size-10 rounded-sm bg-surface-2" />}
+        <span className="truncate text-[13px] text-fg-3">{picked ? <span className="text-fg">{picked.name}</span> : '请选择一张图片作为参考图'}</span>
       </div>
     </>
   )
