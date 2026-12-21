@@ -2,8 +2,8 @@ import { useState } from 'react'
 import {
   BellRing, Btn, Check, CheckIcon, ConfirmModal, Field, Modal, ModalBody, ModalFoot, TitleHead, X,
 } from '@/aurora-kit'
-import { TODAY, type Inspo } from './data'
-import { defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, videoTags, type Period, type SearchQuery, type Subscription } from './discovery'
+import { DOUYIN_SAMPLE, TODAY } from './data'
+import { defaultVideoTag, orders, periods, queryKey, queryLabel, selectVideos, SUBSCRIPTION_LIMIT, videoTags, type SearchQuery, type Subscription } from './discovery'
 
 const frequencies = [
   { days: 1, label: '每天更新' },
@@ -15,7 +15,6 @@ type Props = {
   initial?: Subscription
   subscriptions: Subscription[]
   query: SearchQuery
-  videos: Inspo[]
   onSave: (next: Subscription, replace?: Subscription) => void
   onRemove: (sub: Subscription) => void
   onClose: () => void
@@ -42,16 +41,16 @@ function InlineSelect<T extends string>({ label, items, value, onChange }: {
   )
 }
 
-export default function SubscriptionDialog({ initial, subscriptions, query, videos, onSave, onRemove, onClose }: Props) {
+export default function SubscriptionDialog({ initial, subscriptions, query, onSave, onRemove, onClose }: Props) {
   const label = queryLabel(query)
-  const [period, setPeriod] = useState<Period>(initial?.period ?? '不限')
-  const [order, setOrder] = useState(initial?.order ?? orders[0])
-  const [videoTag, setVideoTag] = useState(initial?.videoTag ?? defaultVideoTag)
+  const [period, setPeriod] = useState(query.period)
+  const [order, setOrder] = useState(query.order)
+  const [videoTag, setVideoTag] = useState(query.videoTag ?? defaultVideoTag)
   const [intervalDays, setIntervalDays] = useState<IntervalDays>(initial?.intervalDays === 7 ? 7 : 1)
   const [confirm, setConfirm] = useState(false)
   const [replace, setReplace] = useState<Subscription>()
   const full = !initial && subscriptions.length === SUBSCRIPTION_LIMIT
-  const count = selectVideos(videos, TODAY, '', { order, period, videoTag }).slice(0, 20).length
+  const count = selectVideos(DOUYIN_SAMPLE, TODAY, query.keyword, { category: query.category, order, period, videoTag }).slice(0, 20).length
   const title = initial ? '编辑订阅' : full ? '替换订阅' : '订阅关键词'
   const save = () => {
     onSave({ keyword: query.keyword, category: query.category, period, order, videoTag, intervalDays, paused: initial?.paused ?? false }, full ? replace : undefined)

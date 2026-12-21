@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
   ActionBtn,
   ArrowLeft,
-  ArrowUpDown,
   AuroraBg,
   Bell,
   BellRing,
@@ -10,7 +9,6 @@ import {
   CalendarDays,
   Clock,
   ConfirmModal,
-  Dropdown,
   ExternalLink,
   FEED_CARD_EXTRA,
   FeedVideoCard,
@@ -39,10 +37,9 @@ import { useSearchTasks } from "./SearchTasks"
 import SearchStatus from "./SearchStatus"
 import DiscoveryBar, { FeedDateFilter } from "./DiscoveryBar"
 import SubscriptionDialog from "./SubscriptionDialog"
-import VideoTagFilter from "./VideoTagFilter"
 import {
-  defaults, defaultVideoTag, orders, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
-  type Order, type Period, type SearchQuery, type Subscription, type VideoTag,
+  defaults, queryKey, queryLabel, readSubscriptions, saveSubscription, selectVideos, subscriptionFeed, SUBSCRIPTION_LIMIT,
+  type SearchQuery, type Subscription,
 } from "./discovery"
 import {
   DOUYIN_SAMPLE,
@@ -61,18 +58,16 @@ const PAGE = 20
 const SK_RATIOS = [9 / 16, 1, 3 / 4, 9 / 16, 4 / 3, 3 / 4, 9 / 16, 1]
 
 const subscriptionPath = 'inspiration/subscriptions'
-const resultPeriods: Period[] = ['不限', '近 1 天', '近 7 天', '近半年']
-const resultDefaults: { period: Period; order: Order; videoTag: VideoTag } = { period: resultPeriods[0], order: orders[0], videoTag: defaultVideoTag }
+const emptyQuery: SearchQuery = { keyword: '', ...defaults }
 
 export default function InspirationPage() {
   const key = `inspiration:subscriptions:v1:${useUser().id}:${useSpaceId()}`
   const [subscriptions, setSubscriptions] = useState(() => readSubscriptions(key))
-  const [editor, setEditor] = useState<{ initial?: Subscription; query: SearchQuery; videos: Inspo[] } | null>(null)
+  const [editor, setEditor] = useState<{ initial?: Subscription; query: SearchQuery } | null>(null)
   const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [selected, setSelected] = useState('')
   const [draft, setDraft] = useState<SearchQuery | null>(null)
   const [range, setRange] = useState(() => lastDays(7, TODAY))
-  const [resultFilters, setResultFilters] = useState(resultDefaults)
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
   const cancelTrigger = useRef<HTMLButtonElement>(null)
@@ -95,7 +90,6 @@ export default function InspirationPage() {
     setCur(null)
     setEditor(null)
     setCancelTarget(null)
-    setResultFilters(resultDefaults)
   }, [section, id])
   useEffect(() => {
     if (!task) {
@@ -109,26 +103,22 @@ export default function InspirationPage() {
     }
   }, [section, id, task, markSeen])
 
-  const batch = useMemo(() => {
+  const list = useMemo(() => {
     if (!mine) return selectVideos(INSPOS, TODAY, '', { ...defaults, period: range })
     if (task) return task.ids.flatMap(id => DOUYIN_SAMPLE.filter(video => video.id === id))
     return subscriptionFeed(DOUYIN_SAMPLE, TODAY, current ? [current] : subscriptions)
   }, [task, range, mine, current, subscriptions])
-  const list = useMemo(() => preview
-    ? selectVideos(batch, TODAY, '', resultFilters)
-    : batch, [batch, preview, resultFilters])
 
   const changeTab = (index: number) => {
     setSelected('')
     setDraft(null)
     setEditor(null)
     setCur(null)
-    setResultFilters(resultDefaults)
     navigate(index === 1 ? subscriptionPath : 'inspiration')
     showFirst()
   }
-  const compose = ({ keyword, category }: SearchQuery) => {
-    setDraft({ keyword, category })
+  const compose = ({ keyword, category, period, videoTag, order }: SearchQuery) => {
+    setDraft({ keyword, category, period, videoTag, order })
     navigate(subscriptionPath)
     showFirst()
   }
@@ -136,9 +126,7 @@ export default function InspirationPage() {
     changeTab(1)
     setSelected(queryKey(sub))
   }
-  const edit = (sub: Subscription) => setEditor({
-    initial: sub, query: sub, videos: selectVideos(DOUYIN_SAMPLE, TODAY, sub.keyword, { ...defaults, category: sub.category }),
-  })
+  const edit = (sub: Subscription) => setEditor({ initial: sub, query: sub })
   const updateSubscriptions = (next: Subscription[], message: string) => {
     setSubscriptions(next)
     try {
@@ -195,25 +183,6 @@ export default function InspirationPage() {
       </div>
     )
   }
-  const resultControls = (
-    <div aria-label="视频结果筛选" role="group" className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 [&_button]:min-h-11 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
-      <Dropdown
-        label="发布时间"
-        icon={<CalendarDays size={16} aria-hidden />}
-        options={resultPeriods.map(period => period === '不限' ? '发布时间不限' : period)}
-        value={resultFilters.period === '不限' ? '发布时间不限' : resultFilters.period}
-        onChange={value => setResultFilters(filters => ({ ...filters, period: value === '发布时间不限' ? '不限' : value as Period }))}
-      />
-      {preview && <VideoTagFilter value={resultFilters.videoTag} onChange={videoTag => setResultFilters(filters => ({ ...filters, videoTag }))} />}
-      <Dropdown
-        label="排序方式"
-        icon={<ArrowUpDown size={16} aria-hidden />}
-        options={[orders[0], ...orders.slice(1).reverse()]}
-        value={resultFilters.order}
-        onChange={value => setResultFilters(filters => ({ ...filters, order: value as Order }))}
-      />
-    </div>
-  )
   return (
     <div ref={root} className="g-sec relative content-start pb-10">
       {(!mine || (section === 'subscriptions' && showComposer)) && (
@@ -244,12 +213,12 @@ export default function InspirationPage() {
                   onClick={() => {
                     if (existing) select(existing)
                     else if (remaining < 0) changeTab(1)
-                    else setEditor({ query: preview, videos: batch })
+                    else setEditor({ query: preview })
                   }}
                 >{existing ? '查看订阅' : remaining < 0 ? '管理订阅' : remaining === 0 ? '替换订阅' : '订阅此关键词'}</ActionBtn>
               </>
             ) : subscriptions.length > 0 && (
-              <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose({ keyword: '' })}>
+              <ActionBtn primary="accent" icon={<Search size={16} />} onClick={() => showComposer ? setDraft(null) : compose(emptyQuery)}>
                 {showComposer ? '收起检索' : '检索视频'}
               </ActionBtn>
             )}
@@ -261,7 +230,7 @@ export default function InspirationPage() {
         <>
           {showComposer && (
             <DiscoveryBar
-              key={JSON.stringify(draft)} initial={draft ?? { keyword: '' }}
+              key={JSON.stringify(draft)} initial={draft ?? emptyQuery}
               fullBleed={section === 'subscriptions'}
               subscriptions={subscriptions} onSelect={select}
               onClose={subscriptions.length ? () => setDraft(null) : undefined}
@@ -328,23 +297,13 @@ export default function InspirationPage() {
                 : `。还可订阅 ${remaining} 个关键词，确认订阅后才会定期推送。`)}
             </p>
           </div>
-          <Btn v="secondary" s="sm" onClick={() => compose(preview)}><Pencil size={16} />修改关键词</Btn>
+          <Btn v="secondary" s="sm" onClick={() => compose(preview)}><Pencil size={16} />修改检索条件</Btn>
         </div>
       )}
-      {preview && resultControls}
       {list.length ? (
-        <Feed key={JSON.stringify([id, mine ? resultFilters : range, mine, selected])} items={list} onOpen={setCur} />
+        <Feed key={JSON.stringify([section, id, mine ? selected : range])} items={list} onOpen={setCur} />
       ) : !mine ? (
         <Empty icon={<CalendarDays size={32} />} title="所选日期内暂无推荐视频" detail={`${fmtRange(range)} 没有视频，可试试其他日期。`} action="查看近 30 天" onClick={() => { setRange(lastDays(30, TODAY)); showFirst() }} />
-      ) : preview && resultFilters.videoTag !== defaultVideoTag ? (
-        <Empty icon={<Search size={32} />} title="当前筛选下暂无视频"
-          detail={`未找到符合「${resultFilters.videoTag}」及所选发布时间的视频。`}
-          action="清除筛选"
-          onClick={() => setResultFilters(filters => ({ ...filters, period: '不限', videoTag: defaultVideoTag }))} />
-      ) : preview && batch.length > 0 ? (
-        <Empty icon={<CalendarDays size={32} />} title="所选时间内暂无视频"
-          detail="放宽发布时间可查看本批结果中的其他视频。" action="查看全部时间"
-          onClick={() => setResultFilters(filters => ({ ...filters, period: '不限' }))} />
       ) : current ? (
         <Empty icon={<Bell size={32} className="text-accent" />} title={current.paused ? '订阅已暂停' : '暂时没有符合条件的视频'}
           detail={current.paused ? '恢复后将按原有设置继续推送。' : '可以放宽发布时间，或等待下次更新。'}

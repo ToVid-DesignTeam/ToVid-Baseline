@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
-  AuroraBg, Btn, CheckIcon, ChevronDown, Clock, DateRangePicker, Field, Menu,
+  ArrowUpDown, AuroraBg, Btn, CalendarDays, CheckIcon, ChevronDown, Clock, DateRangePicker, Dropdown, Field, Menu,
   RefreshCw, Search, X, useCompact, type DateRange,
 } from '@/aurora-kit'
-import { categories, queryKey, SUBSCRIPTION_LIMIT, type Category, type SearchQuery, type Subscription } from './discovery'
+import { categories, defaultVideoTag, orders, periods, queryKey, SUBSCRIPTION_LIMIT, type Category, type SearchQuery, type Subscription } from './discovery'
+import VideoTagFilter from './VideoTagFilter'
 
 const suggestions = [
   ['通勤穿搭', '美妆护肤', '跑鞋', '液体钙儿童'],
@@ -112,12 +113,16 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   const [batch, setBatch] = useState(0)
   const [value, setValue] = useState(initial.keyword)
   const [category, setCategory] = useState(initial.category)
+  const [period, setPeriod] = useState(initial.period)
+  const [videoTag, setVideoTag] = useState(initial.videoTag ?? defaultVideoTag)
+  const [order, setOrder] = useState(initial.order)
   const input = useRef<HTMLInputElement>(null)
   const compact = useCompact()
   const term = value.trim()
-  const query = { keyword: term, category }
+  const query = { keyword: term, category, period, videoTag, order }
   const key = queryKey(query)
-  const subscribed = subscriptions.find(s => queryKey(s) === key)
+  const subscribed = subscriptions.find(s => queryKey(s) === key && s.period === period &&
+    (s.videoTag ?? defaultVideoTag) === videoTag && s.order === order)
   const action = subscribed ? '查看订阅' : '一键检索'
   const fill = (word: string) => {
     setValue(word)
@@ -177,6 +182,23 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             <span className="hidden @min-md:inline">{action}</span>
           </Btn>
         </form>
+        <div role="group" aria-label="检索条件" className="mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
+          <Dropdown
+            label="发布时间"
+            icon={<CalendarDays size={16} aria-hidden />}
+            options={periods.map(item => item === '不限' ? '发布时间不限' : item)}
+            value={period === '不限' ? '发布时间不限' : period}
+            onChange={value => setPeriod(periods.find(item => item === value) ?? '不限')}
+          />
+          <VideoTagFilter value={videoTag} onChange={setVideoTag} />
+          <Dropdown
+            label="排序方式"
+            icon={<ArrowUpDown size={16} aria-hidden />}
+            options={[orders[0], ...orders.slice(1).reverse()]}
+            value={order}
+            onChange={value => setOrder(orders.find(item => item === value) ?? orders[0])}
+          />
+        </div>
         <div role="status" className="mt-3 flex items-center justify-center gap-1 text-xs text-fg-2">
           {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : (
             <><Clock size={16} />检索完成后自动显示结果，离开此页也会收到站内通知。</>

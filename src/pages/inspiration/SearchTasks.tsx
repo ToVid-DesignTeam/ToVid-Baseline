@@ -19,9 +19,11 @@ function readTask(key: string): SearchTask | undefined {
   try {
     const saved = JSON.parse(sessionStorage.getItem(key) ?? '[]')
     // 旧版按最新在前保存多条检索，只恢复第一条有效记录。
-    if (Array.isArray(saved)) return saved.find(t => typeof t?.id === 'string' &&
+    if (!Array.isArray(saved)) return
+    const task = saved.find(t => typeof t?.id === 'string' &&
       typeof t.keyword === 'string' && Number.isFinite(t.started) && Array.isArray(t.ids) &&
       ['pending', 'ready', 'empty', 'failed'].includes(t.state))
+    if (task) return { ...defaults, ...task }
   } catch {
     // 禁用浏览器存储时仍可在当前应用内切换页面。
   }
@@ -29,7 +31,7 @@ function readTask(key: string): SearchTask | undefined {
 
 function finish(task: SearchTask): SearchTask {
   if (!navigator.onLine) return { ...task, state: 'failed' }
-  const ids = selectVideos(DOUYIN_SAMPLE, TODAY, task.keyword, { ...defaults, category: task.category }).map(v => v.id)
+  const ids = selectVideos(DOUYIN_SAMPLE, TODAY, task.keyword, task).map(v => v.id)
   return { ...task, ids, state: ids.length ? 'ready' : 'empty' }
 }
 
@@ -78,9 +80,9 @@ export default function SearchTasks({ children }: { children: ReactNode }) {
     return () => { dismiss(id) }
   }, [task])
 
-  const start = ({ keyword, category }: SearchQuery) => {
+  const start = ({ keyword, category, period, videoTag, order }: SearchQuery) => {
     const started = Date.now()
-    setTask({ id: String(started), keyword, category, started, state: 'pending', ids: [], seen: false })
+    setTask({ id: String(started), keyword, category, period, videoTag, order, started, state: 'pending', ids: [], seen: false })
     navigate(`inspiration/search/${started}`)
   }
   const cancel = () => setTask(undefined)

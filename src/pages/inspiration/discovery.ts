@@ -14,14 +14,13 @@ export const categories = [
   '体育', '休闲娱乐', '汽车', '生活记录',
 ] as const
 export type Category = Exclude<typeof categories[number], '垂类不限'>
-// 旧检索和订阅没有垂类字段，沿用不限垂类的行为。
-export type SearchQuery = { keyword: string; category?: Category }
 export type Period = (typeof periods)[number]
 export type Order = (typeof orders)[number]
-export type Filters = { period: Period | DateRange; order: Order; category?: Category; videoTag?: VideoTag }
-export type Subscription = SearchQuery & { period: Period; order: Order; videoTag?: VideoTag; paused: boolean; intervalDays?: 1 | 7 }
+export type SearchQuery = { keyword: string; category?: Category; period: Period; order: Order; videoTag?: VideoTag }
+export type Filters = Omit<SearchQuery, 'keyword' | 'period'> & { period: Period | DateRange }
+export type Subscription = SearchQuery & { paused: boolean; intervalDays?: 1 | 7 }
 export const SUBSCRIPTION_LIMIT = 5
-export const defaults: Filters = { period: '不限', order: '综合排序' }
+export const defaults = { period: periods[0], order: orders[0], videoTag: defaultVideoTag }
 
 export const normalize = (text: string) => text.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
 export const queryKey = ({ keyword, category }: SearchQuery) => JSON.stringify([normalize(keyword), category])

@@ -40,7 +40,7 @@ export default function SearchStatus({ task, onEdit, onRetry }: {
           <p className="mt-3 text-sm leading-6 break-words text-fg-2">
             {pending ? '检索完成后将自动显示结果' : failed
               ? `暂时无法检索「${queryLabel(task)}」，请检查网络后重试。`
-              : `没有与「${queryLabel(task)}」匹配的视频，试试其他关键词或垂类。`}
+              : `没有符合当前条件的「${queryLabel(task)}」视频，试试放宽筛选条件或更换关键词。`}
           </p>
         </div>
         {pending && (
@@ -49,7 +49,7 @@ export default function SearchStatus({ task, onEdit, onRetry }: {
         <div className="mt-8 flex items-center gap-3">
           {failed && <Btn onClick={onRetry}>重新检索</Btn>}
           <Btn v={pending || failed ? 'secondary' : 'primary'} onClick={onEdit}>
-            {pending ? '取消检索' : '修改关键词'}
+            {pending ? '取消检索' : '修改检索条件'}
           </Btn>
         </div>
       </div>
