@@ -19,7 +19,7 @@ type Props = {
 }
 
 /** 主推色同时用于推荐条、卡面底色、额度区和购买按钮。 */
-const creator = '[--offer:var(--blue)] [--offer-end:color-mix(in_srgb,var(--blue)_72%,var(--accent))]'
+const creator = '[--offer:var(--accent-press)] [--offer-end:color-mix(in_srgb,var(--accent-press)_85%,var(--color-black))]'
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
