@@ -9,6 +9,7 @@ import { SearchEntry, SearchPalette } from './app/GlobalSearch'
 import { useCurrentSpace, useSpaceId, useSpaceSwitching } from './app/user'
 import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
+import FestivalModal from './app/welfare/FestivalModal'
 import WelfareModal from './app/welfare/WelfareModal'
 import { AiTagReviewPage, useHasAiTagReviewPage } from './pages/assets/AssetTagDrawer'
 import SearchTasks from './pages/inspiration/SearchTasks'
@@ -72,6 +73,7 @@ export default function App() {
             <div className={hasAiReview ? 'hidden' : 'contents'}>{switching ? <SpaceSkeleton /> : <Page key={space} />}</div>
             {hasAiReview && <AiTagReviewPage fromLabel={route.label} />}
             <WelfareModal />
+            <FestivalModal />
           </GridLayout>
         </div>
       </div>

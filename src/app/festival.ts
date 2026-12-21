@@ -25,6 +25,27 @@ function status() {
   return now < START ? 'upcoming' : 'live'
 }
 
+function isActive(phase: ReturnType<typeof status>) {
+  return phase === 'live' || (import.meta.env.DEV && phase === 'upcoming')
+}
+
+// 演示账户按用户和活动去重；预览不占用正式活动的首登机会。
+const seen = new Set<string>()
+export function takeFestivalOnLogin(userId: string) {
+  const phase = status()
+  if (!isActive(phase)) return false
+  const key = `recharge.festivalShown:${START}:${phase}:${userId}`
+  if (seen.has(key)) return false
+  seen.add(key)
+  try {
+    if (localStorage.getItem(key)) return false
+    localStorage.setItem(key, '1')
+  } catch {
+    // 存储不可用时，当前页面内仍只展示一次。
+  }
+  return true
+}
+
 function schedule() {
   const now = Date.now()
   if (now >= END) return
@@ -59,7 +80,7 @@ export function useFestivalStatus() {
   const phase = useSyncExternalStore(subscribe, status)
   const upcoming = phase === 'upcoming'
   return {
-    active: phase === 'live' || (import.meta.env.DEV && upcoming),
+    active: isActive(phase),
     upcoming,
     toggle: import.meta.env.DEV && phase !== 'ended' ? togglePreview : undefined,
   }

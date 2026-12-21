@@ -65,7 +65,7 @@ function WelcomeNotice() {
 
 /** 两条营销通知共用一个固定高度的栏位，切换时不挤压下方内容。 */
 export default function WelfareBanner({ hidden }: { hidden?: boolean }) {
-  const { banner, dismissed, claimed, open } = useWelfare()
+  const { banner, dismissed, claimed, open, festivalOpen } = useWelfare()
   const { active, upcoming } = useFestivalStatus()
   const [second, setSecond] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -81,12 +81,12 @@ export default function WelfareBanner({ hidden }: { hidden?: boolean }) {
       setSecond(false)
       return
     }
-    if (!show || open || hovered || focused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!show || open || festivalOpen || hovered || focused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const t = window.setInterval(() => {
       if (!document.hidden) switchNotice()
     }, 5000)
     return () => window.clearInterval(t)
-  }, [rotate, show, open, hovered, focused, second])
+  }, [rotate, show, open, festivalOpen, hovered, focused, second])
 
   // 实时测量横幅占位高度写入 --banner-h（含展开 / 收起过渡中的每一帧），供页面以 --app-vh 定高
   const box = useRef<HTMLDivElement>(null)
