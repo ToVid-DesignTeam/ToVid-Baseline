@@ -125,7 +125,6 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
   const subscribed = !inResults && subscriptions.find(s => queryKey(s) === key && s.period === period &&
     (s.videoTag ?? defaultVideoTag) === videoTag && s.order === order)
   const action = subscribed ? '查看订阅' : '一键检索'
-  const homeFilters = fullBleed && !inResults
   const fill = (word: string) => {
     setValue(word)
     input.current?.focus()
@@ -188,7 +187,7 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
             <span className="hidden @min-md:inline">{action}</span>
           </Btn>
         </form>
-        <div role="group" aria-label="检索条件" className={`mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent ${inResults || homeFilters ? '[&_button]:min-h-11 [&_button]:text-sm' : ''}`}>
+        <div role="group" aria-label="检索条件" className="mt-4 flex flex-wrap items-center justify-center gap-3 [&_button]:text-sm [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
           {[
             <Dropdown
               key="period"
@@ -207,12 +206,12 @@ export default function DiscoveryBar({ initial, onSubmit, subscriptions, onSelec
               value={order}
               onChange={value => setOrder(orders.find(item => item === value) ?? orders[0])}
             />,
-          ].map(filter => homeFilters ? (
-            <div key={filter.key} className="relative [&>div>button]:rounded-sm [&>div>button]:border [&>div>button]:border-line-2 [&>div>button]:bg-surface [&>div>button]:pr-9 [&>div>button]:shadow-none [&>div>button:hover]:border-fg-3/50 [&>div>button[aria-expanded=true]]:border-accent [&>div>button[aria-expanded=true]]:bg-accent-soft [&:has(button[aria-expanded=true])>svg]:rotate-180">
+          ].map(filter => (
+            <div key={filter.key} className="relative [&>div>button]:relative [&>div>button]:h-9 [&>div>button]:rounded-sm [&>div>button]:border [&>div>button]:border-line-2 [&>div>button]:bg-surface [&>div>button]:pr-9 [&>div>button]:shadow-none [&>div>button]:after:absolute [&>div>button]:after:inset-x-0 [&>div>button]:after:-inset-y-1 [&>div>button:hover]:border-fg-3/50 [&>div>button[aria-expanded=true]]:border-accent [&>div>button[aria-expanded=true]]:bg-accent-soft [&:has(button[aria-expanded=true])>svg]:rotate-180">
               {filter}
-              <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-3.5 right-3 text-fg-2 motion-safe:transition-transform" />
+              <ChevronDown size={16} aria-hidden className="pointer-events-none absolute top-2.5 right-3 text-fg-2 motion-safe:transition-transform" />
             </div>
-          ) : filter)}
+          ))}
         </div>
         {(!inResults || term.length > 40) && <div role="status" className={`mt-3 flex items-center justify-center gap-1 text-fg-2 ${inResults ? 'text-sm' : 'text-xs'}`}>
           {term.length > 40 ? <span className="text-danger">关键词最多 40 个字符</span> : subscribed ? '已订阅该关键词，可直接查看订阅内容。' : (
