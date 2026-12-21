@@ -66,7 +66,7 @@ export default function InspirationPage() {
   const [editor, setEditor] = useState<{ initial?: Subscription; query: SearchQuery } | null>(null)
   const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [selected, setSelected] = useState('')
-  const [draft, setDraft] = useState<SearchQuery | null>(null)
+  const [draft, setDraft] = useState<SearchQuery | null>(emptyQuery)
   const [range, setRange] = useState(() => lastDays(7, TODAY))
   const [cur, setCur] = useState<Inspo | null>(null)
   const root = useRef<HTMLDivElement>(null)
@@ -87,6 +87,7 @@ export default function InspirationPage() {
 
   useEffect(() => {
     showFirst()
+    if (section === 'subscriptions') setDraft(previous => previous ?? emptyQuery)
     setCur(null)
     setEditor(null)
     setCancelTarget(null)
@@ -111,7 +112,7 @@ export default function InspirationPage() {
 
   const changeTab = (index: number) => {
     setSelected('')
-    setDraft(null)
+    setDraft(emptyQuery)
     setEditor(null)
     setCur(null)
     navigate(index === 1 ? subscriptionPath : 'inspiration')
@@ -236,7 +237,7 @@ export default function InspirationPage() {
                 </ActionBtn>
                 {remaining >= 0 && (
                   <Btn v="secondary" className="min-h-11 text-sm!" data-direct-subscribe="" aria-haspopup="dialog" onClick={subscribeDirectly}>
-                    <BellRing size={16} aria-hidden />{remaining === 0 ? '替换订阅' : '直接订阅关键词'}
+                    <BellRing size={16} aria-hidden />{remaining === 0 ? '替换订阅' : '订阅关键词'}
                   </Btn>
                 )}
               </>
@@ -252,7 +253,6 @@ export default function InspirationPage() {
               key={JSON.stringify(draft)} initial={draft ?? emptyQuery}
               fullBleed={section === 'subscriptions'}
               subscriptions={subscriptions} onSelect={select}
-              onClose={subscriptions.length ? () => setDraft(null) : undefined}
               onSubmit={submitSearch}
             />
           )}
