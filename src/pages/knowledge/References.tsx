@@ -3,7 +3,7 @@ import { ArrowRight, Btn, Check, Database, Drawer, ModalBody, ModalFoot, TitleHe
 import { navigate } from '@/app/router'
 import { canReference, retrieve, type Base, type Reference, type Scope } from './model'
 import { CloseBtn } from './Panels'
-import KnowledgeBadge from './KnowledgeBadge'
+import KnowledgeBadge, { KnowledgeCategoryBadge } from './KnowledgeBadge'
 import { useKnowledge } from './store'
 
 type MatchProps = {
@@ -57,7 +57,10 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: 
             return (
               <div key={b.id} className="rounded-md bg-surface-2 p-3 break-all">
                 <Check label={b.name} on={active} onChange={() => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])} />
-                <p className="mt-1 pl-7 text-xs text-fg-2">{b.scope || '通用业务'} · {count} 个可用知识点</p>
+                <div className="mt-1 flex flex-wrap items-center gap-2 pl-7 text-sm text-fg-2">
+                  <KnowledgeCategoryBadge id={b.id} />
+                  <span>{count} 个可用知识点</span>
+                </div>
               </div>
             )
           })}

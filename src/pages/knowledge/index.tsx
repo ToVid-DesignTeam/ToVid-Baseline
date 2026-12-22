@@ -11,7 +11,7 @@ import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
 import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './DocumentStatus'
-import KnowledgeBadge from './KnowledgeBadge'
+import KnowledgeBadge, { KnowledgeCategoryBadge, knowledgeCategory } from './KnowledgeBadge'
 
 const home = 'knowledge-base'
 const pageSize = 10
@@ -30,7 +30,7 @@ function Identity({ base }: { base: Base }) {
       <span className={`grid size-11 shrink-0 place-items-center rounded-md ${tone}`}><Icon size={24} /></span>
       <div className="min-w-0">
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
-        <p className="mt-1 truncate text-xs text-fg-3">{base.scope || '通用业务'}</p>
+        <div className="mt-1"><KnowledgeCategoryBadge id={base.id} /></div>
       </div>
     </div>
   )
@@ -279,7 +279,7 @@ export default function KnowledgePage() {
     if (tab === 'source' && docId) show({ kind: 'view', docId, highlight: pointId })
   }, [id, tab, docId, pointId])
 
-  const visible = base ? [base] : bases.filter(b => normalize(`${b.name}${b.scope}${b.description}`).includes(normalize(query)))
+  const visible = base ? [base] : bases.filter(b => normalize(`${b.name} ${knowledgeCategory(b.id)} ${b.scope} ${b.description}`).includes(normalize(query)))
   const allDocs = visible.filter(b => !library || b.id === library)
     .flatMap(base => base.docs.map(doc => ({ base, doc }))).sort((a, b) => b.doc.uploaded - a.doc.uploaded)
   const rows: (Entry & { point?: Point })[] = points
