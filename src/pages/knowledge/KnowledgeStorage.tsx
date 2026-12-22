@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, Database, FileText, Panel } from '@/aurora-kit'
+import { Btn, Database, FileText, HardDrive, Panel } from '@/aurora-kit'
 import { useCurrentSpace } from '@/app/user'
 import { PLANS } from '../recharge/data'
 import type { Base } from './model'
@@ -92,7 +92,7 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setPrimed(true) }}
         onBlur={() => { setPrimed(false); setPinned(false) }}
         onClick={() => { setPinned(!pinned); if (pinned) setPrimed(false) }}>
-        <Database size={16} aria-hidden />
+        <HardDrive size={16} aria-hidden />
       </Btn>
       {open && createPortal(
         <div ref={layer} className="fixed z-50 py-2" style={{ left: position.left, top: position.top, width: position.width }}>
