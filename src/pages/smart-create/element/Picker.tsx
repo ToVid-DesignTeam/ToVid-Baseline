@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
@@ -7,6 +7,7 @@ import { DEFAULT_SORT, sorter } from '@/components/sort'
 import { type Asset } from '@/pages/assets/store'
 import { SourceTag, subOf as workSub } from '@/pages/works/Parts'
 import { SOURCES, childrenOf as worksIn, useWorks, type Work } from '@/pages/works/store'
+import { workVideoOf } from '@/pages/works/watermark'
 import { fmtSec, readLocalVideo, type VideoSource } from './analyze'
 
 const ACCEPT = 'video/mp4,video/quicktime,video/webm'
@@ -17,8 +18,14 @@ const ACCEPT = 'video/mp4,video/quicktime,video/webm'
  */
 export function PickerZone({ video, onPick, onClear }: { video: VideoSource | null; onPick: (v: VideoSource) => void; onClear: () => void }) {
   const input = useRef<HTMLInputElement>(null)
+  const pickerTrigger = useRef<HTMLButtonElement>(null)
   const [over, setOver] = useState(false)
   const [from, setFrom] = useState<'asset' | 'work' | null>(null)
+  const closePicker = useCallback(() => {
+    setFrom(null)
+    pickerTrigger.current?.focus()
+    pickerTrigger.current = null
+  }, [])
   const local = async (files: FileList | null) => {
     const f = files?.[0]
     if (!f) return
@@ -49,17 +56,26 @@ export function PickerZone({ video, onPick, onClear }: { video: VideoSource | nu
           <UploadIcon size={16} />
           本地上传
         </Btn>
-        <Btn v="secondary" onClick={() => setFrom('asset')}>
+        <Btn v="secondary" aria-haspopup="dialog" onClick={(e) => {
+          pickerTrigger.current = e.currentTarget
+          setFrom('asset')
+        }}>
           <WxMaterialLibrary size={16} />
           素材库选择
         </Btn>
-        <Btn v="secondary" onClick={() => setFrom('work')}>
+        <Btn v="secondary" aria-haspopup="dialog" onClick={(e) => {
+          pickerTrigger.current = e.currentTarget
+          setFrom('work')
+        }}>
           <WxMyWorks size={16} />
           我的作品选择
         </Btn>
       </div>
       <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => (local(e.target.files), (e.target.value = ''))} />
-      <VideoPickerModal from={from} onClose={() => setFrom(null)} onPick={(v) => (onPick(v), setFrom(null))} />
+      <VideoPickerModal from={from} onClose={closePicker} onPick={(v) => {
+        closePicker()
+        onPick(v)
+      }} />
     </div>
   )
 }
@@ -105,9 +121,12 @@ export function SelectedVideo({ v, onClear }: { v: VideoSource; onClear: () => v
   )
 }
 
-/** 已选视频详情：规范组件多媒体详情弹窗 MediaDetail —— 左侧播放视频（无视频文件时显示封面），右侧来源卡片 + 时长 + 标签 */
+/** 已选视频详情：作品复用「我的作品」的演示片源，无法播放时显示封面 */
 function VideoDetail({ v, open, onClose }: { v: VideoSource; open: boolean; onClose: () => void }) {
   const player = useRef<HTMLVideoElement>(null)
+  const [videoFailed, setVideoFailed] = useState(false)
+  const [coverFailed, setCoverFailed] = useState(false)
+  const playback = v.file ?? (v.from === 'work' ? workVideoOf({ id: v.id.slice('work-'.length) }) : undefined)
   // 关闭弹窗（含关闭动画期间）即暂停，避免后台继续出声
   useEffect(() => {
     const el = player.current
@@ -123,10 +142,10 @@ function VideoDetail({ v, open, onClose }: { v: VideoSource; open: boolean; onCl
       onClose={onClose}
       label={`${v.name} 视频详情`}
       media={
-        v.file ? (
-          <video ref={player} key={v.id} src={v.file} poster={v.thumb} controls playsInline className="size-full object-contain" />
-        ) : v.thumb ? (
-          <img key={v.id} src={v.thumb} alt={v.name} className="size-full object-contain" />
+        playback && !videoFailed ? (
+          <video ref={player} key={v.id} src={playback} poster={v.thumb} controls playsInline onError={() => setVideoFailed(true)} className="size-full object-contain" />
+        ) : v.thumb && !coverFailed ? (
+          <img key={v.id} src={v.thumb} alt={v.name} onError={() => setCoverFailed(true)} className="size-full object-contain" />
         ) : (
           <MediaBlank size={64} />
         )
