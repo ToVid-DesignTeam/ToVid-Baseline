@@ -6,7 +6,7 @@ import {
   UploadIcon, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { useUser } from '@/app/user'
+import { useSpace, useUser } from '@/app/user'
 import zhouAvatar from '@/assets/crew/photo-1740252117027-4275d3f84385.jpg'
 import chenAvatar from '@/assets/crew/photo-1740252117044-2af197eea287.jpg'
 import xuAvatar from '@/assets/crew/photo-1740252117012-bb53ad05e370.jpg'
@@ -18,6 +18,7 @@ import KnowledgeOverview from './KnowledgeOverview'
 import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './DocumentStatus'
 import KnowledgeBadge, { KnowledgeCategoryBadge, knowledgeCategory } from './KnowledgeBadge'
 import KnowledgeStorage from './KnowledgeStorage'
+import LockedKnowledge from './LockedKnowledge'
 
 const home = 'knowledge-base'
 const pageSize = 10
@@ -261,6 +262,11 @@ function readGuideHidden(key: string) {
 }
 
 export default function KnowledgePage() {
+  const space = useSpace()
+  return space === 'personal' ? <LockedKnowledge /> : <KnowledgeWorkspace />
+}
+
+function KnowledgeWorkspace() {
   const [id, tab, docId, pointId] = useSubPath()
   const user = useUser()
   const { key, bases, store } = useKnowledge()

@@ -9,11 +9,7 @@ import {
 } from "../element/analyze"
 import { FloatBar, STEP } from "../element/Chrome"
 import type { Analysis } from "../element/Workshop"
-import { CostRow, MODELS, ModelCard, ResolutionSelect, costPerSec, type Model } from "../element/Picker"
-import {
-  PickerZone,
-  type Resolution,
-} from "./Picker"
+import { CostRow, MODELS, ModelCard, PickerZone, ResolutionSelect, costPerSec, type Model, type Resolution } from "../element/Picker"
 import { ReportCard, ReportModal } from "./Report"
 import { VideoPreview } from "./VideoPreview"
 import { ShotLoading } from "./Shots"
