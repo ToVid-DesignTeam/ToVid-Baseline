@@ -1,11 +1,11 @@
 import {
-  AuroraBg, ChevronRight, Clapperboard, Database,
-  FileText, Panel, Pencil, Plus, ScrollArea, ShieldCheck, Sparkles, UploadIcon, useGrid,
+  AuroraBg, ChevronRight, Clapperboard,
+  FileText, Folder, Panel, Pencil, Plus, ScrollArea, ShieldCheck, Sparkles, UploadIcon, useGrid,
 } from '@/aurora-kit'
 import { pointCount, type Base } from './model'
 
 const steps = [
-  { title: '创建知识库', text: '按品牌或产品线分类建库', icon: Database, badge: Plus },
+  { title: '创建知识库', text: '按品牌或产品线分类建库', icon: Folder, badge: Plus },
   { title: '上传文档', text: '从业务资料中提取知识点', icon: FileText, badge: UploadIcon },
   { title: '校对知识点', text: '核对原文，修正错误信息', icon: ShieldCheck, badge: Pencil },
   { title: '去创作', text: '引用知识点生成内容', icon: Clapperboard, badge: Sparkles },
