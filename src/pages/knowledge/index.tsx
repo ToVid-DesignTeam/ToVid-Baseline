@@ -49,7 +49,7 @@ function BaseStatus({ base, card = false }: { base: Base; card?: boolean }) {
   const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
     usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
   if (card) {
-    if (failed) return <KnowledgeBadge tone="warning" className="px-1.5! font-medium">有解析失败</KnowledgeBadge>
+    if (failed) return <KnowledgeBadge tone="plain" className="bg-danger/10 px-1.5! font-medium text-[color:color-mix(in_srgb,var(--danger)_60%,var(--fg))]">有解析失败</KnowledgeBadge>
     if (busy) return <KnowledgeBadge tone="accent">{label}</KnowledgeBadge>
     if (usable) return null
     return <span className="whitespace-nowrap text-xs text-fg-2">{label}</span>
