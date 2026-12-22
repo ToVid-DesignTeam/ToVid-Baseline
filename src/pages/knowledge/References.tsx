@@ -69,9 +69,21 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
           {bases.map(b => {
             const active = checked.includes(b.id)
             const count = b.docs.reduce((n, d) => n + d.points.filter(p => canReference(p)).length, 0)
+            const toggle = () => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])
+            if (selectAllMode) return (
+              <Btn key={b.id} type="button" v="ghost" role="checkbox" aria-checked={active} onClick={toggle}
+                className="h-auto! min-h-11 w-full justify-start! gap-2 rounded-md! bg-surface-2 px-3! py-2 text-left text-sm! font-normal! text-fg! hover:bg-surface-3! focus-visible:outline-2 focus-visible:outline-accent">
+                <span aria-hidden className={`grid size-[18px] shrink-0 place-items-center rounded-xs border-2 ${active ? 'border-accent bg-accent' : 'border-fg-3/50'}`}>
+                  {active && <G n="check" size={12} className="text-white" />}
+                </span>
+                <KnowledgeCategoryBadge id={b.id} />
+                <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">{b.name}</span>
+                <span className="max-w-[38%] shrink-0 text-right whitespace-normal text-fg-2"><span className="num">{count}</span> 个可用知识点</span>
+              </Btn>
+            )
             return (
               <div key={b.id} className="rounded-md bg-surface-2 p-3 break-all">
-                <Check label={b.name} on={active} onChange={() => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])} />
+                <Check label={b.name} on={active} onChange={toggle} />
                 <div className="mt-1 flex flex-wrap items-center gap-2 pl-7 text-sm text-fg-2">
                   <KnowledgeCategoryBadge id={b.id} />
                   <span>{count} 个可用知识点</span>
