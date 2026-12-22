@@ -106,7 +106,7 @@ function createStore(key: string, legacyKey: string) {
     deleteBase: (id: string) => commit(bases.filter(b => b.id !== id)),
     upload(id: string, files: File[]) {
       const docs: Doc[] = files.map(file => ({
-        id: uid(), name: file.name, uploaded: Date.now(), state: '待解析', points: [], source: [], simulated: !isText(file.name),
+        id: uid(), name: file.name, sizeBytes: file.size, uploaded: Date.now(), state: '待解析', points: [], source: [], simulated: !isText(file.name),
       }))
       update(id, b => ({ ...b, docs: [...docs, ...b.docs] }))
       docs.forEach((doc, i) => void parse(id, doc, files[i]))

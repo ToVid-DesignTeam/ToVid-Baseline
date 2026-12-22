@@ -12,6 +12,7 @@ export type Doc = {
   id: string
   name: string
   uploaded: number
+  sizeBytes?: number
   state: '待解析' | '解析中' | '已完成' | '解析失败'
   source: Source[]
   points: Point[]
