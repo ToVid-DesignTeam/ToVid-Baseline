@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, ChevronDown, Database, FileText, Panel } from '@/aurora-kit'
+import { Btn, Database, FileText, Panel } from '@/aurora-kit'
 import { useCurrentSpace } from '@/app/user'
 import { PLANS } from '../recharge/data'
 import type { Base } from './model'
@@ -87,13 +87,12 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
       onPointerLeave={event => {
         if (event.pointerType === 'mouse' && !anchor.current?.contains(document.activeElement)) setPrimed(false)
       }}>
-      <Btn type="button" v="ghost" className="relative h-9! bg-surface px-3! text-sm! font-medium! text-fg! shadow-[var(--shadow-card)] after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent"
-        aria-expanded={open} aria-controls={open ? id : undefined}
+      <Btn type="button" v="ghost" className="relative size-9! bg-surface p-0! text-fg! shadow-[var(--shadow-card)] after:absolute after:-inset-1 focus-visible:outline-2 focus-visible:outline-accent"
+        aria-label="知识库存储空间" aria-expanded={open} aria-controls={open ? id : undefined}
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setPrimed(true) }}
         onBlur={() => { setPrimed(false); setPinned(false) }}
         onClick={() => { setPinned(!pinned); if (pinned) setPrimed(false) }}>
-        <Database size={16} aria-hidden />存储空间
-        <ChevronDown size={16} aria-hidden className={open ? 'rotate-180' : ''} />
+        <Database size={16} aria-hidden />
       </Btn>
       {open && createPortal(
         <div ref={layer} className="fixed z-50 py-2" style={{ left: position.left, top: position.top, width: position.width }}>

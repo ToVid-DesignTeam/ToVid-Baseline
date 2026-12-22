@@ -317,7 +317,6 @@ export default function KnowledgePage() {
   const actions = (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       {!base && <div className="max-w-full [&>div]:max-w-full"><SearchAction value={query} placeholder="搜索知识库" onChange={v => { setQuery(v); reset() }} /></div>}
-      {!base && <KnowledgeStorage bases={bases} />}
       {!base && (
         <Btn v="ghost" className="relative h-9! gap-1.5! bg-surface px-3! font-normal! tracking-normal! shadow-[var(--shadow-card)] after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent active:scale-100! active:bg-surface-2!"
           aria-expanded={!guideHidden} aria-controls="knowledge-guide" onClick={toggleGuide}>
@@ -331,6 +330,7 @@ export default function KnowledgePage() {
       ) : (
         <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => show({ kind: 'form' })}>新建知识库</ActionBtn>
       )}
+      {!base && <KnowledgeStorage bases={bases} />}
     </div>
   )
 
