@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
 import { useSpaceId, useUser } from '@/app/user'
-import { classify, extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, withFormatExamples, type Base, type Doc, type Point } from './model'
+import { classify, extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, withExampleCreators, withFormatExamples, type Base, type Doc, type KnowledgeCreator, type Point } from './model'
 
 // 本地演示：解析任务属于空间，切换页面不会中断，也不会写入另一个空间。
 function restore(key: string, legacyKey: string): Base[] {
@@ -30,11 +30,12 @@ function restore(key: string, legacyKey: string): Base[] {
           }
         }
       }
-      if (localStorage.getItem(examplesKey)) return data
-      const updated = withFormatExamples(data)
+      const hasExamples = localStorage.getItem(examplesKey)
+      const attributed = withExampleCreators(data)
+      const updated = hasExamples ? attributed : withFormatExamples(attributed)
       try {
         if (updated !== data) localStorage.setItem(key, JSON.stringify(updated))
-        localStorage.setItem(examplesKey, '1')
+        if (!hasExamples) localStorage.setItem(examplesKey, '1')
       } catch { /* 浏览器存储不可用时仍展示本次补齐的示例 */ }
       return updated
     }
@@ -104,9 +105,9 @@ function createStore(key: string, legacyKey: string) {
       return created.id
     },
     deleteBase: (id: string) => commit(bases.filter(b => b.id !== id)),
-    upload(id: string, files: File[]) {
+    upload(id: string, files: File[], creator: KnowledgeCreator) {
       const docs: Doc[] = files.map(file => ({
-        id: uid(), name: file.name, sizeBytes: file.size, uploaded: Date.now(), state: '待解析', points: [], source: [], simulated: !isText(file.name),
+        id: uid(), name: file.name, sizeBytes: file.size, uploaded: Date.now(), creator, state: '待解析', points: [], source: [], simulated: !isText(file.name),
       }))
       update(id, b => ({ ...b, docs: [...docs, ...b.docs] }))
       docs.forEach((doc, i) => void parse(id, doc, files[i]))
@@ -116,11 +117,11 @@ function createStore(key: string, legacyKey: string) {
       void parse(id, doc)
     },
     deleteDoc: (id: string, docId: string) => update(id, b => ({ ...b, docs: b.docs.filter(d => d.id !== docId) })),
-    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content'>) {
+    createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content'>, creator: KnowledgeCreator) {
       const title = fields.title.trim()
       const content = fields.content.trim()
       if (!title || !content || !bases.find(b => b.id === id)?.docs.some(d => d.id === docId)) return
-      const point: Point = { title, content, kind: classify(`${title} ${content}`), id: uid(), location: '手动新增', updated: Date.now(), manual: true }
+      const point: Point = { title, content, creator, kind: classify(`${title} ${content}`), id: uid(), location: '手动新增', updated: Date.now(), manual: true }
       patchDoc(id, docId, doc => ({ ...doc, points: [point, ...doc.points] }))
       return point
     },

@@ -7,11 +7,13 @@ export type Source = {
   kind: Kind
   product?: string
 }
-export type Point = Source & { id: string; updated: number; edited?: boolean; manual?: boolean }
+export type KnowledgeCreator = { id: string; name: string }
+export type Point = Source & { id: string; updated: number; edited?: boolean; manual?: boolean; creator?: KnowledgeCreator }
 export type Doc = {
   id: string
   name: string
   uploaded: number
+  creator?: KnowledgeCreator
   sizeBytes?: number
   state: '待解析' | '解析中' | '已完成' | '解析失败'
   source: Source[]
@@ -43,6 +45,17 @@ export function extract(source: Source[], updated: number): Point[] {
 }
 
 const sun = '山岚轻羽防晒衣'
+const exampleCreators: KnowledgeCreator[] = [
+  { id: 'm2', name: '周晓雯' },
+  { id: 'm3', name: '陈一帆' },
+  { id: 'm4', name: '许诺' },
+]
+
+function exampleCreator(name: string) {
+  const index = Array.from(name).reduce((sum, char) => sum + char.charCodeAt(0), 0)
+  return exampleCreators[index % exampleCreators.length]
+}
+
 type Row = [Kind, string, string, string?]
 function paragraphs(rows: Row[]) {
   return rows.map(([kind, title, content, product], i): Source => ({
@@ -57,7 +70,7 @@ function seedBuilder() {
     const uploaded = now - (++n * 4 + 1) * 3600000
     const source = paragraphs(rows)
     return {
-      id: uid(), name, uploaded, source, error,
+      id: uid(), name, uploaded, source, error, creator: exampleCreator(name),
       state: error ? '解析失败' : '已完成', points: error ? [] : extract(source, uploaded),
     }
   }
@@ -199,6 +212,30 @@ export function seedExtraBases({ base, doc } = seedBuilder()): Base[] {
       ]),
     ]),
   ]
+}
+
+/** 为旧示例补上创建人，不给历史用户上传的文件猜测归属。 */
+export function withExampleCreators(bases: Base[]): Base[] {
+  if (!bases.some(base => base.docs.some(doc => !doc.creator && doc.sizeBytes === undefined))) return bases
+  const examples = new Map(seedBases().map(base => [base.id, base.docs]))
+  const formatSources = new Map<string, string>(formatExamples.map(([name, content]) => [`示例 · ${name}`, content]))
+  let changed = false
+  const next = bases.map(base => {
+    const updated = base.docs.map(doc => {
+      if (doc.creator || doc.sizeBytes !== undefined) return doc
+      const content = formatSources.get(doc.name)
+      const matchesFormat = base.id === 'brand' && doc.simulated && content !== undefined
+        && doc.source.length === 1 && doc.source[0].content === content
+      const matchesSeed = examples.get(base.id)?.some(example => example.name === doc.name
+        && example.source.length === doc.source.length
+        && example.source.every((row, i) => row.title === doc.source[i].title && row.content === doc.source[i].content))
+      if (!matchesSeed && !matchesFormat) return doc
+      changed = true
+      return { ...doc, creator: exampleCreator(doc.name) }
+    })
+    return updated.some((doc, i) => doc !== base.docs[i]) ? { ...base, docs: updated } : base
+  })
+  return changed ? next : bases
 }
 
 export const sampleName = '云栖随行杯商品手册.txt'

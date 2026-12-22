@@ -7,8 +7,11 @@ import {
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { useUser } from '@/app/user'
+import zhouAvatar from '@/assets/crew/photo-1740252117027-4275d3f84385.jpg'
+import chenAvatar from '@/assets/crew/photo-1740252117044-2af197eea287.jpg'
+import xuAvatar from '@/assets/crew/photo-1740252117012-bb53ad05e370.jpg'
 import { CreatorAvatar } from '@/pages/assets/creator'
-import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
+import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type KnowledgeCreator, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
@@ -171,14 +174,14 @@ const documentTones: Record<string, [string, string]> = {
   PNG: ['pink', 'violet'], JPEG: ['warning', 'danger'], WEBP: ['blue', 'violet'],
 }
 
-function DocumentIcon({ name }: { name: string }) {
+function DocumentIcon({ name, compact = false }: { name: string; compact?: boolean }) {
   const id = useId()
   const ext = fileType(name)
   const label = ext === 'MARKDOWN' ? 'MD' : ext === 'FAQ.XLSX' ? 'FAQ' : ext
   const [top, bottom] = documentTones[ext] ?? ['accent', 'blue']
   const paper = 'M8.5 1H25L37 13V33.5Q37 39 31.5 39H8.5Q3 39 3 33.5V6.5Q3 1 8.5 1Z'
   return (
-      <span aria-hidden="true" className="relative size-7 shrink-0 text-white">
+      <span aria-hidden="true" className={`relative shrink-0 text-white ${compact ? 'size-6' : 'size-7'}`}>
         <svg viewBox="0 0 40 40" className="size-full">
           <defs>
             <linearGradient id={`${id}-paper`} x1="25%" y1="0%" x2="75%" y2="100%" colorInterpolation="sRGB">
@@ -223,9 +226,25 @@ function DocumentIcon({ name }: { name: string }) {
 function DocumentName({ doc }: { doc: Doc }) {
   return (
     <div className="flex items-center gap-3">
-      <DocumentIcon name={doc.name} />
+      <DocumentIcon name={doc.name} compact />
       <span className="truncate font-medium" title={doc.name}>{doc.name}</span>
     </div>
+  )
+}
+
+const exampleAvatars: Record<string, string | undefined> = { m2: zhouAvatar, m3: chenAvatar, m4: xuAvatar }
+
+function CreatorCell({ creator, user }: { creator?: KnowledgeCreator; user: ReturnType<typeof useUser> }) {
+  if (!creator) return <td className="whitespace-nowrap text-fg-2">未记录</td>
+  const isCurrentUser = creator.id === user.id
+  const name = isCurrentUser ? user.name : creator.name
+  return (
+    <td className="whitespace-nowrap text-fg-2">
+      <span className="flex max-w-32 items-center gap-2" title={name}>
+        <CreatorAvatar name={name} src={isCurrentUser ? user.avatar : exampleAvatars[creator.id]} />
+        <span className="truncate">{name}</span>
+      </span>
+    </td>
   )
 }
 
@@ -243,6 +262,7 @@ function readGuideHidden(key: string) {
 
 export default function KnowledgePage() {
   const [id, tab, docId, pointId] = useSubPath()
+  const user = useUser()
   const { key, bases, store } = useKnowledge()
   const base = bases.find(b => b.id === id)
   const guideKey = `wx:knowledge:guide:${key}`
@@ -299,7 +319,7 @@ export default function KnowledgePage() {
   const view = (doc: Doc, point?: Point) => show({ kind: 'view', docId: doc.id, pointId: point?.id })
   const headings = [
     points ? '知识点' : '文档名称', ...(!base ? ['所属知识库'] : []),
-    ...(points ? ['来源文档', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
+    ...(points ? ['来源文档'] : ['文件类型', '解析状态', '知识点']), '创建人', points ? '更新时间' : '上传时间', '操作',
   ]
   const title = '万象智库-知识库'
   const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
@@ -408,6 +428,7 @@ export default function KnowledgePage() {
                             <td className="num cursor-default text-fg-2" onClick={e => e.stopPropagation()}>{doc.points.length}</td>
                           </>
                         )}
+                        <CreatorCell creator={point?.manual ? point.creator : doc.creator} user={user} />
                         <td className="num text-fg-2">{formatTime(point?.updated ?? doc.uploaded)}</td>
                         <td data-wheel-skip className={`${frozen} bg-surface group-hover/c:bg-surface-2`} onClick={e => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">
