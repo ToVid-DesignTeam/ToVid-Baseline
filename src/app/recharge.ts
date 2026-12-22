@@ -1,7 +1,7 @@
 import { navigate } from './router'
 
-/** 充值中心定位区块：会员套餐 / 影豆充值 */
-export type RechargeFocus = 'vip' | 'beans'
+/** 充值中心入口：会员套餐 / 影豆充值 / 双旦活动版会员套餐 */
+export type RechargeFocus = 'vip' | 'beans' | 'festival'
 
 let focus: RechargeFocus = 'vip'
 const subs = new Set<(f: RechargeFocus) => void>()

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Btn, Check, Eye, EyeOff, Field, Key, Loader2, Lock, Smartphone, User, WxLogoFullLight, WxLogoMarkLight, toast, type LucideIcon } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { useDarkOnly } from '@/app/theme'
-import { useUser } from '@/app/user'
 import { showFestivalOnLogin } from '@/app/welfare/store'
 import brandPoster from '@/assets/login/brand-poster.jpg'
 import brandVideo from '@/assets/login/brand-video.mp4'
@@ -113,7 +112,6 @@ function BrandPane() {
 /* ======================= 登录表单 ======================= */
 
 function LoginForm({ showMark }: { showMark: boolean }) {
-  const { id } = useUser()
   const [mode, setMode] = useState<Mode>('phone')
   const [phone, setPhone] = useState('')
   const [code, setCode] = useState('')
@@ -165,7 +163,7 @@ function LoginForm({ showMark }: { showMark: boolean }) {
     timer.current = window.setTimeout(() => {
       setLoading(false)
       toast.success('登录成功，欢迎回来')
-      showFestivalOnLogin(id)
+      showFestivalOnLogin()
       // 登录后默认进入万象智作（空路径会回到落地页，故显式指定；直接写 id 避免与路由表循环引用）
       navigate('smart-create')
     }, 1200)

@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { grantBeans } from '../beans'
-import { takeFestivalOnLogin } from '../festival'
+import { isFestivalActive } from '../festival'
 
 /** 新人福利（临时数据，接入账户体系与审核流程后替换） */
 export const WELFARE_BEANS = 500
@@ -25,8 +25,10 @@ export function useWelfare() {
   )
 }
 
-export function showFestivalOnLogin(userId: string) {
-  if (!state.open && takeFestivalOnLogin(userId)) set({ festivalOpen: true })
+export function showFestivalOnLogin() {
+  const festivalOpen = isFestivalActive()
+  if (festivalOpen) set({ open: false, festivalOpen })
+  else if (state.festivalOpen) set({ festivalOpen })
 }
 
 export const closeFestival = () => set({ festivalOpen: false })
