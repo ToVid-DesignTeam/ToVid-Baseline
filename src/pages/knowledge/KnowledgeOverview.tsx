@@ -7,8 +7,8 @@ import { pointCount, type Base } from './model'
 const steps = [
   { title: '创建知识库', text: '按业务主题建库并命名，例如：品牌基线、方法与经验、约束与合规、经营口径。', icon: Database, badge: Plus },
   { title: '上传文档', text: '把资料上传到对应的知识库。例如，品牌手册、视觉规范放进「品牌基线」。', icon: FileText, badge: UploadIcon },
-  { title: '校对知识点', text: '核对原文，修正错误信息', icon: ShieldCheck, badge: Pencil },
-  { title: '去创作', text: '引用知识点生成内容', icon: Clapperboard, badge: Sparkles },
+  { title: '校对知识点', text: '从上传的文档中提取知识点。解析原文逐条核对，修正错误、并删除无关内容。', icon: ShieldCheck, badge: Pencil },
+  { title: '去创作', text: '创作时可引用知识库种的知识点生成内容。', icon: Clapperboard, badge: Sparkles },
 ]
 
 export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[]; guideHidden: boolean }) {
