@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Btn, Check, Database, Drawer, ModalBody, ModalFoot, TitleHead } from '@/aurora-kit'
+import { ArrowRight, Btn, Check, Database, Drawer, G, ModalBody, ModalFoot, TitleHead } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { canReference, retrieve, type Base, type Reference, type Scope } from './model'
 import { CloseBtn } from './Panels'
@@ -42,6 +42,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
   const preview = retrieve(bases, product, prompt, draft)
   const checked = draft ?? bases.map(b => b.id)
   const allChecked = bases.length > 0 && bases.every(b => checked.includes(b.id))
+  const partiallyChecked = !allChecked && bases.some(b => checked.includes(b.id))
   return (
     <Drawer open side="right" width={480} label="知识库使用范围" onClose={close}>
       <TitleHead title="知识库使用范围" right={<CloseBtn close={close} />} />
@@ -49,9 +50,14 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
         <p className="mb-4 text-sm leading-6 text-fg-2">{selectAllMode ? '智能体会根据您选的知识库来参考创作。' : '根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。'}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           {selectAllMode ? (
-            <div className="[&>label]:min-h-11">
-              <Check label="全部知识库" on={allChecked} disabled={!bases.length} onChange={() => setDraft(allChecked ? [] : undefined)} />
-            </div>
+            <Btn type="button" v="ghost" role="checkbox" aria-checked={partiallyChecked ? 'mixed' : allChecked}
+              disabled={!bases.length} onClick={() => setDraft(allChecked ? [] : undefined)}
+              className="min-h-11 rounded-xs! px-0! text-sm! font-normal! text-fg! hover:bg-transparent! focus-visible:outline-2 focus-visible:outline-accent">
+              <span aria-hidden className={`grid size-[18px] place-items-center rounded-xs border-2 ${allChecked || partiallyChecked ? 'border-accent bg-accent' : 'border-fg-3/50'}`}>
+                {allChecked ? <G n="check" size={12} className="text-white" /> : partiallyChecked ? <span className="h-0.5 w-2 rounded-full bg-white" /> : null}
+              </span>
+              全部知识库
+            </Btn>
           ) : (
             <>
               <Check radio label="全部知识库 · 自动匹配" on={!draft} onChange={() => setDraft(undefined)} />
