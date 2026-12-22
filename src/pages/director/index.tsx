@@ -119,7 +119,7 @@ export default function DirectorPage() {
         <Panel pad={false} className={`${panel} h-full`}>
           <Conversation key={current?.id ?? (from === 'skill' ? `${fresh}:skill:${id}` : fresh)} task={current} bases={bases}
             skill={from === 'skill' ? id : undefined} tool={isKnowledgeEntry ? 'knowledge' : tool}
-            initialKnowledgeScope={initialKnowledgeScope} fromKnowledgeEntry={isKnowledgeEntry} select={selectTool} save={save} />
+            initialKnowledgeScope={initialKnowledgeScope} select={selectTool} save={save} />
         </Panel>
       </div>
       {modal && <TaskModal {...modal} close={() => show(null)} change={t => {
