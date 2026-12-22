@@ -59,12 +59,13 @@ type Props = {
   task?: Task
   bases: Base[]
   skill?: string
+  initialKnowledgeScope?: Scope
   save: (task: Task) => void
   tool: Tool
   select: (tool: Tool) => void
 }
 
-export default function Conversation({ task, bases, skill, save, tool, select }: Props) {
+export default function Conversation({ task, bases, skill, initialKnowledgeScope, save, tool, select }: Props) {
   const space = useKnowledgeKey()
   const { items } = useAssets()
   const { projects } = useSmartStore()
@@ -177,7 +178,7 @@ export default function Conversation({ task, bases, skill, save, tool, select }:
         </div>
       )}
       <div ref={composer} className="shrink-0">
-        <Composer bases={bases} scope={scope} sources={sources} onSources={setSources} tool={tool} select={select}
+        <Composer bases={bases} scope={scope} initialKnowledgeScope={initialKnowledgeScope} sources={sources} onSources={setSources} tool={tool} select={select}
           text={text} onText={setText} pending={pending} started={!!last} send={send}
           onScope={scope => { setScope(scope); if (task) save({ ...task, scope }) }} />
       </div>

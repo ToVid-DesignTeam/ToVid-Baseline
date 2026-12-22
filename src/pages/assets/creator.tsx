@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useSpace, useUser } from '@/app/user'
 import { ME, MEMBERS, SYSTEM, type Asset } from './store'
 
@@ -32,10 +33,11 @@ function useCreator(a: Asset) {
   return { system: by === SYSTEM, name: by === SYSTEM ? '系统预设' : by === ME ? '我' : (MEMBERS[by] ?? '企业成员'), avatar: by === ME ? user.avatar : undefined }
 }
 
-/** 16px 圆形头像：有头像图显示图片，否则为名称首字 */
-function Avatar({ name, src }: { name: string; src?: string }) {
-  return src ? (
-    <img src={src} alt="" draggable={false} className="size-4 shrink-0 rounded-full object-cover" />
+/** 16px 圆形头像：没有可用的头像图时，显示名称首字 */
+export function CreatorAvatar({ name, src }: { name: string; src?: string }) {
+  const [failedSrc, setFailedSrc] = useState<string>()
+  return src && src !== failedSrc ? (
+    <img src={src} alt="" draggable={false} onError={() => setFailedSrc(src)} className="size-4 shrink-0 rounded-full object-cover" />
   ) : (
     <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-accent-soft text-[10px] leading-none font-semibold text-accent">
       {name.slice(0, 1)}
@@ -55,7 +57,7 @@ export function CreatorLine({ a }: { a: Asset }) {
     <span title={`${team ? c.name : ''}${verbOf(a)}于 ${fullTime(a.createdAt)}`} className="flex min-w-0 items-center gap-x-1 gap-y-1.5">
       {team && (
         <>
-          <Avatar name={c.name} src={c.avatar} />
+          <CreatorAvatar name={c.name} src={c.avatar} />
           <span className="min-w-0 truncate">{c.name}</span>
           <span aria-hidden className="-mx-0.5">·</span>
         </>
@@ -70,7 +72,7 @@ export function CreatorChip({ a }: { a: Asset }) {
   const c = useCreator(a)
   return (
     <span className="flex items-center gap-1.5">
-      <Avatar name={c.name} src={c.avatar} />
+      <CreatorAvatar name={c.name} src={c.avatar} />
       {c.name}
     </span>
   )

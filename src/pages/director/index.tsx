@@ -5,10 +5,8 @@ import {
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { useKnowledge } from '../knowledge/store'
-import { uid } from '../knowledge/model'
 import type { Tool } from './Composer'
 import Conversation from './Conversation'
-import KnowledgeSetup from './KnowledgeSetup'
 import type { Task } from './script'
 
 // 和万象智作的演示项目一样，离开页面后仍可回到本次会话，账号和空间之间不共享。
@@ -51,6 +49,12 @@ export default function DirectorPage() {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [modal, show] = useState<{ task: Task; action: 'rename' | 'delete' } | null>(null)
   const current = from === 'task' ? tasks.find(t => t.id === id) : undefined
+  const isKnowledgeEntry = from === 'knowledge'
+  const initialKnowledgeScope = isKnowledgeEntry && id && bases.some(base => base.id === id) ? [id] : undefined
+  function selectTool(next: Tool) {
+    if (isKnowledgeEntry && next !== 'knowledge') navigate(home)
+    select(next)
+  }
   function commit(next: Task[]) {
     histories.set(key, next)
     setTasks(next)
@@ -113,13 +117,9 @@ export default function DirectorPage() {
       </div>
       <div className="col-span-1! min-h-0">
         <Panel pad={false} className={`${panel} h-full`}>
-          {from === 'knowledge' ? (
-            <KnowledgeSetup key={id ?? 'all'} bases={bases} initial={id} close={start}
-              onStart={(title, scope) => save({ id: uid(), title, scope, updated: Date.now(), turns: [] })} />
-          ) : (
-            <Conversation key={current?.id ?? `${fresh}:${from}:${id}`} task={current} bases={bases}
-              skill={from === 'skill' ? id : undefined} tool={tool} select={select} save={save} />
-          )}
+          <Conversation key={current?.id ?? (from === 'skill' ? `${fresh}:skill:${id}` : fresh)} task={current} bases={bases}
+            skill={from === 'skill' ? id : undefined} tool={isKnowledgeEntry ? 'knowledge' : tool}
+            initialKnowledgeScope={initialKnowledgeScope} select={selectTool} save={save} />
         </Panel>
       </div>
       {modal && <TaskModal {...modal} close={() => show(null)} change={t => {

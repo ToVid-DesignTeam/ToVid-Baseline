@@ -45,6 +45,7 @@ function ReportPicker({ close, pick }: { close: () => void; pick: (r: Sources['r
 type Props = {
   bases: Base[]
   scope: Scope
+  initialKnowledgeScope?: Scope
   onScope: (scope: Scope) => void
   sources: Sources
   onSources: (sources: Sources) => void
@@ -57,7 +58,7 @@ type Props = {
   send: (request: string, sources: Sources, fileText: string) => void
 }
 
-export default function Composer({ bases, scope, onScope, sources, onSources, tool, select, text, onText, pending, started, send }: Props) {
+export default function Composer({ bases, scope, initialKnowledgeScope, onScope, sources, onSources, tool, select, text, onText, pending, started, send }: Props) {
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [reading, setReading] = useState(false)
@@ -67,7 +68,8 @@ export default function Composer({ bases, scope, onScope, sources, onSources, to
   const popup = tool === 'skills' || tool === 'mention' || tool === 'add'
   const skills = SKILLS.filter(s => s.name.includes(query.trim()) || s.tags.some(t => t.includes(query.trim())))
   const names = bases.filter(b => scope?.includes(b.id)).map(b => b.name)
-  const scopeLabel = !scope ? '万象智库 · 自动匹配' : !scope.length ? '未使用知识库' :
+  const hasSelectedKnowledge = (scope ? names.length : bases.length) > 0
+  const scopeLabel = !scope ? '万象智库' : !scope.length ? '未使用知识库' :
     !names.length ? '知识库已删除' : names.length === 1 ? names[0] : `已加载 ${names.length} 个知识库`
   const close = () => select(null)
   const update = (patch: Partial<Sources>) => {
@@ -192,15 +194,15 @@ export default function Composer({ bases, scope, onScope, sources, onSources, to
             aria-label={label} title={label} aria-expanded={tool === id} onClick={() => select(tool === id ? null : id)}>{icon}</Btn>
         ))}
         <span className="mx-2 hidden h-4 w-px bg-line-2 @min-lg:block" />
-        <Btn s="sm" v="ghost" className={`min-w-8 max-w-72 shrink! gap-1! rounded-full! px-2! ${scope?.length ? 'bg-accent-soft text-accent!' : 'bg-surface-2'}`}
-          onClick={() => select('knowledge')} aria-label={`选择知识库：${scopeLabel}`} title={names.join('、') || scopeLabel}>
+        <Btn s="sm" v="ghost" className={`min-w-8 max-w-72 shrink! gap-1! rounded-full! px-2! ${hasSelectedKnowledge ? 'bg-accent-soft text-accent!' : 'bg-surface-2'}`}
+          onClick={() => select('knowledge')} aria-label={`选择知识库：${!scope && hasSelectedKnowledge ? '已选全部知识库' : scopeLabel}`} title={names.join('、') || scopeLabel}>
           <Database size={16} /><span className="min-w-0 truncate">{scopeLabel}</span><ChevronDown size={16} className="hidden @min-lg:block" />
         </Btn>
         <Btn s="sm" className="ml-auto w-8 rounded-full! px-0!" aria-label="发送" title="发送（Enter），换行（Shift + Enter）" onClick={submit} disabled={!canSend}>
           <ArrowUp size={20} />
         </Btn>
       </div>
-      {tool === 'knowledge' && <ScopeDrawer bases={bases} product={sources.product?.name ?? ''} prompt={text} scope={scope} onChange={onScope} close={close} />}
+      {tool === 'knowledge' && <ScopeDrawer bases={bases} product={sources.product?.name ?? ''} prompt={text} scope={initialKnowledgeScope ?? scope} onChange={onScope} close={close} selectAllMode />}
       {tool === 'report' && <ReportPicker close={close} pick={report => update({ report })} />}
       {tool === 'product' && <MaterialPickerModal open title="选择商品" root="product" kind="product" onClose={close}
         onPick={([p]) => update({ product: { id: p.id, name: p.name } })} />}

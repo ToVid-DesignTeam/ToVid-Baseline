@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { ArrowRight, Btn, Check, Database, Drawer, ModalBody, ModalFoot, TitleHead } from '@/aurora-kit'
+import { ArrowRight, Btn, Check, Database, Drawer, G, ModalBody, ModalFoot, TitleHead } from '@/aurora-kit'
 import { navigate } from '@/app/router'
 import { canReference, retrieve, type Base, type Reference, type Scope } from './model'
 import { CloseBtn } from './Panels'
-import KnowledgeBadge from './KnowledgeBadge'
+import KnowledgeBadge, { KnowledgeCategoryBadge } from './KnowledgeBadge'
 import { useKnowledge } from './store'
 
 type MatchProps = {
@@ -37,40 +37,71 @@ export function KnowledgeScope(props: MatchProps) {
   )
 }
 
-export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: MatchProps & { bases: Base[]; close: () => void }) {
+export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, selectAllMode = false }: MatchProps & { bases: Base[]; close: () => void; selectAllMode?: boolean }) {
   const [draft, setDraft] = useState<Scope>(scope?.filter(id => bases.some(b => b.id === id)))
   const preview = retrieve(bases, product, prompt, draft)
   const checked = draft ?? bases.map(b => b.id)
+  const allChecked = bases.length > 0 && bases.every(b => checked.includes(b.id))
+  const partiallyChecked = !allChecked && bases.some(b => checked.includes(b.id))
   return (
     <Drawer open side="right" width={480} label="知识库使用范围" onClose={close}>
       <TitleHead title="知识库使用范围" right={<CloseBtn close={close} />} />
       <ModalBody>
-        <p className="mb-4 text-sm leading-6 text-fg-2">根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。</p>
+        <p className="mb-4 text-sm leading-6 text-fg-2">{selectAllMode ? '智能体会参考您选的知识库进行创作。' : '根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。'}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Check radio label="全部知识库 · 自动匹配" on={!draft} onChange={() => setDraft(undefined)} />
-          <Check radio label="本次不使用" on={draft?.length === 0} onChange={() => setDraft([])} />
+          {selectAllMode ? (
+            <Btn type="button" v="ghost" role="checkbox" aria-checked={partiallyChecked ? 'mixed' : allChecked}
+              disabled={!bases.length} onClick={() => setDraft(allChecked ? [] : undefined)}
+              className="relative h-6! rounded-xs! px-0! text-sm! font-normal! text-fg! hover:bg-transparent! after:absolute after:inset-x-0 after:-inset-y-2.5 focus-visible:outline-2 focus-visible:outline-accent">
+              <span aria-hidden className={`grid size-[18px] place-items-center rounded-xs border-2 ${allChecked || partiallyChecked ? 'border-accent bg-accent' : 'border-fg-3/50'}`}>
+                {allChecked ? <G n="check" size={12} className="text-white" /> : partiallyChecked ? <span className="h-0.5 w-2 rounded-full bg-white" /> : null}
+              </span>
+              全部知识库
+            </Btn>
+          ) : (
+            <>
+              <Check radio label="全部知识库 · 自动匹配" on={!draft} onChange={() => setDraft(undefined)} />
+              <Check radio label="本次不使用" on={draft?.length === 0} onChange={() => setDraft([])} />
+            </>
+          )}
         </div>
         <div className="my-4 space-y-2">
           {bases.map(b => {
             const active = checked.includes(b.id)
             const count = b.docs.reduce((n, d) => n + d.points.filter(p => canReference(p)).length, 0)
+            const toggle = () => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])
+            const adjustedPadding = ['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'].includes(b.id)
+            if (selectAllMode) return (
+              <Btn key={b.id} type="button" v="ghost" role="checkbox" aria-checked={active} onClick={toggle}
+                className={`h-auto! min-h-11 w-full justify-start! gap-2 rounded-md! bg-surface-2 px-3! text-left text-sm! font-normal! text-fg! hover:bg-surface-3! focus-visible:outline-2 focus-visible:outline-accent ${adjustedPadding ? 'flex! pt-3 pb-3' : 'py-2'}`}>
+                <span aria-hidden className={`grid size-[18px] shrink-0 place-items-center rounded-xs border-2 ${active ? 'border-accent bg-accent' : 'border-fg-3/50'}`}>
+                  {active && <G n="check" size={12} className="text-white" />}
+                </span>
+                <KnowledgeCategoryBadge id={b.id} />
+                <span className={`min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] ${adjustedPadding ? 'font-medium' : ''}`}>{b.name}</span>
+                <span className="max-w-[38%] shrink-0 text-right whitespace-normal text-fg-2"><span className="num">{count}</span> 个可用知识点</span>
+              </Btn>
+            )
             return (
               <div key={b.id} className="rounded-md bg-surface-2 p-3 break-all">
-                <Check label={b.name} on={active} onChange={() => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])} />
-                <p className="mt-1 pl-7 text-xs text-fg-2">{b.scope || '通用业务'} · {count} 个可用知识点</p>
+                <Check label={b.name} on={active} onChange={toggle} />
+                <div className="mt-1 flex flex-wrap items-center gap-2 pl-7 text-sm text-fg-2">
+                  <KnowledgeCategoryBadge id={b.id} />
+                  <span>{count} 个可用知识点</span>
+                </div>
               </div>
             )
           })}
           {!bases.length && <p className="text-sm text-fg-2">当前空间还没有知识库。</p>}
         </div>
-        <p className="mt-6 mb-3 text-sm font-semibold">预计使用的知识点 · {preview.length}</p>
+        {(!selectAllMode || preview.length > 0) && <p className="mt-6 mb-3 text-sm font-semibold">预计使用的知识点 · {preview.length}</p>}
         {preview.length ? preview.map(p => (
           <div key={p.pointId} className="mb-4 space-y-1 break-all">
             <p className="text-sm font-medium">{p.title}</p>
             <p className="text-sm leading-6 text-fg-2">{p.content}</p>
             <p className="text-xs text-fg-3">{p.docName} · {p.location}{p.simulated && ' · 模拟解析'}</p>
           </div>
-        )) : <p className="text-sm text-fg-2">{draft?.length === 0 ? '本次生成不使用知识库。' : empty}</p>}
+        )) : !selectAllMode && <p className="text-sm text-fg-2">{draft?.length === 0 ? '本次生成不使用知识库。' : empty}</p>}
       </ModalBody>
       <ModalFoot>
         <Btn onClick={() => { onChange(draft); close() }}>应用范围</Btn>
