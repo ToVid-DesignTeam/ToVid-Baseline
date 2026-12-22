@@ -38,7 +38,7 @@ export default function App() {
       navGroups.map((grp) => ({
         ...grp,
         items: routes
-          .filter((r) => r.group === grp.id)
+          .filter((r) => r.group === grp.id && (isEnterprise || r.id !== 'knowledge-base'))
           .map(({ id, label, en, icon }) => ({
             id,
             label: id === 'works' && isEntAdmin ? '所有作品' : label,
@@ -46,7 +46,7 @@ export default function App() {
             icon,
           })),
       })),
-    [isEntAdmin],
+    [isEnterprise, isEntAdmin],
   )
   const switching = useSpaceSwitching()
   const fullscreen = FULLSCREEN.includes(active) && !hasAiReview

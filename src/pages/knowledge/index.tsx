@@ -7,6 +7,7 @@ import {
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { useUser } from '@/app/user'
+import { CreatorAvatar } from '@/pages/assets/creator'
 import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
@@ -60,11 +61,8 @@ function BaseStatus({ base, card = false }: { base: Base; card?: boolean }) {
   )
 }
 
-const presetBaseIds = new Set(['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'])
-
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
-  const user = useUser()
-  const creator = presetBaseIds.has(base.id) ? '系统预设' : user.name
+  const { name, avatar } = useUser()
   const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
   // 菜单通过 portal 渲染，从这组图标限定样式，不影响其他操作菜单。
   const compactMenu = '[[role=menu]:has(>[role=menuitem]>&)]:w-fit! [[role=menuitem]:has(>&)]:w-fit!'
@@ -91,7 +89,10 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
         </Btn>
       </div>
       <div className="flex items-center justify-between gap-2 px-5 py-4 text-xs leading-6 text-fg-3">
-        <span className="min-w-0 truncate" title={`创建人：${creator}`}>创建人：<span className="text-fg-2">{creator}</span></span>
+        <span className="flex min-w-0 items-center gap-1 text-fg-2" title={`创建人：${name}`}>
+          <CreatorAvatar name={name} src={avatar} />
+          <span className="sr-only">创建人：</span><span className="truncate">{name}</span>
+        </span>
         <span className="shrink-0">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
       </div>
     </Panel>
