@@ -99,7 +99,7 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
   )
 }
 
-const cardGrid = { min: 250, max: 8, gap: 16 }
+const cardGrid = { min: 250, max: 3, gap: 16 }
 
 function BaseGallery({ bases, query, edit, remove }: {
   bases: Base[]; query: string; edit: (base: Base) => void; remove: (base: Base) => void
