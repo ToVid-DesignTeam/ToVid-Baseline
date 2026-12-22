@@ -37,18 +37,27 @@ export function KnowledgeScope(props: MatchProps) {
   )
 }
 
-export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: MatchProps & { bases: Base[]; close: () => void }) {
+export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, selectAllMode = false }: MatchProps & { bases: Base[]; close: () => void; selectAllMode?: boolean }) {
   const [draft, setDraft] = useState<Scope>(scope?.filter(id => bases.some(b => b.id === id)))
   const preview = retrieve(bases, product, prompt, draft)
   const checked = draft ?? bases.map(b => b.id)
+  const allChecked = bases.length > 0 && bases.every(b => checked.includes(b.id))
   return (
     <Drawer open side="right" width={480} label="知识库使用范围" onClose={close}>
       <TitleHead title="知识库使用范围" right={<CloseBtn close={close} />} />
       <ModalBody>
-        <p className="mb-4 text-sm leading-6 text-fg-2">根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。</p>
+        <p className="mb-4 text-sm leading-6 text-fg-2">{selectAllMode ? '智能体会根据您选的知识库来参考创作。' : '根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。'}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Check radio label="全部知识库 · 自动匹配" on={!draft} onChange={() => setDraft(undefined)} />
-          <Check radio label="本次不使用" on={draft?.length === 0} onChange={() => setDraft([])} />
+          {selectAllMode ? (
+            <div className="[&>label]:min-h-11">
+              <Check label="全部知识库" on={allChecked} disabled={!bases.length} onChange={() => setDraft(allChecked ? [] : undefined)} />
+            </div>
+          ) : (
+            <>
+              <Check radio label="全部知识库 · 自动匹配" on={!draft} onChange={() => setDraft(undefined)} />
+              <Check radio label="本次不使用" on={draft?.length === 0} onChange={() => setDraft([])} />
+            </>
+          )}
         </div>
         <div className="my-4 space-y-2">
           {bases.map(b => {
@@ -66,14 +75,14 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close }: 
           })}
           {!bases.length && <p className="text-sm text-fg-2">当前空间还没有知识库。</p>}
         </div>
-        <p className="mt-6 mb-3 text-sm font-semibold">预计使用的知识点 · {preview.length}</p>
+        {(!selectAllMode || preview.length > 0) && <p className="mt-6 mb-3 text-sm font-semibold">预计使用的知识点 · {preview.length}</p>}
         {preview.length ? preview.map(p => (
           <div key={p.pointId} className="mb-4 space-y-1 break-all">
             <p className="text-sm font-medium">{p.title}</p>
             <p className="text-sm leading-6 text-fg-2">{p.content}</p>
             <p className="text-xs text-fg-3">{p.docName} · {p.location}{p.simulated && ' · 模拟解析'}</p>
           </div>
-        )) : <p className="text-sm text-fg-2">{draft?.length === 0 ? '本次生成不使用知识库。' : empty}</p>}
+        )) : !selectAllMode && <p className="text-sm text-fg-2">{draft?.length === 0 ? '本次生成不使用知识库。' : empty}</p>}
       </ModalBody>
       <ModalFoot>
         <Btn onClick={() => { onChange(draft); close() }}>应用范围</Btn>

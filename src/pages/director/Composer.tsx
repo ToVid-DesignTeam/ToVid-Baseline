@@ -46,6 +46,7 @@ type Props = {
   bases: Base[]
   scope: Scope
   initialKnowledgeScope?: Scope
+  fromKnowledgeEntry?: boolean
   onScope: (scope: Scope) => void
   sources: Sources
   onSources: (sources: Sources) => void
@@ -58,7 +59,7 @@ type Props = {
   send: (request: string, sources: Sources, fileText: string) => void
 }
 
-export default function Composer({ bases, scope, initialKnowledgeScope, onScope, sources, onSources, tool, select, text, onText, pending, started, send }: Props) {
+export default function Composer({ bases, scope, initialKnowledgeScope, fromKnowledgeEntry, onScope, sources, onSources, tool, select, text, onText, pending, started, send }: Props) {
   const [query, setQuery] = useState('')
   const [files, setFiles] = useState<File[]>([])
   const [reading, setReading] = useState(false)
@@ -201,7 +202,7 @@ export default function Composer({ bases, scope, initialKnowledgeScope, onScope,
           <ArrowUp size={20} />
         </Btn>
       </div>
-      {tool === 'knowledge' && <ScopeDrawer bases={bases} product={sources.product?.name ?? ''} prompt={text} scope={initialKnowledgeScope ?? scope} onChange={onScope} close={close} />}
+      {tool === 'knowledge' && <ScopeDrawer bases={bases} product={sources.product?.name ?? ''} prompt={text} scope={initialKnowledgeScope ?? scope} onChange={onScope} close={close} selectAllMode={fromKnowledgeEntry} />}
       {tool === 'report' && <ReportPicker close={close} pick={report => update({ report })} />}
       {tool === 'product' && <MaterialPickerModal open title="选择商品" root="product" kind="product" onClose={close}
         onPick={([p]) => update({ product: { id: p.id, name: p.name } })} />}
