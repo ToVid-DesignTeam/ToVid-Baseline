@@ -29,7 +29,7 @@ export default function FestivalModal() {
           onClose={closeFestival}
           onCta={() => {
             closeFestival()
-            goRecharge('vip')
+            goRecharge('festival')
           }}
         />
       </div>

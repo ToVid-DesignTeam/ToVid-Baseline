@@ -113,7 +113,7 @@ export default function WelfareBanner({ hidden }: { hidden?: boolean }) {
           </div>
 
           <Btn
-            v="ghost" s="sm" onClick={festival ? () => goRecharge('vip') : openWelfare}
+            v="ghost" s="sm" onClick={festival ? () => goRecharge('festival') : openWelfare}
             className="group h-full! w-full rounded-none! text-sm! font-medium! text-white! hover:bg-transparent! focus-visible:ring-inset active:scale-100! @max-5xl/notice:justify-start! @max-sm/notice:px-1!"
           >
             <span key={festival ? 'festival' : 'welcome'} className="anim-fade-up flex items-center motion-reduce:animate-none!">

@@ -5,7 +5,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react"
-import { PageTitle, TopBar, WxBean } from "@/aurora-kit"
+import { Btn, Eye, PageTitle, TopBar, WxBean } from "@/aurora-kit"
 import TierEmblem from "@/app/TierEmblem"
 import { beansLeft, useBeans } from "@/app/beans"
 import {
@@ -25,6 +25,7 @@ import { periodDiscount, type OrderDraft } from "./data"
 export default function RechargePage() {
   const space = useSpace()
   const [group, setGroup] = useState<PlanGroup>(space)
+  const [festival, setFestival] = useState(true)
   const [draft, setDraft] = useState<OrderDraft | null>(null)
   const [migrate, setMigrate] = useState(false)
   const vip = useRef<HTMLElement>(null)
@@ -42,7 +43,8 @@ export default function RechargePage() {
     return onRechargeFocus((f) => {
       takeRechargeFocus()
       // 定制采购不参加双旦活动，从顶部通知进入时回到当前空间的订阅套餐。
-      if (f === "vip") setGroup(current => current === "custom" ? space : current)
+      if (f !== "beans") setGroup(current => current === "custom" ? space : current)
+      if (f === "festival") setFestival(true)
       go(f, true)
     })
   }, [space])
@@ -53,18 +55,27 @@ export default function RechargePage() {
         aria-hidden
         className="hero-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-104 opacity-35"
       />
-      <TopBar left={<PageTitle name="充值中心" />} right={<Status />} />
+      <TopBar left={<PageTitle name="充值中心" />} right={
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          <Status />
+          {group !== "custom" && (
+            <Btn v="ghost" s="md" className="min-h-11" onClick={() => setFestival(value => !value)}>
+              <Eye size={16} aria-hidden />{festival ? "切换到常规版" : "切换到双旦活动版"}
+            </Btn>
+          )}
+        </div>
+      } />
 
       <Block
         refEl={vip}
         id="vip-title"
         title="会员套餐购买/升级"
-        banner={group !== "custom" && <FestivalBanner />}
+        banner={festival && group !== "custom" && <FestivalBanner />}
         desc={group === "custom"
           ? "企业方案按年签约，联系销售获取方案详情与报价"
           : `季付享 ${periodDiscount("quarter")}、年付享 ${periodDiscount("year")}，会员影豆按月发放`}
       >
-        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} festival />
+        <VipPlans group={group} onGroupChange={setGroup} onBuy={setDraft} festival={festival} />
       </Block>
 
       <Block
