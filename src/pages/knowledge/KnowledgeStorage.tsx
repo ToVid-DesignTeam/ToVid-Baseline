@@ -19,21 +19,20 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
   const allowance = PLANS.find(plan => plan.tier === space.tier)?.knowledge ?? PLANS[0].knowledge ?? '60 MB'
   const [quantity, unit] = allowance.split(' ')
   const capacity = Number(quantity) * 1024 ** units.indexOf(unit as (typeof units)[number])
-  const { bytes, count, estimated } = useMemo(() => {
+  const { bytes, count } = useMemo(() => {
     const encoding = new TextEncoder()
-    let bytes = 0, count = 0, estimated = 0
+    let bytes = 0, count = 0
     for (const base of bases) {
       for (const doc of base.docs) {
         count++
         if (typeof doc.sizeBytes === 'number' && Number.isFinite(doc.sizeBytes) && doc.sizeBytes >= 0) {
           bytes += doc.sizeBytes
         } else {
-          estimated++
           bytes += encoding.encode(JSON.stringify(doc.source)).byteLength
         }
       }
     }
-    return { bytes, count, estimated }
+    return { bytes, count }
   }, [bases])
   const percent = bytes / capacity * 100
   const shownPercent = percent > 0 && percent < 0.01 ? '<0.01%' : `${number.format(percent)}%`
@@ -102,7 +101,7 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
                 <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-md bg-accent-soft text-accent"><Database size={20} /></span>
                 <div className="min-w-0">
                   <p className="font-semibold text-fg">知识库空间</p>
-                  <p className="text-sm break-words text-fg-2">{space.name} · 仅统计知识库文档</p>
+                  <p className="text-sm break-words text-fg-2">{space.name}</p>
                 </div>
               </div>
               <div className="space-y-2 rounded-md bg-surface-2 p-3">
@@ -122,7 +121,6 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
                 <span className="flex items-center gap-2"><FileText size={16} aria-hidden />文档 <span className="num font-semibold text-fg">{count}</span> 份</span>
                 <span className="num font-semibold text-fg">{formatBytes(bytes)}</span>
               </div>
-              <p className="text-sm text-fg-2">{estimated ? `${estimated} 份历史或示例文档为估算用量。` : '按文档原始文件大小统计。'}仅显示当前浏览器的数据。</p>
             </section>
           </Panel>
         </div>, document.body)}
