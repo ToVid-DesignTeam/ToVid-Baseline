@@ -30,15 +30,14 @@ export default function App() {
   const Page = route.component
   const space = useSpaceId()
   const currentSpace = useCurrentSpace()
-  const isEnterprise = currentSpace.kind === 'enterprise'
-  const isEntAdmin = isEnterprise && currentSpace.role === '管理员'
+  const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
   // 企业空间管理员视角下，「我的作品」菜单名称显示为「所有作品」
   const groups: NavGroup[] = useMemo(
     () =>
       navGroups.map((grp) => ({
         ...grp,
         items: routes
-          .filter((r) => r.group === grp.id && (isEnterprise || r.id !== 'knowledge-base'))
+          .filter((r) => r.group === grp.id)
           .map(({ id, label, en, icon }) => ({
             id,
             label: id === 'works' && isEntAdmin ? '所有作品' : label,
@@ -46,7 +45,7 @@ export default function App() {
             icon,
           })),
       })),
-    [isEnterprise, isEntAdmin],
+    [isEntAdmin],
   )
   const switching = useSpaceSwitching()
   const fullscreen = FULLSCREEN.includes(active) && !hasAiReview
