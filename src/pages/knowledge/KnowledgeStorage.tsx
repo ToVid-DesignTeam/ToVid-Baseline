@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Btn, Database, FileText, HardDrive, Panel } from '@/aurora-kit'
-import { useCurrentSpace } from '@/app/user'
+import { daysLeft, useCurrentSpace } from '@/app/user'
 import { PLANS } from '../recharge/data'
 import type { Base } from './model'
 
@@ -15,6 +15,7 @@ function formatBytes(bytes: number) {
 
 export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
   const space = useCurrentSpace()
+  const remainingDays = daysLeft(space.expire)
   // 个人订阅共享当前双旦版的 60 MB 智库额度；企业空间按当前空间的会员版本读取套餐额度。
   const allowance = PLANS.find(plan => plan.tier === space.tier)?.knowledge ?? PLANS[0].knowledge ?? '60 MB'
   const [quantity, unit] = allowance.split(' ')
@@ -119,7 +120,9 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
               </div>
               <div className="flex items-center justify-between gap-2 text-sm text-fg-2">
                 <span className="flex items-center gap-2"><FileText size={16} aria-hidden />文档 <span className="num font-semibold text-fg">{count}</span> 份</span>
-                <span className="num font-semibold text-fg">{formatBytes(bytes)}</span>
+                <span className="text-right">
+                  {remainingDays > 0 ? <>还有 <strong className="num font-semibold text-fg">{remainingDays}</strong> 天到期</> : '已到期'}
+                </span>
               </div>
             </section>
           </Panel>
