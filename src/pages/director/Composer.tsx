@@ -68,7 +68,8 @@ export default function Composer({ bases, scope, initialKnowledgeScope, onScope,
   const popup = tool === 'skills' || tool === 'mention' || tool === 'add'
   const skills = SKILLS.filter(s => s.name.includes(query.trim()) || s.tags.some(t => t.includes(query.trim())))
   const names = bases.filter(b => scope?.includes(b.id)).map(b => b.name)
-  const scopeLabel = !scope ? '万象智库 · 自动匹配' : !scope.length ? '未使用知识库' :
+  const hasSelectedKnowledge = (scope ? names.length : bases.length) > 0
+  const scopeLabel = !scope ? '万象智库' : !scope.length ? '未使用知识库' :
     !names.length ? '知识库已删除' : names.length === 1 ? names[0] : `已加载 ${names.length} 个知识库`
   const close = () => select(null)
   const update = (patch: Partial<Sources>) => {
@@ -193,8 +194,8 @@ export default function Composer({ bases, scope, initialKnowledgeScope, onScope,
             aria-label={label} title={label} aria-expanded={tool === id} onClick={() => select(tool === id ? null : id)}>{icon}</Btn>
         ))}
         <span className="mx-2 hidden h-4 w-px bg-line-2 @min-lg:block" />
-        <Btn s="sm" v="ghost" className={`min-w-8 max-w-72 shrink! gap-1! rounded-full! px-2! ${scope?.length ? 'bg-accent-soft text-accent!' : 'bg-surface-2'}`}
-          onClick={() => select('knowledge')} aria-label={`选择知识库：${scopeLabel}`} title={names.join('、') || scopeLabel}>
+        <Btn s="sm" v="ghost" className={`min-w-8 max-w-72 shrink! gap-1! rounded-full! px-2! ${hasSelectedKnowledge ? 'bg-accent-soft text-accent!' : 'bg-surface-2'}`}
+          onClick={() => select('knowledge')} aria-label={`选择知识库：${!scope && hasSelectedKnowledge ? '已选全部知识库' : scopeLabel}`} title={names.join('、') || scopeLabel}>
           <Database size={16} /><span className="min-w-0 truncate">{scopeLabel}</span><ChevronDown size={16} className="hidden @min-lg:block" />
         </Btn>
         <Btn s="sm" className="ml-auto w-8 rounded-full! px-0!" aria-label="发送" title="发送（Enter），换行（Shift + Enter）" onClick={submit} disabled={!canSend}>
