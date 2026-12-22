@@ -70,9 +70,10 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
             const active = checked.includes(b.id)
             const count = b.docs.reduce((n, d) => n + d.points.filter(p => canReference(p)).length, 0)
             const toggle = () => setDraft(active ? checked.filter(id => id !== b.id) : [...checked, b.id])
+            const adjustedPadding = ['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'].includes(b.id)
             if (selectAllMode) return (
               <Btn key={b.id} type="button" v="ghost" role="checkbox" aria-checked={active} onClick={toggle}
-                className="h-auto! min-h-11 w-full justify-start! gap-2 rounded-md! bg-surface-2 px-3! py-2 text-left text-sm! font-normal! text-fg! hover:bg-surface-3! focus-visible:outline-2 focus-visible:outline-accent">
+                className={`h-auto! min-h-11 w-full justify-start! gap-2 rounded-md! bg-surface-2 px-3! text-left text-sm! font-normal! text-fg! hover:bg-surface-3! focus-visible:outline-2 focus-visible:outline-accent ${adjustedPadding ? 'flex! pt-3 pb-3' : 'py-2'}`}>
                 <span aria-hidden className={`grid size-[18px] shrink-0 place-items-center rounded-xs border-2 ${active ? 'border-accent bg-accent' : 'border-fg-3/50'}`}>
                   {active && <G n="check" size={12} className="text-white" />}
                 </span>
