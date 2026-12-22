@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Modal, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
+import { AssetCard, AssetFolder, AssetThumb, AutoGrid, Breadcrumb, Btn, Clock, FilterAction, Icons, MediaBlank, MediaDetail, Play, SearchAction, SortAction, Tag, UploadIcon, WxBean, WxMaterialLibrary, WxMyWorks, X, toast, type LucideIcon } from '@/aurora-kit'
 import { MaterialPickerModal, PickerEmpty, PickerFrame, type PickerFilter } from '@/components/MaterialPicker'
 import { VIDEO_MODELS, type VideoModel } from '@/app/videoModels'
 import { DEFAULT_SORT, sorter } from '@/components/sort'
@@ -13,18 +13,17 @@ import { fmtSec, readLocalVideo, type VideoSource } from './analyze'
 const ACCEPT = 'video/mp4,video/quicktime,video/webm'
 
 /**
- * 状态 1 / 2 · 选择区（.ew-picker）：上传图标 + 拖拽提示 + 格式限制；三个来源按钮（本地上传 / 素材库选择 / 我的作品选择）。
- * 已选择视频时（状态 2）上方替换为所选视频信息，来源按钮保留用于更换。
+ * 元素工坊 / 逆向工坊 / 批量复刻共用的选择区，仅支持本地上传与素材库选择。
+ * 已选视频时保留来源按钮，用于更换视频。
  */
 export function PickerZone({ video, onPick, onClear }: { video: VideoSource | null; onPick: (v: VideoSource) => void; onClear: () => void }) {
   const input = useRef<HTMLInputElement>(null)
-  const pickerTrigger = useRef<HTMLButtonElement>(null)
+  const assetTrigger = useRef<HTMLButtonElement>(null)
   const [over, setOver] = useState(false)
-  const [from, setFrom] = useState<'asset' | 'work' | null>(null)
+  const [assetOpen, setAssetOpen] = useState(false)
   const closePicker = useCallback(() => {
-    setFrom(null)
-    pickerTrigger.current?.focus()
-    pickerTrigger.current = null
+    setAssetOpen(false)
+    assetTrigger.current?.focus()
   }, [])
   const local = async (files: FileList | null) => {
     const f = files?.[0]
@@ -57,25 +56,25 @@ export function PickerZone({ video, onPick, onClear }: { video: VideoSource | nu
           本地上传
         </Btn>
         <Btn v="secondary" aria-haspopup="dialog" onClick={(e) => {
-          pickerTrigger.current = e.currentTarget
-          setFrom('asset')
+          assetTrigger.current = e.currentTarget
+          setAssetOpen(true)
         }}>
           <WxMaterialLibrary size={16} />
           素材库选择
         </Btn>
-        <Btn v="secondary" aria-haspopup="dialog" onClick={(e) => {
-          pickerTrigger.current = e.currentTarget
-          setFrom('work')
-        }}>
-          <WxMyWorks size={16} />
-          我的作品选择
-        </Btn>
       </div>
       <input ref={input} type="file" accept={ACCEPT} hidden onChange={(e) => (local(e.target.files), (e.target.value = ''))} />
-      <VideoPickerModal from={from} onClose={closePicker} onPick={(v) => {
-        closePicker()
-        onPick(v)
-      }} />
+      <MaterialPickerModal
+        open={assetOpen}
+        onClose={closePicker}
+        kind="video"
+        filter={ANALYZED}
+        onPick={([asset]) => {
+          if (!asset) return
+          closePicker()
+          onPick(toSource.asset(asset))
+        }}
+      />
     </div>
   )
 }
@@ -165,21 +164,6 @@ const toSource = {
 
 /** 视频「拆解状态」筛选 */
 const ANALYZED: PickerFilter = { groups: { 拆解状态: ['已拆解', '未拆解'] }, test: (a, v) => v.includes(a.analyzed ? '已拆解' : '未拆解') }
-
-/** 从素材库 / 我的作品选择一个视频（单选）：素材库为全站共用的素材库选择弹窗；我的作品同我的作品页 */
-function VideoPickerModal({ from, onClose, onPick }: { from: 'asset' | 'work' | null; onClose: () => void; onPick: (v: VideoSource) => void }) {
-  // 关闭动画期间保留内容
-  const [last, setLast] = useState(from)
-  if (from && from !== last) setLast(from)
-  return (
-    <>
-      <MaterialPickerModal open={from === 'asset'} onClose={onClose} kind="video" filter={ANALYZED} onPick={(list) => list[0] && onPick(toSource.asset(list[0]))} />
-      <Modal open={from === 'work'} onClose={onClose} variant="media" label="从我的作品选择">
-        {(from ?? last) === 'work' && <WorkPicker onClose={onClose} onPick={onPick} />}
-      </Modal>
-    </>
-  )
-}
 
 type WorkPickProps = { multi?: false; onPick: (v: VideoSource) => void } | { multi: true; onPick: (v: VideoSource[]) => void }
 
