@@ -6,6 +6,7 @@ import {
   UploadIcon, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
+import { useUser } from '@/app/user'
 import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
@@ -24,42 +25,53 @@ const looks = {
   custom: [Database, 'bg-accent-soft text-accent'],
 } as const
 
-function Identity({ base }: { base: Base }) {
+function Identity({ base, card = false }: { base: Base; card?: boolean }) {
   const [Icon, tone] = looks[base.id === 'brand' || base.id === 'creative' || base.id === 'rules' ? base.id : 'custom']
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className={`grid size-11 shrink-0 place-items-center rounded-md ${tone}`}><Icon size={24} /></span>
       <div className="min-w-0">
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
-        <div className="mt-1"><KnowledgeCategoryBadge id={base.id} /></div>
+        <div className={card ? 'mt-1 flex items-center gap-1' : 'mt-1'}>
+          <KnowledgeCategoryBadge id={base.id} />
+          {card && <BaseStatus base={base} card />}
+        </div>
       </div>
     </div>
   )
 }
 
-function BaseStatus({ base, plain = false }: { base: Base; plain?: boolean }) {
+function BaseStatus({ base, card = false }: { base: Base; card?: boolean }) {
   const busy = base.docs.some(d => d.state === '待解析' || d.state === '解析中')
   const failed = base.docs.some(d => d.state === '解析失败')
   const usable = base.docs.some(d => d.points.some(p => canReference(p)))
   const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
     usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
+  if (card) {
+    if (failed) return <KnowledgeBadge tone="warning" className="px-1.5! font-medium">有解析失败</KnowledgeBadge>
+    if (busy) return <KnowledgeBadge tone="accent">{label}</KnowledgeBadge>
+    if (usable) return null
+    return <span className="whitespace-nowrap text-xs text-fg-2">{label}</span>
+  }
   return (
-    <KnowledgeBadge tone={plain ? 'plain' : 'neutral'} className={plain ? 'px-0! text-fg-2' : undefined}>
+    <KnowledgeBadge>
       <span aria-hidden className={`size-1.5 rounded-full ${color}`} />{label}
     </KnowledgeBadge>
   )
 }
 
-const plainStatusCardIds = new Set(['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'])
+const presetBaseIds = new Set(['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'])
 
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
+  const user = useUser()
+  const creator = presetBaseIds.has(base.id) ? '系统预设' : user.name
   const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
   // 菜单通过 portal 渲染，从这组图标限定样式，不影响其他操作菜单。
   const compactMenu = '[[role=menu]:has(>[role=menuitem]>&)]:w-fit! [[role=menuitem]:has(>&)]:w-fit!'
   return (
     <Panel pad={false} className="group/c relative h-full transition-shadow hover:shadow-[var(--shadow-2)]">
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
-        <Identity base={base} />
+        <Identity base={base} card />
         <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
           <MoreMenu title={base.name} place="below" actions={[
             { label: '编辑', icon: <Pencil size={16} className={compactMenu} aria-hidden />, onSelect: edit },
@@ -78,9 +90,9 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
           <Lightbulb size={16} className="text-fg-3" />知识点<span className="num text-base">{pointCount(base)}</span>
         </Btn>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-        <BaseStatus base={base} plain={plainStatusCardIds.has(base.id)} />
-        <span className="text-xs text-fg-3">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
+      <div className="flex items-center justify-between gap-2 px-5 py-4 text-xs leading-6 text-fg-3">
+        <span className="min-w-0 truncate" title={`创建人：${creator}`}>创建人：<span className="text-fg-2">{creator}</span></span>
+        <span className="shrink-0">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
       </div>
     </Panel>
   )

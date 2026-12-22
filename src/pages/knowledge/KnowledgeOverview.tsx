@@ -4,7 +4,7 @@ import {
 import { pointCount, type Base } from './model'
 
 const steps = [
-  { title: '创建知识库', text: '按业务主题建库并命名，例如：品牌基线、方法与经验、约束与合规、经营口径。', icon: Boxes },
+  { title: '创建知识库', text: '按业务主题建库并命名，例如：品牌基线、方法与经验、约束与合规。', icon: Boxes },
   { title: '上传文档', text: '把资料上传到对应的知识库。例如，品牌手册、视觉规范放进「品牌基线」。', icon: CloudUpload },
   { title: '校对知识点', text: '从上传的文档中提取知识点。解析原文逐条核对，修正错误、并删除无关内容。', icon: WxAnalyze },
   { title: '去创作', text: '创作时可引用知识库种的知识点生成内容。', icon: WxSmartCreate },
@@ -50,7 +50,6 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
         <Panel pad={false} className="overflow-hidden bg-linear-to-r from-accent/5 via-transparent to-blue/5">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 px-5 pt-4">
             <p role="heading" aria-level={2} className="font-bold tracking-tight leading-(--text-lg--line-height) text-[18px]">使用指引</p>
-            <p className="text-sm text-fg-2">四步把业务资料变成可问答的知识</p>
           </div>
           <div>
             <ScrollArea axis="x" drag={false} showScrollbar>
