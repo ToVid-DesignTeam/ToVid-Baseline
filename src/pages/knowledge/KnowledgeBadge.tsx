@@ -9,9 +9,9 @@ const tones = {
 }
 
 const categories = {
-  体验: ['accent', 'bg-accent'],
-  企业: ['blue', 'bg-blue'],
-  通用: ['neutral', 'bg-fg-3'],
+  体验: 'accent',
+  企业: 'blue',
+  通用: 'neutral',
 } as const
 
 export function knowledgeCategory(id: string): keyof typeof categories {
@@ -22,10 +22,9 @@ export function knowledgeCategory(id: string): keyof typeof categories {
 
 export function KnowledgeCategoryBadge({ id }: { id: string }) {
   const label = knowledgeCategory(id)
-  const [tone, dot] = categories[label]
   return (
-    <KnowledgeBadge tone={tone} className="font-semibold">
-      <span aria-hidden className={`size-1.5 rounded-full ${dot}`} />{label}
+    <KnowledgeBadge tone={categories[label]} className="font-semibold">
+      {label}
     </KnowledgeBadge>
   )
 }
