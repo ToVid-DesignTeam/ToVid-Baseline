@@ -47,7 +47,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
     <Drawer open side="right" width={480} label="知识库使用范围" onClose={close}>
       <TitleHead title="知识库使用范围" right={<CloseBtn close={close} />} />
       <ModalBody>
-        <p className="mb-4 text-sm leading-6 text-fg-2">{selectAllMode ? '智能体会根据您选的知识库来参考创作。' : '根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。'}</p>
+        <p className="mb-4 text-sm leading-6 text-fg-2">{selectAllMode ? '智能体会参考您选的知识库进行创作。' : '根据商品与创作需求自动匹配，无需逐条选择。过期或价格有效期不明的内容不会参与本次生成。'}</p>
         <div className="flex flex-wrap items-center justify-between gap-2">
           {selectAllMode ? (
             <Btn type="button" v="ghost" role="checkbox" aria-checked={partiallyChecked ? 'mixed' : allChecked}
