@@ -33,32 +33,21 @@ function Identity({ base, card = false }: { base: Base; card?: boolean }) {
       <span className={`grid size-11 shrink-0 place-items-center rounded-md ${tone}`}><Icon size={24} /></span>
       <div className="min-w-0">
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
-        <div className={card ? 'mt-1 flex items-center gap-1' : 'mt-1'}>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
           <KnowledgeCategoryBadge id={base.id} />
-          {card && <BaseStatus base={base} card />}
+          <BaseStatus base={base} showOtherStatuses={card} />
         </div>
       </div>
     </div>
   )
 }
 
-function BaseStatus({ base, card = false }: { base: Base; card?: boolean }) {
-  const busy = base.docs.some(d => d.state === '待解析' || d.state === '解析中')
-  const failed = base.docs.some(d => d.state === '解析失败')
-  const usable = base.docs.some(d => d.points.some(p => canReference(p)))
-  const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
-    usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
-  if (card) {
-    if (failed) return <KnowledgeBadge tone="plain" className="bg-danger/10 px-1.5! font-medium text-[color:color-mix(in_srgb,var(--danger)_60%,var(--fg))]">有解析失败</KnowledgeBadge>
-    if (busy) return <KnowledgeBadge tone="accent">{label}</KnowledgeBadge>
-    if (usable) return null
-    return <span className="whitespace-nowrap text-xs text-fg-2">{label}</span>
-  }
-  return (
-    <KnowledgeBadge>
-      <span aria-hidden className={`size-1.5 rounded-full ${color}`} />{label}
-    </KnowledgeBadge>
-  )
+function BaseStatus({ base, showOtherStatuses }: { base: Base; showOtherStatuses: boolean }) {
+  if (base.docs.some(d => d.state === '解析失败')) return <KnowledgeBadge tone="plain" className="bg-danger/10 px-1.5! font-medium text-[color:color-mix(in_srgb,var(--danger)_60%,var(--fg))]">有解析失败</KnowledgeBadge>
+  if (!showOtherStatuses) return null
+  if (base.docs.some(d => d.state === '待解析' || d.state === '解析中')) return <KnowledgeBadge tone="accent">解析中</KnowledgeBadge>
+  if (base.docs.some(d => d.points.some(p => canReference(p)))) return null
+  return <span className="whitespace-nowrap text-xs text-fg-2">{base.docs.length ? '暂无可用知识' : '待上传'}</span>
 }
 
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
@@ -356,7 +345,6 @@ export default function KnowledgePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Identity base={base} />
             <div className="flex flex-wrap items-center gap-3">
-              <BaseStatus base={base} />
               <Btn s="sm" v="secondary" onClick={() => show({ kind: 'form', base })}><Pencil size={16} />编辑信息</Btn>
               <Btn s="sm" v="ghost" className="w-8 px-0! hover:text-danger!" aria-label="删除知识库" onClick={() => show({ kind: 'delete', base })}><Trash2 size={16} /></Btn>
             </div>
