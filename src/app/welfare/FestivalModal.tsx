@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { ActivityCard, Modal } from '@/aurora-kit'
-import { FESTIVAL_PERCENT } from '@/app/festival'
+import { FESTIVAL_DATES_SHORT, FESTIVAL_PERCENT } from '@/app/festival'
 import { goRecharge } from '@/app/recharge'
 import artwork from '@/pages/recharge/assets/double-festival.webp'
 import { closeFestival, useWelfare } from './store'
@@ -22,7 +22,7 @@ export default function FestivalModal() {
         <ActivityCard
           className="festival-card"
           img={artwork}
-          tag="会员专享"
+          tag={FESTIVAL_DATES_SHORT}
           title="双旦会员礼遇"
           desc={`季付加赠 ${quarter}% · 年付加赠 ${year}% 影豆\n新购、续费、升级同享`}
           cta="查看活动"

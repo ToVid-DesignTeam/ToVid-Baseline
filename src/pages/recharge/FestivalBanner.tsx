@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Btn, ChevronRight, Clock, Gift, IconBtn, Modal, ModalBody, TitleHead, useCompact } from '@/aurora-kit'
 import artwork from './assets/double-festival.webp'
-import { FESTIVAL_END, FESTIVAL_PERCENT, FESTIVAL_START } from '@/app/festival'
+import { FESTIVAL_DATES_LONG, FESTIVAL_DATES_SHORT, FESTIVAL_END, FESTIVAL_PERCENT } from '@/app/festival'
 
 const { quarter, year } = FESTIVAL_PERCENT
 const highlight = 'num mx-1.5 inline-block -skew-x-8 bg-linear-to-b from-white via-[color-mix(in_srgb,var(--warning)_42%,var(--color-white))] to-warning bg-clip-text text-5xl leading-none font-bold text-transparent'
@@ -15,9 +15,8 @@ function Countdown() {
     return () => window.clearInterval(timer)
   }, [ended])
 
-  const upcoming = now < FESTIVAL_START
-  const label = ended ? '活动倒计时已结束' : upcoming ? '距活动开始' : '距活动结束'
-  const seconds = Math.max(0, Math.ceil(((upcoming ? FESTIVAL_START : FESTIVAL_END) - now) / 1000))
+  const label = ended ? '活动倒计时已结束' : '距活动结束'
+  const seconds = Math.max(0, Math.ceil((FESTIVAL_END - now) / 1000))
   const parts = [
     { unit: '天', value: Math.floor(seconds / 86400) },
     { unit: '时', value: Math.floor(seconds / 3600) % 24 },
@@ -53,14 +52,14 @@ export default function FestivalBanner() {
         <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden bg-linear-to-r from-accent-press via-[color-mix(in_srgb,var(--accent-press)_24%,var(--color-black))] via-60% to-[color-mix(in_srgb,var(--blue)_55%,var(--color-black))]">
           <div className="absolute -bottom-full -left-1/4 h-[160%] w-2/3 rounded-full bg-violet/70 blur-3xl" />
           <div className="absolute -top-1/2 -right-12 h-full w-1/4 rounded-full bg-accent/55 blur-3xl" />
-          <img alt="" src={artwork} className="absolute top-0 left-[72%] h-full w-auto max-w-none -translate-x-1/2 [mask-image:linear-gradient(to_right,transparent,black_27%,black_73%,transparent)]" />
+          <img alt="" src={artwork} className="absolute top-0 left-[65%] h-full w-auto max-w-none -translate-x-1/2 [mask-image:linear-gradient(to_right,transparent,black_27%,black_73%,transparent)]" />
         </div>
         <div>
           <div className="flex flex-wrap items-center gap-3 text-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1 font-bold text-accent-press">
               <Gift size={16} variant="solid" />双旦会员礼遇
             </span>
-            <span className="num text-base font-semibold" aria-label="活动日期：12 月 24 日至 1 月 15 日，北京时间">12.24 — 01.15</span>
+            <span className="num text-base font-semibold" aria-label={`活动日期：${FESTIVAL_DATES_LONG}`}>{FESTIVAL_DATES_SHORT}</span>
             <span aria-hidden className="h-3 w-px bg-white/35" />
             <Btn v="ghost" s="sm" onClick={() => setRules(true)} className="-mx-2 gap-0.5! rounded-full! px-2! text-sm! font-medium! text-white/90! hover:bg-white/15!">
               活动规则<ChevronRight size={16} />
@@ -81,7 +80,7 @@ export default function FestivalBanner() {
         <ModalBody className="space-y-5 pt-5 text-sm leading-6 text-fg-2">
           <div>
             <p className="mb-1 font-semibold text-fg">活动时间与适用套餐</p>
-            <p>活动时间：2026 年 12 月 24 日至 2027 年 1 月 15 日（北京时间）。</p>
+            <p>活动时间：{FESTIVAL_DATES_LONG}。</p>
             新购、续费或升级标准版、创作者版、团队版、旗舰版的月付、季付或年付套餐，均可享双旦权益。定制采购及单独加购席位不参加。
           </div>
           <div>
