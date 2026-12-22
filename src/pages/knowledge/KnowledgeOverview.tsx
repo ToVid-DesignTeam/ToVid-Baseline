@@ -1,14 +1,13 @@
 import {
-  AuroraBg, ChevronRight, Clapperboard, Database,
-  FileText, Panel, Pencil, Plus, ScrollArea, ShieldCheck, Sparkles, UploadIcon, useGrid,
+  AuroraBg, Boxes, ChevronsRight, CloudUpload, Panel, ScrollArea, WxAnalyze, WxSmartCreate, useGrid,
 } from '@/aurora-kit'
 import { pointCount, type Base } from './model'
 
 const steps = [
-  { title: '创建知识库', text: '按业务主题建库并命名，例如：品牌基线、方法与经验、约束与合规、经营口径。', icon: Database, badge: Plus },
-  { title: '上传文档', text: '把资料上传到对应的知识库。例如，品牌手册、视觉规范放进「品牌基线」。', icon: FileText, badge: UploadIcon },
-  { title: '校对知识点', text: '从上传的文档中提取知识点。解析原文逐条核对，修正错误、并删除无关内容。', icon: ShieldCheck, badge: Pencil },
-  { title: '去创作', text: '创作时可引用知识库种的知识点生成内容。', icon: Clapperboard, badge: Sparkles },
+  { title: '创建知识库', text: '按业务主题建库并命名，例如：品牌基线、方法与经验、约束与合规、经营口径。', icon: Boxes },
+  { title: '上传文档', text: '把资料上传到对应的知识库。例如，品牌手册、视觉规范放进「品牌基线」。', icon: CloudUpload },
+  { title: '校对知识点', text: '从上传的文档中提取知识点。解析原文逐条核对，修正错误、并删除无关内容。', icon: WxAnalyze },
+  { title: '去创作', text: '创作时可引用知识库种的知识点生成内容。', icon: WxSmartCreate },
 ]
 
 export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[]; guideHidden: boolean }) {
@@ -55,23 +54,34 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
           </div>
           <div>
             <ScrollArea axis="x" drag={false} showScrollbar>
-              <ol className="flex min-w-4xl px-0 pb-[24px] pt-[24px]">
-                {steps.map(({ title, text, icon: Icon, badge: Badge }, i) => (
-                  <li key={title} className="relative flex flex-1 items-start justify-center gap-3 @min-5xl:gap-4">
-                    <span aria-hidden className="relative grid size-12 shrink-0 place-items-center rounded-full bg-linear-to-br from-accent/10 to-blue/20 text-accent @min-5xl:size-14">
-                      <Icon size={32} />
-                      <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-full bg-surface/90 text-blue shadow-[var(--shadow-1)] backdrop-blur-sm">
-                        <Badge size={16} />
+              <ol className="flex flex-col gap-6 px-5 pt-5 pb-6 @min-3xl:flex-row @min-3xl:gap-0 @min-3xl:px-3">
+                {steps.map(({ title, text, icon: Icon }, i) => (
+                  <li key={title} className="group/step relative flex min-w-0 items-center gap-4 @min-3xl:flex-1 @min-3xl:flex-col @min-3xl:gap-3 @min-3xl:px-2 @min-3xl:text-center @min-6xl:px-3">
+                    <span aria-hidden className="relative flex h-16 w-20 shrink-0 justify-center">
+                      <span className="absolute inset-x-2 bottom-1 h-6 rounded-full bg-blue/20 blur-md" />
+                      <span className="absolute top-3 size-14 scale-y-50">
+                        <span className="absolute inset-0 translate-y-4 rotate-45 rounded-md bg-linear-to-br from-blue/10 via-accent/15 to-blue/35" />
+                        <span className="absolute inset-0 translate-y-2 rotate-45 rounded-md bg-linear-to-br from-accent/20 via-accent/50 to-blue/60" />
+                        <span className="absolute inset-0 rotate-45 rounded-md bg-linear-to-br from-surface via-surface to-blue/30 p-0.5">
+                          <span className="block size-full rounded-md bg-linear-to-br from-blue/5 to-accent/25" />
+                        </span>
                       </span>
+                      <Icon size={40} className="relative text-accent motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/step:-translate-y-1" />
                     </span>
-                    <div>
-                      <p className="flex items-center gap-2 text-sm font-semibold @min-5xl:text-base">
-                        <span aria-hidden className="num bg-linear-to-br from-accent to-blue bg-clip-text text-xl leading-6 font-bold text-transparent">0{i + 1}</span>
+                    <div className="min-w-0 @min-3xl:max-w-72">
+                      <p className="flex items-center gap-2 text-base font-semibold @min-3xl:justify-center">
+                        <span aria-hidden className="num text-xl leading-6 font-bold text-accent">0{i + 1}</span>
                         {title}
                       </p>
-                      <p className="mt-1 text-xs text-fg-2 @min-5xl:text-sm">{text}</p>
+                      <p className="mt-1.5 text-sm leading-relaxed text-fg-2 @min-3xl:text-balance">{text}</p>
                     </div>
-                    {i < steps.length - 1 && <ChevronRight aria-hidden size={24} className="absolute right-0 translate-x-1/2 text-accent/40" />}
+                    {i < steps.length - 1 && (
+                      <span aria-hidden className="pointer-events-none absolute top-full left-10 flex h-6 -translate-x-1/2 items-center text-accent/65 @min-3xl:top-5 @min-3xl:left-1/2 @min-3xl:w-full @min-3xl:translate-x-0 @min-3xl:px-12">
+                        <span className="hidden h-px flex-1 bg-linear-to-r from-blue/10 to-accent/45 @min-3xl:block" />
+                        <ChevronsRight size={24} className="rotate-90 @min-3xl:rotate-0" />
+                        <span className="hidden h-px flex-1 bg-linear-to-r from-accent/45 to-blue/10 @min-3xl:block" />
+                      </span>
+                    )}
                   </li>
                 ))}
               </ol>
