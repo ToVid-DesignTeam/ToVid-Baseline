@@ -75,9 +75,9 @@ export default function FestivalBanner() {
         </div>
         <Countdown />
       </div>
-      <Modal open={rules} onClose={() => setRules(false)} size="md" label="双旦会员礼遇活动规则">
+      <Modal open={rules} onClose={() => setRules(false)} width={580} label="双旦会员礼遇活动规则">
         <TitleHead title="双旦会员礼遇 · 活动规则" right={<IconBtn n="x" label="关闭" onClick={() => setRules(false)} />} />
-        <ModalBody className="space-y-5 pt-5 text-sm leading-6 text-fg-2 [&_strong]:font-semibold [&_strong]:text-fg [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li::marker]:text-fg-2">
+        <ModalBody className="h-[500px] flex-initial! space-y-5 pt-5 text-sm leading-6 text-fg-2 [&_strong]:font-semibold [&_strong]:text-fg [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-6 [&_li::marker]:text-fg-2">
           <blockquote className="border-s-2 border-line-2 ps-3">
             本活动为平台双旦专属会员促销，所有参与本活动的用户，即表示已阅读、理解并同意本活动全部规则，活动最终解释权归平台所有。
           </blockquote>
