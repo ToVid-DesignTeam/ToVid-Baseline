@@ -52,7 +52,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
           {selectAllMode ? (
             <Btn type="button" v="ghost" role="checkbox" aria-checked={partiallyChecked ? 'mixed' : allChecked}
               disabled={!bases.length} onClick={() => setDraft(allChecked ? [] : undefined)}
-              className="min-h-11 rounded-xs! px-0! text-sm! font-normal! text-fg! hover:bg-transparent! focus-visible:outline-2 focus-visible:outline-accent">
+              className="relative h-6! rounded-xs! px-0! text-sm! font-normal! text-fg! hover:bg-transparent! after:absolute after:inset-x-0 after:-inset-y-2.5 focus-visible:outline-2 focus-visible:outline-accent">
               <span aria-hidden className={`grid size-[18px] place-items-center rounded-xs border-2 ${allChecked || partiallyChecked ? 'border-accent bg-accent' : 'border-fg-3/50'}`}>
                 {allChecked ? <G n="check" size={12} className="text-white" /> : partiallyChecked ? <span className="h-0.5 w-2 rounded-full bg-white" /> : null}
               </span>
@@ -78,7 +78,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
                   {active && <G n="check" size={12} className="text-white" />}
                 </span>
                 <KnowledgeCategoryBadge id={b.id} />
-                <span className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">{b.name}</span>
+                <span className={`min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] ${adjustedPadding ? 'font-medium' : ''}`}>{b.name}</span>
                 <span className="max-w-[38%] shrink-0 text-right whitespace-normal text-fg-2"><span className="num">{count}</span> 个可用知识点</span>
               </Btn>
             )
