@@ -5,8 +5,8 @@ import {
 import { pointCount, type Base } from './model'
 
 const steps = [
-  { title: '创建知识库', text: '按品牌或产品线分类建库', icon: Database, badge: Plus },
-  { title: '上传文档', text: '从业务资料中提取知识点', icon: FileText, badge: UploadIcon },
+  { title: '创建知识库', text: '按业务主题建库并命名，例如：品牌基线、方法与经验、约束与合规、经营口径。', icon: Database, badge: Plus },
+  { title: '上传文档', text: '把资料上传到对应的知识库。例如，品牌手册、视觉规范放进「品牌基线」。', icon: FileText, badge: UploadIcon },
   { title: '校对知识点', text: '核对原文，修正错误信息', icon: ShieldCheck, badge: Pencil },
   { title: '去创作', text: '引用知识点生成内容', icon: Clapperboard, badge: Sparkles },
 ]
@@ -57,7 +57,7 @@ export default function KnowledgeOverview({ bases, guideHidden }: { bases: Base[
             <ScrollArea axis="x" drag={false} showScrollbar>
               <ol className="flex min-w-4xl px-0 pb-[24px] pt-[24px]">
                 {steps.map(({ title, text, icon: Icon, badge: Badge }, i) => (
-                  <li key={title} className="relative flex flex-1 items-center justify-center gap-3 @min-5xl:gap-4">
+                  <li key={title} className="relative flex flex-1 items-start justify-center gap-3 @min-5xl:gap-4">
                     <span aria-hidden className="relative grid size-12 shrink-0 place-items-center rounded-full bg-linear-to-br from-accent/10 to-blue/20 text-accent @min-5xl:size-14">
                       <Icon size={32} />
                       <span className="absolute right-0 bottom-0 grid size-6 place-items-center rounded-full bg-surface/90 text-blue shadow-[var(--shadow-1)] backdrop-blur-sm">
