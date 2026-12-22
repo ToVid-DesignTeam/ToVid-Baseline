@@ -100,6 +100,7 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
 }
 
 const cardGrid = { min: 250, max: 3, gap: 16 }
+const expandedCardColumns = 5
 
 function BaseGallery({ bases, query, edit, remove }: {
   bases: Base[]; query: string; edit: (base: Base) => void; remove: (base: Base) => void
@@ -140,7 +141,7 @@ function BaseGallery({ bases, query, edit, remove }: {
       </div>
       <div ref={region} id="knowledge-gallery-cards">
         {bases.length > 0 ? (
-          <AutoGrid {...cardGrid} rows={isExpanded ? undefined : 1}>
+          <AutoGrid {...cardGrid} max={isExpanded ? expandedCardColumns : cardGrid.max} rows={isExpanded ? undefined : 1}>
             {bases.map(b => <BaseCard key={b.id} base={b} edit={() => edit(b)} remove={() => remove(b)} />)}
           </AutoGrid>
         ) : (
