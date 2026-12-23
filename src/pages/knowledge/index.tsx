@@ -287,7 +287,7 @@ function ExpiryReminder({ expiry, canRenew }: { expiry: KnowledgeExpiry; canRene
             <p className="mt-0.5 text-sm leading-6 text-fg-2">{message}</p>
           </div>
         </div>
-        <Btn type="button" v="secondary" className="ml-auto min-h-11 text-sm focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
+        <Btn type="button" v="secondary" className="relative ml-auto h-9! text-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
           {canRenew ? '立即续费' : '查看企业套餐'}<ArrowRight size={16} aria-hidden />
         </Btn>
       </div>
