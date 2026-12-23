@@ -30,8 +30,7 @@ export default function App() {
   const Page = route.component
   const space = useSpaceId()
   const currentSpace = useCurrentSpace()
-  const isEnterprise = currentSpace.kind === 'enterprise'
-  const isEntAdmin = isEnterprise && currentSpace.role === '管理员'
+  const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
   // 企业空间管理员视角下，「我的作品」菜单名称显示为「所有作品」
   const groups: NavGroup[] = useMemo(
     () =>

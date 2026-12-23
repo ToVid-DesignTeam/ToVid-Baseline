@@ -273,22 +273,19 @@ export function ProjectHeader({ w, list, onDownload }: { w: Work; list: Work[]; 
 const TONE_TEXT = { accent: 'text-accent', pink: 'text-pink', warning: 'text-warning', violet: 'text-violet', blue: 'text-blue', success: 'text-success' } as const
 
 /**
- * 万象拓影水印（预览）：深色毛玻璃胶囊 + 白色单色 Logo + 细白描边。
+ * 万象拓影水印（预览）：纯白 Logo，仅在轮廓上加轻微投影。
  * 所有视频使用统一的适中尺寸，不随视频比例或画面大小变化。
  */
 function BrandWatermark({ w, h }: { w: number; h: number }) {
   const L = watermarkLayout(w, h, 'preview')
   return (
-    <span
-      className="absolute flex items-center justify-center rounded-full bg-black/45 ring-1 ring-white/25 backdrop-blur-md"
-      style={{ left: L.x, top: L.y, width: L.width, height: L.height }}
-    >
-      <BrandLogo height={L.logoH} className="opacity-95 brightness-0 invert" />
+    <span className="absolute top-4 left-4 drop-shadow-[var(--shadow-1)]">
+      <BrandLogo height={L.logoH} className="brightness-0 invert" />
     </span>
   )
 }
 
-/** 带水印的视频预览：按视频实际画面（object-contain 后的区域）定位水印，始终贴在画面右下角而非黑边上 */
+/** 带水印的视频预览：按视频实际画面（object-contain 后的区域）定位水印，始终贴在画面左上角而非黑边上 */
 function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string; ratio: number }) {
   const box = useRef<HTMLDivElement>(null)
   const [natural, setNatural] = useState(ratio)

@@ -6,12 +6,19 @@ import {
   UploadIcon, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type Point } from './model'
+import { useSpace, useUser } from '@/app/user'
+import zhouAvatar from '@/assets/crew/photo-1740252117027-4275d3f84385.jpg'
+import chenAvatar from '@/assets/crew/photo-1740252117044-2af197eea287.jpg'
+import xuAvatar from '@/assets/crew/photo-1740252117012-bb53ad05e370.jpg'
+import { CreatorAvatar } from '@/pages/assets/creator'
+import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type KnowledgeCreator, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
 import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './DocumentStatus'
-import KnowledgeBadge from './KnowledgeBadge'
+import KnowledgeBadge, { KnowledgeCategoryBadge, knowledgeCategory } from './KnowledgeBadge'
+import KnowledgeStorage from './KnowledgeStorage'
+import LockedKnowledge from './LockedKnowledge'
 
 const home = 'knowledge-base'
 const pageSize = 10
@@ -23,42 +30,39 @@ const looks = {
   custom: [Database, 'bg-accent-soft text-accent'],
 } as const
 
-function Identity({ base }: { base: Base }) {
+function Identity({ base, card = false }: { base: Base; card?: boolean }) {
   const [Icon, tone] = looks[base.id === 'brand' || base.id === 'creative' || base.id === 'rules' ? base.id : 'custom']
   return (
     <div className="flex min-w-0 items-center gap-3">
       <span className={`grid size-11 shrink-0 place-items-center rounded-md ${tone}`}><Icon size={24} /></span>
       <div className="min-w-0">
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
-        <p className="mt-1 truncate text-xs text-fg-3">{base.scope || '通用业务'}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-1">
+          <KnowledgeCategoryBadge id={base.id} />
+          <BaseStatus base={base} showOtherStatuses={card} />
+        </div>
       </div>
     </div>
   )
 }
 
-function BaseStatus({ base, plain = false }: { base: Base; plain?: boolean }) {
-  const busy = base.docs.some(d => d.state === '待解析' || d.state === '解析中')
-  const failed = base.docs.some(d => d.state === '解析失败')
-  const usable = base.docs.some(d => d.points.some(p => canReference(p)))
-  const [label, color] = busy ? ['解析中', 'bg-accent'] : failed ? ['有解析失败', 'bg-warning'] :
-    usable ? ['可用', 'bg-success'] : [base.docs.length ? '暂无可用知识' : '待上传', 'bg-fg-3']
-  return (
-    <KnowledgeBadge tone={plain ? 'plain' : 'neutral'} className={plain ? 'px-0! text-fg-2' : undefined}>
-      <span aria-hidden className={`size-1.5 rounded-full ${color}`} />{label}
-    </KnowledgeBadge>
-  )
+function BaseStatus({ base, showOtherStatuses }: { base: Base; showOtherStatuses: boolean }) {
+  if (base.docs.some(d => d.state === '解析失败')) return <KnowledgeBadge tone="plain" className="bg-danger/10 px-1.5! font-medium text-[color:color-mix(in_srgb,var(--danger)_60%,var(--fg))]">有解析失败</KnowledgeBadge>
+  if (!showOtherStatuses) return null
+  if (base.docs.some(d => d.state === '待解析' || d.state === '解析中')) return <KnowledgeBadge tone="accent">解析中</KnowledgeBadge>
+  if (base.docs.some(d => d.points.some(p => canReference(p)))) return null
+  return <span className="whitespace-nowrap text-xs text-fg-2">{base.docs.length ? '暂无可用知识' : '待上传'}</span>
 }
 
-const plainStatusCardIds = new Set(['brand', 'creative', 'rules', 'examples-product', 'examples-live', 'examples-support', 'examples-campaign'])
-
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
+  const { name, avatar } = useUser()
   const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
   // 菜单通过 portal 渲染，从这组图标限定样式，不影响其他操作菜单。
   const compactMenu = '[[role=menu]:has(>[role=menuitem]>&)]:w-fit! [[role=menuitem]:has(>&)]:w-fit!'
   return (
     <Panel pad={false} className="group/c relative h-full transition-shadow hover:shadow-[var(--shadow-2)]">
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
-        <Identity base={base} />
+        <Identity base={base} card />
         <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
           <MoreMenu title={base.name} place="below" actions={[
             { label: '编辑', icon: <Pencil size={16} className={compactMenu} aria-hidden />, onSelect: edit },
@@ -77,15 +81,18 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
           <Lightbulb size={16} className="text-fg-3" />知识点<span className="num text-base">{pointCount(base)}</span>
         </Btn>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-4">
-        <BaseStatus base={base} plain={plainStatusCardIds.has(base.id)} />
-        <span className="text-xs text-fg-3">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
+      <div className="flex items-center justify-between gap-2 px-5 py-4 text-xs leading-6 text-fg-3">
+        <span className="flex min-w-0 items-center gap-1 text-fg-2" title={`创建人：${name}`}>
+          <CreatorAvatar name={name} src={avatar} />
+          <span className="sr-only">创建人：</span><span className="truncate">{name}</span>
+        </span>
+        <span className="shrink-0">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
       </div>
     </Panel>
   )
 }
 
-const cardGrid = { min: 250, max: 8, gap: 16 }
+const cardGrid = { min: 250, max: 3, gap: 16 }
 
 function BaseGallery({ bases, query, edit, remove }: {
   bases: Base[]; query: string; edit: (base: Base) => void; remove: (base: Base) => void
@@ -168,14 +175,14 @@ const documentTones: Record<string, [string, string]> = {
   PNG: ['pink', 'violet'], JPEG: ['warning', 'danger'], WEBP: ['blue', 'violet'],
 }
 
-function DocumentIcon({ name }: { name: string }) {
+function DocumentIcon({ name, compact = false }: { name: string; compact?: boolean }) {
   const id = useId()
   const ext = fileType(name)
   const label = ext === 'MARKDOWN' ? 'MD' : ext === 'FAQ.XLSX' ? 'FAQ' : ext
   const [top, bottom] = documentTones[ext] ?? ['accent', 'blue']
   const paper = 'M8.5 1H25L37 13V33.5Q37 39 31.5 39H8.5Q3 39 3 33.5V6.5Q3 1 8.5 1Z'
   return (
-      <span aria-hidden="true" className="relative size-7 shrink-0 text-white">
+      <span aria-hidden="true" className={`relative shrink-0 text-white ${compact ? 'size-6' : 'size-7'}`}>
         <svg viewBox="0 0 40 40" className="size-full">
           <defs>
             <linearGradient id={`${id}-paper`} x1="25%" y1="0%" x2="75%" y2="100%" colorInterpolation="sRGB">
@@ -220,9 +227,25 @@ function DocumentIcon({ name }: { name: string }) {
 function DocumentName({ doc }: { doc: Doc }) {
   return (
     <div className="flex items-center gap-3">
-      <DocumentIcon name={doc.name} />
+      <DocumentIcon name={doc.name} compact />
       <span className="truncate font-medium" title={doc.name}>{doc.name}</span>
     </div>
+  )
+}
+
+const exampleAvatars: Record<string, string | undefined> = { m2: zhouAvatar, m3: chenAvatar, m4: xuAvatar }
+
+function CreatorCell({ creator, user }: { creator?: KnowledgeCreator; user: ReturnType<typeof useUser> }) {
+  if (!creator) return <td className="whitespace-nowrap text-fg-2">未记录</td>
+  const isCurrentUser = creator.id === user.id
+  const name = isCurrentUser ? user.name : creator.name
+  return (
+    <td className="whitespace-nowrap text-fg-2">
+      <span className="flex max-w-32 items-center gap-2" title={name}>
+        <CreatorAvatar name={name} src={isCurrentUser ? user.avatar : exampleAvatars[creator.id]} />
+        <span className="truncate">{name}</span>
+      </span>
+    </td>
   )
 }
 
@@ -239,7 +262,13 @@ function readGuideHidden(key: string) {
 }
 
 export default function KnowledgePage() {
+  const space = useSpace()
+  return space === 'personal' ? <LockedKnowledge /> : <KnowledgeWorkspace />
+}
+
+function KnowledgeWorkspace() {
   const [id, tab, docId, pointId] = useSubPath()
+  const user = useUser()
   const { key, bases, store } = useKnowledge()
   const base = bases.find(b => b.id === id)
   const guideKey = `wx:knowledge:guide:${key}`
@@ -279,7 +308,7 @@ export default function KnowledgePage() {
     if (tab === 'source' && docId) show({ kind: 'view', docId, highlight: pointId })
   }, [id, tab, docId, pointId])
 
-  const visible = base ? [base] : bases.filter(b => normalize(`${b.name}${b.scope}${b.description}`).includes(normalize(query)))
+  const visible = base ? [base] : bases.filter(b => normalize(`${b.name} ${knowledgeCategory(b.id)} ${b.scope} ${b.description}`).includes(normalize(query)))
   const allDocs = visible.filter(b => !library || b.id === library)
     .flatMap(base => base.docs.map(doc => ({ base, doc }))).sort((a, b) => b.doc.uploaded - a.doc.uploaded)
   const rows: (Entry & { point?: Point })[] = points
@@ -296,7 +325,7 @@ export default function KnowledgePage() {
   const view = (doc: Doc, point?: Point) => show({ kind: 'view', docId: doc.id, pointId: point?.id })
   const headings = [
     points ? '知识点' : '文档名称', ...(!base ? ['所属知识库'] : []),
-    ...(points ? ['来源文档', '更新时间'] : ['文件类型', '解析状态', '知识点', '上传时间']), '操作',
+    ...(points ? ['来源文档'] : ['文件类型', '解析状态', '知识点']), '创建人', points ? '更新时间' : '上传时间', '操作',
   ]
   const title = '万象智库-知识库'
   const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
@@ -329,6 +358,7 @@ export default function KnowledgePage() {
       ) : (
         <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => show({ kind: 'form' })}>新建知识库</ActionBtn>
       )}
+      {!base && <KnowledgeStorage bases={bases} />}
     </div>
   )
 
@@ -341,7 +371,6 @@ export default function KnowledgePage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Identity base={base} />
             <div className="flex flex-wrap items-center gap-3">
-              <BaseStatus base={base} />
               <Btn s="sm" v="secondary" onClick={() => show({ kind: 'form', base })}><Pencil size={16} />编辑信息</Btn>
               <Btn s="sm" v="ghost" className="w-8 px-0! hover:text-danger!" aria-label="删除知识库" onClick={() => show({ kind: 'delete', base })}><Trash2 size={16} /></Btn>
             </div>
@@ -405,6 +434,7 @@ export default function KnowledgePage() {
                             <td className="num cursor-default text-fg-2" onClick={e => e.stopPropagation()}>{doc.points.length}</td>
                           </>
                         )}
+                        <CreatorCell creator={point?.manual ? point.creator : doc.creator} user={user} />
                         <td className="num text-fg-2">{formatTime(point?.updated ?? doc.uploaded)}</td>
                         <td data-wheel-skip className={`${frozen} bg-surface group-hover/c:bg-surface-2`} onClick={e => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">

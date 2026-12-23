@@ -1,5 +1,5 @@
 import {
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -31,20 +31,23 @@ export default function RechargePage() {
   const vip = useRef<HTMLElement>(null)
   const beans = useRef<HTMLElement>(null)
 
-  // 入口定位：用户卡片「充值」直达影豆区块，「开通 / 升级会员」直达会员区块
-  useEffect(() => {
-    const go = (f: RechargeFocus, smooth: boolean) =>
-      (f === "beans" ? beans : vip).current?.scrollIntoView({
+  // 在首屏绘制前定位套餐，避免从个人空间进入企业订阅时先闪现个人套餐。
+  useLayoutEffect(() => {
+    const go = (f: RechargeFocus, smooth: boolean) => {
+      if (f === "enterprise") setGroup("enterprise")
+      else if (f !== "beans") setGroup(current => current === "custom" ? space : current)
+      if (f === "festival") setFestival(true)
+
+      const section = f === "beans" ? beans : vip
+      section.current?.scrollIntoView({
         block: "start",
         behavior: smooth ? "smooth" : "auto",
       })
+    }
     const first = takeRechargeFocus()
-    if (first === "beans") go(first, false)
+    if (first === "beans" || first === "enterprise") go(first, false)
     return onRechargeFocus((f) => {
       takeRechargeFocus()
-      // 定制采购不参加双旦活动，从顶部通知进入时回到当前空间的订阅套餐。
-      if (f !== "beans") setGroup(current => current === "custom" ? space : current)
-      if (f === "festival") setFestival(true)
       go(f, true)
     })
   }, [space])

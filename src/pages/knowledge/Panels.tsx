@@ -3,6 +3,7 @@ import {
   ArrowRight, Btn, Check, CheckIcon, ChevronDown, ConfirmModal, Database, Drawer, Field, FileText, Modal, ModalBody, ModalFoot, Pencil, Plus, RefreshCw,
   Ring, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
+import { useUser } from '@/app/user'
 import { fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import DocumentStatus from './DocumentStatus'
 import KnowledgeBadge from './KnowledgeBadge'
@@ -87,12 +88,13 @@ type LinkDraft = { address: string; name?: string; suffix?: string }
 
 export function UploadForm({ base, close, done }: Close & { base: Base; done: () => void }) {
   const { store } = useKnowledge()
+  const { id, name } = useUser()
   const [tab, setTab] = useState(0)
   const [files, setFiles] = useState<File[]>([])
   const [draft, setDraft] = useState<LinkDraft>({ address: '' })
   const [loading, setLoading] = useState(false)
   const submit = (batch: File[]) => {
-    store.upload(base.id, batch)
+    store.upload(base.id, batch, { id, name })
     done()
     toast.success(`已上传 ${batch.length} 份文档，正在排队解析`)
   }
@@ -289,6 +291,7 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
   entry: Entry; onCreated: (point: Point) => void
 }) {
   const { store } = useKnowledge()
+  const { id, name } = useUser()
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
   const input = useRef<HTMLInputElement>(null)
@@ -310,7 +313,7 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
       <ModalFoot>
         <Btn v="secondary" className="min-h-11" onClick={close}>取消</Btn>
         <Btn className="min-h-11" disabled={!title.trim() || !content.trim()} onClick={() => {
-          const point = store.createPoint(base.id, doc.id, { title, content })
+          const point = store.createPoint(base.id, doc.id, { title, content }, { id, name })
           if (!point) { toast.error('未能新增知识点，请确认文档仍存在'); return }
           toast.success('知识点已新增')
           onCreated(point)
