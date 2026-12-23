@@ -1,8 +1,10 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, Database, FileText, HardDrive, Panel } from '@/aurora-kit'
-import { daysLeft, useCurrentSpace } from '@/app/user'
+import { ArrowRight, Btn, Database, FileText, HardDrive, Panel } from '@/aurora-kit'
+import { goRecharge } from '@/app/recharge'
+import type { SpaceInfo } from '@/app/user'
 import { PLANS } from '../recharge/data'
+import type { KnowledgeExpiry } from './expiry'
 import type { Base } from './model'
 
 const units = ['B', 'KB', 'MB', 'GB'] as const
@@ -13,9 +15,8 @@ function formatBytes(bytes: number) {
   return `${number.format(bytes / 1024 ** index)} ${units[index]}`
 }
 
-export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
-  const space = useCurrentSpace()
-  const remainingDays = daysLeft(space.expire)
+export default function KnowledgeStorage({ bases, space, expiry }: { bases: Base[]; space: SpaceInfo; expiry: KnowledgeExpiry }) {
+  const { remainingDays, expired, retentionDays, showReminder } = expiry
   // 个人订阅共享当前双旦版的 60 MB 智库额度；企业空间按当前空间的会员版本读取套餐额度。
   const allowance = PLANS.find(plan => plan.tier === space.tier)?.knowledge ?? PLANS[0].knowledge ?? '60 MB'
   const [quantity, unit] = allowance.split(' ')
@@ -45,6 +46,10 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
   const [position, setPosition] = useState({ left: 0, top: 0, width: 0, maxHeight: 0 })
   const open = primed || pinned
 
+  useEffect(() => {
+    if (pinned) layer.current?.querySelector('button')?.focus()
+  }, [pinned])
+
   useLayoutEffect(() => {
     if (!open) return
     const place = () => {
@@ -73,7 +78,11 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
       const target = event.target as Node
       if (!anchor.current?.contains(target) && !layer.current?.contains(target)) dismiss()
     }
-    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') dismiss() }
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      if (layer.current?.contains(document.activeElement)) anchor.current?.querySelector('button')?.focus()
+      dismiss()
+    }
     window.addEventListener('pointerdown', outside)
     window.addEventListener('keydown', escape)
     return () => {
@@ -85,17 +94,22 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
   return (
     <div ref={anchor} onPointerEnter={event => { if (event.pointerType === 'mouse') setPrimed(true) }}
       onPointerLeave={event => {
-        if (event.pointerType === 'mouse' && !anchor.current?.contains(document.activeElement)) setPrimed(false)
+        if (event.pointerType === 'mouse' && !layer.current?.contains(event.relatedTarget as Node) && !anchor.current?.contains(document.activeElement)) setPrimed(false)
       }}>
       <Btn type="button" v="ghost" className="relative size-9! bg-surface p-0! text-fg! shadow-[var(--shadow-card)] after:absolute after:-inset-1 focus-visible:outline-2 focus-visible:outline-accent"
         aria-label="知识库存储空间" aria-expanded={open} aria-controls={open ? id : undefined}
         onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setPrimed(true) }}
-        onBlur={() => { setPrimed(false); setPinned(false) }}
+        onBlur={event => {
+          if (!layer.current?.contains(event.relatedTarget as Node)) { setPrimed(false); setPinned(false) }
+        }}
         onClick={() => { setPinned(!pinned); if (pinned) setPrimed(false) }}>
         <HardDrive size={16} aria-hidden />
       </Btn>
       {open && createPortal(
-        <div ref={layer} className="fixed z-50 py-2" style={{ left: position.left, top: position.top, width: position.width }}>
+        <div ref={layer} className="fixed z-50 py-2" style={{ left: position.left, top: position.top, width: position.width }}
+          onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget as Node)) { setPinned(false); setPrimed(false) }
+          }}>
           <Panel pad={false} className="overflow-y-auto shadow-[var(--shadow-3)]" >
             <section id={id} aria-label="知识库空间" className="space-y-4 overflow-y-auto p-4" style={{ maxHeight: Math.max(0, position.maxHeight - 16) }}>
               <div className="flex items-center gap-3">
@@ -124,6 +138,14 @@ export default function KnowledgeStorage({ bases }: { bases: Base[] }) {
                   {remainingDays > 0 ? <>还有 <strong className="num font-semibold text-fg">{remainingDays}</strong> 天到期</> : '已到期'}
                 </span>
               </div>
+              {showReminder && pinned && (
+                <div className="space-y-2">
+                  {expired && <p className="text-sm text-fg-2">{retentionDays > 0 ? `内容还有 ${retentionDays} 天保留期` : '内容保留期已结束'}</p>}
+                  <Btn type="button" v="secondary" className="min-h-11 w-full text-sm focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
+                    {space.role === '管理员' ? '前往续费' : '查看企业套餐'}<ArrowRight size={16} aria-hidden />
+                  </Btn>
+                </div>
+              )}
             </section>
           </Panel>
         </div>, document.body)}

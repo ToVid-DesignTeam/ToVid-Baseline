@@ -1,12 +1,13 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
-  ChevronDown, ChevronUp, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
+  ChevronDown, ChevronUp, CircleAlert, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
   Plus, RefreshCw, ScrollArea, SearchAction, ShieldCheck, Sparkles, TopBar, Trash2, UnderlineTabs,
-  UploadIcon, toast,
+  UploadIcon, X, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
-import { useSpace, useUser } from '@/app/user'
+import { useCurrentSpace, useSpace, useUser } from '@/app/user'
+import { goRecharge } from '@/app/recharge'
 import zhouAvatar from '@/assets/crew/photo-1740252117027-4275d3f84385.jpg'
 import chenAvatar from '@/assets/crew/photo-1740252117044-2af197eea287.jpg'
 import xuAvatar from '@/assets/crew/photo-1740252117012-bb53ad05e370.jpg'
@@ -19,6 +20,7 @@ import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './Do
 import KnowledgeBadge, { KnowledgeCategoryBadge, knowledgeCategory } from './KnowledgeBadge'
 import KnowledgeStorage from './KnowledgeStorage'
 import LockedKnowledge from './LockedKnowledge'
+import { KNOWLEDGE_RETENTION_DAYS, knowledgeExpiry, type KnowledgeExpiry } from './expiry'
 
 const home = 'knowledge-base'
 const pageSize = 10
@@ -266,9 +268,47 @@ export default function KnowledgePage() {
   return space === 'personal' ? <LockedKnowledge /> : <KnowledgeWorkspace />
 }
 
+function ExpiryReminder({ expiry, canRenew }: { expiry: KnowledgeExpiry; canRenew: boolean }) {
+  const [dismissed, setDismissed] = useState(false)
+  if (dismissed) return null
+
+  const { remainingDays, expired, retentionDays } = expiry
+  const title = expired ? '企业会员已到期' : `企业会员还有 ${remainingDays} 天到期`
+  const renew = canRenew ? '请在保留期内续费' : '请联系企业管理员在保留期内续费'
+  const message = !expired
+    ? `会员到期后，知识库内容将保留 ${KNOWLEDGE_RETENTION_DAYS} 天。${renew}，逾期未续费，知识库内容将失效。`
+    : retentionDays > 0
+      ? `知识库内容还有 ${retentionDays} 天保留期。${renew}，逾期未续费，知识库内容将失效。`
+      : `到期后的 ${KNOWLEDGE_RETENTION_DAYS} 天保留期已结束。未续费的知识库内容将失效。`
+  return (
+    <section aria-label="会员到期提醒" className={`rounded-lg px-4 py-3 ${expired ? 'bg-danger/10' : 'bg-warning/10'}`}>
+      <div className="flex flex-wrap items-center gap-3">
+        <div role="status" className="flex min-w-0 flex-[1_1_20rem] items-start gap-3">
+          <CircleAlert size={20} aria-hidden className={`mt-0.5 shrink-0 ${expired ? 'text-danger' : 'text-warning'}`} />
+          <div className="min-w-0">
+            <p className="text-base font-semibold text-fg">{title}</p>
+            <p className="mt-0.5 text-sm leading-6 text-fg-2">{message}</p>
+          </div>
+        </div>
+        <div className="ml-auto flex items-center gap-1">
+          <Btn type="button" v="secondary" className="relative h-9! text-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
+            {canRenew ? '立即续费' : '查看企业套餐'}<ArrowRight size={16} aria-hidden />
+          </Btn>
+          <Btn type="button" v="ghost" className="size-11! p-0! focus-visible:outline-2 focus-visible:outline-accent" aria-label="关闭会员到期提醒" onClick={() => setDismissed(true)}>
+            <X size={16} aria-hidden />
+          </Btn>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function KnowledgeWorkspace() {
   const [id, tab, docId, pointId] = useSubPath()
   const user = useUser()
+  const space = useCurrentSpace()
+  const expiry = knowledgeExpiry(space.expire)
+  const canRenew = space.role === '管理员'
   const { key, bases, store } = useKnowledge()
   const base = bases.find(b => b.id === id)
   const guideKey = `wx:knowledge:guide:${key}`
@@ -358,7 +398,7 @@ function KnowledgeWorkspace() {
       ) : (
         <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => show({ kind: 'form' })}>新建知识库</ActionBtn>
       )}
-      {!base && <KnowledgeStorage bases={bases} />}
+      {!base && <KnowledgeStorage bases={bases} space={space} expiry={expiry} />}
     </div>
   )
 
@@ -366,6 +406,7 @@ function KnowledgeWorkspace() {
     <div className="g-sec @container relative isolate content-start pb-10">
       <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <div className="flex items-center gap-2"><PageTitle name="万象智库" /></div>} right={actions}
         className="@max-2xl:static @max-2xl:[&>div:last-child]:h-auto! @max-2xl:[&>div:last-child]:flex-col @max-2xl:[&>div:last-child]:items-start @max-2xl:[&>div:last-child]:gap-3 [&>div:last-child>div:first-child]:min-w-0 [&>div:last-child>div:first-child]:max-w-full" />
+      {!base && expiry.showReminder && <ExpiryReminder expiry={expiry} canRenew={canRenew} />}
       {base ? (
         <Panel className="[&>div]:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

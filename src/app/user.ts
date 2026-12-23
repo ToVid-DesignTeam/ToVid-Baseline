@@ -15,13 +15,15 @@ export const ymd = (t: number) => {
 }
 
 /** 当前用户（临时数据，接入账户体系后替换） */
+const demoExpiry = new Date()
+demoExpiry.setDate(demoExpiry.getDate() + 6)
 export type User = typeof INITIAL
 const INITIAL = {
   name: '林深见鹿',
   id: 'WX20240817',
   tier: '团队' as Tier,
-  /** 演示：月付已使用 15 天、剩余 15 天，用于展示加购席位按剩余天数计费 */
-  expire: ymd(Date.now() + 14 * 864e5),
+  /** 演示：当前自建企业套餐含今天剩余 7 天，到期日当天仍有效。 */
+  expire: ymd(demoExpiry.getTime()),
   period: 'month' as 'month' | 'quarter' | 'year',
   /** 团队版 / 旗舰版当前席位数（含管理员） */
   seats: 3,
