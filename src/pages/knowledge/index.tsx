@@ -278,7 +278,7 @@ function ExpiryReminder({ expiry, canRenew }: { expiry: KnowledgeExpiry; canRene
       ? `知识库内容还有 ${retentionDays} 天保留期。${renew}，逾期未续费，知识库内容将失效。`
       : `到期后的 ${KNOWLEDGE_RETENTION_DAYS} 天保留期已结束。未续费的知识库内容将失效。`
   return (
-    <section aria-label="会员到期提醒" className={`rounded-lg px-4 py-3 ${expired ? 'bg-danger/10' : 'bg-warning/10'}`}>
+    <section aria-label="会员到期提醒" className={`rounded-lg px-4 py-3 ${expired ? 'bg-danger/10' : 'bg-[color-mix(in_srgb,var(--warning)_16%,var(--surface))]'}`}>
       <div className="flex flex-wrap items-center gap-3">
         <div role="status" className="flex min-w-0 flex-[1_1_20rem] items-start gap-3">
           <CircleAlert size={20} aria-hidden className={`mt-0.5 shrink-0 ${expired ? 'text-danger' : 'text-warning'}`} />
@@ -287,7 +287,7 @@ function ExpiryReminder({ expiry, canRenew }: { expiry: KnowledgeExpiry; canRene
             <p className="mt-0.5 text-sm leading-6 text-fg-2">{message}</p>
           </div>
         </div>
-        <Btn type="button" v="secondary" className="relative ml-auto h-9! text-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
+        <Btn type="button" v={canRenew ? 'primary' : 'secondary'} className={`relative ml-auto h-9! text-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent ${canRenew ? 'bg-accent-press! hover:bg-[color-mix(in_srgb,var(--accent-press)_90%,var(--accent))]!' : ''}`} onClick={() => goRecharge('enterprise')}>
           {canRenew ? '立即续费' : '查看企业套餐'}<ArrowRight size={16} aria-hidden />
         </Btn>
       </div>
