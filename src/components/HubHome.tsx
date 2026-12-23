@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Plus, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
+import { useId, useState, type ReactNode } from 'react'
+import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Panel, Plus, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
 import { Empty } from '@/pages/canvas/CanvasHome'
 
-export type HubEntry = { id: string; title: string; icon: LucideIcon; desc?: string; color?: string; tint?: string }
+export type HubEntry = { id: string; title: string; icon: LucideIcon; desc?: string; artwork?: string; color?: string; tint?: string }
 
 type Props = {
   /** 标题品牌渐变部分 + 其余标语 */
@@ -29,6 +29,38 @@ type Props = {
   after?: ReactNode
   /** 替代整个「最近使用」区（标题与列表均不显示），如百宝箱底部只放一句提示 */
   footer?: ReactNode
+}
+
+/** 图文入口：说明独立于按钮排版，整卡可点击，键盘聚焦时也能看到进入提示。 */
+function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen'] }) {
+  const descriptionId = useId()
+  const { title, desc, artwork, color = 'text-accent', icon: Icon } = entry
+  return (
+    <Panel pad={false} className="group/t relative h-full overflow-hidden motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
+      <div data-glow className="relative flex h-full min-h-36 items-center justify-between gap-2 overflow-hidden rounded-lg py-4 pr-5 pl-6">
+        <div aria-hidden className={`pointer-events-none absolute inset-0 bg-linear-to-l from-current/20 via-current/5 to-transparent ${color}`}>
+          <div className="dot-grid size-full mask-l-from-0% mask-l-to-65% opacity-60" />
+        </div>
+        <GlowLayers />
+        <div className="relative min-w-0">
+          <div aria-hidden className="flex items-center gap-2 text-xl font-bold tracking-tight text-fg">
+            {title}
+            <ArrowRight size={20} className={`${color} -translate-x-1 opacity-0 transition-all duration-200 ease-[var(--ease-ui8)] group-hover/t:translate-x-0 group-hover/t:opacity-100 group-focus-within/t:translate-x-0 group-focus-within/t:opacity-100 motion-reduce:transition-none`} />
+          </div>
+          {desc && <p id={descriptionId} className="mt-2 text-sm leading-6 whitespace-pre-line text-fg-2">{desc}</p>}
+        </div>
+        {artwork ? (
+          <img src={artwork} alt="" draggable={false} className="relative aspect-square w-[31%] max-w-32 shrink-0 object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-105 motion-safe:group-focus-within/t:scale-105" />
+        ) : (
+          <Icon aria-hidden size={48} className={`relative ${color}`} />
+        )}
+        <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
+          className="absolute inset-0 h-full! w-full rounded-lg! hover:bg-transparent! focus-visible:ring-accent/60! focus-visible:ring-inset active:scale-100! active:bg-transparent!">
+          <span className="sr-only">{title}</span>
+        </Btn>
+      </div>
+    </Panel>
+  )
 }
 
 /** 一级入口页：与万象画布一级页同构 —— 顶部特殊标题 + 按钮矩阵（主入口 + 2×2）+ 最近使用 / 最近项目 */
@@ -60,39 +92,10 @@ export default function HubHome({ brand, slogan, main, tools, placeholders = 0, 
         </h1>
       </header>
 
-      {/* 主入口 50% + 次要入口 2×2，共享流光交互 */}
-      <GlowGrid className="g-row relative" radius={320}>
+      {/* 入口矩阵共享流光交互 */}
+      <GlowGrid className="g-row relative" radius={320} style={layout === 'grid' ? nn(8, 8, compact) : undefined}>
         {layout === 'grid' ? (
-          [main, ...tools].map((t) => (
-            <button
-              key={t.id}
-              data-glow
-              onClick={() => onOpen(t)}
-              className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]"
-              style={nn(8, 8, compact)}
-            >
-              {t.tint ? (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)`,
-                  }}
-                />
-              ) : (
-                <AuroraBg speed={6} />
-              )}
-              <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
-              <GlowLayers />
-              <t.icon
-                size={32}
-                className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`}
-              />
-              <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">
-                {t.title}
-              </span>
-            </button>
-          ))
+          [main, ...tools].map((entry) => <GridEntry key={entry.id} entry={entry} onOpen={onOpen} />)
         ) : layout === 'stack' ? (
           <>
             <button

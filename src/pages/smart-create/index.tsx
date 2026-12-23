@@ -14,16 +14,40 @@ import ReverseBatchCreate from './reverse-batch'
 import FreeCreate from './free'
 import FreeCreateV2 from './free-v2'
 import FeaturedWorks from './FeaturedWorks'
+import freeArt from './artwork/free.webp'
+import elementArt from './artwork/element.webp'
+import reverseArt from './artwork/reverse.webp'
+import batchArt from './artwork/batch.webp'
+import cloneArt from './artwork/reverse-batch.webp'
+import sliceArt from './artwork/slice.webp'
 
-const MAIN: HubEntry = { id: 'free', title: '自主创作', icon: WxFreeCreate, color: 'text-accent', tint: 'var(--accent)' }
+const MAIN: HubEntry = {
+  id: 'free', title: '自主创作', icon: WxFreeCreate, color: 'text-accent', artwork: freeArt,
+  desc: '输入想法或上传脚本，\n围绕商品卖点和目标人群创作。',
+}
 
-// 六大入口两行三列均分：第一行（自主创作、批量克隆、元素工坊），第二行（切片裂变、批量复刻、逆向工坊）
+// 第一排从想法或原片创作单条视频，第二排从一条素材衍生多个版本。
 const TOOLS: HubEntry[] = [
-  { id: 'reverse-batch', title: '批量克隆', icon: WxFission, color: 'text-success', tint: 'var(--success)' },
-  { id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', tint: 'var(--pink)' },
-  { id: 'slice', title: '切片裂变', icon: WxSliceFission, color: 'text-info', tint: 'var(--info)' },
-  { id: 'batch', title: '批量复刻', icon: WxBatchReplicate, color: 'text-violet', tint: 'var(--violet)' },
-  { id: 'reverse', title: '逆向工坊', icon: WxReverseLab, color: 'text-warning', tint: 'var(--warning)' },
+  {
+    id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', artwork: elementArt,
+    desc: '保留爆款原片的画面和节奏，\n只换人物、商品、场景或口播。',
+  },
+  {
+    id: 'reverse', title: '逆向工坊', icon: WxReverseLab, color: 'text-warning', artwork: reverseArt,
+    desc: '从爆款视频反推脚本结构，\n围绕你的商品卖点重写脚本。',
+  },
+  {
+    id: 'batch', title: '批量复刻', icon: WxBatchReplicate, color: 'text-violet', artwork: batchArt,
+    desc: '批量替换原片中的人物、场景，\n每种组合生成一条视频。',
+  },
+  {
+    id: 'reverse-batch', title: '批量克隆', icon: WxFission, color: 'text-success', artwork: cloneArt,
+    desc: '拆解爆款脚本，为每个元素\n绑定多张参考图并组合成片。',
+  },
+  {
+    id: 'slice', title: '切片裂变', icon: WxSliceFission, color: 'text-info', artwork: sliceArt,
+    desc: '按多个场景生成新脚本，\n将新剧情拼接到爆款切片前后。',
+  },
 ]
 
 /**
