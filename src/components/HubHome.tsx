@@ -45,7 +45,7 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
         <div className="relative min-w-0">
           <div aria-hidden className="flex items-center gap-2 text-xl font-bold tracking-tight text-fg">
             {title}
-            <ArrowRight size={20} className={`${color} -translate-x-1 opacity-0 transition-all duration-200 ease-[var(--ease-ui8)] group-hover/t:translate-x-0 group-hover/t:opacity-100 group-focus-within/t:translate-x-0 group-focus-within/t:opacity-100 motion-reduce:transition-none`} />
+            <ArrowRight size={20} className={`${color} shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:translate-x-1 motion-safe:group-focus-within/t:translate-x-1`} />
           </div>
           {desc && <p id={descriptionId} className="mt-2 text-sm leading-6 whitespace-pre-line text-fg-2">{desc}</p>}
         </div>
