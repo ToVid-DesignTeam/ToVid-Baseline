@@ -50,7 +50,7 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
           {desc && <p id={descriptionId} className="mt-2 text-sm leading-6 whitespace-pre-line text-fg-2">{desc}</p>}
         </div>
         {artwork ? (
-          <img src={artwork} alt="" draggable={false} className="relative aspect-square w-[31%] max-w-32 shrink-0 scale-90 object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-95 motion-safe:group-focus-within/t:scale-95" />
+          <img src={artwork} alt="" draggable={false} className="relative aspect-square w-[31%] max-w-32 shrink-0 scale-75 object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-80 motion-safe:group-focus-within/t:scale-80" />
         ) : (
           <Icon aria-hidden size={48} className={`relative ${color}`} />
         )}
