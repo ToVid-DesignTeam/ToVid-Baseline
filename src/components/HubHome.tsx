@@ -67,24 +67,22 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
         </div>
         <GlowLayers />
         <div aria-hidden className="relative min-w-0">
-          <div className="text-xl font-bold tracking-tight text-fg">{title}</div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-xl font-bold tracking-tight text-fg">{title}</span>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-fg opacity-0 motion-safe:transition-opacity motion-safe:duration-200 group-hover/t:opacity-100 group-focus-within/t:opacity-100">
+              开始使用 <ArrowRight size={16} className="shrink-0" />
+            </span>
+          </div>
           {tag && (
-            <div className="mt-2 flex">
-              <Tag tone={tag.tone}><span className="text-xs font-medium">{tag.label}</span></Tag>
+            <div className="mt-2 flex [&>span]:h-auto [&>span]:min-h-7 [&>span]:rounded-full [&>span]:px-2.5 [&>span]:py-1">
+              <Tag tone={tag.tone}><span className="text-sm leading-5 font-medium tracking-normal text-fg">{tag.label}</span></Tag>
             </div>
           )}
-          <div className="grid grid-rows-[0fr] opacity-0 motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] group-hover/t:grid-rows-[1fr] group-hover/t:opacity-100 group-focus-within/t:grid-rows-[1fr] group-focus-within/t:opacity-100">
-            <div className="overflow-hidden">
-              <span className="flex items-center gap-1 pt-2 text-sm font-semibold whitespace-nowrap text-fg">
-                开始使用 <ArrowRight size={16} className="shrink-0" />
-              </span>
-            </div>
-          </div>
         </div>
         {artwork && failedArtwork !== artwork ? (
-          <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="relative aspect-square w-[28%] max-w-28 shrink-0 scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
+          <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="relative aspect-square w-[24%] max-w-24 shrink-0 scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
         ) : (
-          <Icon aria-hidden size={40} className={`relative shrink-0 ${color}`} />
+          <Icon aria-hidden size={32} className={`relative shrink-0 ${color}`} />
         )}
         <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
           onPointerEnter={(e) => { if (e.pointerType !== 'touch') showTip(e.currentTarget) }}
@@ -138,7 +136,7 @@ export default function HubHome({ brand, slogan, main, tools, placeholders = 0, 
       </header>
 
       {/* 入口矩阵共享流光交互 */}
-      <GlowGrid className="g-row relative" radius={320} style={layout === 'grid' ? nn(8, 8, compact) : undefined}>
+      <GlowGrid className="g-row relative" radius={320} style={layout === 'grid' ? nn(8, 12, compact) : undefined}>
         {layout === 'grid' ? (
           [main, ...tools].map((entry) => <GridEntry key={entry.id} entry={entry} onOpen={onOpen} />)
         ) : layout === 'stack' ? (
