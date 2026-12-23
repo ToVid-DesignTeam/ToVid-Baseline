@@ -44,6 +44,7 @@ type Props = {
 function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen'] }) {
   const descriptionId = useId()
   const { title, tag, desc, artwork, color = 'text-accent', icon: Icon } = entry
+  const [failedArtwork, setFailedArtwork] = useState<string>()
   const [tip, setTip] = useState<'above' | 'below' | null>(null)
   const showTip = (button: HTMLButtonElement) => {
     if (desc) setTip(button.getBoundingClientRect().top < 96 ? 'below' : 'above')
@@ -60,16 +61,13 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
 
   return (
     <Panel pad={false} className="group/t relative h-full hover:z-20 focus-within:z-10 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
-      <div data-glow className="relative flex h-full min-h-36 items-center justify-between gap-2 overflow-hidden rounded-lg py-4 pr-5 pl-6">
+      <div data-glow className="relative flex h-full min-h-32 items-center justify-between gap-2 overflow-hidden rounded-lg px-4 py-3">
         <div aria-hidden className={`pointer-events-none absolute inset-0 bg-linear-to-l from-current/20 via-current/5 to-transparent ${color}`}>
           <div className="dot-grid size-full mask-l-from-0% mask-l-to-65% opacity-60" />
         </div>
         <GlowLayers />
         <div aria-hidden className="relative min-w-0">
-          <div className="flex items-center gap-2 text-xl font-bold tracking-tight text-fg">
-            {title}
-            <ArrowRight size={20} className={`${color} shrink-0 motion-safe:transition-opacity motion-safe:duration-150 group-hover/t:opacity-0 group-focus-within/t:opacity-0`} />
-          </div>
+          <div className="text-xl font-bold tracking-tight text-fg">{title}</div>
           {tag && (
             <div className="mt-2 flex">
               <Tag tone={tag.tone}><span className="text-xs font-medium">{tag.label}</span></Tag>
@@ -77,16 +75,16 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
           )}
           <div className="grid grid-rows-[0fr] opacity-0 motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] group-hover/t:grid-rows-[1fr] group-hover/t:opacity-100 group-focus-within/t:grid-rows-[1fr] group-focus-within/t:opacity-100">
             <div className="overflow-hidden">
-              <span className={`flex items-center gap-1 pt-3 text-sm font-semibold ${color}`}>
-                开始使用 <ArrowRight size={20} />
+              <span className="flex items-center gap-1 pt-2 text-sm font-semibold whitespace-nowrap text-fg">
+                开始使用 <ArrowRight size={16} className="shrink-0" />
               </span>
             </div>
           </div>
         </div>
-        {artwork ? (
-          <img src={artwork} alt="" draggable={false} className="relative aspect-square w-[31%] max-w-32 shrink-0 scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
+        {artwork && failedArtwork !== artwork ? (
+          <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="relative aspect-square w-[28%] max-w-28 shrink-0 scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
         ) : (
-          <Icon aria-hidden size={48} className={`relative ${color}`} />
+          <Icon aria-hidden size={40} className={`relative shrink-0 ${color}`} />
         )}
         <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
           onPointerEnter={(e) => { if (e.pointerType !== 'touch') showTip(e.currentTarget) }}
