@@ -3,7 +3,7 @@ import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
   ChevronDown, ChevronUp, CircleAlert, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
   Plus, RefreshCw, ScrollArea, SearchAction, ShieldCheck, Sparkles, TopBar, Trash2, UnderlineTabs,
-  UploadIcon, toast,
+  UploadIcon, X, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
 import { useCurrentSpace, useSpace, useUser } from '@/app/user'
@@ -269,6 +269,9 @@ export default function KnowledgePage() {
 }
 
 function ExpiryReminder({ expiry, canRenew }: { expiry: KnowledgeExpiry; canRenew: boolean }) {
+  const [dismissed, setDismissed] = useState(false)
+  if (dismissed) return null
+
   const { remainingDays, expired, retentionDays } = expiry
   const title = expired ? '企业会员已到期' : `企业会员还有 ${remainingDays} 天到期`
   const renew = canRenew ? '请在保留期内续费' : '请联系企业管理员在保留期内续费'
@@ -287,9 +290,14 @@ function ExpiryReminder({ expiry, canRenew }: { expiry: KnowledgeExpiry; canRene
             <p className="mt-0.5 text-sm leading-6 text-fg-2">{message}</p>
           </div>
         </div>
-        <Btn type="button" v="secondary" className="relative ml-auto h-9! text-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
-          {canRenew ? '立即续费' : '查看企业套餐'}<ArrowRight size={16} aria-hidden />
-        </Btn>
+        <div className="ml-auto flex items-center gap-1">
+          <Btn type="button" v="secondary" className="relative h-9! text-sm after:absolute after:inset-x-0 after:-inset-y-1 focus-visible:outline-2 focus-visible:outline-accent" onClick={() => goRecharge('enterprise')}>
+            {canRenew ? '立即续费' : '查看企业套餐'}<ArrowRight size={16} aria-hidden />
+          </Btn>
+          <Btn type="button" v="ghost" className="size-11! p-0! focus-visible:outline-2 focus-visible:outline-accent" aria-label="关闭会员到期提醒" onClick={() => setDismissed(true)}>
+            <X size={16} aria-hidden />
+          </Btn>
+        </div>
       </div>
     </section>
   )
