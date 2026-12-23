@@ -40,70 +40,79 @@ type Props = {
   footer?: ReactNode
 }
 
-/** 整卡只有一个点击和键盘焦点，详细说明在卡片裁切区域外显示。 */
+/** 整卡只有一个点击和键盘焦点，详细说明在卡片内滑入。 */
 function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen'] }) {
   const descriptionId = useId()
   const { title, tag, desc, artwork, color = 'text-accent', icon: Icon } = entry
   const [failedArtwork, setFailedArtwork] = useState<string>()
-  const [tip, setTip] = useState<'above' | 'below' | null>(null)
-  const showTip = (button: HTMLButtonElement) => {
-    if (desc) setTip(button.getBoundingClientRect().top < 96 ? 'below' : 'above')
-  }
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const showDetails = (hovered || focused) && !dismissed
 
   useEffect(() => {
-    if (!tip) return
+    if (!showDetails) return
     const dismiss = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setTip(null)
+      if (e.key === 'Escape') setDismissed(true)
     }
     window.addEventListener('keydown', dismiss)
     return () => window.removeEventListener('keydown', dismiss)
-  }, [tip])
+  }, [showDetails])
 
   return (
-    <Panel pad={false} className="group/t relative h-full hover:z-20 focus-within:z-10 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
-      <div data-glow className="relative flex h-full min-h-32 items-center justify-between gap-2 overflow-hidden rounded-lg px-4 py-3">
+    <Panel pad={false} className="group/t relative h-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
+      <div data-glow className="relative grid h-full min-h-32 overflow-hidden rounded-lg">
         <div aria-hidden className={`pointer-events-none absolute inset-0 bg-linear-to-l from-current/20 via-current/5 to-transparent ${color}`}>
           <div className="dot-grid size-full mask-l-from-0% mask-l-to-65% opacity-60" />
         </div>
         <GlowLayers />
-        <div aria-hidden className="relative grid aspect-square w-[24%] max-w-24 shrink-0 place-items-center">
-          {artwork && failedArtwork !== artwork ? (
-            <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="size-full scale-65 object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-69 motion-safe:group-focus-within/t:scale-69" />
-          ) : (
-            <Icon size={24} className={color} />
-          )}
+        <div aria-hidden className="relative col-start-1 row-start-1 flex min-w-0 items-center gap-2 px-4 py-3">
+          <div className="grid aspect-square w-[24%] max-w-24 shrink-0 place-items-center">
+            {artwork && failedArtwork !== artwork ? (
+              <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="size-full scale-65 object-contain" />
+            ) : (
+              <Icon size={24} className={color} />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xl font-bold tracking-tight text-fg">{title}</div>
+            {tag && (
+              <div className="mt-2 flex [&>span]:h-auto [&>span]:min-h-7 [&>span]:px-2.5 [&>span]:py-1">
+                <Tag tone={tag.tone}><span className="text-sm leading-5 font-medium tracking-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))]">{tag.label}</span></Tag>
+              </div>
+            )}
+          </div>
         </div>
-        <div aria-hidden className="relative min-w-0 flex-1">
-          <div className="text-xl font-bold tracking-tight text-fg">{title}</div>
-          {tag && (
-            <div className="mt-2 flex [&>span]:h-auto [&>span]:min-h-7 [&>span]:px-2.5 [&>span]:py-1">
-              <Tag tone={tag.tone}><span className="text-sm leading-5 font-medium tracking-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))]">{tag.label}</span></Tag>
-            </div>
-          )}
-        </div>
-        <div aria-hidden className={`relative flex w-[24%] min-w-max max-w-24 shrink-0 justify-center ${color}`}>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))] opacity-0 motion-safe:transition-opacity motion-safe:duration-200 group-hover/t:opacity-100 group-focus-within/t:opacity-100">
-            开始使用 <ArrowRight size={16} className="shrink-0" />
-          </span>
+        <div className={`pointer-events-none relative z-10 col-start-1 row-start-1 flex min-w-0 items-center gap-2 bg-surface-3 px-4 py-3 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] ${
+          showDetails ? 'translate-y-0' : 'motion-safe:translate-y-full motion-reduce:invisible'
+        }`}>
+          <div aria-hidden className={`absolute inset-0 bg-linear-to-l from-current/15 to-transparent ${color}`} />
+          <div className="relative min-w-0 flex-1">
+            {desc && <p id={descriptionId} className="text-sm leading-6 text-fg">{desc}</p>}
+          </div>
+          <div aria-hidden className={`relative flex w-[24%] min-w-max max-w-24 shrink-0 justify-center ${color}`}>
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))]">
+              开始使用 <ArrowRight size={16} className="shrink-0" />
+            </span>
+          </div>
         </div>
         <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
-          onPointerEnter={(e) => { if (e.pointerType !== 'touch') showTip(e.currentTarget) }}
-          onPointerLeave={(e) => { if (!e.currentTarget.matches(':focus-visible')) setTip(null) }}
-          onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) showTip(e.currentTarget) }}
-          onBlur={() => setTip(null)}
-          className="absolute inset-0 h-full! w-full rounded-lg! hover:bg-transparent! focus-visible:ring-accent/60! focus-visible:ring-inset active:scale-100! active:bg-transparent!">
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'touch') return
+            setHovered(true)
+            setDismissed(false)
+          }}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={(e) => {
+            if (!e.currentTarget.matches(':focus-visible')) return
+            setFocused(true)
+            setDismissed(false)
+          }}
+          onBlur={() => setFocused(false)}
+          className="absolute inset-0 z-20 h-full! w-full cursor-pointer rounded-lg! hover:bg-transparent! focus-visible:ring-accent/60! focus-visible:ring-inset active:scale-100! active:bg-transparent!">
           <span className="sr-only">{title} {tag?.label} 开始使用</span>
         </Btn>
       </div>
-      {desc && (
-        <span id={descriptionId} role="tooltip"
-          className={`pointer-events-none absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-md bg-surface-3 px-4 py-3 text-sm leading-5 whitespace-pre-line text-fg shadow-[var(--shadow-4)] motion-safe:transition-opacity motion-safe:duration-150 ${
-            tip === 'below' ? 'top-full mt-3' : 'bottom-full mb-3'
-          } ${tip ? 'visible opacity-100 motion-safe:delay-150' : 'invisible opacity-0'}`}>
-          {desc}
-          <span className={`absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-surface-3 ${tip === 'below' ? '-top-1' : '-bottom-1'}`} />
-        </span>
-      )}
     </Panel>
   )
 }
