@@ -66,24 +66,26 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
           <div className="dot-grid size-full mask-l-from-0% mask-l-to-65% opacity-60" />
         </div>
         <GlowLayers />
-        <div aria-hidden className="relative min-w-0">
-          <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 ${color}`}>
-            <span className="text-xl font-bold tracking-tight text-fg">{title}</span>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))] opacity-0 motion-safe:transition-opacity motion-safe:duration-200 group-hover/t:opacity-100 group-focus-within/t:opacity-100">
-              开始使用 <ArrowRight size={16} className="shrink-0" />
-            </span>
-          </div>
+        <div aria-hidden className="relative grid aspect-square w-[24%] max-w-24 shrink-0 place-items-center">
+          {artwork && failedArtwork !== artwork ? (
+            <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="size-full scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
+          ) : (
+            <Icon size={32} className={color} />
+          )}
+        </div>
+        <div aria-hidden className="relative min-w-0 flex-1">
+          <div className="text-xl font-bold tracking-tight text-fg">{title}</div>
           {tag && (
             <div className="mt-2 flex [&>span]:h-auto [&>span]:min-h-7 [&>span]:px-2.5 [&>span]:py-1">
               <Tag tone={tag.tone}><span className="text-sm leading-5 font-medium tracking-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))]">{tag.label}</span></Tag>
             </div>
           )}
         </div>
-        {artwork && failedArtwork !== artwork ? (
-          <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="relative aspect-square w-[24%] max-w-24 shrink-0 scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
-        ) : (
-          <Icon aria-hidden size={32} className={`relative shrink-0 ${color}`} />
-        )}
+        <div aria-hidden className={`relative flex w-[24%] min-w-max max-w-24 shrink-0 justify-center ${color}`}>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))] opacity-0 motion-safe:transition-opacity motion-safe:duration-200 group-hover/t:opacity-100 group-focus-within/t:opacity-100">
+            开始使用 <ArrowRight size={16} className="shrink-0" />
+          </span>
+        </div>
         <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
           onPointerEnter={(e) => { if (e.pointerType !== 'touch') showTip(e.currentTarget) }}
           onPointerLeave={(e) => { if (!e.currentTarget.matches(':focus-visible')) setTip(null) }}
