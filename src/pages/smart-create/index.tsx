@@ -22,19 +22,19 @@ import cloneArt from './artwork/reverse-batch.webp'
 import sliceArt from './artwork/slice.webp'
 
 const MAIN: HubEntry = {
-  id: 'free', title: '自主创作', icon: WxFreeCreate, color: 'text-accent', artwork: freeArt,
-  desc: '输入想法或上传脚本，\n围绕商品卖点和目标人群创作。',
+  id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', artwork: elementArt,
+  desc: '保留爆款原片的画面和节奏，\n只换人物、商品、场景或口播。',
 }
 
 // 第一排从想法或原片创作单条视频，第二排从一条素材衍生多个版本。
 const TOOLS: HubEntry[] = [
   {
-    id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', artwork: elementArt,
-    desc: '保留爆款原片的画面和节奏，\n只换人物、商品、场景或口播。',
-  },
-  {
     id: 'reverse', title: '逆向工坊', icon: WxReverseLab, color: 'text-warning', artwork: reverseArt,
     desc: '从爆款视频反推脚本结构，\n围绕你的商品卖点重写脚本。',
+  },
+  {
+    id: 'free', title: '自主创作', icon: WxFreeCreate, color: 'text-accent', artwork: freeArt,
+    desc: '输入想法或上传脚本，\n围绕商品卖点和目标人群创作。',
   },
   {
     id: 'batch', title: '批量复刻', icon: WxBatchReplicate, color: 'text-violet', artwork: batchArt,
