@@ -23,6 +23,7 @@ import sliceArt from './artwork/slice.webp'
 
 const MAIN: HubEntry = {
   id: 'element', title: '元素工坊', icon: WxElementLab, color: 'text-pink', artwork: elementArt,
+  tag: { label: '元素替换', tone: 'pink' },
   desc: '保留爆款原片的画面和节奏，\n只换人物、商品、场景或口播。',
 }
 
@@ -30,22 +31,27 @@ const MAIN: HubEntry = {
 const TOOLS: HubEntry[] = [
   {
     id: 'reverse', title: '逆向工坊', icon: WxReverseLab, color: 'text-warning', artwork: reverseArt,
+    tag: { label: '爆款脚本复用', tone: 'warning' },
     desc: '从爆款视频反推脚本结构，\n围绕你的商品卖点重写脚本。',
   },
   {
     id: 'free', title: '自主创作', icon: WxFreeCreate, color: 'text-accent', artwork: freeArt,
+    tag: { label: '从零创作', tone: 'accent' },
     desc: '输入想法或上传脚本，\n围绕商品卖点和目标人群创作。',
   },
   {
     id: 'batch', title: '批量复刻', icon: WxBatchReplicate, color: 'text-violet', artwork: batchArt,
+    tag: { label: '批量生产', tone: 'violet' },
     desc: '批量替换原片中的人物、场景，\n每种组合生成一条视频。',
   },
   {
     id: 'reverse-batch', title: '批量克隆', icon: WxFission, color: 'text-success', artwork: cloneArt,
+    tag: { label: '脚本批量复用', tone: 'success' },
     desc: '拆解爆款脚本，为每个元素\n绑定多张参考图并组合成片。',
   },
   {
     id: 'slice', title: '切片裂变', icon: WxSliceFission, color: 'text-info', artwork: sliceArt,
+    tag: { label: '创意复用', tone: 'blue' },
     desc: '按多个场景生成新脚本，\n将新剧情拼接到爆款切片前后。',
   },
 ]

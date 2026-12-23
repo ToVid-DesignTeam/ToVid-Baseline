@@ -1,8 +1,17 @@
-import { useId, useState, type ReactNode } from 'react'
-import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Panel, Plus, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react'
+import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Panel, Plus, Tag, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
 import { Empty } from '@/pages/canvas/CanvasHome'
 
-export type HubEntry = { id: string; title: string; icon: LucideIcon; desc?: string; artwork?: string; color?: string; tint?: string }
+export type HubEntry = {
+  id: string
+  title: string
+  icon: LucideIcon
+  tag?: { label: string; tone: ComponentProps<typeof Tag>['tone'] }
+  desc?: string
+  artwork?: string
+  color?: string
+  tint?: string
+}
 
 type Props = {
   /** 标题品牌渐变部分 + 其余标语 */
@@ -31,23 +40,48 @@ type Props = {
   footer?: ReactNode
 }
 
-/** 图文入口：说明独立于按钮排版，整卡可点击，键盘聚焦时也能看到进入提示。 */
+/** 整卡只有一个点击和键盘焦点，详细说明在卡片裁切区域外显示。 */
 function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen'] }) {
   const descriptionId = useId()
-  const { title, desc, artwork, color = 'text-accent', icon: Icon } = entry
+  const { title, tag, desc, artwork, color = 'text-accent', icon: Icon } = entry
+  const [tip, setTip] = useState<'above' | 'below' | null>(null)
+  const showTip = (button: HTMLButtonElement) => {
+    if (desc) setTip(button.getBoundingClientRect().top < 96 ? 'below' : 'above')
+  }
+
+  useEffect(() => {
+    if (!tip) return
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setTip(null)
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [tip])
+
   return (
-    <Panel pad={false} className="group/t relative h-full overflow-hidden motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
+    <Panel pad={false} className="group/t relative h-full hover:z-20 focus-within:z-10 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
       <div data-glow className="relative flex h-full min-h-36 items-center justify-between gap-2 overflow-hidden rounded-lg py-4 pr-5 pl-6">
         <div aria-hidden className={`pointer-events-none absolute inset-0 bg-linear-to-l from-current/20 via-current/5 to-transparent ${color}`}>
           <div className="dot-grid size-full mask-l-from-0% mask-l-to-65% opacity-60" />
         </div>
         <GlowLayers />
-        <div className="relative min-w-0">
-          <div aria-hidden className="flex items-center gap-2 text-xl font-bold tracking-tight text-fg">
+        <div aria-hidden className="relative min-w-0">
+          <div className="flex items-center gap-2 text-xl font-bold tracking-tight text-fg">
             {title}
-            <ArrowRight size={20} className={`${color} shrink-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:translate-x-1 motion-safe:group-focus-within/t:translate-x-1`} />
+            <ArrowRight size={20} className={`${color} shrink-0 motion-safe:transition-opacity motion-safe:duration-150 group-hover/t:opacity-0 group-focus-within/t:opacity-0`} />
           </div>
-          {desc && <p id={descriptionId} className="mt-2 text-sm leading-6 whitespace-pre-line text-fg-2">{desc}</p>}
+          {tag && (
+            <div className="mt-2 flex">
+              <Tag tone={tag.tone}><span className="text-xs font-medium">{tag.label}</span></Tag>
+            </div>
+          )}
+          <div className="grid grid-rows-[0fr] opacity-0 motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] group-hover/t:grid-rows-[1fr] group-hover/t:opacity-100 group-focus-within/t:grid-rows-[1fr] group-focus-within/t:opacity-100">
+            <div className="overflow-hidden">
+              <span className={`flex items-center gap-1 pt-3 text-sm font-semibold ${color}`}>
+                开始使用 <ArrowRight size={20} />
+              </span>
+            </div>
+          </div>
         </div>
         {artwork ? (
           <img src={artwork} alt="" draggable={false} className="relative aspect-square w-[31%] max-w-32 shrink-0 scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
@@ -55,10 +89,23 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
           <Icon aria-hidden size={48} className={`relative ${color}`} />
         )}
         <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
+          onPointerEnter={(e) => { if (e.pointerType !== 'touch') showTip(e.currentTarget) }}
+          onPointerLeave={(e) => { if (!e.currentTarget.matches(':focus-visible')) setTip(null) }}
+          onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) showTip(e.currentTarget) }}
+          onBlur={() => setTip(null)}
           className="absolute inset-0 h-full! w-full rounded-lg! hover:bg-transparent! focus-visible:ring-accent/60! focus-visible:ring-inset active:scale-100! active:bg-transparent!">
-          <span className="sr-only">{title}</span>
+          <span className="sr-only">{title} {tag?.label} 开始使用</span>
         </Btn>
       </div>
+      {desc && (
+        <span id={descriptionId} role="tooltip"
+          className={`pointer-events-none absolute left-1/2 w-max max-w-full -translate-x-1/2 rounded-md bg-surface-3 px-4 py-3 text-sm leading-5 whitespace-pre-line text-fg shadow-[var(--shadow-4)] motion-safe:transition-opacity motion-safe:duration-150 ${
+            tip === 'below' ? 'top-full mt-3' : 'bottom-full mb-3'
+          } ${tip ? 'visible opacity-100 motion-safe:delay-150' : 'invisible opacity-0'}`}>
+          {desc}
+          <span className={`absolute left-1/2 size-2 -translate-x-1/2 rotate-45 bg-surface-3 ${tip === 'below' ? '-top-1' : '-bottom-1'}`} />
+        </span>
+      )}
     </Panel>
   )
 }
