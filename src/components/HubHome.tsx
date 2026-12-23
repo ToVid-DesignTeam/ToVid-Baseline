@@ -83,14 +83,12 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
             )}
           </div>
         </div>
-        <div className={`pointer-events-none relative z-10 col-start-1 row-start-1 flex min-w-0 items-center gap-2 bg-[light-dark(var(--surface),var(--fg))] px-4 py-3 [--overlay-ink:light-dark(var(--fg),var(--bg))] motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] ${
+        <div className={`pointer-events-none relative z-10 col-start-1 row-start-1 flex min-w-0 flex-col items-start justify-center gap-2.5 bg-[light-dark(var(--surface),var(--fg))] px-5 py-3 [--overlay-ink:light-dark(var(--fg),var(--bg))] motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] ${
           showDetails ? 'translate-y-0' : 'motion-safe:translate-y-full motion-reduce:invisible'
         }`}>
           <div aria-hidden className={`absolute inset-0 bg-linear-to-l from-current/8 to-transparent ${color}`} />
-          <div className="relative min-w-0 flex-1">
-            {desc && <p id={descriptionId} className="text-sm leading-6 text-[color:var(--overlay-ink)]">{desc}</p>}
-          </div>
-          <div aria-hidden className={`relative flex w-[24%] min-w-max max-w-24 shrink-0 justify-center ${color}`}>
+          {desc && <p id={descriptionId} className="relative w-full text-sm leading-6 text-[color:var(--overlay-ink)]">{desc}</p>}
+          <div aria-hidden className={`relative inline-flex min-h-9 items-center rounded-full bg-[light-dark(var(--surface-3),color-mix(in_srgb,var(--fg)_90%,var(--bg)))] px-3.5 ${color}`}>
             <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,currentColor_50%,var(--overlay-ink))]">
               开始使用 <ArrowRight size={16} className="shrink-0" />
             </span>
