@@ -1,8 +1,17 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Plus, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
+import { useEffect, useId, useState, type ComponentProps, type ReactNode } from 'react'
+import { ArrowRight, AuroraBg, AutoGrid, Btn, GlowGrid, GlowLayers, Panel, Plus, Tag, nn, useCompact, useGrid, type LucideIcon } from '@/aurora-kit'
 import { Empty } from '@/pages/canvas/CanvasHome'
 
-export type HubEntry = { id: string; title: string; icon: LucideIcon; desc?: string; color?: string; tint?: string }
+export type HubEntry = {
+  id: string
+  title: string
+  icon: LucideIcon
+  tag?: { label: string; tone: ComponentProps<typeof Tag>['tone'] }
+  desc?: string
+  artwork?: string
+  color?: string
+  tint?: string
+}
 
 type Props = {
   /** 标题品牌渐变部分 + 其余标语 */
@@ -31,10 +40,85 @@ type Props = {
   footer?: ReactNode
 }
 
+/** 整卡只有一个点击和键盘焦点，详细说明在卡片内滑入。 */
+function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen'] }) {
+  const descriptionId = useId()
+  const { title, tag, desc, artwork, color = 'text-accent', icon: Icon } = entry
+  const [failedArtwork, setFailedArtwork] = useState<string>()
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [dismissed, setDismissed] = useState(false)
+  const showDetails = (hovered || focused) && !dismissed
+
+  useEffect(() => {
+    if (!showDetails) return
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDismissed(true)
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [showDetails])
+
+  return (
+    <Panel pad={false} className="group/t relative h-full motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-[var(--ease-ui8)] motion-safe:hover:-translate-y-1 motion-safe:active:scale-[.99] [&>div]:h-full">
+      <div data-glow className="relative grid h-full min-h-32 overflow-hidden rounded-lg">
+        <div aria-hidden className={`pointer-events-none absolute inset-0 bg-linear-to-l from-current/20 via-current/5 to-transparent ${color}`}>
+          <div className="dot-grid size-full mask-l-from-0% mask-l-to-65% opacity-60" />
+        </div>
+        <GlowLayers />
+        <div aria-hidden className="relative col-start-1 row-start-1 flex min-w-0 items-center gap-2 px-4 py-3">
+          <div className="grid aspect-square w-[24%] max-w-24 shrink-0 place-items-center">
+            {artwork && failedArtwork !== artwork ? (
+              <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="size-full scale-65 object-contain" />
+            ) : (
+              <Icon size={24} className={color} />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xl font-bold tracking-tight text-fg">{title}</div>
+            {tag && (
+              <div className="mt-2 flex [&>span]:h-auto [&>span]:min-h-7 [&>span]:px-2.5 [&>span]:py-1">
+                <Tag tone={tag.tone}><span className="text-sm leading-5 font-medium tracking-normal text-[color:color-mix(in_srgb,currentColor_62%,var(--fg))]">{tag.label}</span></Tag>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className={`pointer-events-none relative z-10 col-start-1 row-start-1 flex min-w-0 flex-col items-start justify-center gap-2.5 bg-[light-dark(var(--surface),var(--fg))] px-5 py-3 [--overlay-ink:light-dark(var(--fg),var(--bg))] motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] ${
+          showDetails ? 'translate-y-0' : 'motion-safe:translate-y-full motion-reduce:invisible'
+        }`}>
+          <div aria-hidden className={`absolute inset-0 bg-linear-to-l from-current/8 to-transparent ${color}`} />
+          {desc && <p id={descriptionId} className="relative w-full text-sm leading-6 text-[color:var(--overlay-ink)]">{desc}</p>}
+          <div aria-hidden className="relative inline-flex min-h-9 items-center rounded-full bg-[light-dark(var(--surface-3),color-mix(in_srgb,var(--fg)_90%,var(--bg)))] px-3.5">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,var(--accent)_80%,var(--overlay-ink))]">
+              开始使用 <ArrowRight size={16} className="shrink-0" />
+            </span>
+          </div>
+        </div>
+        <Btn v="ghost" aria-describedby={desc ? descriptionId : undefined} onClick={() => onOpen(entry)}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'touch') return
+            setHovered(true)
+            setDismissed(false)
+          }}
+          onPointerLeave={() => setHovered(false)}
+          onFocus={(e) => {
+            if (!e.currentTarget.matches(':focus-visible')) return
+            setFocused(true)
+            setDismissed(false)
+          }}
+          onBlur={() => setFocused(false)}
+          className="absolute inset-0 z-20 h-full! w-full cursor-pointer rounded-lg! hover:bg-transparent! focus-visible:ring-accent/60! focus-visible:ring-inset active:scale-100! active:bg-transparent!">
+          <span className="sr-only">{title} {tag?.label} 开始使用</span>
+        </Btn>
+      </div>
+    </Panel>
+  )
+}
+
 /** 一级入口页：与万象画布一级页同构 —— 顶部特殊标题 + 按钮矩阵（主入口 + 2×2）+ 最近使用 / 最近项目 */
 export default function HubHome({ brand, slogan, main, tools, placeholders = 0, layout = 'split', onOpen, recentTitle = '最近使用', recent, onViewAll, recentRows, empty = '还没有使用记录，从上方入口开始创作', after, footer }: Props) {
   const compact = useCompact()
-  const { PAD } = useGrid()
+  const { PAD, USABLE } = useGrid()
   const [clipped, setClipped] = useState(false)
   const [near, setNear] = useState(false) // 指针位于底部 120px 区域
   const [wheel, setWheel] = useState(false) // 向下滚动滚轮（向上滚动收回）
@@ -60,39 +144,10 @@ export default function HubHome({ brand, slogan, main, tools, placeholders = 0, 
         </h1>
       </header>
 
-      {/* 主入口 50% + 次要入口 2×2，共享流光交互 */}
-      <GlowGrid className="g-row relative" radius={320}>
+      {/* 入口矩阵共享流光交互 */}
+      <GlowGrid className="g-row relative" radius={320} style={layout === 'grid' ? nn(8, 12, USABLE < 1024) : undefined}>
         {layout === 'grid' ? (
-          [main, ...tools].map((t) => (
-            <button
-              key={t.id}
-              data-glow
-              onClick={() => onOpen(t)}
-              className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]"
-              style={nn(8, 8, compact)}
-            >
-              {t.tint ? (
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0"
-                  style={{
-                    background: `linear-gradient(150deg, color-mix(in srgb, ${t.tint} 16%, transparent), color-mix(in srgb, ${t.tint} 4%, transparent) 55%, transparent)`,
-                  }}
-                />
-              ) : (
-                <AuroraBg speed={6} />
-              )}
-              <div aria-hidden className="dot-grid absolute inset-0 opacity-60" />
-              <GlowLayers />
-              <t.icon
-                size={32}
-                className={`relative transition-transform duration-200 ease-[var(--ease-ui8)] group-hover/t:scale-110 ${t.color ?? ''}`}
-              />
-              <span className="relative text-[16px] font-semibold tracking-[-0.01em] transition-colors group-hover/t:text-accent">
-                {t.title}
-              </span>
-            </button>
-          ))
+          [main, ...tools].map((entry) => <GridEntry key={entry.id} entry={entry} onOpen={onOpen} />)
         ) : layout === 'stack' ? (
           <>
             <button
