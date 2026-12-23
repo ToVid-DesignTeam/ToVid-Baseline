@@ -88,8 +88,8 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
         }`}>
           <div aria-hidden className={`absolute inset-0 bg-linear-to-l from-current/8 to-transparent ${color}`} />
           {desc && <p id={descriptionId} className="relative w-full text-sm leading-6 text-[color:var(--overlay-ink)]">{desc}</p>}
-          <div aria-hidden className={`relative inline-flex min-h-9 items-center rounded-full bg-[light-dark(var(--surface-3),color-mix(in_srgb,var(--fg)_90%,var(--bg)))] px-3.5 ${color}`}>
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,currentColor_50%,var(--overlay-ink))]">
+          <div aria-hidden className="relative inline-flex min-h-9 items-center rounded-full bg-[light-dark(var(--surface-3),color-mix(in_srgb,var(--fg)_90%,var(--bg)))] px-3.5">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap text-sm font-normal text-[color:color-mix(in_srgb,var(--accent)_80%,var(--overlay-ink))]">
               开始使用 <ArrowRight size={16} className="shrink-0" />
             </span>
           </div>
