@@ -68,9 +68,9 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
         <GlowLayers />
         <div aria-hidden className="relative grid aspect-square w-[24%] max-w-24 shrink-0 place-items-center">
           {artwork && failedArtwork !== artwork ? (
-            <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="size-full scale-[.7125] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-76 motion-safe:group-focus-within/t:scale-76" />
+            <img src={artwork} alt="" draggable={false} onError={() => setFailedArtwork(artwork)} className="size-full scale-65 object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/t:scale-69 motion-safe:group-focus-within/t:scale-69" />
           ) : (
-            <Icon size={32} className={color} />
+            <Icon size={24} className={color} />
           )}
         </div>
         <div aria-hidden className="relative min-w-0 flex-1">
