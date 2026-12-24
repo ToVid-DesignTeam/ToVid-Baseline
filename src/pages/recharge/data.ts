@@ -102,8 +102,8 @@ export type Pack = { price: number; beans: number; bonus: number; img: string; b
 export const PACKS: Pack[] = [
   { price: 199, beans: 2000, bonus: 0, img: bean199, badge: { text: '新人首选', icon: Sparkles, tone: 'value' } },
   { price: 599, beans: 6000, bonus: 0, img: bean599, badge: { text: '热门', icon: TrendingUp, tone: 'hot' } },
-  { price: 1999, beans: 20000, bonus: 1000, img: bean1999, badge: { text: '加赠 5%', icon: Gift, tone: 'gift' } },
-  { price: 9999, beans: 100000, bonus: 8000, img: bean9999, badge: { text: '加赠 8%', icon: Gift, tone: 'gift' } },
+  { price: 1999, beans: 20000, bonus: 1000, img: bean1999, badge: { text: '超值', icon: Gift, tone: 'gift' } },
+  { price: 9999, beans: 100000, bonus: 8000, img: bean9999, badge: { text: '企业推荐', icon: Gift, tone: 'gift' } },
   { price: 19999, beans: 200000, bonus: 20000, img: bean19999, badge: { text: '最划算', icon: Crown, tone: 'best' } },
 ]
 
