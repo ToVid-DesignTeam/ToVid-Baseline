@@ -332,7 +332,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
       </button>
       {open && (
         <Btn type="button" v="ghost" aria-label="用户菜单" aria-expanded={!!pos} aria-controls={pos ? panelId : undefined}
-          title="用户菜单" className="!size-11 !p-0"
+          title="用户菜单" className="!size-11 !p-0 hover:bg-transparent!"
           onClick={(event) => {
             if (pinned) return close()
             settingsRef.current = event.currentTarget
