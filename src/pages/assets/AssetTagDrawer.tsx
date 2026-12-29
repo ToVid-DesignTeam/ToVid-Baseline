@@ -977,11 +977,11 @@ function SavedTags({ names, applied, removed = [], onToggle }: {
   return <>
     {!names.length && <span className="text-fg-3">暂无标签</span>}
     {names.map((name) => {
-      const remove = removed.includes(name)
-      const style = `inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 ${remove ? 'bg-danger/10 text-danger' : 'bg-surface-2 text-fg-2'} ${onToggle ? 'transition-colors hover:bg-surface-3' : ''}`
-      const content = <>{applied.includes(name) && <span className="inline-flex items-center gap-0.5 text-accent"><Sparkles size={16} />AI</span>}<span className={remove ? 'line-through' : ''}>{name}</span></>
-      return onToggle ? <button type="button" key={name} className={style} onClick={() => onToggle(name)} aria-label={`${remove ? '撤销移除' : '移除'} ${name}`}>
-        {content}{remove ? '撤销移除' : <X size={16} />}
+      if (removed.includes(name)) return null
+      const style = `inline-flex min-h-7 items-center gap-1 rounded-full bg-surface-2 px-2.5 text-fg-2 ${onToggle ? 'transition-colors hover:bg-surface-3' : ''}`
+      const content = <>{applied.includes(name) && <span className="inline-flex items-center gap-0.5 text-accent"><Sparkles size={16} />AI</span>}<span>{name}</span></>
+      return onToggle ? <button type="button" key={name} className={style} onClick={() => onToggle(name)} aria-label={`移除 ${name}`}>
+        {content}<X size={16} />
       </button> : <span key={name} className={style}>{content}</span>
     })}
   </>
