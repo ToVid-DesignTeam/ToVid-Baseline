@@ -1,6 +1,34 @@
 @import 'tailwindcss';
 @import './aurora-kit/guidelines/styles.css';
 
+/* 百宝箱 · 智能混剪 */
+.remix-guide {
+  background:
+    radial-gradient(ellipse at 8% -25%, color-mix(in srgb, var(--accent) 42%, transparent), transparent 66%),
+    linear-gradient(115deg, var(--surface-2), color-mix(in srgb, var(--blue) 14%, var(--bg)) 48%, var(--bg) 79%);
+}
+.remix-art {
+  height: 123%;
+  width: clamp(320px, 32%, 424px);
+  transform: translateY(-50%);
+  mask-image: linear-gradient(to right, transparent, var(--bg) 33%);
+}
+@container guide (width < 1024px) {
+  .remix-art { right: -6%; opacity: .8; }
+}
+@container guide (width < 896px) {
+  .remix-art { opacity: .2; }
+}
+@container guide (width < 672px) {
+  .remix-art { width: 68%; height: auto; right: -12%; opacity: .55; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .remix-art { animation: remix-hover 6s ease-in-out infinite; }
+  @keyframes remix-hover {
+    50% { transform: translateY(-51.5%) scale(1.02); }
+  }
+}
+
 @font-face {
   font-family: 'JetBrains Mono:Medium';
   font-style: normal;

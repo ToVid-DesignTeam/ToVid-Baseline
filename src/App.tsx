@@ -11,7 +11,7 @@ import { useTheme } from './app/theme'
 import WelfareBanner from './app/welfare/Banner'
 import FestivalModal from './app/welfare/FestivalModal'
 import WelfareModal from './app/welfare/WelfareModal'
-import { TagReviewDrawer, useTagReview } from './pages/assets/AssetTagDrawer'
+import { AiTagReviewPage, useHasAiTagReviewPage } from './pages/assets/AssetTagDrawer'
 import SearchTasks from './pages/inspiration/SearchTasks'
 
 /** 深色主题用浅色 LOGO，浅色主题用深色 LOGO */
@@ -25,7 +25,7 @@ export default function App() {
   const { full: LogoFull, mark: LogoMark } = LOGOS[theme]
   const active = useRoute(DEFAULT_ROUTE, routes.map((r) => r.id))
   const sub = useSubPath()
-  const review = useTagReview()
+  const hasAiReview = useHasAiTagReviewPage()
   const route = routes.find((r) => r.id === active)!
   const Page = route.component
   const space = useSpaceId()
@@ -48,11 +48,11 @@ export default function App() {
     [isEntAdmin],
   )
   const switching = useSpaceSwitching()
-  const fullscreen = FULLSCREEN.includes(active) && !review
+  const fullscreen = FULLSCREEN.includes(active) && !hasAiReview
   // 画布编辑器等全屏页面完全隐藏导航
-  const hideNav = (active === 'canvas' && sub[0] === 'edit') || active === 'cockpit'
-  // 仅这两个支持窄屏的业务页面覆盖 GridLayout 的桌面最小宽度和栅格槽宽。
-  const responsive = active === 'knowledge-base' || active === 'director-workflow'
+  const hideNav = !hasAiReview && ((active === 'canvas' && sub[0] === 'edit') || active === 'cockpit')
+  // 仅支持窄屏的业务页面覆盖 GridLayout 的桌面最小宽度和栅格槽宽。
+  const responsive = !hasAiReview && (active === 'knowledge-base' || active === 'director-workflow' || (active === 'toolbox' && sub[0] === 'remix'))
   return (
     <SearchTasks key={space}>
       {fullscreen ? <Page /> : <>
@@ -67,10 +67,10 @@ export default function App() {
             nav={(g) => <AppNav g={g} groups={groups} active={active} onGo={navigate} brand="" logo={g.navOpen ? <LogoFull size={28} /> : <LogoMark size={32} />} header={(open, tip) => <SearchEntry open={open} tip={tip} />} footer={(open, tip) => <UserAvatar open={open} tip={tip} active={active === 'profile'} />} />}
           >
             {/* 二级页面或声明 collapseNav 的模块按「深层页面」处理：进入时收起导航 */}
-            <NavAuto depth={(active !== 'inspiration' && active !== 'director-workflow' && sub.length) || route.collapseNav ? 1 : 0} />
+            <NavAuto depth={(active !== 'inspiration' && active !== 'director-workflow' && sub.length) || route.collapseNav || hasAiReview ? 1 : 0} />
             {/* 切换空间：内容区骨架屏过渡后按新空间重新挂载页面 */}
-            {switching ? <SpaceSkeleton /> : !FULLSCREEN.includes(active) && <Page key={space} />}
-            {review && <TagReviewDrawer keys={review} />}
+            <div className={hasAiReview ? 'hidden' : 'contents'}>{switching ? <SpaceSkeleton /> : <Page key={space} />}</div>
+            {hasAiReview && <AiTagReviewPage fromLabel={route.label} />}
             <WelfareModal />
             <FestivalModal />
           </GridLayout>

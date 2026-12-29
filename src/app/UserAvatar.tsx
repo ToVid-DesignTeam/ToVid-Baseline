@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, HardDrive, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, TriangleAlert, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
@@ -76,10 +76,7 @@ function ThemeToggle() {
 }
 
 /** 用户信息悬浮卡片：头像信息 → 当前空间（可原地展开切换）→ 影豆 / 福利 / 功能入口 / 系统操作 */
-function UserPopover({ pos, onEnter, onLeave, onClose, id, panelRef }: {
-  pos: { left: number; bottom: number }; onEnter: () => void; onLeave: () => void; onClose: () => void
-  id: string; panelRef: RefObject<HTMLDivElement | null>
-}) {
+function UserPopover({ pos, onEnter, onLeave, onClose }: { pos: { left: number; bottom: number }; onEnter: () => void; onLeave: () => void; onClose: () => void }) {
   /** 影豆：剩余 = 各来源之和；total 为本周期获得的影豆总数（进度条分母） */
   const USER = useUser()
   const cur = useCurrentSpace()
@@ -114,7 +111,7 @@ function UserPopover({ pos, onEnter, onLeave, onClose, id, panelRef }: {
     setSpace(s.id, () => (expired ? toast.warning(`已切换到${s.name}，企业会员已过期，部分功能与影豆已冻结`) : toast.success(`已切换到${s.name}`)))
   }
   return createPortal(
-    <div id={id} ref={panelRef} tabIndex={-1} role="region" aria-label="用户菜单" onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
+    <div onMouseEnter={onEnter} onMouseLeave={onLeave} className="anim-fade-up fixed z-[60] w-96 rounded-lg bg-surface-3 p-3 shadow-[var(--shadow-4)]" style={pos}>
       {/* 用户：账号信息在所有空间一致；版本标签随当前空间变化 */}
       <div className="flex items-center gap-3 px-1 pt-1 pb-4">
         <Avatar size={48} />
@@ -245,14 +242,9 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
   const USER = useUser()
   const cur = useCurrentSpace()
   const left = beansLeft(useBeans())
-  const ref = useRef<HTMLDivElement>(null)
-  const settingsRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
-  const panelId = useId()
+  const ref = useRef<HTMLButtonElement>(null)
   const timer = useRef<number>(undefined)
-  const focusMenu = useRef(false)
   const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null)
-  const [pinned, setPinned] = useState(false)
 
   const show = () => {
     clearTimeout(timer.current)
@@ -262,56 +254,24 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
   }
   const hide = () => {
     clearTimeout(timer.current)
-    if (!pinned) timer.current = window.setTimeout(() => setPos(null), 160)
-  }
-  const close = () => {
-    clearTimeout(timer.current)
-    focusMenu.current = false
-    setPinned(false)
-    setPos(null)
+    timer.current = window.setTimeout(() => setPos(null), 160)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
-  useEffect(() => {
-    clearTimeout(timer.current)
-    focusMenu.current = false
-    setPinned(false)
-    setPos(null)
-  }, [open])
-  useEffect(() => {
-    if (!pinned || !pos) return
-    if (focusMenu.current) {
-      panelRef.current?.focus()
-      focusMenu.current = false
-    }
-    const dismiss = (event: PointerEvent) => {
-      if (event.target instanceof Node && !ref.current?.contains(event.target) && !panelRef.current?.contains(event.target)) close()
-    }
-    const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return
-      close()
-      settingsRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', dismiss)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('pointerdown', dismiss)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [pinned, pos])
+  useEffect(() => setPos(null), [open])
   const on = active || !!pos
 
   return (
     <>
-      <div ref={ref} onMouseEnter={show} onMouseLeave={hide}
-        className={open ? `flex w-full items-center rounded-md transition-colors duration-150 hover:bg-surface-3 ${on ? 'bg-surface-3' : 'bg-surface-2'}` : 'size-10'}>
       <button
-        type="button"
+        ref={ref}
+        onMouseEnter={show}
+        onMouseLeave={hide}
         onClick={() => {
-          close()
+          setPos(null)
           navigate('profile')
         }}
         aria-label="个人中心"
-        className={`flex items-center transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent ${open ? 'min-w-0 flex-1 gap-2.5 rounded-md py-2 pl-2 text-left' : `size-10 justify-center rounded-full ${on ? 'bg-surface-2' : ''} hover:bg-surface-2`}`}
+        className={`flex items-center transition-colors duration-150 ${open ? `w-full gap-2.5 rounded-md p-2 text-left hover:bg-surface-3 ${on ? 'bg-surface-3' : 'bg-surface-2'}` : `size-10 justify-center rounded-full ${on ? 'bg-surface-2' : ''} hover:bg-surface-2`}`}
       >
         <Avatar />
         {open && (
@@ -330,21 +290,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
           </>
         )}
       </button>
-      {open && (
-        <Btn type="button" v="ghost" aria-label="用户菜单" aria-expanded={!!pos} aria-controls={pos ? panelId : undefined}
-          title="用户菜单" className="!size-11 !p-0 hover:bg-transparent!"
-          onClick={(event) => {
-            if (pinned) return close()
-            settingsRef.current = event.currentTarget
-            focusMenu.current = event.detail === 0
-            setPinned(true)
-            show()
-          }}>
-          <ChevronRight size={16} aria-hidden="true" />
-        </Btn>
-      )}
-      </div>
-      {pos && <UserPopover pos={pos} onEnter={show} onLeave={hide} onClose={close} id={panelId} panelRef={panelRef} />}
+      {pos && <UserPopover pos={pos} onEnter={show} onLeave={hide} onClose={() => setPos(null)} />}
     </>
   )
 }

@@ -19,6 +19,8 @@ type Props = {
   slogan: string
   /** 主要功能入口（占 50%） */
   main: HubEntry
+  /** 并列的主入口；有两个主入口时，常用工具从下一行开始 */
+  featured?: HubEntry
   /** 次要入口（2×2；超出 4 个时另起一行自左向右排列，与次要入口等大） */
   tools: HubEntry[]
   /** 次要入口之后的幽灵占位数（「敬请期待」，不可点击，视觉极弱） */
@@ -116,13 +118,13 @@ function GridEntry({ entry, onOpen }: { entry: HubEntry; onOpen: Props['onOpen']
 }
 
 /** 一级入口页：与万象画布一级页同构 —— 顶部特殊标题 + 按钮矩阵（主入口 + 2×2）+ 最近使用 / 最近项目 */
-export default function HubHome({ brand, slogan, main, tools, placeholders = 0, layout = 'split', onOpen, recentTitle = '最近使用', recent, onViewAll, recentRows, empty = '还没有使用记录，从上方入口开始创作', after, footer }: Props) {
+export default function HubHome({ brand, slogan, main, featured, tools, placeholders = 0, layout = 'split', onOpen, recentTitle = '最近使用', recent, onViewAll, recentRows, empty = '还没有使用记录，从上方入口开始创作', after, footer }: Props) {
   const compact = useCompact()
   const { PAD, USABLE } = useGrid()
   const [clipped, setClipped] = useState(false)
   const [near, setNear] = useState(false) // 指针位于底部 120px 区域
   const [wheel, setWheel] = useState(false) // 向下滚动滚轮（向上滚动收回）
-  const fixedRows = recentRows !== undefined
+  const fixedRows = recentRows !== undefined || !!featured
   const reveal = !fixedRows && !!onViewAll && clipped && (near || wheel)
 
   return (
@@ -201,16 +203,18 @@ export default function HubHome({ brand, slogan, main, tools, placeholders = 0, 
           </>
         ) : (
           <>
-            <button data-glow onClick={() => onOpen(main)} className="group/t relative row-span-2 flex min-h-[288px] flex-col items-center justify-center overflow-hidden rounded-lg border border-fg/18 bg-surface p-7 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(12, 12, compact)}>
+            {(featured ? [main, featured] : [main]).map((entry) => (
+            <button key={entry.id} data-glow onClick={() => onOpen(entry)} className={`group/t relative flex flex-col items-center justify-center overflow-hidden rounded-lg bg-surface p-7 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99] ${featured ? 'min-h-[184px]' : 'row-span-2 min-h-[288px] border border-fg/18'}`} style={nn(12, 12, compact)}>
               <AuroraBg speed={6} />
               <div aria-hidden className="dot-grid absolute inset-0 opacity-70" />
               <GlowLayers />
               <span className="relative mb-5 grid size-14 place-items-center rounded-md bg-fg text-bg shadow-[var(--shadow-glow)] transition-transform duration-300 ease-[var(--ease-spring)] group-hover/t:scale-110">
-                <main.icon size={32} />
+                <entry.icon size={32} />
               </span>
-              <span className="relative text-[24px] font-bold tracking-[-0.02em]">{main.title}</span>
-              {main.desc && <span className="relative mt-1.5 text-[13px] text-fg-2">{main.desc}</span>}
+              <span className="relative text-[24px] font-bold tracking-[-0.02em]">{entry.title}</span>
+              {entry.desc && <span className="relative mt-1.5 text-[13px] text-fg-2">{entry.desc}</span>}
             </button>
+            ))}
             {tools.map((t) => (
               <button key={t.id} data-glow onClick={() => onOpen(t)} className="group/t relative flex min-h-[136px] flex-col items-center justify-center gap-3 overflow-hidden rounded-lg border border-fg/18 bg-surface p-5 text-center shadow-[var(--shadow-card)] transition-transform duration-200 ease-[var(--ease-ui8)] active:scale-[.99]" style={nn(6, 6, compact)}>
                 {/* 淡渐变：取图标主色自左上角向右下渐隐 */}
