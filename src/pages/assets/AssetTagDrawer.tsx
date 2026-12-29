@@ -860,14 +860,14 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
 
 function MediaPreview({ row }: { row: Row }) {
   const { asset, src } = row
-  if (!src && !asset?.file) return null
+  if (!asset?.file || (asset.kind !== 'video' && asset.kind !== 'audio')) return null
   return (
     <div className="mb-3 flex aspect-video items-center justify-center overflow-hidden rounded-md bg-surface-2">
-      {asset?.kind === 'video' && asset.file ? (
+      {asset.kind === 'video' ? (
         <video controls preload="metadata" src={asset.file} poster={src} className="size-full object-contain" />
-      ) : asset?.kind === 'audio' && asset.file ? (
+      ) : (
         <audio controls preload="metadata" src={asset.file} className="w-full" />
-      ) : src ? <img src={src} alt={row.name} className="size-full object-contain" /> : <Thumbnail row={row} />}
+      )}
     </div>
   )
 }
