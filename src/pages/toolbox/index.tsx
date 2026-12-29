@@ -1,4 +1,4 @@
-import { Clapperboard, Image as ImageIcon, Mic, Music, Plug, Scissors, Shuffle, Subtitles, WxMotionReplicate, WxRes4K, toast } from '@/aurora-kit'
+import { Clapperboard, Image as ImageIcon, Mic, Music, Plug, Scissors, Subtitles, WxMotionReplicate, WxRes4K, toast } from '@/aurora-kit'
 import HubHome, { type HubEntry } from '@/components/HubHome'
 import { navigate, useSubPath } from '@/app/router'
 import AiImagePage from './aigc'
@@ -10,10 +10,8 @@ import HdPage from './hd'
 import MotionPage from './motion'
 import MusicPage from './music'
 import RecordPage from './record'
-import RemixPage from './remix'
 
 const MAIN: HubEntry = { id: 'breakdown', title: '爆款拆解', icon: Scissors, desc: '解析爆款视频的脚本、节奏与镜头，一键复刻创作' }
-const REMIX: HubEntry = { id: 'remix', title: '智能混剪', icon: Shuffle, desc: '按片段编排素材，一次生成多个视频版本' }
 
 // 次要入口：图标色取功能色令牌，淡渐变与图标主色一致；第 5 个起另起一行（提取动作在第三行最左侧）
 const TOOLS: HubEntry[] = [
@@ -34,7 +32,6 @@ const PLACEHOLDERS = 0
 /**
  * 百宝箱：
  * #/toolbox        一级：工具入口
- * #/toolbox/remix  智能混剪
  * #/toolbox/aigc   AI 生图
  * #/toolbox/hd     一键高清
  * #/toolbox/erase  消除字幕
@@ -47,7 +44,6 @@ const PLACEHOLDERS = 0
 export default function ToolboxPage() {
   const [sub] = useSubPath()
   if (sub === 'breakdown') return <BreakdownPage />
-  if (sub === 'remix') return <RemixPage />
   if (sub === 'aigc') return <AiImagePage />
   if (sub === 'hd') return <HdPage />
   if (sub === 'erase') return <ErasePage />
@@ -61,11 +57,10 @@ export default function ToolboxPage() {
       brand="百宝箱"
       slogan="一站式创作效率工具"
       main={MAIN}
-      featured={REMIX}
       tools={TOOLS}
       placeholders={PLACEHOLDERS}
       onOpen={(e) =>
-        ['breakdown', 'remix', 'aigc', 'hd', 'erase', 'record', 'motion', 'music', 'compose', 'collector'].includes(e.id)
+        ['breakdown', 'aigc', 'hd', 'erase', 'record', 'motion', 'music', 'compose', 'collector'].includes(e.id)
           ? navigate(`toolbox/${e.id}`)
           : toast.info(`${e.title} 即将上线`)
       }

@@ -51,8 +51,8 @@ export default function App() {
   const fullscreen = FULLSCREEN.includes(active) && !hasAiReview
   // 画布编辑器等全屏页面完全隐藏导航
   const hideNav = !hasAiReview && ((active === 'canvas' && sub[0] === 'edit') || active === 'cockpit')
-  // 仅支持窄屏的业务页面覆盖 GridLayout 的桌面最小宽度和栅格槽宽。
-  const responsive = !hasAiReview && (active === 'knowledge-base' || active === 'director-workflow' || (active === 'toolbox' && sub[0] === 'remix'))
+  // 仅这两个支持窄屏的业务页面覆盖 GridLayout 的桌面最小宽度和栅格槽宽。
+  const responsive = !hasAiReview && (active === 'knowledge-base' || active === 'director-workflow')
   return (
     <SearchTasks key={space}>
       {fullscreen ? <Page /> : <>
