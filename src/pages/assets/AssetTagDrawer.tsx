@@ -832,10 +832,11 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
         <footer className="relative shrink-0 bg-surface px-6 shadow-[var(--shadow-card)]">
           {!aiMode && !!pool.length && (
             <section aria-label="标签变更" className="space-y-1 pt-3">
-              <TagRail label={batch ? '共同标签' : draft ? '已选择' : '已应用'} names={common}>
-                {batch && !common.length ? <span className="text-fg-3">暂无共同标签</span> :
-                  <SavedTags names={common} applied={batch ? [] : first.applied} removed={removed} onToggle={batch ? undefined : toggleName} />}
-              </TagRail>
+              {common.length > 0 && (
+                <TagRail label={batch ? '共同标签' : draft ? '已选择' : '已应用'} names={common}>
+                  <SavedTags names={common} applied={batch ? [] : first.applied} removed={removed} onToggle={batch ? undefined : toggleName} />
+                </TagRail>
+              )}
               <TagRail label={replace ? '替换为' : '待新增'} names={added} pending replace={replace}>
                 {added.length ? added.map((name) => (
                   <button key={name} type="button" onClick={() => toggleName(name)} aria-label={`取消添加 ${name}`}
