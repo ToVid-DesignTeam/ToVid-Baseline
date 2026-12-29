@@ -539,7 +539,7 @@ export function PendingAiTagBadge({ taskKey, shifted }: { taskKey: string; shift
   const busy = isBusy(task)
   return (
     <button type="button" onClick={(e) => { e.stopPropagation(); showReview({ space, keys: [taskKey] }) }}
-      className={`absolute top-1 left-1 z-[2] inline-flex h-6 items-center gap-1 rounded-xs px-2 text-[12px] font-medium text-white shadow-[var(--shadow-1)] transition-transform ${busy ? 'bg-accent' : 'bg-warning'} ${shifted ? 'translate-x-8' : 'group-hover/c:translate-x-8'}`}>
+      className={`absolute top-1 left-1 z-[2] inline-flex items-center gap-1 px-2 text-[12px] font-medium text-white shadow-[var(--shadow-1)] transition-transform ${busy ? 'h-6 rounded-xs bg-accent' : 'h-7 rounded-full bg-warning'} ${shifted ? 'translate-x-8' : 'group-hover/c:translate-x-8'}`}>
       {busy ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
       {busy ? task.status === 'queued' ? '排队中' : '识别中' : '待确认标签'}
     </button>
