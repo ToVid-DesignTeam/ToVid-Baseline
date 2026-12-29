@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, ConfirmModal, Drawer, Folder, Inbox, LayoutGrid, Loader2, Plus, RefreshCw, Search, Sparkles, Tag, TagIcon, UnderlineTabs, X, notify, toast, useCompact } from '@/aurora-kit'
+import { Btn, CheckIcon, ConfirmModal, Drawer, Folder, Inbox, LayoutGrid, Loader2, Plus, RefreshCw, ScrollArea, Search, Sparkles, Tag, TagIcon, UnderlineTabs, WandSparkles, X, notify, toast, useCompact } from '@/aurora-kit'
 import { useSpaceId } from '@/app/user'
 import { METRICS, SCOPE_NAME, UNGROUPED, activeConditionOf, useTagScopes, useValidTagNames, evaluate, formatConditionRange, formatMetric, toneMeta, useTagState, type DataRule, type SampleAsset, type TagItem } from '@/pages/profile/tagStore'
 import { patchWork, useWorks, type Work } from '@/pages/works/store'
@@ -741,7 +741,7 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
   }
   return (
     <Drawer open side="bottom" label={title} onClose={close}>
-      <div className="flex h-[72vh] min-h-0 flex-col">
+      <div className="flex h-[76vh] min-h-0 flex-col">
         <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 px-6 pt-1 pb-4">
           <div className="flex min-w-0 items-center gap-3">
             {batch || draft ? <span className="grid size-10 place-items-center rounded-md bg-accent-soft text-accent"><TagIcon size={20} /></span> : <Thumbnail row={first} />}
@@ -758,23 +758,18 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
           </div>
         </header>
         {!pool.length && !reviewing && !waiting ? <NoTagsState ai={!draft} confirmLeave={draft} className="min-h-0 flex-1" /> : aiMode ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-3 px-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-accent-soft px-4 py-3">
-              <div className="flex items-center gap-3">
-                <Sparkles size={20} className="text-accent" />
-                <div aria-live="polite">
-                  <h4 className="text-[14px] font-semibold text-fg">{busy.length ? `正在识别 · 剩余 ${busy.length} 项` : '按素材独立推荐标签'}</h4>
-                  <p className="mt-1 text-[12px] text-fg-2">未识别 {missing.length} 项　·　待确认 {pending.length} 项　·　已处理 {reviewed} 项</p>
-                </div>
-              </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-3 bg-bg px-6 py-3">
+            <AiBanner busy={!!busy.length}
+              title={busy.length ? `正在识别 · 剩余 ${busy.length} 项` : 'AI 独立打标'}
+              description={`未识别 ${missing.length} 项　·　待确认 ${pending.length} 项　·　已处理 ${reviewed} 项`}>
               <div className="flex flex-wrap items-center gap-2">
-                {reviewed + pending.length > 0 && <Btn s="sm" v="secondary" disabled={!!busy.length || !pool.length} onClick={() => start(rows.filter((r) => r.task), true)}>
+                {reviewed + pending.length > 0 && <Btn v={missing.length || reviewing ? 'secondary' : 'primary'} disabled={!!busy.length || !pool.length} onClick={() => start(rows.filter((r) => r.task), true)}>
                   <RefreshCw size={16} />重新识别（{reviewed + pending.length} 项）
                 </Btn>}
-                {missing.length > 0 && <Btn s="sm" v="primary" disabled={!pool.length} onClick={() => start(missing)}><Sparkles size={16} />{missing.length === rows.length ? '开始识别' : '仅识别未分析素材'}（{missing.length} 项）</Btn>}
+                {missing.length > 0 && <Btn v="primary" disabled={!pool.length} onClick={() => start(missing)}><Sparkles size={20} />{missing.length === rows.length ? '开始识别' : '仅识别未分析素材'}（{missing.length} 项）</Btn>}
               </div>
-            </div>
-            <ul className="scroll-hover min-h-0 flex-1 divide-y divide-line overflow-y-auto">
+            </AiBanner>
+            <ul className="scroll-hover min-h-0 flex-1 divide-y divide-line overflow-y-auto rounded-md bg-surface px-3">
               {rows.map((row) => (
                 <li key={row.key} className="flex flex-wrap items-start gap-4 px-2 py-4">
                   <div className={`flex items-center gap-3 ${compact ? 'w-44' : 'w-60'}`}>
@@ -787,7 +782,10 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
                     </div>
                   </div>
                   <div className="min-w-64 flex-1 space-y-2.5">
-                    <SavedTags names={row.saved} applied={row.applied} />
+                    <div className="flex flex-wrap items-center gap-2 text-[12px]">
+                      <span className="w-16 shrink-0 font-semibold text-fg-2">已应用</span>
+                      <SavedTags names={row.saved} applied={row.applied} />
+                    </div>
                     <Suggestions row={row} onChoose={choose} />
                   </div>
                   <RecognitionButton row={row} start={start} disabled={!pool.length} />
@@ -796,8 +794,8 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
             </ul>
           </div>
         ) : (
-          <div className="flex min-h-0 flex-1 gap-5 px-6">
-            <aside className={`scroll-hover shrink-0 overflow-y-auto pb-4 ${compact ? 'w-52' : 'w-64'}`}>
+          <div className="flex min-h-0 flex-1 gap-4 bg-bg px-6 py-3">
+            <aside className={`scroll-hover shrink-0 overflow-y-auto rounded-md bg-surface p-3 ${compact ? 'w-56' : 'w-64'}`}>
               {!batch && !draft && <MediaPreview row={first} />}
               {scopes.length > 1 ? <UnderlineTabs tabs={scopes.map((s) => SCOPE_NAME[s])} value={tab} onChange={(i) => { setTab(i); setGroup('all') }} />
                 : <h4 className="flex h-9 items-center px-3 text-[14px] font-semibold text-fg">{SCOPE_NAME[scopes[0]]}</h4>}
@@ -806,31 +804,17 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
                 {groups.map((g) => groupButton(g.id, g.name, g.tags.length))}
               </div>
             </aside>
-            <div key={`${tab}:${group}:${query}`} className="scroll-hover min-w-0 flex-1 space-y-4 overflow-y-auto pb-5">
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
               {!batch && !draft && (
-                <div className="space-y-3 rounded-md bg-accent-soft px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Sparkles size={16} className="text-accent" />
-                    <h4 className="text-[14px] font-semibold text-fg">AI 推荐</h4>
-                    <TaskStatus row={first} />
-                    <div className="ml-auto"><RecognitionButton row={first} start={start} disabled={!pool.length} /></div>
-                  </div>
-                  <Suggestions row={first} onChoose={choose} single />
-                </div>
+                <AiBanner busy={waiting}
+                  title={<>{reviewing ? 'AI 推荐标签' : 'AI 智能打标'}{first.task && <TaskStatus row={first} />}</>}
+                  description={<Suggestions row={first} onChoose={choose} single />}>
+                  <RecognitionButton row={first} start={start} disabled={!pool.length} prominent />
+                </AiBanner>
               )}
-              <section className="space-y-3 rounded-md bg-surface-2 p-4">
-                <SavedTags names={common} applied={batch ? [] : first.applied} label={batch ? '共同标签' : draft ? '已选择' : '已应用'} removed={removed} onToggle={batch ? undefined : toggleName} />
-                <div className="flex flex-wrap items-center gap-2 text-[12px]">
-                  <span className={`w-16 shrink-0 font-semibold ${replace ? 'text-warning' : 'text-accent'}`}>{replace ? '替换为' : '待新增'}</span>
-                  {added.length ? added.map((name) => <button key={name} type="button" onClick={() => toggleName(name)} aria-label={`取消添加 ${name}`} className="inline-flex min-h-7 items-center gap-1 rounded-full bg-accent-soft px-2.5 font-medium text-accent hover:bg-surface-3">
-                    {!batch && first.selected.some((t) => t.name === name) && <Sparkles size={16} />}{name}<X size={16} />
-                  </button>) : <span className="text-fg-3">{batch ? `选择下方标签，统一${replace ? '覆盖' : '追加到'} ${rows.length} 项素材` : '从下方标签库选择标签'}</span>}
-                </div>
-              </section>
-              {batch && replace && <p className="text-[13px] text-warning">覆盖将移除每项素材原有的可用标签，包括各自独有的标签。</p>}
-              <div className="space-y-5 px-1">
+              <div key={`${tab}:${group}:${query}`} aria-label="标签库" className="scroll-hover min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain rounded-md bg-surface px-5 py-4">
                 {visible.map((g) => <section key={g.id}>
-                  <h4 className="mb-2.5 text-[13px] font-semibold text-fg">{g.name} <span className="num ml-1 text-[12px] font-normal text-fg-3">{g.tags.length}</span></h4>
+                  <h4 className="mb-2.5 flex items-center gap-2 text-[14px] font-semibold text-fg">{g.name} <span className="num text-[12px] font-normal text-fg-3">{g.tags.length}</span></h4>
                   <div className="flex flex-wrap gap-2">
                     {g.tags.map((t) => <Choice key={t.id} name={t.name} checked={checked.includes(t.name)} onToggle={() => toggleName(t.name)} />)}
                   </div>
@@ -840,14 +824,33 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
             </div>
           </div>
         )}
-        <footer className="flex shrink-0 flex-wrap items-center gap-3 px-6 py-4 shadow-[var(--shadow-1)]">
-          <Btn v={batch && !aiMode && replace ? 'danger' : 'primary'} disabled={!canSave} onClick={requestSave}>{saveLabel}</Btn>
-          <Btn v="ghost" onClick={close}>{waiting ? '后台运行' : reviewing ? '稍后确认' : '取消'}</Btn>
-          <span aria-live="polite" className="text-[13px] text-fg-2">{summary}</span>
-          {batch && !aiMode && <div className="ml-auto flex items-center gap-1 rounded-md bg-surface-2 p-1">
-            {['追加标签', '覆盖原有标签'].map((label, i) => <button key={label} type="button" aria-pressed={Number(replace) === i} onClick={() => setReplace(!!i)}
-              className={`h-8 rounded-sm px-3 text-[13px] ${Number(replace) === i ? `bg-surface-3 font-semibold shadow-[var(--shadow-1)] ${i ? 'text-warning' : 'text-accent'}` : 'text-fg-3 hover:text-fg'}`}>{label}</button>)}
-          </div>}
+        <footer className="relative shrink-0 bg-surface px-6 shadow-[var(--shadow-card)]">
+          {!aiMode && !!pool.length && (
+            <section aria-label="标签变更" className="space-y-1 pt-3">
+              <TagRail label={batch ? '共同标签' : draft ? '已选择' : '已应用'} names={common}>
+                {batch && !common.length ? <span className="text-fg-3">暂无共同标签</span> :
+                  <SavedTags names={common} applied={batch ? [] : first.applied} removed={removed} onToggle={batch ? undefined : toggleName} />}
+              </TagRail>
+              <TagRail label={replace ? '替换为' : '待新增'} names={added} pending replace={replace}>
+                {added.length ? added.map((name) => (
+                  <button key={name} type="button" onClick={() => toggleName(name)} aria-label={`取消添加 ${name}`}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2.5 font-medium text-accent transition-colors hover:bg-accent/20">
+                    {!batch && first.selected.some((t) => t.name === name) && <Sparkles size={16} />}{name}<X size={16} />
+                  </button>
+                )) : <span className="text-fg-3">{batch ? `选择上方标签，统一${replace ? '覆盖' : '追加到'} ${rows.length} 项素材` : '在上方选择标签后，将显示在这里'}</span>}
+              </TagRail>
+            </section>
+          )}
+          <div className="flex flex-wrap items-center gap-3 py-3">
+            <Btn v={batch && !aiMode && replace ? 'danger' : 'primary'} disabled={!canSave} onClick={requestSave}>{saveLabel}</Btn>
+            <Btn v="ghost" onClick={close}>{waiting ? '后台运行' : reviewing ? '稍后确认' : '取消'}</Btn>
+            <span aria-live="polite" className="text-[13px] text-fg-2">{summary}</span>
+            {batch && !aiMode && replace && <span className="text-[12px] text-warning">覆盖会移除原有标签，包括各素材的独有标签</span>}
+            {batch && !aiMode && <div className="ml-auto flex items-center gap-1 rounded-md bg-surface-2 p-1">
+              {['追加标签', '覆盖原有标签'].map((label, i) => <button key={label} type="button" aria-pressed={Number(replace) === i} onClick={() => setReplace(!!i)}
+                className={`h-8 rounded-sm px-3 text-[13px] ${Number(replace) === i ? `bg-surface-3 font-semibold shadow-[var(--shadow-1)] ${i ? 'text-warning' : 'text-accent'}` : 'text-fg-3 hover:text-fg'}`}>{label}</button>)}
+            </div>}
+          </div>
         </footer>
       </div>
       {warning && <ConfirmModal open tone="warning" title={warning.title} desc={warning.desc} confirm={warning.confirm} onClose={() => setWarning(null)} onConfirm={warning.action} />}
@@ -885,12 +888,30 @@ function TaskStatus({ row }: { row: Row }) {
   }
 }
 
-function RecognitionButton({ row, start, disabled }: { row: Row; start: (rows: Row[], rerun: boolean) => void; disabled: boolean }) {
+function AiBanner({ busy, title, description, children }: {
+  busy: boolean; title: ReactNode; description: ReactNode; children: ReactNode
+}) {
+  return (
+    <section aria-label="AI 智能打标" className="scroll-hover flex max-h-[45%] shrink-0 items-center gap-4 overflow-y-auto rounded-md bg-accent-soft px-5 py-3">
+      <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-accent shadow-[var(--shadow-1)]">
+        {busy ? <Loader2 size={24} className="animate-spin" /> : <WandSparkles size={24} />}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1 self-start" aria-live="polite">
+        <h4 className="flex items-center gap-2 text-[16px] font-bold tracking-tight text-fg">{title}</h4>
+        <div className="text-[13px] leading-5 text-fg-2">{description}</div>
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function RecognitionButton({ row, start, disabled, prominent }: { row: Row; start: (rows: Row[], rerun: boolean) => void; disabled: boolean; prominent?: boolean }) {
   const busy = isBusy(row.task)
   return <AiNeedsTagsTip on={disabled}>
-    <Btn v="secondary" s="sm" disabled={disabled || busy} onClick={() => start([row], !!row.task)}>
-      {busy ? <Loader2 size={16} className="animate-spin" /> : row.task ? <RefreshCw size={16} /> : <Sparkles size={16} />}
-      {busy ? row.task?.status === 'queued' ? '排队中' : '识别中' : row.task ? '重新识别' : 'AI 识别'}
+    <Btn v={prominent && row.task?.status !== 'pending' ? 'primary' : 'secondary'} s={prominent ? 'md' : 'sm'}
+      className={prominent ? 'min-w-32' : ''} disabled={disabled || busy} onClick={() => start([row], !!row.task)}>
+      {busy ? !prominent && <Loader2 size={16} className="animate-spin" /> : row.task ? <RefreshCw size={16} /> : <Sparkles size={prominent ? 20 : 16} />}
+      {busy ? row.task?.status === 'queued' ? '排队中' : '识别中…' : row.task ? '重新识别' : prominent ? '开始识别' : 'AI 识别'}
     </Btn>
   </AiNeedsTagsTip>
 }
@@ -907,28 +928,55 @@ function Suggestions({ row, onChoose, single }: { row: Row; onChoose: (row: Row,
   const all = selected.length === suggestions.length
   if (task?.status !== 'pending' || !suggestions.length) {
     if (!single && task?.status !== 'pending') return null
-    return <p className="text-[12px] text-fg-2">{!task ? '从标签库匹配建议，勾选并保存后生效。' : isBusy(task) ? '正在分析素材，可关闭窗口，完成后会通知你。' : task.status === 'reviewed' ? '已保留上次确认结果。重新识别只会生成新建议。' : '暂无可新增的建议，确认后将保留原有标签。'}</p>
+    return <p className="text-[13px] text-fg-2">{!task ? '根据素材内容推荐标签，确认保存后生效。' : isBusy(task) ? '正在分析素材，可关闭窗口，完成后会通知你。' : task.status === 'reviewed' ? '已保留上次确认结果。重新识别只会生成新建议。' : '暂无可新增的建议，确认后将保留原有标签。'}</p>
   }
   return <div className="flex flex-wrap items-center gap-2">
-    <span className="w-16 shrink-0 text-[12px] font-semibold text-accent">AI 建议</span>
+    {!single && <span className="w-16 shrink-0 text-[12px] font-semibold text-accent">AI 建议</span>}
     {suggestions.map((t) => <Choice key={t.id} name={t.name} checked={selected.includes(t)} onToggle={() => onChoose(row, t)} />)}
     <Btn v="ghost" s="sm" onClick={() => selectSuggestions(row.key, all ? [] : suggestions.map((t) => t.id))}>{all ? '取消全选' : '全选'}</Btn>
   </div>
 }
 
-function SavedTags({ names, applied, label = '已应用', removed = [], onToggle }: {
-  names: string[]; applied: string[]; label?: string; removed?: string[]; onToggle?: (name: string) => void
+function TagRail({ label, names, pending, replace, children }: {
+  label: string; names: string[]; pending?: boolean; replace?: boolean; children: ReactNode
 }) {
-  return <div className="flex flex-wrap items-center gap-2 text-[12px]">
-    <span className="w-16 shrink-0 font-semibold text-fg-2">{label}</span>
-    {!names.length && <span className="text-fg-3">暂无{label === '共同标签' ? '共同标签' : '标签'}</span>}
+  const chips = useRef<HTMLDivElement>(null)
+  const previous = useRef(names)
+  useLayoutEffect(() => {
+    // 只跟随新加入的标签，不在移除或手动浏览时重置滚动位置。
+    if (pending && names.length > previous.current.length) {
+      const index = names.findIndex((name) => !previous.current.includes(name))
+      chips.current?.children[index]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    }
+    previous.current = names
+  }, [names, pending])
+  return (
+    <div className="flex items-center gap-4 text-[12px]">
+      <h4 className={`flex w-24 shrink-0 items-center justify-between text-[13px] font-semibold ${replace ? 'text-warning' : pending ? 'text-accent' : 'text-fg-2'}`}>
+        {label}
+        <span className={`num min-w-6 rounded-sm px-1.5 text-center text-[12px] leading-5 ${replace ? 'bg-warning/10' : pending ? 'bg-accent-soft' : 'bg-surface-2'}`}>{names.length}</span>
+      </h4>
+      <ScrollArea axis="x" buttons className="h-8 min-w-0 flex-1">
+        <div ref={chips} className="flex h-full w-max items-center gap-2 whitespace-nowrap [&>*]:scroll-mx-12">
+          {children}
+        </div>
+      </ScrollArea>
+    </div>
+  )
+}
+
+function SavedTags({ names, applied, removed = [], onToggle }: {
+  names: string[]; applied: string[]; removed?: string[]; onToggle?: (name: string) => void
+}) {
+  return <>
+    {!names.length && <span className="text-fg-3">暂无标签</span>}
     {names.map((name) => {
       const remove = removed.includes(name)
-      const style = `inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 ${remove ? 'bg-danger/10 text-danger' : 'bg-surface-3 text-fg-2'}`
+      const style = `inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 ${remove ? 'bg-danger/10 text-danger' : 'bg-surface-2 text-fg-2'} ${onToggle ? 'transition-colors hover:bg-surface-3' : ''}`
       const content = <>{applied.includes(name) && <span className="inline-flex items-center gap-0.5 text-accent"><Sparkles size={16} />AI</span>}<span className={remove ? 'line-through' : ''}>{name}</span></>
       return onToggle ? <button type="button" key={name} className={style} onClick={() => onToggle(name)} aria-label={`${remove ? '撤销移除' : '移除'} ${name}`}>
         {content}{remove ? '撤销移除' : <X size={16} />}
       </button> : <span key={name} className={style}>{content}</span>
     })}
-  </div>
+  </>
 }
