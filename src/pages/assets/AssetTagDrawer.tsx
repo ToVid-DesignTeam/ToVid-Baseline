@@ -898,11 +898,11 @@ function AiBanner({ busy, title, description, children }: {
   busy: boolean; title: ReactNode; description: ReactNode; children: ReactNode
 }) {
   return (
-    <section aria-label="AI 智能打标" className="scroll-hover flex max-h-[45%] shrink-0 items-center gap-4 overflow-y-auto rounded-md bg-accent-soft px-5 py-3">
+    <section aria-label="AI 智能打标" className="scroll-hover flex max-h-[45%] shrink-0 items-center gap-4 overflow-y-auto rounded-md bg-accent-soft px-5 py-3 has-[[role=checkbox]]:py-4">
       <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface text-accent shadow-[var(--shadow-1)]">
         {busy ? <Loader2 size={24} className="animate-spin" /> : <WandSparkles size={24} />}
       </span>
-      <div className="min-w-0 flex-1 space-y-1 self-start" aria-live="polite">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 self-start has-[[role=checkbox]]:gap-3" aria-live="polite">
         <h4 className="flex items-center gap-2 text-[16px] font-bold tracking-tight text-fg">{title}</h4>
         <div className="text-[13px] leading-5 text-fg-2">{description}</div>
       </div>
