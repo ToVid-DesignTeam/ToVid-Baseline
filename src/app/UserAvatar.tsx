@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, HardDrive, LogOut, MessageSquare, Moon, Receipt, Settings, Sun, Tag, TagIcon, TriangleAlert, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
+import { Btn, CheckIcon, ChevronDown, ChevronRight, Copy, HardDrive, LogOut, MessageSquare, Moon, Receipt, Sun, Tag, TagIcon, TriangleAlert, User, Users, WxBean, WxHistory, WxQueue, WxLogoMarkDark, WxLogoMarkLight, toast } from '@/aurora-kit'
 import { beansLeft, useBeans } from './beans'
 import { goRecharge } from './recharge'
 import { navigate } from './router'
@@ -340,7 +340,7 @@ export default function UserAvatar({ open, active }: { open: boolean; tip: (labe
             setPinned(true)
             show()
           }}>
-          <Settings size={20} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" />
         </Btn>
       )}
       </div>
