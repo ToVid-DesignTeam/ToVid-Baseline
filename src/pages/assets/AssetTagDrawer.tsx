@@ -719,7 +719,8 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
     window.addEventListener('keydown', escape, true)
     return () => window.removeEventListener('keydown', escape, true)
   })
-  const title = batch ? '批量打标签' : draft ? '添加标签' : '编辑标签'
+  const title = batch ? `已选 ${rows.length} 项素材` : first.name
+  const subtitle = batch ? '批量编辑标签' : '编辑标签'
   const changeMode = (index: number) => {
     if (index === Number(aiMode)) return
     const switchTo = () => { setManual([]); setReplace(false); setAiMode(index === 1) }
@@ -740,14 +741,14 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
     </button>
   }
   return (
-    <Drawer open side="bottom" label={title} onClose={close}>
+    <Drawer open side="bottom" label={`${title} · ${subtitle}`} onClose={close}>
       <div className="flex h-[76vh] min-h-0 flex-col">
         <header className="flex shrink-0 flex-wrap items-center gap-x-5 gap-y-2 px-6 pt-1 pb-4">
           <div className="flex min-w-0 items-center gap-3">
             {batch || draft ? <span className="grid size-10 place-items-center rounded-md bg-accent-soft text-accent"><TagIcon size={20} /></span> : <Thumbnail row={first} />}
             <div className="min-w-0">
-              <h3 className="text-[16px] font-bold tracking-tight text-fg">{title}</h3>
-              <p className="max-w-64 truncate text-[12px] text-fg-3" title={batch ? undefined : first.name}>{batch ? `已选 ${rows.length} 项素材` : first.name}</p>
+              <h3 className="max-w-64 truncate text-[18px] font-bold tracking-tight text-fg" title={title}>{title}</h3>
+              <p className="text-[12px] text-fg-3">{subtitle}</p>
             </div>
           </div>
           {batch && <UnderlineTabs tabs={['手动统一打标', pending.length ? `AI 独立打标 · ${pending.length} 待确认` : 'AI 独立打标']} value={Number(aiMode)} onChange={changeMode} />}
