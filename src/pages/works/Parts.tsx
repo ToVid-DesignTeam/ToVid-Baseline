@@ -337,8 +337,6 @@ function WatermarkedVideo({ src, poster, ratio }: { src: string; poster?: string
 /** 视频详情：规范组件多媒体详情弹窗 MediaDetail —— 来源卡片（创作模块）+ 分辨率 / 时长指标；主操作为下载 */
 export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void }) {
   const list = useWorks()
-  const currentSpace = useCurrentSpace()
-  const worksTitle = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员' ? '所有作品' : '我的作品'
   const [last, setLast] = useState(w)
   const [tagging, setTagging] = useState(false)
   useEffect(() => void (w && setLast(w)), [w])
@@ -388,29 +386,8 @@ export function WorkDetail({ w, onClose }: { w: Work | null; onClose: () => void
     />
     <AssetTagDrawer
       open={tagging}
-      value={it.tags ?? []}
-      onChange={(tags) => patchWork(it.id, { tags })}
-      title={it.name}
-      enableAi
-      subject={{
-        kind: 'work',
-        id: it.id,
-        name: it.name,
-        mediaKind: 'video',
-        src: it.src,
-        w: it.w,
-        h: it.h,
-        duration: it.duration,
-        format: 'MP4',
-        sourceName: `${worksTitle} · ${src.name}`,
-        sourceSub: folder ? `任务文件夹 · ${folder.name}` : '一级作品列表',
-        createdAt: it.createdAt,
-        updatedAt: it.updatedAt,
-        badges: ['视频', src.name, ...(it.qianchuan ? ['已关联千川数据'] : [])],
-        existingTags: it.tags ?? [],
-      }}
+      work={it}
       onClose={() => setTagging(false)}
-      onCloseParent={onClose}
     />
     </>
   )
