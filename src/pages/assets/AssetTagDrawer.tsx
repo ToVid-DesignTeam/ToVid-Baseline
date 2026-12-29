@@ -845,7 +845,7 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
                 {added.length ? added.map((name) => (
                   <button key={name} type="button" onClick={() => toggleName(name)} aria-label={`取消添加 ${name}`}
                     className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-accent-soft px-2.5 font-medium text-accent transition-colors hover:bg-accent/20">
-                    {!batch && first.selected.some((t) => t.name === name) && <Sparkles size={16} />}{name}<X size={16} />
+                    {name}<X size={16} />
                   </button>
                 )) : <span className="text-fg-3">{batch ? `选择上方标签，统一${replace ? '覆盖' : '追加到'} ${rows.length} 项素材` : '在上方选择标签后，将显示在这里'}</span>}
               </TagRail>
