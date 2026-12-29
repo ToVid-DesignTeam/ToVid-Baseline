@@ -795,7 +795,7 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 gap-4 bg-bg px-6 py-3">
-            <aside className={`scroll-hover shrink-0 overflow-y-auto rounded-md bg-surface p-3 ${compact ? 'w-56' : 'w-64'}`}>
+            <aside className={`scroll-hover shrink-0 overflow-y-auto [scrollbar-gutter:stable] rounded-md bg-surface p-3 ${compact ? 'w-56' : 'w-64'}`}>
               {!batch && !draft && <MediaPreview row={first} />}
               {scopes.length > 1 ? <UnderlineTabs tabs={scopes.map((s) => SCOPE_NAME[s])} value={tab} onChange={(i) => { setTab(i); setGroup('all') }} />
                 : <h4 className="flex h-9 items-center px-3 text-[14px] font-semibold text-fg">{SCOPE_NAME[scopes[0]]}</h4>}
