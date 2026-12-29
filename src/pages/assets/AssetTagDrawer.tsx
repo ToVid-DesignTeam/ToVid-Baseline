@@ -795,13 +795,18 @@ function TagEditor({ targets, onClose, onDone }: { targets: Target[]; onClose: (
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 gap-4 bg-bg px-6 py-3">
-            <aside className={`scroll-hover shrink-0 overflow-y-auto [scrollbar-gutter:stable] rounded-md bg-surface p-3 ${compact ? 'w-56' : 'w-64'}`}>
-              {!batch && !draft && <MediaPreview row={first} />}
-              {scopes.length > 1 ? <UnderlineTabs tabs={scopes.map((s) => SCOPE_NAME[s])} value={tab} onChange={(i) => { setTab(i); setGroup('all') }} />
-                : <h4 className="flex h-9 items-center px-3 text-[14px] font-semibold text-fg">{SCOPE_NAME[scopes[0]]}</h4>}
-              <div className="mt-3 space-y-1">
-                {groupButton('all', '全部标签', groups.reduce((sum, g) => sum + g.tags.length, 0))}
-                {groups.map((g) => groupButton(g.id, g.name, g.tags.length))}
+            <aside className={`@container flex min-h-0 shrink-0 flex-col overflow-hidden rounded-md bg-surface py-3 ${compact ? 'w-56' : 'w-64'}`}>
+              <div className="shrink-0 px-3">
+                {!batch && !draft && <MediaPreview row={first} />}
+                {scopes.length > 1 ? <UnderlineTabs tabs={scopes.map((s) => SCOPE_NAME[s])} value={tab} onChange={(i) => { setTab(i); setGroup('all') }} />
+                  : <h4 className="flex h-9 items-center px-3 text-[14px] font-semibold text-fg">{SCOPE_NAME[scopes[0]]}</h4>}
+              </div>
+              <div key={tab} className="scroll-hover mt-3 min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain">
+                {/* Measure against the sidebar, not the scrollport, to keep the scrollbar inside the right inset. */}
+                <div className="ml-3 w-[calc(100cqw_-_1.5rem)] space-y-1">
+                  {groupButton('all', '全部标签', groups.reduce((sum, g) => sum + g.tags.length, 0))}
+                  {groups.map((g) => groupButton(g.id, g.name, g.tags.length))}
+                </div>
               </div>
             </aside>
             <div className="flex min-w-0 flex-1 flex-col gap-3">
