@@ -115,20 +115,14 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
           <p>{subscription ? `${product.quota.label}，${product.quota.note}` : `月均 ${product.monthly} 影豆`}</p>
         )}
       </div>
-      <div className="relative grid grid-cols-2 gap-1">
+      <div className={`relative grid gap-1 ${trial ? 'grid-cols-1' : 'grid-cols-2'}`}>
         <Metric tile={tile} label="可生成2秒视频" prefix="约" value={number(count)} unit={`条${period}`}>
           <p className="font-semibold text-fg">{short.label}</p>
           <p>{number(beans)} 影豆 ÷ {short.cost} 影豆/条，最多生成 {number(count)} 条{period}。</p>
           {offer && <p>常规每月 {number(short.clips(product.beans))} 条，含赠后每月多生成 {number(extra)} 条。</p>}
-          <p>{trial ? '两种配置共用同一份体验额度，条数不可叠加。' : '按全部额度用于此配置测算，实际条数随模型、分辨率和时长变化。'}</p>
+          <p>按全部额度用于此配置测算，实际条数随模型、分辨率和时长变化。</p>
         </Metric>
-        {trial ? (
-          <Metric tile={tile} label="可生成4秒视频" prefix="约" value={number(economy.clips(beans))} unit="条">
-            <p className="font-semibold text-fg">{economy.label}</p>
-            <p>{number(beans)} 影豆 ÷ {economy.cost} 影豆/条，最多生成 {economy.clips(beans)} 条。</p>
-            <p>两种配置共用同一份体验额度，条数不可叠加。</p>
-          </Metric>
-        ) : (
+        {!trial && (
           <Metric tile={tile} label="视频生成单价" prefix="低至" value={yuan(perBean * economy.perSecond)} unit="/秒">
             <p className="font-semibold text-fg">{economy.label}</p>
             <p>套餐 ¥{number(price)} ÷ {number(total)} 影豆{offer ? '（含加赠）' : ''}，每影豆约 {yuan(perBean)}。</p>
