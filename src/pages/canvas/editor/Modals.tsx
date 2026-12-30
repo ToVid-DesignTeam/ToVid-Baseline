@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Btn, Check, Drawer, Info, Mic, Modal, ModalBody, ModalFoot, Pause, Play, RotateCcw, Square, TitleHead, X, toast } from '@/aurora-kit'
 import { ModelCard } from '@/pages/smart-create/element/Picker'
+import { videoModelLabel } from '@/app/videoModels'
 import { DURATION_RANGE } from '@/pages/smart-create/free/data'
 import { HUMAN_AGES } from '@/components/humanOptions'
 import { DEFAULT_NODE_PRESETS, TYPES, fmtDur, normalizePresets, presetsEqual, type Content, type NodePresets } from '../types'
@@ -375,7 +376,7 @@ export function NodePresetDrawer({
               <h4 className="text-[14px] font-bold text-fg">视频节点</h4>
             </div>
             <span className="num truncate rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-fg-2">
-              {draft.video.model} · {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity}
+              {videoModelLabel(draft.video.model)} · {draft.video.duration} · {draft.video.ratio} · {draft.video.clarity}
             </span>
           </div>
 

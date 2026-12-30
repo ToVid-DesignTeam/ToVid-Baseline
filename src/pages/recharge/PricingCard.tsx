@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { Btn, Crown, Gift, Sparkles, Tag, WxBean, useCompact } from '@/aurora-kit'
+import { Btn, Crown, Sparkles, Tag, useCompact } from '@/aurora-kit'
 import TierEmblem, { EditionEmblem } from '@/app/TierEmblem'
 import type { Edition, Plan } from './data'
 import type { FestivalOffer } from './festival'
 import PerkList from './PerkList'
+import QuotaSummary, { quotaValue } from './QuotaSummary'
 
 type Props = {
   product: Plan | Edition
@@ -12,6 +13,7 @@ type Props = {
   festivalPersonal?: boolean
   current?: boolean
   price: number
+  months?: number
   original?: number
   unit?: string
   priceNote: ReactNode
@@ -27,13 +29,13 @@ const creator = '[--offer:var(--accent-press)] [--offer-end:color-mix(in_srgb,va
 const flagship = '[--offer:color-mix(in_hsl,var(--warning)_58%,var(--danger))] [--offer-end:color-mix(in_hsl,var(--warning)_32%,var(--danger))]'
 const promoFill = 'bg-linear-to-r from-(--offer) to-(--offer-end)'
 
-export default function PricingCard({ product, offer, festivalPerks, festivalPersonal, current, price, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
+export default function PricingCard({ product, offer, festivalPerks, festivalPersonal, current, price, months, original, unit, priceNote, seats, action, onAction, disabled, children }: Props) {
   const compact = useCompact()
   const subscription = 'tier' in product
   const recommended = subscription && product.recommended
   const isFlagship = subscription && product.tier === '旗舰'
+  const recommendedPrice = recommended && price > 0 ? quotaValue({ product, price, months, offer }).videoSecondPrice : null
   const saving = (original ?? price) - price
-  const tile = recommended ? 'bg-(--offer)/10' : 'bg-surface-2'
   const title = subscription && product.tier === '个人' ? '标准版' : product.name
   const label = `${title}${recommended ? '（推荐）' : ''}${current ? '（当前套餐）' : ''}${subscription ? '' : '（年度方案，联系销售开通）'}`
 
@@ -46,7 +48,13 @@ export default function PricingCard({ product, offer, festivalPerks, festivalPer
         <div className={`absolute inset-x-0 -top-9 -z-20 h-14 rounded-t-xl ${promoFill}`}>
           <div className="flex h-9 items-center justify-center gap-2 text-sm font-semibold text-white">
             {isFlagship ? <Crown size={16} aria-hidden /> : <Sparkles size={16} aria-hidden />}
-            {isFlagship ? '企业推荐\u00A0\u00A0' : '创作推荐\u00A0\u00A0'}
+            <span className="whitespace-nowrap">{isFlagship ? '企业推荐' : '创作推荐'}</span>
+            {recommendedPrice && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="whitespace-nowrap">低至 <span className="num">{recommendedPrice}</span>/秒</span>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -82,32 +90,7 @@ export default function PricingCard({ product, offer, festivalPerks, festivalPer
       </div>
 
       {seats}
-      <div className="mt-4 grid grid-cols-2 gap-1">
-        <div className={`col-span-2 rounded-md px-4 py-3 ${tile}`}>
-          <div className="flex items-center gap-1.5 text-fg">
-            <WxBean size={20} />
-            <span className="num text-2xl leading-none font-bold">{(offer?.monthly ?? product.beans).toLocaleString('zh-CN')}</span>
-            <span className="text-sm">{subscription ? product.quota.unit : '万影豆 / 年'}</span>
-            {offer && (
-              <span className="ml-auto inline-flex min-w-0 items-center gap-1 rounded-full bg-linear-to-r from-[color-mix(in_hsl,var(--warning)_45%,var(--danger))] to-danger px-2.5 py-1 text-xs leading-4 font-semibold text-white">
-                <Gift size={16} variant="solid" aria-hidden className="shrink-0" />
-                <span>{unit === '年' ? '全年' : '全季'}加赠 <span className="num">{offer.totalGift.toLocaleString('zh-CN')}</span> 影豆</span>
-              </span>
-            )}
-          </div>
-          {offer ? (
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1.5 text-sm leading-5 text-fg-2">
-              套餐 {product.beans.toLocaleString('zh-CN')}
-              <span className="font-semibold text-[color:var(--offer,var(--accent))]">+ 每月加赠 {offer.monthlyGift.toLocaleString('zh-CN')}</span>
-              <span className="ml-auto text-xs">{unit === '年' ? '全年' : '每季'}共 {offer.total.toLocaleString('zh-CN')}</span>
-            </p>
-          ) : (
-            <p className="mt-1.5 text-xs leading-5 text-fg-2">
-              {subscription ? `${product.quota.label}，${product.quota.note}` : `月均 ${product.monthly} 影豆`}
-            </p>
-          )}
-        </div>
-      </div>
+      <QuotaSummary product={product} price={price} months={months} offer={offer} />
 
       <Btn
         v="secondary" s="lg" disabled={disabled} onClick={onAction}

@@ -1,6 +1,6 @@
 import { Btn, CreditBtn, Cpu, Modal, ModalBody, ModalFoot, Tag, TipHead } from '@/aurora-kit'
 import { CONCURRENCY } from './data'
-import { VIDEO_MODELS } from '@/app/videoModels'
+import { VIDEO_MODELS, videoModelLabel } from '@/app/videoModels'
 
 /** 确认弹窗的单项数据：label + 数值片段（[数字, 单位]） */
 export type GenStat = { label: string; prefix?: string; parts: readonly (readonly [number, string])[] }
@@ -20,7 +20,7 @@ export function GenConfirmModal({ open, onClose, title, model, res, stats, cost,
             <Cpu size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-semibold text-fg">{model.name}</div>
+            <div className="truncate text-[14px] font-semibold text-fg">{videoModelLabel(model.name)}</div>
             <div className="mt-0.5 truncate text-[12px] text-fg-3">{model.desc}</div>
           </div>
           <span className="num shrink-0">

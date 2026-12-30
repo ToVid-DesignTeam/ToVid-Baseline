@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Btn, CheckIcon, Clapperboard, Eye, ImageIcon, Info, Loader2, Modal, Plus, RefreshCw, toast } from '@/aurora-kit'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
+import { videoModelLabel } from '@/app/videoModels'
 import { download } from '@/pages/assets/Modals'
 import { ActTabs, ClipList, SectionTitle, type ClipOps } from '../element/ActEditor'
 import { FLOAT_SPACE, FloatBar } from '../element/Chrome'
@@ -93,7 +94,7 @@ export function ClipGen({ hidden, brief, shots, frames, usage, onSnapshot, onPre
     select: (id) => act && setStates((all) => ({ ...all, [act.id]: { ...all[act.id], selected: id } })),
     preview: (id) => {
       const c = clipOf(id)
-      if (c) setPreview({ title: `片段 ${act.no} · ${c.label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', c.model], ['分辨率', c.res], ['时长', `${c.duration}s`]] })
+      if (c) setPreview({ title: `片段 ${act.no} · ${c.label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', videoModelLabel(c.model)], ['分辨率', c.res], ['时长', `${c.duration}s`]] })
     },
     download: (id) => {
       const c = clipOf(id)
@@ -101,7 +102,7 @@ export function ClipGen({ hidden, brief, shots, frames, usage, onSnapshot, onPre
     },
     save: (id) => {
       const c = clipOf(id)
-      if (c) setSaving({ kind: 'video', file: c.src, src: c.cover, w: 720, h: 1280, duration: c.duration, format: 'MP4', name: `${brief.product?.name ?? '自主创作'} · 片段 ${act.no} ${c.label}`, desc: c.voiceSnap, meta: [['分辨率', c.res], ['时长', `${c.duration}s`], ['模型', c.model]] })
+      if (c) setSaving({ kind: 'video', file: c.src, src: c.cover, w: 720, h: 1280, duration: c.duration, format: 'MP4', name: `${brief.product?.name ?? '自主创作'} · 片段 ${act.no} ${c.label}`, desc: c.voiceSnap, meta: [['分辨率', c.res], ['时长', `${c.duration}s`], ['模型', videoModelLabel(c.model)]] })
     },
     // 删除生成结果；删除的是当前使用版本时改选剩余最新的一条（无原视频）
     remove: (id) => {
