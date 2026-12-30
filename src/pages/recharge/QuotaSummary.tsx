@@ -94,7 +94,7 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
             <span className="num text-2xl leading-none font-bold">{number(allowance)}</span>
             <span className="text-sm">{subscription ? product.quota.unit : '万影豆 / 年'}</span>
           </div>
-          {!trial && <span className="whitespace-nowrap">1 {subscription && (product.tier === '个人' || product.tier === '创作者') ? '影豆' : '积分'} ≈ <span className="num text-sm font-semibold text-fg">{yuan(perBean)}</span></span>}
+          {!trial && <span className="whitespace-nowrap">1 影豆 ≈ <span className="num text-sm font-semibold text-fg">{yuan(perBean)}</span></span>}
         </div>
         {offer ? (
           <>
@@ -131,7 +131,7 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
         ) : (
           <Metric tile={tile} label="视频生成单价" prefix="低至" value={yuan(perBean * economy.perSecond)} unit="/秒">
             <p className="font-semibold text-fg">{economy.label}</p>
-            <p>1 积分 = 1 影豆。套餐 ¥{number(price)} ÷ {number(total)} 影豆{offer ? '（含加赠）' : ''}，每积分约 {yuan(perBean)}。</p>
+            <p>套餐 ¥{number(price)} ÷ {number(total)} 影豆{offer ? '（含加赠）' : ''}，每影豆约 {yuan(perBean)}。</p>
             <p>每秒消耗 {economy.perSecond} 影豆，折合约 {yuan(perBean * economy.perSecond)}/秒。此配置可生成约 {number(economy.clips(beans))} 条{period}。</p>
             <p>按套餐价格折算，实际生成扣除影豆。</p>
           </Metric>
