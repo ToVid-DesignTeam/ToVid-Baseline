@@ -227,6 +227,7 @@ function PlanCard({ plan, status, period, festival, onBuy, onSales }: { plan: Pl
         festivalPersonal={festival && !isEntTier(plan.tier)}
         current={isCur}
         price={pay}
+        months={p.months}
         original={over ? undefined : original}
         unit={free ? undefined : p.unit}
         priceNote={priceNote}
