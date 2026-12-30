@@ -264,7 +264,7 @@ export function CostRow({ price }: { price: number }) {
  * compact：居中布局参数行内的紧凑下拉（同逆向工坊；无卡片外框与标题，高度与分辨率选项卡一致，只显示模型名称；浮层至少 300px 宽以完整显示介绍）。
  */
 /** 下拉选项：默认取视频生成模型 MODELS；其他场景（如画布文本 / 图片模型）可传入自定义列表 */
-export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; /** 每次生成固定附加影豆（可选） */ extra?: number; /** 底层模型（可选）：设置后悬停该选项时在浮层旁以气泡显示 */ base?: string }
+export type ModelOpt = { id: string; name: string; desc: string; /** 每秒消耗影豆 */ price: number; /** 每次生成固定附加影豆（可选） */ extra?: number; /** 底层模型名称，优先展示 */ base?: string }
 export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disabled, compact, chip, price: priceProp, flip, maxRows, footer, models: modelsProp }: { value: string; /** 浮层一次最多显示的选项数（可为小数，如 5.5 露出半个提示可滚动） */ maxRows?: number; /** 浮层底部固定内容（不随选项滚动） */ footer?: ReactNode; onChange: (m: T) => void; disabled?: boolean; compact?: boolean; /** 下方空间不足以完整显示浮层且上方更宽裕时，向上展开 */ flip?: boolean; /** 设置栏按钮样式（无底色外框，仅图标 + 模型名称）；下拉内容不变。true：同自主创作底部设置；'sm'：同万象画布 AI 对话框底栏 */ chip?: boolean | 'sm'; /** 下拉选项中模型名称后显示费用标签「N 影豆/秒」（有固定附加时追加「+ M 影豆」） */ price?: boolean; models?: readonly T[] }) {
   // 未传 models 时使用视频生成模型 MODELS，并与万象画布一致默认显示费用标签
   const models = modelsProp ?? (MODELS as unknown as readonly T[])
@@ -274,16 +274,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
   const menu = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number; width: number; maxHeight: number } | null>(null)
   const cur = models.find((m) => m.id === value) ?? models[0]
-  // 底层模型气泡：悬停 / 聚焦带 base 的选项时，贴在浮层外侧（右侧空间不足时放左侧），与该选项垂直居中
-  const [hint, setHint] = useState<{ text: string; y: number; x: number; side: 'right' | 'left' } | null>(null)
-  const showHint = (m: T, el: HTMLElement) => {
-    if (!m.base || !menu.current) return setHint(null)
-    const box = menu.current.getBoundingClientRect()
-    const row = el.getBoundingClientRect()
-    const right = box.right + 8 + 200 <= window.innerWidth
-    setHint({ text: m.base, y: row.top + row.height / 2, x: right ? box.right + 8 : box.left - 8, side: right ? 'right' : 'left' })
-  }
-  useEffect(() => void (open || setHint(null)), [open])
+  const label = cur.base ?? cur.name
   // 浮层（portal 渲染，不受面板滚动裁切）：宽度对齐触发卡片，始终位于卡片下方 4px；下方空间不足时限制高度并在浮层内滚动（距视口底部 8px）
   useLayoutEffect(() => {
     if (!open) return setPos(null)
@@ -342,7 +333,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
           aria-expanded={open}
           disabled={disabled}
           onClick={() => setOpen((o) => !o)}
-          aria-label={`选择模型：${cur.name}`}
+          aria-label={`选择模型：${label}`}
           className={
             chip === 'sm'
               ? `flex h-7 shrink-0 items-center gap-1.5 rounded-xs px-2 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'bg-surface-3 text-fg' : 'text-fg enabled:hover:bg-surface-2'}`
@@ -350,7 +341,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
           }
         >
           <Icons.WxModel size={chip === 'sm' ? 14 : 15} className={chip === 'sm' ? 'shrink-0 text-fg-2' : 'text-fg-3'} />
-          <span className={chip === 'sm' ? 'max-w-[140px] truncate' : 'font-medium text-fg'}>{cur.name}</span>
+          <span className={chip === 'sm' ? 'max-w-[140px] truncate' : 'font-medium text-fg'}>{label}</span>
         </button>
       ) : (
       <button
@@ -360,14 +351,14 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
         aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen((o) => !o)}
-        aria-label={compact ? `选择模型：${cur.name}` : undefined}
+        aria-label={compact ? `选择模型：${label}` : undefined}
         className={`flex w-full items-center text-left ${compact ? 'h-[38px] gap-2 rounded-sm px-2.5' : 'gap-3 rounded-md px-3 py-2.5'} bg-surface-2 outline-none ring-1 transition-all duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'ring-accent' : 'ring-line enabled:hover:bg-surface-3 enabled:hover:ring-line-2'}`}
       >
         <span aria-hidden className={`grid shrink-0 place-items-center bg-accent-soft text-accent ${compact ? 'size-6 rounded-xs' : 'size-9 rounded-md'}`}>
           <Icons.WxModel size={compact ? 15 : 20} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-fg">{cur.name}</span>
+          <span className="block truncate text-[13px] font-semibold text-fg">{label}</span>
           {!compact && <span className="mt-0.5 block truncate text-[12px] text-fg-3">{cur.desc}</span>}
         </span>
         <Icons.ChevronDown size={16} className={`shrink-0 text-fg-3 transition-transform duration-300 ease-[var(--ease-ui8)] ${open ? 'rotate-180' : ''}`} />
@@ -378,7 +369,7 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
           // 定位用 left / top（不用 transform，避免与入场动画冲突）；测量完成前不可见；层级高于抽屉（z-1000），以便在输出设置抽屉内使用
           <div ref={menu} className={`fixed z-[1010] flex flex-col overflow-hidden rounded-md bg-surface-3 shadow-[var(--shadow-4)] ${pos ? 'anim-fade-up' : 'invisible'}`} style={pos ?? { left: 0, top: 0, width: 0 }}>
           {/* 选项列表单独滚动；maxRows 按实测选项高度（含 2px 间距）限制一次显示的数量 */}
-          <div ref={list} role="listbox" aria-label="选择模型" onScroll={() => setHint(null)} className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
+          <div ref={list} role="listbox" aria-label="选择模型" className="min-h-0 flex-1 space-y-0.5 overflow-y-auto p-1" style={maxRows && rowH ? { maxHeight: maxRows * rowH + 4 } : undefined}>
             {models.map((m) => {
               const on = m.id === cur.id
               return (
@@ -387,20 +378,15 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
                   type="button"
                   role="option"
                   aria-selected={on}
-                  aria-description={m.base ? `底层模型：${m.base}` : undefined}
                   onClick={() => (onChange(m), setOpen(false))}
-                  onPointerEnter={m.base ? (e) => showHint(m, e.currentTarget) : undefined}
-                  onPointerLeave={m.base ? () => setHint(null) : undefined}
-                  onFocus={m.base ? (e) => showHint(m, e.currentTarget) : undefined}
-                  onBlur={m.base ? () => setHint(null) : undefined}
                   className={`flex w-full min-w-0 items-center gap-3 rounded-sm px-2.5 py-2 text-left outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-accent/40 ${on ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}
                 >
                   <span aria-hidden className={`grid size-8 shrink-0 place-items-center rounded-sm ${on ? 'bg-accent text-white' : 'bg-surface-2 text-fg-2'}`}>
                     <Icons.WxModel size={18} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="flex min-w-0 items-center gap-1.5">
-                      <span className={`truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.name}</span>
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className={`truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-fg'}`}>{m.base ?? m.name}</span>
                       {price && (
                         <span className="num inline-flex h-5 shrink-0 items-center gap-0.5 rounded-xs bg-surface-2 px-1.5 text-[11px] font-medium text-fg-2">
                           <WxBean size={12} />
@@ -417,21 +403,6 @@ export function ModelCard<T extends ModelOpt = Model>({ value, onChange, disable
             })}
           </div>
           {footer && <div className="shrink-0 border-t border-line">{footer}</div>}
-          </div>,
-          document.body,
-        )}
-      {open &&
-        hint &&
-        createPortal(
-          <div
-            role="tooltip"
-            className={`anim-fade-up pointer-events-none fixed z-[1011] -translate-y-1/2 rounded-sm bg-surface-3 px-3 py-2 whitespace-nowrap shadow-[var(--shadow-4)] ${hint.side === 'left' ? '-translate-x-full' : ''}`}
-            style={{ left: hint.x, top: hint.y }}
-          >
-            {/* 指向选项的小三角 */}
-            <span aria-hidden className={`absolute top-1/2 size-2 -translate-y-1/2 rotate-45 bg-surface-3 ${hint.side === 'right' ? '-left-1' : '-right-1'}`} />
-            <span className="relative block text-[11px] text-fg-3">底层模型</span>
-            <span className="relative mt-0.5 block text-[13px] font-semibold text-fg">{hint.text}</span>
           </div>,
           document.body,
         )}

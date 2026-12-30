@@ -33,6 +33,7 @@ import {
 } from '@/aurora-kit'
 import { MaterialTree, useTreeOpen } from '@/components/MaterialPicker'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
+import { videoModelLabel } from '@/app/videoModels'
 import { download } from '@/pages/assets/Modals'
 import { addAssets, ancestors, createFolder, rename, useAssets } from '@/pages/assets/store'
 import { InlineName } from '@/pages/canvas/Cards'
@@ -161,7 +162,7 @@ export default function ResultsStep({
       meta: [
         ['分辨率', t.res],
         ['时长', `${t.duration}s`],
-        ['模型', t.model],
+        ['模型', videoModelLabel(t.model)],
       ],
     })
   }
@@ -522,7 +523,7 @@ export default function ResultsStep({
         meta={
           previewTask
             ? [
-                previewTask.model,
+                videoModelLabel(previewTask.model),
                 previewTask.res,
                 `${previewTask.duration}s`,
                 ...(previewTask.regenCount > 0 ? [`已重生成 ${previewTask.regenCount} 次`] : []),

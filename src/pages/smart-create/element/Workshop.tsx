@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Clapperboard, Field, Mic, toast } from '@/aurora-kit'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
+import { videoModelLabel } from '@/app/videoModels'
 import CreateHumanModal from '@/pages/assets/CreateHumanModal'
 import { download } from '@/pages/assets/Modals'
 import type { Segment, VideoSource } from './analyze'
@@ -120,14 +121,14 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
   const targetOf = (id: string): PreviewTarget => {
     const c = clipOf(id)
     return c
-      ? { title: `片段 ${act.no} · ${c.label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', c.model], ['分辨率', c.res], ['时长', `${c.duration}s`]] }
+      ? { title: `片段 ${act.no} · ${c.label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', videoModelLabel(c.model)], ['分辨率', c.res], ['时长', `${c.duration}s`]] }
       : { title: `片段 ${act.no} · 原视频`, src: act.clip, cover: act.cover, meta: [['时间轴', fmtRange(act)], ['时长', `${act.end - act.start}s`], ['来源', data.video.name]] }
   }
   const saveItem = (id: string): SaveItem => {
     const c = clipOf(id)
     const size = RES_SIZE[c?.res ?? output.res] ?? RES_SIZE['720P']
     return c
-      ? { kind: 'video', file: c.src, src: c.cover, ...size, duration: c.duration, format: 'MP4', name: `${data.video.name} · 片段 ${act.no} ${c.label}`, desc: c.voiceSnap, meta: [['分辨率', c.res], ['时长', `${c.duration}s`], ['模型', c.model]] }
+      ? { kind: 'video', file: c.src, src: c.cover, ...size, duration: c.duration, format: 'MP4', name: `${data.video.name} · 片段 ${act.no} ${c.label}`, desc: c.voiceSnap, meta: [['分辨率', c.res], ['时长', `${c.duration}s`], ['模型', videoModelLabel(c.model)]] }
       : { kind: 'video', file: act.clip, src: act.cover, ...size, duration: act.end - act.start, format: 'MP4', name: `${data.video.name} · 片段 ${act.no} 原视频`, desc: act.voice, meta: [['时长', `${act.end - act.start}s`]] }
   }
   const clipOps: ClipOps = {
@@ -188,7 +189,7 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
                 humans={elements.filter((e) => e.type === 'character' && e.result && e.acts.includes(act.id)).map((e) => e.result!)}
                 output={output}
                 clipOps={clipOps}
-                onPreview={(c, label) => setPreview({ title: `片段 ${act.no} · ${label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', c.model], ['分辨率', c.res], ['时长', `${c.duration}s`]] })}
+                onPreview={(c, label) => setPreview({ title: `片段 ${act.no} · ${label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', videoModelLabel(c.model)], ['分辨率', c.res], ['时长', `${c.duration}s`]] })}
                 onFinal={(model) => generate(model)}
               />
             </>

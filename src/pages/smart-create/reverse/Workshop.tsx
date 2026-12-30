@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Clapperboard, ScrollText, toast } from '@/aurora-kit'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
+import { videoModelLabel } from '@/app/videoModels'
 import { download } from '@/pages/assets/Modals'
 import { fmtSec } from '../element/analyze'
 import { ActTabs, ClipList, SectionTitle, type ClipOps } from '../element/ActEditor'
@@ -134,14 +135,14 @@ export default function ReverseStep({ data, step, onGo, onSnapshot, onScripts, o
   const targetOf = (id: string): PreviewTarget => {
     const c = clipOf(id)
     return c
-      ? { title: `片段 ${act.no} · ${c.label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', c.model], ['分辨率', c.res], ['时长', `${c.duration}s`]] }
+      ? { title: `片段 ${act.no} · ${c.label}`, src: c.src, cover: c.cover, clip: c, meta: [['生成时间', fmtStamp(c.createdAt)], ['模型', videoModelLabel(c.model)], ['分辨率', c.res], ['时长', `${c.duration}s`]] }
       : { title: `片段 ${act.no} · 原视频`, src: act.clip, cover: act.cover, meta: [['时间轴', fmtRange(act)], ['时长', `${act.end - act.start}s`], ['来源', data.video.name]] }
   }
   const saveItem = (id: string): SaveItem => {
     const c = clipOf(id)
     const size = RES_SIZE[c?.res ?? output.res] ?? RES_SIZE['720P']
     return c
-      ? { kind: 'video', file: c.src, src: c.cover, ...size, duration: c.duration, format: 'MP4', name: `${data.video.name} · 片段 ${act.no} ${c.label}`, desc: c.voiceSnap, meta: [['分辨率', c.res], ['时长', `${c.duration}s`], ['模型', c.model]] }
+      ? { kind: 'video', file: c.src, src: c.cover, ...size, duration: c.duration, format: 'MP4', name: `${data.video.name} · 片段 ${act.no} ${c.label}`, desc: c.voiceSnap, meta: [['分辨率', c.res], ['时长', `${c.duration}s`], ['模型', videoModelLabel(c.model)]] }
       : { kind: 'video', file: act.clip, src: act.cover, ...size, duration: act.end - act.start, format: 'MP4', name: `${data.video.name} · 片段 ${act.no} 原视频`, desc: act.voice, meta: [['时长', `${act.end - act.start}s`]] }
   }
   const clipOps: ClipOps = {

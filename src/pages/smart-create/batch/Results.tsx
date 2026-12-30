@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { AutoGrid, Btn, CheckIcon as Check, ChevronDown, CircleAlert, Download, Eye, Hourglass, MediaBlank, MediaCard, Play, Plus, ProgressRing, RefreshCw, Save, Tag, X, toast, type CardAction } from '@/aurora-kit'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
+import { videoModelLabel } from '@/app/videoModels'
 import { download } from '@/pages/assets/Modals'
 import { fmtSec } from '../element/analyze'
 import { FloatBar } from '../element/Chrome'
@@ -41,8 +42,8 @@ export default function Results({ tasks, step, onGo, onRetry, onCancel, steps = 
   const list = tasks.filter((t) => filter === 'all' || t.status === filter).sort((a, b) => b.batch - a.batch || a.no - b.no)
   const queue = tasks.filter((t) => t.status === 'queued').sort((a, b) => a.no - b.no)
 
-  const open = (t: Task) => t.src && setPreview({ title: nameOf(t), src: t.src, cover: t.cover, meta: [['完成时间', t.finishedAt ? fmtStamp(t.finishedAt) : '-'], ['模型', t.model], ['分辨率', t.res], ['时长', fmtSec(t.duration)]] })
-  const save = (t: Task) => t.src && setSaving({ kind: 'video', file: t.src, src: t.cover, ...(RES_SIZE[t.res] ?? RES_SIZE['720P']), duration: t.duration, format: 'MP4', name: `${nameOf(t)} · ${subOf(t)}`, meta: [['分辨率', t.res], ['时长', `${t.duration}s`], ['模型', t.model]] })
+  const open = (t: Task) => t.src && setPreview({ title: nameOf(t), src: t.src, cover: t.cover, meta: [['完成时间', t.finishedAt ? fmtStamp(t.finishedAt) : '-'], ['模型', videoModelLabel(t.model)], ['分辨率', t.res], ['时长', fmtSec(t.duration)]] })
+  const save = (t: Task) => t.src && setSaving({ kind: 'video', file: t.src, src: t.cover, ...(RES_SIZE[t.res] ?? RES_SIZE['720P']), duration: t.duration, format: 'MP4', name: `${nameOf(t)} · ${subOf(t)}`, meta: [['分辨率', t.res], ['时长', `${t.duration}s`], ['模型', videoModelLabel(t.model)]] })
   const retry = (ids: string[]) => (onRetry(ids), toast.info(ids.length > 1 ? `已重新提交 ${ids.length} 个失败任务` : '已重新提交，任务进入排队'))
   /** 更多操作：已完成（预览 / 下载 / 保存）、生成失败（重试）；生成中 / 排队中暂无操作 */
   const actions = (t: Task): CardAction[] =>
