@@ -112,6 +112,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     ...(ops.remove ? [{ label: '删除', icon: <WxDelete size={16} />, danger: true, group: 'danger', onSelect: ops.remove }] : []),
   ]
   const actions = lock ? all.filter((x) => x.group === 'view' || x.label === '复制' || x.label === '粘贴到此文件夹') : all
+  const pendingTagBadge = !folder && <PendingAiTagBadge taskKey={`asset:${a.id}`} shifted={selected || selecting} />
   if (view === 'task' && !folder) {
     const draggable = !!drag && !renaming && !lock
     const dragging = dragState.id === a.id
@@ -127,6 +128,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
     const media = (
       <div className={`relative size-full ${draggable ? 'cursor-grab' : ''}`}>
         {thumb}
+        {pendingTagBadge}
         {/* 可拖拽提示：悬浮卡片时出现在缩略图左下角；拖拽进行中隐藏 */}
         {draggable && (
           <span className={`pointer-events-none absolute bottom-2 left-2 flex h-6 items-center gap-1 rounded-full bg-[var(--glass)] px-2 text-[11px] font-medium text-fg shadow-[var(--shadow-1)] backdrop-blur-md transition-[opacity,translate] duration-300 ease-[var(--ease-ui8)] ${dragState.id ? 'opacity-0' : 'translate-y-1 opacity-0 group-hover/c:translate-y-0 group-hover/c:opacity-100'}`}>
@@ -194,9 +196,7 @@ export default function AssetItem({ a, items, selected, selecting, renaming, onS
       media={
         <>
           {folder ? <GlassFolder a={a} items={items} /> : mediaOf(a)}
-          {!folder && a.root === 'material' && (
-            <PendingAiTagBadge taskKey={`asset:${a.id}`} shifted={selected || selecting} />
-          )}
+          {pendingTagBadge}
         </>
       }
       title={
