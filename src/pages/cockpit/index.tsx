@@ -7,9 +7,6 @@ import { AlertDrill, AssetDrill, LiveDrill, StaffDrill } from './drill'
 import { AlertsCard, AssetPanel, FnBars, LiveBoard, MaterialTrend, StaffBoard, WorksTrend } from './parts'
 import { UPDATED_AT, alertsOf, assetsAt, hotWorks, summarize } from './data'
 
-/** 返回上一页；直接打开链接（无历史）时回到我的作品 */
-const goBack = () => (window.history.length > 1 ? window.history.back() : navigate('works'))
-
 /** 驾驶舱样式：卡片墙过渡 / 入场、刻度环旋转、实时数字跳动、标题灯管与扇形光束（减少动态效果时关闭） */
 const CSS = `
 @keyframes ck-in { from { opacity: 0 } to { opacity: 1 } }
@@ -207,7 +204,7 @@ export default function CockpitPage() {
       <TopBar
         left={
           <>
-            <Btn v="ghost" s="sm" onClick={goBack} className="relative z-10 !gap-1.5 !px-2 !text-fg-2 hover:!text-fg">
+            <Btn type="button" v="ghost" s="sm" onClick={() => navigate('works')} className="relative z-10 !gap-1.5 !px-2 !text-fg-2 hover:!text-fg">
               <ArrowLeft size={16} />
               退出驾驶舱
             </Btn>
