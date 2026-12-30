@@ -73,16 +73,16 @@ export type Staff = {
   idle?: number
 }
 export const STAFF: Staff[] = [
-  { id: 's1', name: '林晓棠', dept: '内容一组', rate: 0.96, prod: 1.5, fail: 0.04, costX: 1, mix: [3, 1, 2, 2, 1, 1], skill: 1.3 },
-  { id: 's2', name: '周以宁', dept: '投放组', rate: 0.9, prod: 1.3, fail: 0.05, costX: 1, mix: [1, 2, 2, 1, 3, 0], skill: 1.5 },
-  { id: 's3', name: '陈墨', dept: '剪辑组', rate: 0.88, prod: 1.6, fail: 0.03, costX: 0.9, mix: [1, 0, 1, 4, 2, 0], skill: 0.9 },
-  { id: 's4', name: '许嘉禾', dept: '内容二组', rate: 0.82, prod: 1.2, fail: 0.26, costX: 1, mix: [2, 3, 1, 1, 1, 1], skill: 1 },
-  { id: 's5', name: '宋知夏', dept: '直播组', rate: 0.75, prod: 1.1, fail: 0.06, costX: 1.1, mix: [1, 1, 3, 1, 1, 1], skill: 1.1 },
-  { id: 's6', name: '顾言', dept: '内容一组', rate: 0.7, prod: 1, fail: 0.07, costX: 2.1, mix: [0, 1, 2, 0, 0, 4], skill: 0.8 },
-  { id: 's7', name: '沈南乔', dept: '投放组', rate: 0.62, prod: 1, fail: 0.05, costX: 1, mix: [2, 1, 1, 2, 2, 0], skill: 1.2 },
-  { id: 's8', name: '陆星野', dept: '剪辑组', rate: 0.5, prod: 0.9, fail: 0.08, costX: 1, mix: [1, 1, 1, 3, 1, 0], skill: 0.7 },
-  { id: 's9', name: '唐若溪', dept: '内容二组', rate: 0.38, prod: 0.8, fail: 0.06, costX: 1, mix: [2, 2, 1, 1, 1, 1], skill: 0.9 },
-  { id: 's10', name: '叶舟', dept: '直播组', rate: 0.3, prod: 0.8, fail: 0.05, costX: 1, mix: [1, 1, 2, 1, 1, 1], skill: 0.8, idle: 9 },
+  { id: 's1', name: '孙悦纯', dept: '内容一组', rate: 0.96, prod: 1.5, fail: 0.04, costX: 1, mix: [3, 1, 2, 2, 1, 1], skill: 1.3 },
+  { id: 's2', name: '郑凯剑', dept: '投放组', rate: 0.9, prod: 1.3, fail: 0.05, costX: 1, mix: [1, 2, 2, 1, 3, 0], skill: 1.5 },
+  { id: 's3', name: '李颖欣', dept: '剪辑组', rate: 0.88, prod: 1.6, fail: 0.03, costX: 0.9, mix: [1, 0, 1, 4, 2, 0], skill: 0.9 },
+  { id: 's4', name: '党小伟', dept: '内容二组', rate: 0.82, prod: 1.2, fail: 0.26, costX: 1, mix: [2, 3, 1, 1, 1, 1], skill: 1 },
+  { id: 's5', name: '单卓', dept: '直播组', rate: 0.75, prod: 1.1, fail: 0.06, costX: 1.1, mix: [1, 1, 3, 1, 1, 1], skill: 1.1 },
+  { id: 's6', name: '赵娜', dept: '内容一组', rate: 0.7, prod: 1, fail: 0.07, costX: 2.1, mix: [0, 1, 2, 0, 0, 4], skill: 0.8 },
+  { id: 's7', name: '高海燕', dept: '投放组', rate: 0.62, prod: 1, fail: 0.05, costX: 1, mix: [2, 1, 1, 2, 2, 0], skill: 1.2 },
+  { id: 's8', name: '王天', dept: '剪辑组', rate: 0.5, prod: 0.9, fail: 0.08, costX: 1, mix: [1, 1, 1, 3, 1, 0], skill: 0.7 },
+  { id: 's9', name: '王银涛', dept: '内容二组', rate: 0.38, prod: 0.8, fail: 0.06, costX: 1, mix: [2, 2, 1, 1, 1, 1], skill: 0.9 },
+  { id: 's10', name: '丁永超', dept: '直播组', rate: 0.3, prod: 0.8, fail: 0.05, costX: 1, mix: [1, 1, 2, 1, 1, 1], skill: 0.8, idle: 9 },
 ]
 export const staffOf = (id: string) => STAFF.find((s) => s.id === id)!
 

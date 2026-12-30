@@ -344,7 +344,7 @@ export function PreviewModal({ a, onClose }: { a: Asset | null; onClose: () => v
         </Btn>
       }
     />
-    <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} onCloseParent={onClose} />
+    <AssetTagDrawer asset={it} open={tagging} onClose={() => setTagging(false)} />
     </>
   )
 }
