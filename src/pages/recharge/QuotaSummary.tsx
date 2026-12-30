@@ -123,7 +123,6 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
         {!trial && (
           <Metric tile={tile} label="视频生成单价" prefix="低至" value={yuan(perBean * economy.perSecond)} unit="/秒">
             <p className="font-semibold text-fg">{economy.label}</p>
-            <p>套餐 ¥{number(price)} ÷ {number(total)} 影豆{offer ? '（含加赠）' : ''}，每影豆约 {yuan(perBean)}。</p>
             <p>每秒消耗 {economy.perSecond} 影豆，折合约 {yuan(perBean * economy.perSecond)}/秒。此配置可生成约 {number(economy.clips(beans))} 条{period}。</p>
             <p>按套餐价格折算，实际生成扣除影豆。</p>
           </Metric>
