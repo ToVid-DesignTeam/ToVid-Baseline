@@ -71,15 +71,21 @@ type Props = {
   offer?: FestivalOffer
 }
 
-export default function QuotaSummary({ product, price, months = 1, offer }: Props) {
-  const subscription = 'tier' in product
-  const trial = price === 0
-  const tile = subscription && product.recommended ? 'bg-(--offer)/10' : 'bg-surface-2'
+export function quotaValue({ product, price, months = 1, offer }: Props) {
   const allowance = offer?.monthly ?? product.beans
+  const subscription = 'tier' in product
   // 订阅按当月实发额度计算条数，定制采购的额度单位为万影豆/年。
   const beans = subscription ? allowance : allowance * 10_000
   const total = offer?.total ?? (subscription ? beans * months : beans)
   const perBean = price / total
+  return { allowance, beans, total, perBean, videoSecondPrice: yuan(perBean * economy.perSecond) }
+}
+
+export default function QuotaSummary({ product, price, months = 1, offer }: Props) {
+  const subscription = 'tier' in product
+  const trial = price === 0
+  const tile = subscription && product.recommended ? 'bg-(--offer)/10' : 'bg-surface-2'
+  const { allowance, beans, total, perBean, videoSecondPrice } = quotaValue({ product, price, months, offer })
   const period = trial ? '' : subscription ? '/月' : '/年'
   const count = short.clips(beans)
   const extra = offer ? count - short.clips(product.beans) : 0
@@ -121,9 +127,9 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
           <p>按全部额度用于此配置测算，实际条数随模型、分辨率和时长变化。</p>
         </Metric>
         {!trial && (
-          <Metric tile={tile} label="视频生成单价" prefix="低至" value={yuan(perBean * economy.perSecond)} unit="/秒">
+          <Metric tile={tile} label="视频生成单价" prefix="低至" value={videoSecondPrice} unit="/秒">
             <p className="font-semibold text-fg">{economy.label}</p>
-            <p>每秒消耗 {economy.perSecond} 影豆，折合约 {yuan(perBean * economy.perSecond)}/秒。此配置可生成约 {number(economy.clips(beans))} 条{period}。</p>
+            <p>每秒消耗 {economy.perSecond} 影豆，折合约 {videoSecondPrice}/秒。此配置可生成约 {number(economy.clips(beans))} 条{period}。</p>
             <p>按套餐价格折算，实际生成扣除影豆。</p>
           </Metric>
         )}

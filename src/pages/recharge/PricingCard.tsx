@@ -4,7 +4,7 @@ import TierEmblem, { EditionEmblem } from '@/app/TierEmblem'
 import type { Edition, Plan } from './data'
 import type { FestivalOffer } from './festival'
 import PerkList from './PerkList'
-import QuotaSummary from './QuotaSummary'
+import QuotaSummary, { quotaValue } from './QuotaSummary'
 
 type Props = {
   product: Plan | Edition
@@ -34,6 +34,7 @@ export default function PricingCard({ product, offer, festivalPerks, festivalPer
   const subscription = 'tier' in product
   const recommended = subscription && product.recommended
   const isFlagship = subscription && product.tier === '旗舰'
+  const recommendedPrice = recommended && price > 0 ? quotaValue({ product, price, months, offer }).videoSecondPrice : null
   const saving = (original ?? price) - price
   const title = subscription && product.tier === '个人' ? '标准版' : product.name
   const label = `${title}${recommended ? '（推荐）' : ''}${current ? '（当前套餐）' : ''}${subscription ? '' : '（年度方案，联系销售开通）'}`
@@ -47,7 +48,13 @@ export default function PricingCard({ product, offer, festivalPerks, festivalPer
         <div className={`absolute inset-x-0 -top-9 -z-20 h-14 rounded-t-xl ${promoFill}`}>
           <div className="flex h-9 items-center justify-center gap-2 text-sm font-semibold text-white">
             {isFlagship ? <Crown size={16} aria-hidden /> : <Sparkles size={16} aria-hidden />}
-            {isFlagship ? '企业推荐\u00A0\u00A0' : '创作推荐\u00A0\u00A0'}
+            <span className="whitespace-nowrap">{isFlagship ? '企业推荐' : '创作推荐'}</span>
+            {recommendedPrice && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="whitespace-nowrap">低至 <span className="num">{recommendedPrice}</span>/秒</span>
+              </>
+            )}
           </div>
         </div>
       )}
