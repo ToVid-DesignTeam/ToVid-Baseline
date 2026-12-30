@@ -11,8 +11,10 @@ const yuan = (n: number) => `¥${n.toLocaleString('zh-CN', { minimumFractionDigi
 function benchmark(id: string, seconds: number) {
   const model = VIDEO_MODELS.find(m => m.id === id)!
   const cost = model.price * seconds + (model.extra ?? 0)
+  const modelLabel = `${model.base} · 480P`
   return {
-    label: `${model.base} · 480P · ${seconds} 秒/条`,
+    modelLabel,
+    label: `${modelLabel} · ${seconds} 秒/条`,
     cost,
     perSecond: cost / seconds,
     clips: (beans: number) => Math.floor(beans / cost),
@@ -148,8 +150,8 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
         </Metric>
         {!trial && (
           <Metric tile={tile} label="视频生成单价" prefix="低至" value={videoSecondPrice} unit="/秒">
-            <p className="font-semibold text-fg">{economy.label}</p>
-            <p>每秒消耗 {economy.perSecond} 影豆，折合约 {videoSecondPrice}/秒。此配置可生成约 {number(economy.clips(beans))} 条{period}。</p>
+            <p className="font-semibold text-fg">{economy.modelLabel}</p>
+            <p>每秒消耗 {economy.perSecond} 影豆，折合约 {videoSecondPrice}/秒。</p>
             <p>按套餐价格折算，实际生成扣除影豆。</p>
           </Metric>
         )}
