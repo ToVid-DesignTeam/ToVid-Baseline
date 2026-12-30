@@ -94,7 +94,7 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
             <span className="num text-2xl leading-none font-bold">{number(allowance)}</span>
             <span className="text-sm">{subscription ? product.quota.unit : '万影豆 / 年'}</span>
           </div>
-          {!trial && <span className="whitespace-nowrap">1 积分 ≈ <span className="num text-sm font-semibold text-fg">{yuan(perBean)}</span></span>}
+          {!trial && <span className="whitespace-nowrap">1 {subscription && (product.tier === '个人' || product.tier === '创作者') ? '影豆' : '积分'} ≈ <span className="num text-sm font-semibold text-fg">{yuan(perBean)}</span></span>}
         </div>
         {offer ? (
           <>
