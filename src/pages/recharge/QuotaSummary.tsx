@@ -116,9 +116,8 @@ export default function QuotaSummary({ product, price, months = 1, offer }: Prop
         )}
       </div>
       <div className={`relative grid gap-1 ${trial ? 'grid-cols-1' : 'grid-cols-2'}`}>
-        <Metric tile={tile} label="可生成2秒视频" prefix="约" value={number(count)} unit={`条${period}`}>
+        <Metric tile={tile} label="可生成视频" prefix="约" value={number(count)} unit={`条${period}`}>
           <p className="font-semibold text-fg">{short.label}</p>
-          <p>{number(beans)} 影豆 ÷ {short.cost} 影豆/条，最多生成 {number(count)} 条{period}。</p>
           {offer && <p>常规每月 {number(short.clips(product.beans))} 条，含赠后每月多生成 {number(extra)} 条。</p>}
           <p>按全部额度用于此配置测算，实际条数随模型、分辨率和时长变化。</p>
         </Metric>
