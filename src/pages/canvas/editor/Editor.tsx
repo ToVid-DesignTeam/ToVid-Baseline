@@ -4,6 +4,7 @@ import {
   Plus, Redo2, Scissors, SlidersHorizontal, Trash2, TopBar, Undo2, Unlock, UploadIcon, toast, useGrid, type LucideIcon,
 } from '@/aurora-kit'
 import { navigate } from '@/app/router'
+import { videoModelLabel } from '@/app/videoModels'
 import { MaterialPickerModal } from '@/components/MaterialPicker'
 import { SaveToLibraryModal, type SaveItem } from '@/components/SaveToLibrary'
 import { spendBeans } from '@/app/beans'
@@ -1502,7 +1503,7 @@ export default function Editor({ doc }: { doc: CanvasDoc }) {
                         视频
                       </span>
                       <span className="num font-medium text-fg">
-                        {presets.video.model || DEFAULT_NODE_PRESETS.video.model} · {presets.video.duration} · {presets.video.ratio} · {presets.video.clarity}
+                        {videoModelLabel(presets.video.model || DEFAULT_NODE_PRESETS.video.model)} · {presets.video.duration} · {presets.video.ratio} · {presets.video.clarity}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4 text-fg-2">

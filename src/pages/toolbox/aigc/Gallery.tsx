@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Btn, ChevronLeft, ChevronRight, Download, FolderPlus, Images, Loader2, Modal, RotateCcw, Tag, TriangleAlert, WandSparkles, WxHistory, toast } from '@/aurora-kit'
 import { download } from '@/pages/assets/Modals'
-import { fmtClock, sizeOf, type Task } from './store'
+import { fmtClock, imageModelLabel, sizeOf, type Task } from './store'
 
 /** 示例提示词：点击填入控制台 */
 const EXAMPLES = ['一瓶玫瑰金香水置于白色大理石台面，晨光斜射，商业产品摄影', '雨夜霓虹街头，穿风衣的女孩回眸，电影感构图，青橙色调', '柔和马卡龙色的几何体悬浮组合，3D 渲染，干净背景']
@@ -41,7 +41,7 @@ export function Batch({ t, active, onCite, onAgain, onRetry, ops }: { t: Task; a
           <p className="line-clamp-2 text-[14px] leading-relaxed font-medium text-fg">{t.prompt || '（无提示词 · 仅参考图）'}</p>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] text-fg-3">
             {t.refs.length > 0 && <Tag tone="accent">图生图</Tag>}
-            <Meta>{t.model}</Meta>
+            <Meta>{imageModelLabel(t.model)}</Meta>
             {t.ratio && <Meta>{t.ratio}</Meta>}
             {t.res && <Meta>{t.res}</Meta>}
             <Meta>{`${t.w} × ${t.h}`}</Meta>

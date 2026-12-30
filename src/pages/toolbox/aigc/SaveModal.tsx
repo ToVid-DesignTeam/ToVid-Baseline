@@ -1,5 +1,5 @@
 import { SaveToLibraryModal } from '@/components/SaveToLibrary'
-import { sizeOf, type Task } from './store'
+import { imageModelLabel, sizeOf, type Task } from './store'
 
 export type SaveTarget = { t: Task; img: string }
 
@@ -10,7 +10,7 @@ export function SaveModal({ target, onClose }: { target: SaveTarget | null; onCl
     <SaveToLibraryModal
       item={
         target && size
-          ? { kind: 'image', src: target.img, w: size.w, h: size.h, format: 'JPG', name: `AI生图 · ${(target.t.prompt || '参考图生成').slice(0, 14)}`, desc: target.t.prompt, meta: [['尺寸', `${size.w} × ${size.h}`], ['模型', target.t.model]] }
+          ? { kind: 'image', src: target.img, w: size.w, h: size.h, format: 'JPG', name: `AI生图 · ${(target.t.prompt || '参考图生成').slice(0, 14)}`, desc: target.t.prompt, meta: [['尺寸', `${size.w} × ${size.h}`], ['模型', imageModelLabel(target.t.model)]] }
           : null
       }
       onClose={onClose}

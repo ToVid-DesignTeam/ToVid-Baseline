@@ -633,7 +633,7 @@ function VideoView({ url, poster, duration, box }: { url?: string; poster?: stri
 }
 
 /* ---------------- AI 对话框（悬浮） ---------------- */
-/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆（可选，如质感版「6 影豆/秒 + 4 影豆」）；id 取模型名称，与节点参数 params.model 一致 */
+/** 画布模型的介绍、每秒影豆费用与每次固定附加影豆；id 沿用节点参数 params.model */
 const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象文心 Pro': ['长文本理解与创作能力最强，适合脚本与文案', 1],
   '万象文心 Lite': ['响应更快、成本更低，适合短文本改写', 1],
@@ -650,7 +650,7 @@ const MODEL_INFO: Record<string, [string, number, number?]> = {
   '万象数字人 Lite': ['生成更快，适合批量数字人素材', 2],
 }
 /**
- * 模型对应的底层模型：视频节点选择模型时悬停选项以气泡显示；
+ * 视频节点用底层模型作为显示名称；
  * 图片 / 数字人节点不可选模型，底栏左侧直接显示固定的底层模型（FIXED_BASE）。
  */
 const BASE_MODEL: Record<string, string> = Object.fromEntries(VIDEO_MODELS.map((m) => [m.name, m.base]))

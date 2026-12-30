@@ -13,6 +13,10 @@ export const MODELS = [
   { v: 'Illustrious XL', desc: '插画与艺术风格' },
 ] as const
 export type Model = (typeof MODELS)[number]['v']
+/** AI 生图默认模型的底层名称，与历史任务中的模型值分开。 */
+export const DEFAULT_IMAGE_MODEL_LABEL = 'GPT image 2.0'
+export const imageModelLabel = (model: Model) =>
+  model === '万象 Image 3.0' ? DEFAULT_IMAGE_MODEL_LABEL : model
 /** 单张基础消耗影豆（按 1K 计） */
 const BASE_COST = 4
 /** 清晰度：短边像素与消耗倍率（16:9 · 1K = 1920 × 1080） */

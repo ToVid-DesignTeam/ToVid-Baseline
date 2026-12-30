@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Btn, ConfirmModal, Download, Eraser, Eye, Heart, Layers, Loader2, MediaBlank, Modal, ModalBody, ModalFoot, Plus, Repeat, Save, ScrollArea, Sparkles, Tag, TitleHead, Trash2, UploadIcon, WxBean, WxMaterialLibrary, X, type LucideIcon } from '@/aurora-kit'
 import { IconBtn, type Sources } from './ElementPanel'
+import { videoModelLabel } from '@/app/videoModels'
 import { OP_NAME, fmtRange, fmtStamp, genCost, oid, type Act, type ActState, type ElementOp, type GenClip, type Material, type OpType } from './workshopData'
 
 /* ================= 区块标题 ================= */
@@ -309,7 +310,7 @@ export function ClipList({ act, state, onGenerate, ops, wrap, orig = true, actio
     <>
       {orig && <ClipCard title="原视频" sub={fmtRange(act)} cover={act.cover} on={state.selected === 'orig'} id="orig" ops={ops} actions={actions} />}
       {state.clips.map((c) => (
-        <ClipCard key={c.id} title={fmtStamp(c.createdAt)} sub={c.model} cover={c.cover} on={state.selected === c.id} id={c.id} ops={ops} removable={!!ops.remove} actions={actions} />
+        <ClipCard key={c.id} title={fmtStamp(c.createdAt)} sub={videoModelLabel(c.model)} cover={c.cover} on={state.selected === c.id} id={c.id} ops={ops} removable={!!ops.remove} actions={actions} />
       ))}
       {state.generating && (
         <div className="w-[148px] shrink-0" role="status" aria-label="片段生成中">
