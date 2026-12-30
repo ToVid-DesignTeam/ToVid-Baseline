@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Btn, Gift, Info, WxBean } from '@/aurora-kit'
 import { VIDEO_MODELS } from '@/app/videoModels'
 import type { Edition, Plan } from './data'
@@ -32,20 +32,40 @@ function Metric({ label, value, unit, prefix, tile, children }: {
 }) {
   const id = useId()
   const [side, setSide] = useState<'above' | 'below' | null>(null)
-  const show = (el: HTMLElement) => setSide(el.getBoundingClientRect().top < 220 ? 'below' : 'above')
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const cancelClose = () => clearTimeout(closeTimer.current)
+  const hide = () => {
+    cancelClose()
+    setSide(null)
+  }
+  const show = (el: HTMLElement) => {
+    cancelClose()
+    setSide(el.getBoundingClientRect().top < 220 ? 'below' : 'above')
+  }
+  const scheduleClose = () => {
+    cancelClose()
+    closeTimer.current = setTimeout(hide, 180)
+  }
+  useEffect(() => () => clearTimeout(closeTimer.current), [])
   return (
-    <div className={`min-w-0 rounded-md ${tile}`} onMouseLeave={() => setSide(null)}>
+    <div className={`min-w-0 rounded-md ${tile}`}>
       <Btn
         v="ghost" s="sm" type="button" aria-describedby={side ? id : undefined}
         className="h-full! w-full flex-col items-start! gap-1! rounded-md! px-2! py-2.5! text-left font-normal! hover:bg-line! active:scale-100! @min-[264px]/quota:px-3! @min-[300px]/quota:px-4!"
-        onMouseEnter={event => show(event.currentTarget)}
         onFocus={event => show(event.currentTarget)}
         onClick={event => { event.currentTarget.focus(); show(event.currentTarget) }}
-        onBlur={() => setSide(null)}
-        onKeyDown={event => { if (event.key === 'Escape') setSide(null) }}
+        onBlur={hide}
+        onKeyDown={event => { if (event.key === 'Escape') hide() }}
       >
         <span className="flex items-center gap-1 text-xs text-fg-2">
-          {label}<Info size={16} aria-hidden />
+          {label}
+          <Info size={16} aria-hidden
+            onMouseEnter={event => {
+              const trigger = event.currentTarget.closest('button')
+              if (trigger) show(trigger)
+            }}
+            onMouseLeave={scheduleClose}
+          />
         </span>
         <span className="flex items-baseline gap-0.5 text-xs text-fg-2">
           {prefix}
@@ -54,7 +74,7 @@ function Metric({ label, value, unit, prefix, tile, children }: {
         </span>
       </Btn>
       {side && (
-        <div id={id} role="tooltip" className={`absolute inset-x-0 z-10 ${side === 'above' ? 'bottom-full pb-2' : 'top-full pt-2'}`}>
+        <div id={id} role="tooltip" onMouseEnter={cancelClose} onMouseLeave={scheduleClose} className={`absolute inset-x-0 z-10 ${side === 'above' ? 'bottom-full pb-2' : 'top-full pt-2'}`}>
           <div className="space-y-1 rounded-md bg-surface-3 px-4 py-3 text-xs leading-5 text-fg-2 shadow-[var(--shadow-4)]">
             {children}
           </div>
