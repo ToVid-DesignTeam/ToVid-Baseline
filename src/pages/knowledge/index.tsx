@@ -41,7 +41,9 @@ function Identity({ base, card = false }: { base: Base; card?: boolean }) {
       <div className="min-w-0">
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
         <div className="mt-1 flex flex-wrap items-center gap-1">
-          <KnowledgeCategoryBadge id={base.id} />
+          {card && (base.id === 'brand' || base.id === 'rules')
+            ? <KnowledgeBadge tone="blue" className="font-semibold">会员</KnowledgeBadge>
+            : <KnowledgeCategoryBadge id={base.id} />}
           <BaseStatus base={base} showOtherStatuses={card} />
         </div>
       </div>
