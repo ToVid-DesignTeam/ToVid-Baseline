@@ -6,7 +6,6 @@ import {
 import { useUser } from '@/app/user'
 import { fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import DocumentStatus from './DocumentStatus'
-import KnowledgeBadge from './KnowledgeBadge'
 import { PointImage, PointImagePreview, PointImageTrigger } from './PointImage'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
@@ -468,7 +467,6 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       <ModalBody className="pt-0!">
         <div className="space-y-5">
           <div>
-            {point.edited && <KnowledgeBadge>已编辑</KnowledgeBadge>}
             <p className="mt-2 text-xs text-fg-3">{base.name} · 更新于 {formatTime(point.updated)}</p>
           </div>
           {editing ? (
