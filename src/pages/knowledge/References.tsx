@@ -28,7 +28,7 @@ export function KnowledgeScope(props: MatchProps) {
     names ? `${names} · ${matches.length} 个知识点` : empty
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-sm bg-surface-2 px-3 py-1.5 text-xs">
-      <span className="inline-flex items-center gap-2 font-medium"><Database size={16} className="text-accent" />万象智库</span>
+      <span className="inline-flex items-center gap-2 font-medium"><Database size={16} className="text-accent" />创作智库</span>
       <KnowledgeBadge tone={scope?.length === 0 ? 'neutral' : 'accent'}>{mode}</KnowledgeBadge>
       <span className="min-w-0 flex-1 basis-44 truncate text-fg-2" title={summary}>{summary}</span>
       <Btn s="sm" v="ghost" className="px-1! text-accent!" onClick={() => setOpen(true)}>调整范围<ArrowRight size={16} /></Btn>
@@ -97,7 +97,7 @@ export function ScopeDrawer({ product, prompt, scope, onChange, bases, close, se
         {(!selectAllMode || preview.length > 0) && <p className="mt-6 mb-3 text-sm font-semibold">预计使用的知识点 · {preview.length}</p>}
         {preview.length ? preview.map(p => (
           <div key={p.pointId} className="mb-4 space-y-1 break-all">
-            <p className="text-sm font-medium">{p.title}</p>
+            {p.title && <p className="text-sm font-medium">{p.title}</p>}
             <p className="text-sm leading-6 text-fg-2">{p.content}</p>
             <p className="text-xs text-fg-3">{p.docName} · {p.location}{p.simulated && ' · 模拟解析'}</p>
           </div>
@@ -142,7 +142,7 @@ export default function References({ refs, disabled }: { refs: Reference[]; disa
                       {ref.simulated && <KnowledgeBadge>模拟解析</KnowledgeBadge>}
                       {status && <KnowledgeBadge tone="warning">{status}</KnowledgeBadge>}
                     </div>
-                    <p className="mt-3 text-base font-semibold">{ref.title}</p>
+                    {ref.title && <p className="mt-3 text-base font-semibold">{ref.title}</p>}
                     <p className="mt-2 text-sm leading-6 whitespace-pre-wrap">{ref.content}</p>
                     <p className="mt-3 text-xs leading-5 text-fg-2">{ref.baseName} / {ref.docName} · {ref.location}</p>
                     {doc && <Btn s="sm" v="ghost" className="mt-1 px-0! text-accent!" onClick={() => navigate(`knowledge-base/${ref.baseId}/source/${ref.docId}/${ref.pointId}`)}>
@@ -155,7 +155,7 @@ export default function References({ refs, disabled }: { refs: Reference[]; disa
           </ModalBody>
           <ModalFoot>
             <Btn onClick={close}>完成</Btn>
-            <Btn v="secondary" onClick={() => navigate('knowledge-base')}>进入万象智库</Btn>
+            <Btn v="secondary" onClick={() => navigate('knowledge-base')}>进入创作智库</Btn>
           </ModalFoot>
         </Drawer>
       )}

@@ -1,8 +1,10 @@
 export const types = ['商品事实', '品牌规范', '营销方法', '价格优惠', '合规规则', '业务资料'] as const
 type Kind = typeof types[number]
+export type KnowledgeImage = { id: 'sleeve' | 'storyboard'; alt: string }
 export type Source = {
   title: string
   content: string
+  image?: KnowledgeImage
   location: string
   kind: Kind
   product?: string
@@ -32,6 +34,8 @@ export type Base = {
   docs: Doc[]
 }
 export type Entry = { base: Base; doc: Doc }
+export const GENERAL_BASE_IDS: readonly string[] = ['creative', 'examples-live']
+export const isGeneralBase = (id: string) => GENERAL_BASE_IDS.includes(id)
 export const uid = () => crypto.randomUUID()
 export const formatTime = (time: number) => new Date(time).toLocaleString('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false,

@@ -45,6 +45,7 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
   const defer = (fn: () => void, ms: number) => void timers.current.push(window.setTimeout(fn, ms))
   /** 专业模式：各片段的子步骤与中间产物（与快速模式状态并存，切换模式不丢失） */
   const fine = mode === 'fine'
+  const replaceableElements = fine ? elements.filter((e) => e.type !== 'voice') : elements
   const [fineStates, setFineStates] = useState<Record<string, FineState>>(() => Object.fromEntries(acts.map((a) => [a.id, initFine(output.model)])))
   const setFine = (id: string, f: (s: FineState) => FineState) => setFineStates((all) => ({ ...all, [id]: f(all[id]) }))
   // 同步各片段的生成记录与选用版本（爱心）给剪辑合成步骤
@@ -163,7 +164,7 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
   return (
     <div hidden={step !== STEP.workshop} className="ew-workshop relative flex flex-col" style={{ height: 'calc(var(--app-vh) - 86px)' }}>
       <div className="flex min-h-0 flex-1 gap-4">
-        <ElementPanel elements={elements} acts={acts} collapsed={collapsed} onCollapse={setCollapsed} onTable={() => setTable(true)} sources={sources} onApply={apply} onRevoke={revoke} onAiVoice={() => setVoiceCfg(true)} voiceDone={voiceDone} />
+        <ElementPanel elements={replaceableElements} acts={acts} collapsed={collapsed} onCollapse={setCollapsed} onTable={() => setTable(true)} sources={sources} onApply={apply} onRevoke={revoke} onAiVoice={() => setVoiceCfg(true)} voiceDone={voiceDone} />
 
         {/* 右栏：片段视频生成——幕标签栏固定在顶部，下方内容区独立滚动至页面底部 */}
         <main aria-label="片段视频生成" className="relative flex min-w-0 flex-1 flex-col">
@@ -224,7 +225,7 @@ export default function Workshop({ data, step, onGo, onSnapshot, output, onOutpu
       <FloatBar overlay step={STEP.workshop} hint={`已生成 ${generated} / ${acts.length} 个片段，确认效果后进入剪辑合成`} onPrev={() => onGo(STEP.select)} onNext={() => (tip.next(), onGo(STEP.editor))} extra={<ModelTip open={tip.open} onClose={tip.close}><OutputSettings value={output} onChange={onOutput} /></ModelTip>} />
 
       <ShotTableModal open={table} onClose={() => setTable(false)} acts={acts} elements={elements} />
-      <ProductInfoModal open={voiceCfg} onClose={() => setVoiceCfg(false)} onConfirm={batchVoice} />
+      <ProductInfoModal open={!fine && voiceCfg} onClose={() => setVoiceCfg(false)} onConfirm={batchVoice} />
       <ClipPreviewModal target={preview} onClose={() => setPreview(null)} />
       <SaveToLibraryModal item={saving} onClose={() => setSaving(null)} />
       <MaterialPickerModal open={src?.kind === 'pickImage'} onClose={() => setSrc(null)} kind="image" title="从素材库选择图片" onPick={([a]) => a && done({ name: a.name, thumb: a.src })} />

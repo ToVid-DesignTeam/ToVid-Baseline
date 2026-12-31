@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { isGeneralBase } from './model'
 
 const tones = {
   neutral: 'bg-surface-3 text-fg-2',
@@ -10,14 +11,14 @@ const tones = {
 
 const categories = {
   体验: 'accent',
-  企业: 'blue',
+  会员: 'blue',
   通用: 'neutral',
 } as const
 
 export function knowledgeCategory(id: string): keyof typeof categories {
+  if (isGeneralBase(id)) return '通用'
   if (id === 'examples-product') return '体验'
-  if (id === 'brand' || id === 'rules') return '企业'
-  return '通用'
+  return '会员'
 }
 
 export function KnowledgeCategoryBadge({ id }: { id: string }) {
