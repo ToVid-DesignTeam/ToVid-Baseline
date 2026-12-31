@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
-  ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
-  ChevronDown, ChevronUp, CircleAlert, Dropdown, Field, FileText, Folder, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
+  ActionBtn, ArrowRight, AssetFolder, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
+  ChevronDown, ChevronUp, CircleAlert, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
   Mic, Plus, RefreshCw, ScrollArea, SearchAction, ShieldCheck, Sparkles, TopBar, Trash2, UnderlineTabs,
   UploadIcon, Video, X, toast,
 } from '@/aurora-kit'
@@ -98,13 +98,9 @@ function BaseArtwork({ kind }: { kind: keyof typeof cardStyles }) {
             </span>
           </>
         ) : (
-          <>
-            <span className="absolute top-1 right-1 h-13 w-16 rotate-12 rounded-md bg-linear-to-br from-violet via-accent to-accent-press" />
-            <span className={`${glass} bottom-1! h-14 w-18 -rotate-6 rounded-lg from-accent/45 to-accent/80`}>
-              <span className="absolute inset-x-3 top-0 h-px bg-linear-to-r from-transparent via-white/80 to-transparent" />
-              <Folder variant="solid" size={32} />
-            </span>
-          </>
+          <span className="absolute inset-2 grid rotate-6 place-items-center">
+            <AssetFolder kind="material" className="h-15 opacity-75 group-hover/c:translate-y-0! motion-reduce:transition-none" />
+          </span>
         )}
       </div>
     </div>
