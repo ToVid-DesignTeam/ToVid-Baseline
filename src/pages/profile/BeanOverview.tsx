@@ -49,7 +49,7 @@ export default function BeanOverview({ beans, plan, batches, onFrozen }: Overvie
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-accent/5 via-accent/10 to-violet/20">
           <span className="absolute -right-6 -top-10 size-48 rounded-full bg-accent/15 blur-3xl" />
           <span className="absolute right-[10%] bottom-[18%] h-4 w-1/5 rounded-full bg-violet/30 blur-md" />
-          <img src={beanArt} alt="" className="absolute right-[5%] top-1/2 w-[32%] max-w-40 -translate-y-1/2 -rotate-12" />
+          <img src={beanArt} alt="" className="absolute right-[9%] top-1/2 w-[32%] max-w-40 -translate-y-1/2 -rotate-12" />
         </div>
         <div className={`flex min-h-40 flex-col justify-center gap-3 py-5 ${compact ? 'px-5' : 'px-7'}`}>
           <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-transparent from-30% via-surface/65 via-70% to-surface/75" />
