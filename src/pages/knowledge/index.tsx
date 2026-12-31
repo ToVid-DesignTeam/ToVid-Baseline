@@ -1,8 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import {
   ActionBtn, ArrowRight, AutoGrid, BrainCircuit, Breadcrumb, Btn, Clapperboard, ConfirmModal, Database,
-  ChevronDown, ChevronUp, CircleAlert, Dropdown, Field, FileText, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
-  Plus, RefreshCw, ScrollArea, SearchAction, ShieldCheck, Sparkles, TopBar, Trash2, UnderlineTabs,
+  ChevronDown, ChevronUp, CircleAlert, Dropdown, Field, FileText, Folder, Lightbulb, ListFilter, MoreMenu, PageTitle, Pager, Panel, Pencil,
+  Mic, Plus, Radio, RefreshCw, ScrollArea, SearchAction, ShieldCheck, Sparkles, TopBar, Trash2, UnderlineTabs,
   UploadIcon, X, toast,
 } from '@/aurora-kit'
 import { navigate, useSubPath } from '@/app/router'
@@ -34,7 +34,7 @@ const looks = {
   custom: [Database, 'bg-accent-soft text-accent'],
 } as const
 
-function Identity({ base, card = false }: { base: Base; card?: boolean }) {
+function Identity({ base }: { base: Base }) {
   const [Icon, tone] = looks[base.id === 'brand' || base.id === 'creative' || base.id === 'rules' ? base.id : 'custom']
   return (
     <div className="flex min-w-0 items-center gap-3">
@@ -43,7 +43,7 @@ function Identity({ base, card = false }: { base: Base; card?: boolean }) {
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
         <div className="mt-1 flex flex-wrap items-center gap-1">
           <KnowledgeCategoryBadge id={base.id} />
-          <BaseStatus base={base} showOtherStatuses={card} />
+          <BaseStatus base={base} showOtherStatuses={false} />
         </div>
       </div>
     </div>
@@ -58,39 +58,113 @@ function BaseStatus({ base, showOtherStatuses }: { base: Base; showOtherStatuses
   return <span className="whitespace-nowrap text-xs text-fg-2">{base.docs.length ? '暂无可用知识' : '待上传'}</span>
 }
 
+const cardStyles = {
+  video: {
+    background: 'bg-linear-to-br from-blue/5 via-blue/10 to-blue/20',
+    badge: 'bg-surface/70 text-[color:color-mix(in_srgb,var(--blue)_65%,var(--fg))]',
+    glow: 'bg-blue/25',
+  },
+  live: {
+    background: 'bg-linear-to-br from-pink/5 via-pink/10 to-warning/20',
+    badge: 'bg-surface/70 text-[color:color-mix(in_srgb,var(--pink)_65%,var(--fg))]',
+    glow: 'bg-pink/25',
+  },
+  personal: {
+    background: 'bg-linear-to-r from-transparent via-transparent to-accent/5',
+    badge: '',
+    glow: 'bg-accent/15',
+  },
+}
+
+function BaseArtwork({ kind }: { kind: keyof typeof cardStyles }) {
+  const glass = 'absolute bottom-0 left-0 grid place-items-center bg-linear-to-br text-white shadow-[var(--shadow-2)] ring-1 ring-inset ring-white/40 backdrop-blur-sm'
+  return (
+    <div aria-hidden className="pointer-events-none absolute top-1/2 right-0 h-20 w-22 -translate-y-1/2 origin-right scale-70 @xs/card:scale-90 @sm/card:scale-100">
+      <span className={`absolute inset-2 rounded-full blur-xl transition-opacity duration-300 group-hover/c:opacity-100 ${cardStyles[kind].glow} opacity-70`} />
+      <div className="relative size-full motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[var(--ease-ui8)] motion-safe:group-hover/c:-translate-y-1 motion-safe:group-hover/c:scale-105">
+        {kind === 'video' ? (
+          <>
+            <span className="absolute top-1 right-1 h-13 w-16 rotate-12 rounded-md bg-linear-to-br from-blue via-blue to-accent-press" />
+            <span className={`${glass} bottom-1! h-14 w-18 -rotate-6 rounded-lg from-blue/45 to-blue/80`}>
+              <span className="absolute inset-x-3 top-0 h-px bg-linear-to-r from-transparent via-white/80 to-transparent" />
+              <Radio size={32} />
+            </span>
+          </>
+        ) : kind === 'live' ? (
+          <>
+            <span className="absolute top-0 right-0 size-14 rounded-full bg-linear-to-br from-warning via-danger to-pink" />
+            <span className={`${glass} left-1! size-16 -rotate-6 rounded-xl rounded-bl-xs from-pink/40 to-pink/80`}>
+              <Mic variant="solid" size={40} />
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="absolute top-1 right-1 h-13 w-16 rotate-12 rounded-md bg-linear-to-br from-violet via-accent to-accent-press" />
+            <span className={`${glass} bottom-1! h-14 w-18 -rotate-6 rounded-lg from-accent/45 to-accent/80`}>
+              <span className="absolute inset-x-3 top-0 h-px bg-linear-to-r from-transparent via-white/80 to-transparent" />
+              <Folder variant="solid" size={32} />
+            </span>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove: () => void }) {
   const { name, avatar } = useUser()
+  const preset = isGeneralBase(base.id)
+  const kind = !preset ? 'personal' : base.id === 'creative' ? 'video' : 'live'
+  const style = cardStyles[kind]
   const open = (points = false) => navigate(`${home}/${base.id}${points ? '/points' : ''}`)
   // 菜单通过 portal 渲染，从这组图标限定样式，不影响其他操作菜单。
   const compactMenu = '[[role=menu]:has(>[role=menuitem]>&)]:w-fit! [[role=menuitem]:has(>&)]:w-fit!'
   return (
-    <Panel pad={false} className="group/c relative h-full transition-shadow hover:shadow-[var(--shadow-2)]">
-      <div className="flex items-center justify-between gap-2 px-5 pt-5">
-        <Identity base={base} card />
-        {!isGeneralBase(base.id) && <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
-          <MoreMenu title={base.name} place="below" actions={[
-            { label: '编辑', icon: <Pencil size={16} className={compactMenu} aria-hidden />, onSelect: edit },
-            { label: '删除', icon: <Trash2 size={16} className={compactMenu} aria-hidden />, danger: true, onSelect: remove },
-          ]} />
-        </div>}
-      </div>
-      <p className="mx-5 mt-3 line-clamp-2 h-10 text-sm leading-5 break-all text-fg-2">{base.description || '暂无描述'}</p>
-      <Btn v="ghost" className="absolute! inset-0 h-full! w-full rounded-lg! hover:bg-transparent! active:scale-100!" aria-label={`进入${base.name}`} onClick={() => open()}><span className="sr-only">{base.name}</span></Btn>
-      <div className="relative mx-3 mt-4 flex items-center rounded-sm bg-surface-2 py-1">
-        <Btn s="sm" v="ghost" className="flex-1 gap-1! px-1! hover:text-accent!" onClick={() => open()}>
-          <FileText size={16} className="text-fg-3" />文档<span className="num text-base">{base.docs.length}</span>
+    <Panel pad={false} className={`group/c @container/card relative isolate h-full ${style.background} transition-[translate,box-shadow] duration-200 ease-[var(--ease-ui8)] hover:shadow-[var(--shadow-3)] focus-within:shadow-[var(--shadow-3)] motion-safe:hover:-translate-y-0.5 [&>div]:h-full`}>
+      <div className="flex flex-col px-4 py-4 @xs/card:px-5 @xs/card:pt-5">
+        <Btn v="ghost" className="absolute! inset-0 h-full! w-full cursor-pointer rounded-lg! hover:bg-transparent! focus-visible:outline-2 focus-visible:outline-accent active:scale-100!" aria-label={`进入${base.name}`} onClick={() => open()}>
+          <span className="sr-only">{base.name}</span>
         </Btn>
-        <span className="h-4 w-px bg-line-2" />
-        <Btn s="sm" v="ghost" className="flex-1 gap-1! px-1! hover:text-accent!" onClick={() => open(true)}>
-          <Lightbulb size={16} className="text-fg-3" />知识点<span className="num text-base">{pointCount(base)}</span>
-        </Btn>
-      </div>
-      <div className="flex items-center justify-between gap-2 px-5 py-4 text-xs leading-6 text-fg-3">
-        <span className="flex min-w-0 items-center gap-1 text-fg-2" title={`创建人：${name}`}>
-          <CreatorAvatar name={name} src={avatar} />
-          <span className="sr-only">创建人：</span><span className="truncate">{name}</span>
-        </span>
-        <span className="shrink-0">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
+        <div className="flex items-start justify-between">
+          <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <p className="truncate text-base leading-7 font-bold tracking-tight text-fg @xs/card:text-lg" title={base.name}>{base.name}</p>
+              {preset
+                ? <KnowledgeBadge tone="plain" className={`font-semibold ${style.badge}`}>{knowledgeCategory(base.id)}</KnowledgeBadge>
+                : <KnowledgeCategoryBadge id={base.id} />}
+            </div>
+            <BaseStatus base={base} showOtherStatuses />
+          </div>
+          {!preset && <div className="relative z-10 -mr-1 shrink-0 pointer-coarse:[&>div]:translate-x-0! pointer-coarse:[&>div]:opacity-100! [&_button]:cursor-pointer [&_button]:focus-visible:outline-2 [&_button]:focus-visible:outline-accent">
+            <MoreMenu title={base.name} place="below" actions={[
+              { label: '编辑', icon: <Pencil size={16} className={compactMenu} aria-hidden />, onSelect: edit },
+              { label: '删除', icon: <Trash2 size={16} className={compactMenu} aria-hidden />, danger: true, onSelect: remove },
+            ]} />
+          </div>}
+        </div>
+        <div className="pointer-events-none relative mt-2 flex flex-1 flex-col justify-between gap-2">
+          <BaseArtwork kind={kind} />
+          <p className="mr-17 line-clamp-2 min-h-10 text-sm leading-5 wrap-anywhere text-fg-2 @xs/card:mr-22 @sm/card:mr-26">{base.description || '暂无描述'}</p>
+          <div className="-ml-2 flex flex-wrap items-center gap-x-1 @xs/card:gap-x-3">
+            <Btn s="sm" v="ghost" className="pointer-events-auto cursor-pointer gap-1! rounded-sm! px-2! font-medium! hover:bg-surface/75! hover:text-accent!" onClick={() => open()}>
+              <FileText size={16} />文档<span className="num ml-0.5 text-base font-semibold text-fg">{base.docs.length}</span>
+            </Btn>
+            <Btn s="sm" v="ghost" className="pointer-events-auto cursor-pointer gap-1! rounded-sm! px-2! font-medium! hover:bg-surface/75! hover:text-accent!" onClick={() => open(true)}>
+              <Lightbulb size={16} />知识点<span className="num ml-0.5 text-base font-semibold text-fg">{pointCount(base)}</span>
+            </Btn>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between gap-2 text-xs leading-5 text-fg-2">
+          {preset ? (
+            <span className="flex shrink-0 items-center gap-1.5"><ShieldCheck size={16} />系统预置</span>
+          ) : (
+            <span className="flex min-w-0 items-center gap-1.5" title={`创建人：${name}`}>
+              <CreatorAvatar name={name} src={avatar} />
+              <span className="sr-only">创建人：</span><span className="truncate">{name}</span>
+            </span>
+          )}
+          <span className="shrink-0">更新于 <span className="num">{formatTime(base.updated).slice(0, 10)}</span></span>
+        </div>
       </div>
     </Panel>
   )
