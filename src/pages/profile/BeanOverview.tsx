@@ -49,10 +49,9 @@ export default function BeanOverview({ beans, plan, batches, onFrozen }: Overvie
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-accent/5 via-accent/10 to-violet/20">
           <span className="absolute -right-6 -top-10 size-48 rounded-full bg-accent/15 blur-3xl" />
           <span className="absolute right-[10%] bottom-[18%] h-4 w-1/5 rounded-full bg-violet/30 blur-md" />
-          <img src={beanArt} alt="" className="absolute top-1/2 left-[55%] w-[32%] max-w-40 -translate-x-1/2 -translate-y-1/2 -rotate-12 opacity-70" />
+          <img src={beanArt} alt="" className="absolute right-4 bottom-2 w-1/5 max-w-20 opacity-35 saturate-75" />
         </div>
         <div className={`flex min-h-40 flex-col justify-center gap-3 py-5 ${compact ? 'px-5' : 'px-7'}`}>
-          <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-transparent from-30% via-surface/65 via-70% to-surface/75" />
           <span className="text-sm font-semibold text-fg-2">当前可用影豆</span>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <strong className="num text-5xl leading-none font-bold text-fg">{num(beansLeft(beans))}</strong>
