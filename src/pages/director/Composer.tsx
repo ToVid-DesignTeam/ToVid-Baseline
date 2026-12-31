@@ -69,7 +69,7 @@ export default function Composer({ bases, scope, initialKnowledgeScope, onScope,
   const skills = SKILLS.filter(s => s.name.includes(query.trim()) || s.tags.some(t => t.includes(query.trim())))
   const names = bases.filter(b => scope?.includes(b.id)).map(b => b.name)
   const hasSelectedKnowledge = (scope ? names.length : bases.length) > 0
-  const scopeLabel = !scope ? '万象智库' : !scope.length ? '未使用知识库' :
+  const scopeLabel = !scope ? '创作智库' : !scope.length ? '未使用知识库' :
     !names.length ? '知识库已删除' : names.length === 1 ? names[0] : `已加载 ${names.length} 个知识库`
   const close = () => select(null)
   const update = (patch: Partial<Sources>) => {

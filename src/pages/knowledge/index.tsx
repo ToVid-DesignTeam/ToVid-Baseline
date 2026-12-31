@@ -20,6 +20,7 @@ import DocumentStatus, { documentStatusLabel, documentStatusOptions } from './Do
 import KnowledgeBadge, { KnowledgeCategoryBadge, knowledgeCategory } from './KnowledgeBadge'
 import KnowledgeStorage from './KnowledgeStorage'
 import LockedKnowledge from './LockedKnowledge'
+import { PointThumbnail } from './PointImage'
 import { KNOWLEDGE_RETENTION_DAYS, knowledgeExpiry, type KnowledgeExpiry } from './expiry'
 
 const home = 'knowledge-base'
@@ -367,7 +368,7 @@ function KnowledgeWorkspace() {
     points ? '知识点' : '文档名称', ...(!base ? ['所属知识库'] : []),
     ...(points ? ['来源文档'] : ['文件类型', '解析状态', '知识点']), '创建人', points ? '更新时间' : '上传时间', '操作',
   ]
-  const title = '万象智库-知识库'
+  const title = '创作智库'
   const names = allDocs.map(({ doc, base }) => allDocs.some(e => e.doc.id !== doc.id && e.doc.name === doc.name)
     ? `${base.name} · ${doc.name}` : doc.name)
   const createWithKnowledge = () => navigate(`director-workflow/knowledge${base ? `/${base.id}` : ''}`)
@@ -404,7 +405,7 @@ function KnowledgeWorkspace() {
 
   return (
     <div className="g-sec @container relative isolate content-start pb-10">
-      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <div className="flex items-center gap-2"><PageTitle name="万象智库" /></div>} right={actions}
+      <TopBar left={base ? <Breadcrumb path={[title, base.name]} onGo={() => navigate(home)} /> : <div className="flex items-center gap-2"><PageTitle name={title} /></div>} right={actions}
         className="@max-2xl:static @max-2xl:[&>div:last-child]:h-auto! @max-2xl:[&>div:last-child]:flex-col @max-2xl:[&>div:last-child]:items-start @max-2xl:[&>div:last-child]:gap-3 [&>div:last-child>div:first-child]:min-w-0 [&>div:last-child>div:first-child]:max-w-full" />
       {!base && expiry.showReminder && <ExpiryReminder expiry={expiry} canRenew={canRenew} />}
       {base ? (
@@ -453,10 +454,16 @@ function KnowledgeWorkspace() {
                 <tbody className="divide-y divide-line">
                   {rows.slice((cur - 1) * pageSize, cur * pageSize).map(({ doc, base: b, point }) => {
                     const entry = { base: b, doc }
+                    const pointLabel = point?.title || point?.image?.alt || '知识点'
                     return (
                       <tr key={point?.id ?? doc.id} className="group/c cursor-pointer transition-colors hover:bg-surface-2/60" onClick={() => view(doc, point)}>
                         <td className="max-w-72 pl-5!">
-                          {point ? (
+                          {point?.image ? (
+                            <div className="flex items-center gap-3">
+                              <PointThumbnail image={point.image} onOpen={() => view(doc, point)} />
+                              <span className="min-w-0 line-clamp-2 text-sm leading-5 text-fg" title={point.content}>{point.content}</span>
+                            </div>
+                          ) : point ? (
                             <>
                               <span className="block truncate font-medium" title={point.title}>{point.title}</span>
                               <span className="mt-1 block truncate text-xs text-fg-2">{point.content}</span>
@@ -481,9 +488,9 @@ function KnowledgeWorkspace() {
                           <div className="flex items-center justify-end gap-1">
                             {!point && doc.state === '解析失败'
                               ? <Btn s="sm" v="ghost" className="text-accent!" onClick={() => show({ kind: 'retry', entry })}>重新解析</Btn>
-                              : <Btn s="sm" v="ghost" className={`text-accent! ${point ? 'min-h-11 focus-visible:outline-2 focus-visible:outline-accent' : ''}`} aria-label={point ? `查看 ${point.title}` : undefined} onClick={() => view(doc, point)}>查看</Btn>}
+                              : <Btn s="sm" v="ghost" className={`text-accent! ${point ? 'min-h-11 focus-visible:outline-2 focus-visible:outline-accent' : ''}`} aria-label={point ? `查看 ${pointLabel}` : undefined} onClick={() => view(doc, point)}>查看</Btn>}
                             <div className={`[&>div]:translate-x-0! [&>div]:opacity-100! ${point ? 'ml-1 [&>div>button]:relative [&>div>button]:after:absolute [&>div>button]:after:-inset-2 [&>div>button]:focus-visible:outline-2 [&>div>button]:focus-visible:outline-accent' : ''}`}>
-                              <MoreMenu title={point?.title ?? doc.name} actions={point ? [
+                              <MoreMenu title={point ? pointLabel : doc.name} actions={point ? [
                                 { label: '编辑', icon: <Pencil size={16} />, onSelect: () => show({ kind: 'view', docId: doc.id, pointId: point.id, startEditing: true }) },
                                 { label: '删除', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove-point', entry, point }) },
                               ] : [

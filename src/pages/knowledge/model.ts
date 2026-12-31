@@ -1,8 +1,10 @@
 export const types = ['商品事实', '品牌规范', '营销方法', '价格优惠', '合规规则', '业务资料'] as const
 type Kind = typeof types[number]
+export type KnowledgeImage = { id: 'sleeve' | 'storyboard'; alt: string }
 export type Source = {
   title: string
   content: string
+  image?: KnowledgeImage
   location: string
   kind: Kind
   product?: string

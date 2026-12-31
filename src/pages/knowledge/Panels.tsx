@@ -7,6 +7,7 @@ import { useUser } from '@/app/user'
 import { fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import DocumentStatus from './DocumentStatus'
 import KnowledgeBadge from './KnowledgeBadge'
+import { PointImage, PointImagePreview, PointImageTrigger } from './PointImage'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
 import { useKnowledge } from './store'
 
@@ -368,7 +369,7 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
                       <span>{s.location}</span>
                       {point && <Btn s="sm" v="ghost" className="ml-auto px-1! text-accent!" onClick={() => onPoint(point)}>查看知识点<ArrowRight size={16} /></Btn>}
                     </div>
-                    <p className="text-sm font-semibold break-all">{s.product && `${s.product} · `}{s.title}</p>
+                    {(s.product || s.title) && <p className="text-sm font-semibold break-all">{[s.product, s.title].filter(Boolean).join(' · ')}</p>}
                     <p className="mt-1 text-sm leading-6 break-all whitespace-pre-wrap text-fg-2">{s.content}</p>
                   </div>
                 )
@@ -412,7 +413,7 @@ export function DeletePointConfirm({ entry: { base, doc }, point, close, onDelet
   const { store } = useKnowledge()
   return (
     <ConfirmModal open tone="danger" title="删除知识点？" confirm="确认删除"
-      desc={`删除后，「${point.title}」将不再用于后续创作，且无法恢复。来源文档和已生成的内容不受影响。`}
+      desc={`删除后，该知识点${point.title ? `「${point.title}」` : ''}将不再用于后续创作，且无法恢复。来源文档和已生成的内容不受影响。`}
       onClose={close}
       onConfirm={() => {
         store.deletePoint(base.id, doc.id, point.id)
@@ -429,14 +430,17 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
   const { store } = useKnowledge()
   const [editing, setEditing] = useState(startEditing)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
+  const [previewing, setPreviewing] = useState(false)
   const [title, setTitle] = useState(point.title)
   const [content, setContent] = useState(point.content)
   const titleInput = useRef<HTMLInputElement>(null)
+  const editFields = useRef<HTMLDivElement>(null)
+  const imageTrigger = useRef<HTMLDivElement>(null)
   const editAction = useRef<HTMLDivElement>(null)
   const deleteAction = useRef<HTMLDivElement>(null)
   const restoreFocus = useRef<'edit' | 'delete' | null>(null)
   useEffect(() => {
-    if (editing) titleInput.current?.focus()
+    if (editing) (titleInput.current ?? editFields.current?.querySelector('textarea'))?.focus()
     else if (!confirmingDelete && restoreFocus.current) {
       const action = restoreFocus.current === 'delete' ? deleteAction : editAction
       action.current?.querySelector('button')?.focus()
@@ -457,7 +461,9 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       }} />
   )
   return (
+    <>
     <Drawer open side="right" label={drawerTitle} width={520} onClose={editing ? finishEditing : close}>
+      <div className="contents" inert={previewing}>
       <TitleHead title={drawerTitle} right={<CloseBtn close={editing ? finishEditing : close} />} />
       <ModalBody className="pt-0!">
         <div className="space-y-5">
@@ -466,17 +472,18 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
             <p className="mt-2 text-xs text-fg-3">{base.name} · 更新于 {formatTime(point.updated)}</p>
           </div>
           {editing ? (
-            <div className="space-y-3">
-              <Field inputRef={titleInput} label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />
+            <div ref={editFields} className="space-y-3">
+              {point.image ? <PointImage image={point.image} className="aspect-video rounded-md bg-surface-2 object-contain" /> :
+                <Field inputRef={titleInput} label="知识点标题" placeholder="请输入知识点标题" value={title} onChange={setTitle} required />}
               <Field kind="textarea" label="知识点内容" placeholder="请输入知识点内容" value={content} rows={7} onChange={setContent} required />
               <p className="text-sm leading-5 text-fg-2">保存只修改知识点，不改动来源文档。{point.manual ? '重新解析不会覆盖此知识点。' : '重新解析文档会覆盖此知识点的手动修改。'}</p>
             </div>
           ) : (
             <div className="space-y-4 rounded-md bg-surface-2 p-4">
-              <div>
+              {point.image ? <PointImageTrigger image={point.image} triggerRef={imageTrigger} onOpen={() => setPreviewing(true)} /> : <div>
                 <p className="text-sm text-fg-2">知识点标题</p>
                 <p className="mt-1 text-base font-semibold wrap-anywhere">{point.title}</p>
-              </div>
+              </div>}
               <div>
                 <p className="text-sm text-fg-2">知识点内容</p>
                 <p className="mt-1 text-sm leading-6 wrap-anywhere whitespace-pre-wrap">{point.content}</p>
@@ -496,7 +503,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
       <ModalFoot>
         {editing ? (
           <>
-            <Btn className="min-h-11" disabled={!title.trim() || !content.trim() || !changed} onClick={() => {
+            <Btn className="min-h-11" disabled={(!point.image && !title.trim()) || !content.trim() || !changed} onClick={() => {
               store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim() })
               toast.success('知识点已保存，新任务将匹配最新内容')
               finishEditing()
@@ -518,6 +525,12 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
           </>
         )}
       </ModalFoot>
+      </div>
     </Drawer>
+    {previewing && point.image && <PointImagePreview image={point.image} onClose={() => {
+      setPreviewing(false)
+      requestAnimationFrame(() => imageTrigger.current?.querySelector('button')?.focus())
+    }} />}
+    </>
   )
 }

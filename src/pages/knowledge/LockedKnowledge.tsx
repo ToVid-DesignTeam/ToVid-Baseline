@@ -30,7 +30,7 @@ export default function LockedKnowledge() {
       </div>
       <TopBar left={
         <div className="flex items-center gap-2.5">
-          <PageTitle name="万象智库" />
+          <PageTitle name="创作智库" />
           <KnowledgeBadge tone="accent" className="px-2.5 font-medium">
             <Lock size={16} aria-hidden />企业专属
           </KnowledgeBadge>
@@ -45,7 +45,7 @@ export default function LockedKnowledge() {
             <span>让每次创作</span><span className="text-brand">都有据可依</span>
           </div>
           <p className="mt-4 max-w-xl text-base leading-relaxed text-balance text-fg-2 @max-xl:text-sm">
-            万象智库让 AI 写脚本时自动参考品牌规范、商品卖点和团队经验。
+            创作智库让 AI 写脚本时自动参考品牌规范、商品卖点和团队经验。
           </p>
           <Btn s="lg" className="group mt-6 gap-3! px-8! shadow-[var(--shadow-glow)]" onClick={() => goRecharge('enterprise')}>
             升级企业订阅
@@ -56,7 +56,7 @@ export default function LockedKnowledge() {
           </p>
         </header>
 
-        <section aria-label="万象智库功能" className="mx-auto mt-6 flex w-full max-w-5xl gap-4 @max-3xl:mt-4 @max-3xl:max-w-xl @max-3xl:flex-col @max-3xl:gap-3">
+        <section aria-label="创作智库功能" className="mx-auto mt-6 flex w-full max-w-5xl gap-4 @max-3xl:mt-4 @max-3xl:max-w-xl @max-3xl:flex-col @max-3xl:gap-3">
           {features.map(({ icon: Icon, tone, title, description }) => (
             <Panel key={title} className="min-w-0 flex-1 @min-3xl:[&>div]:p-5">
               <div className="flex items-center gap-3">
