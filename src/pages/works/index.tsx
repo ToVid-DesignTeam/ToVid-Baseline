@@ -133,16 +133,30 @@ function WorksList({ folder, missing, list, tag, setTag, initialFilters, onOpenP
   const tagFilters = tag.tags
   const tagMatchMode = tag.mode
   const { rules } = useTagState()
-  const dataOptions = useMemo(() => rules.filter((r) => r.enabled).map((r) => ({ id: r.id, name: r.name || '未命名' })), [rules])
+  const { dataOptions, dataIdByWork } = useMemo(() => {
+    const usage = new Map<string, number>()
+    const dataIdByWork = new Map<string, string>()
+    for (const w of list) {
+      if (w.deletedAt || w.kind === 'folder') continue
+      const rule = displayedDataRule(w.name, rules)
+      if (!rule) continue
+      dataIdByWork.set(w.id, rule.id)
+      usage.set(rule.id, (usage.get(rule.id) ?? 0) + 1)
+    }
+    return {
+      dataIdByWork,
+      dataOptions: rules.filter((r) => r.enabled).map((r) => ({ id: r.id, name: r.name || '未命名', usage: usage.get(r.id) ?? 0 })),
+    }
+  }, [list, rules])
+  const enabledDataIds = useMemo(() => new Set(rules.filter((r) => r.enabled).map((r) => r.id)), [rules])
   const dataFilters = useMemo(() => {
-    const enabled = new Set(dataOptions.map((r) => r.id))
-    return tag.dataIds.filter((id) => enabled.has(id))
-  }, [dataOptions, tag.dataIds])
+    return tag.dataIds.filter((id) => enabledDataIds.has(id))
+  }, [enabledDataIds, tag.dataIds])
   useEffect(() => {
     if (dataFilters.length !== tag.dataIds.length) {
-      setTag((t) => ({ ...t, dataIds: t.dataIds.filter((id) => dataOptions.some((r) => r.id === id)) }))
+      setTag((t) => ({ ...t, dataIds: t.dataIds.filter((id) => enabledDataIds.has(id)) }))
     }
-  }, [dataFilters, dataOptions, tag.dataIds, setTag])
+  }, [dataFilters, enabledDataIds, tag.dataIds, setTag])
   const setTagFilters = (f: string[] | ((p: string[]) => string[])) => setTag((t) => ({ ...t, tags: typeof f === 'function' ? f(t.tags) : f }))
   const setTagMatchMode = (mode: TagMatchMode) => setTag((t) => ({ ...t, mode }))
   const setTagFilterOpen = (f: (o: boolean) => boolean) => setTag((t) => ({ ...t, open: f(t.open) }))
@@ -153,13 +167,14 @@ function WorksList({ folder, missing, list, tag, setTag, initialFilters, onOpenP
   const tagFiltering = tagFilters.length > 0 || dataFiltering
   const anyFiltering = tagFiltering || filtering
   const { shown, matchedCounts } = useMemo(() => {
-    const hitTags = (w: Work) => !tagFilters.length || (tagMatchMode === 'all'
-      ? tagFilters.every((t) => w.tags?.includes(t))
-      : Boolean(w.tags?.some((t) => tagFilters.includes(t))))
     const selectedData = new Set(dataFilters)
-    const hitData = (w: Work) => {
-      const id = displayedDataRule(w.name, rules)?.id
-      return id !== undefined && selectedData.has(id)
+    const hitTags = (w: Work) => {
+      if (!tagFiltering) return true
+      const dataId = dataIdByWork.get(w.id)
+      if (tagMatchMode === 'all') {
+        return tagFilters.every((name) => w.tags?.includes(name)) && dataFilters.every((id) => id === dataId)
+      }
+      return tagFilters.some((name) => w.tags?.includes(name)) || (dataId !== undefined && selectedData.has(dataId))
     }
     // 人员独立筛选；类型是当前来源的细分条件，其余媒体字段仍按「任意满足」匹配。
     const pickedCreatorNames = isEntAdmin ? (filters.creator ?? []) : []
@@ -194,7 +209,7 @@ function WorksList({ folder, missing, list, tag, setTag, initialFilters, onOpenP
       (hitName(w) || (!!parent && hitName(parent))) &&
       (!pickedCreatorIds.length || pickedCreatorIds.includes(w.by ?? ME) || (!!parent && pickedCreatorIds.includes(parent.by ?? ME))) &&
       (hitMedia(w) || (!!parent && sysPairs.some(([k, opt]) => k === 'source' && opt === sourceOf(parent.source).name))) &&
-      hitTags(w) && hitData(w)
+      hitTags(w)
     const matchedCounts = new Map<string, number>()
     const base = childrenOf(list, folder?.id ?? null)
     const shown = base
@@ -217,7 +232,7 @@ function WorksList({ folder, missing, list, tag, setTag, initialFilters, onOpenP
       // 类型：项目在前、独立作品在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
     return { shown, matchedCounts }
-  }, [list, folder, initialFilters, isEntAdmin, creatorList, kw, filters, typeSource, tagFiltering, dataFiltering, dataFilters, rules, sort, dir, renaming, tagFilters, tagMatchMode])
+  }, [list, folder, initialFilters, isEntAdmin, creatorList, kw, filters, typeSource, tagFiltering, dataFiltering, dataFilters, dataIdByWork, sort, dir, renaming, tagFilters, tagMatchMode])
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -353,7 +368,7 @@ function WorksList({ folder, missing, list, tag, setTag, initialFilters, onOpenP
         </section>
       ) : (
         <Empty>
-          {dataFiltering ? '没有找到符合当前数据标签及其他筛选条件的作品' : tagFiltering ? '没有包含所选标签的作品' : anyFiltering || kw ? '没有找到符合条件的作品' : folder ? '项目内还没有视频' : '还没有作品，去万象智作开始创作吧'}
+          {tagFiltering ? '没有包含所选标签的作品' : anyFiltering || kw ? '没有找到符合条件的作品' : folder ? '项目内还没有视频' : '还没有作品，去万象智作开始创作吧'}
         </Empty>
       )}
 
