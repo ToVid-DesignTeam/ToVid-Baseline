@@ -173,7 +173,7 @@ export function BeanSchedule({ plan, expanded, onExpand }: ScheduleProps) {
             const delivered = old ? 1 : issued
             const total = delivered + pending
             const monthlyGift = !old && tier === '旗舰' && total === 12 ? 5000 : 0
-            const status = old ? '已暂停' : next ? (current ? '发放中' : '待发放') : current ? '已全部发放' : '已结束'
+            const status = old ? '后续发放已暂停' : next ? (current ? '发放中' : '待发放') : current ? '已全部发放' : '已结束'
             const beanValue = (value: number, tone: string) => (
               <span className={`num inline-flex items-center gap-1 font-bold ${tone}`}>
                 <img src={beanArt} alt="" className="size-4 object-contain" />
@@ -216,7 +216,7 @@ export function BeanSchedule({ plan, expanded, onExpand }: ScheduleProps) {
                   <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-2">
                     <Tag tone="blue">冻结影豆</Tag>
                     <strong className="num text-sm text-fg">{num(old.balance)}</strong>
-                    <span>恢复后有效 {old.days} 天</span>
+                    <span>已到账的冻结影豆，恢复后还可用 {old.days} 天</span>
                     {old.tier === '团队' && <span>· 当天 1,000</span>}
                   </div>
                 ) : !once && (
