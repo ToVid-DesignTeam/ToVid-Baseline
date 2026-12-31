@@ -286,41 +286,31 @@ function DataTagPill({ rule, metrics }: { rule: DataRule; metrics: PerfMetrics }
   )
 }
 
-/** 根据项目名称匹配「标签管理 · 数据标签」中已启用的数据标签，渲染在标题最前方 */
-export function DataTagBadges({ name }: { name: string }) {
-  const { rules } = useTagState()
+/** 卡片只展示一个数据标签，筛选也使用同一个展示规则。 */
+export function displayedDataRule(name: string, rules: DataRule[]) {
   const base = DEMO_METRICS[name]
-  if (!base) return null
+  if (!base) return undefined
 
   const enabledRules = rules.filter((r) => r.enabled)
-  if (!enabledRules.length) return null
+  // 保留主推示例中新增规则优先展示的顺序。
+  if (SHOWCASE_NAMES.has(name) && enabledRules[2]) return enabledRules[2]
 
   const sample: SampleAsset = { id: name, name, channel: '千川', ...base }
   const matched = enabledRules.filter((r) => evaluate(r, sample))
+  return matched.find((r) => r.name === base.preferRuleName) ?? matched[0]
+}
 
-  // 主推示例项目额外关联用户在标签管理中新增的数据标签（第 3 个规则）
-  const customRules = SHOWCASE_NAMES.has(name) ? enabledRules.slice(2) : []
+/** 根据项目名称匹配「标签管理 · 数据标签」，渲染在标题最前方 */
+export function DataTagBadges({ name }: { name: string }) {
+  const { rules } = useTagState()
+  const base = DEMO_METRICS[name]
+  const rule = displayedDataRule(name, rules)
+  if (!base || !rule) return null
 
-  const picked: DataRule[] = []
-  for (const r of customRules) {
-    if (!picked.some((x) => x.id === r.id)) picked.push(r)
-  }
-  const preferred = matched.find((r) => r.name === base.preferRuleName) ?? matched[0]
-  if (preferred && !picked.some((x) => x.id === preferred.id)) {
-    picked.push(preferred)
-  }
-
-  if (!picked.length) return null
-
-  // 固定只展示最优先命中的 1 个数据标签在标题第一行第一个，保证标题空间整洁不挤压其它标签
   return (
-    <>
-      {picked.slice(0, 1).map((r) => (
-        <span key={r.id} className="flex shrink-0">
-          <DataTagPill rule={r} metrics={base} />
-        </span>
-      ))}
-    </>
+    <span key={rule.id} className="flex shrink-0">
+      <DataTagPill rule={rule} metrics={base} />
+    </span>
   )
 }
 
