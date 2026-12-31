@@ -52,10 +52,11 @@ export default function BeanOverview({ beans, plan, batches, onFrozen }: Overvie
           <img src={beanArt} alt="" className="absolute right-[5%] top-1/2 w-[32%] max-w-40 -translate-y-1/2 -rotate-12" />
         </div>
         <div className={`flex min-h-40 flex-col justify-center gap-3 py-5 ${compact ? 'px-5' : 'px-7'}`}>
+          <span aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-transparent from-30% via-surface/65 via-70% to-surface/75" />
           <span className="text-sm font-semibold text-fg-2">当前可用影豆</span>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <strong className="num text-5xl leading-none font-bold text-fg">{num(beansLeft(beans))}</strong>
-            <Btn s="sm" className="gap-1! rounded-sm!" onClick={() => goRecharge('beans')}><Plus size={16} />充值</Btn>
+            <Btn s="md" className="min-w-24 gap-1.5! text-sm! shadow-[var(--shadow-glow)]" onClick={() => goRecharge('beans')}><Plus size={20} />充值</Btn>
           </div>
           <div className="flex items-center gap-2 text-xs text-fg-2">
             <span className="inline-flex items-center gap-1 font-semibold text-fg"><TierEmblem tier={plan.tier} />{tierName(plan.tier)}</span>
