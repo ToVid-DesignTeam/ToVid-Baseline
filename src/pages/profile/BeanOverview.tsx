@@ -1,0 +1,239 @@
+import { useState } from 'react'
+import {
+  Btn, ChevronDown, ChevronRight, Crown, Drawer, Gift, IconBtn, Info, Lock, ModalBody,
+  Panel, Plus, Tag, TitleHead, Wallet, cols, useCompact,
+} from '@/aurora-kit'
+import TierEmblem from '@/app/TierEmblem'
+import { tierName } from '@/app/VersionTag'
+import { beansLeft, type Beans } from '@/app/beans'
+import { goRecharge } from '@/app/recharge'
+import { ymd } from '@/app/user'
+import beanArt from '@/pages/recharge/assets/bean-599.webp'
+import { buckets, formatBeans as num, sources, type Batch, type MembershipPlan } from './beanPlan'
+import { SectionHead, fmtTime } from './parts'
+
+const icons = {
+  gift: { Icon: Gift, tone: 'bg-pink/10 text-pink' },
+  member: { Icon: Crown, tone: 'bg-accent-soft text-accent' },
+  recharge: { Icon: Wallet, tone: 'bg-warning/10 text-warning' },
+  frozen: { Icon: Lock, tone: 'bg-blue/10 text-blue' },
+}
+
+function BalanceIcon({ kind }: { kind: keyof typeof icons }) {
+  const { Icon, tone } = icons[kind]
+  return <span className={`grid size-7 shrink-0 place-items-center rounded-sm ${tone}`}><Icon size={16} /></span>
+}
+
+type OverviewProps = {
+  beans: Beans
+  plan: MembershipPlan
+  batches: Batch[]
+  onFrozen: () => void
+}
+
+function expiryHint(lots: Batch[]) {
+  const first = lots[0]
+  if (!first) return '暂无余额'
+  if (!first.until) return '有效期待确认'
+  if (lots.length > 1) return `${num(first.left)} 于 ${ymd(first.until)} 到期`
+  return first.bucket === 'member' ? `${fmtTime(first.until)} 清零` : `${ymd(first.until)} 到期`
+}
+
+export default function BeanOverview({ beans, plan, batches, onFrozen }: OverviewProps) {
+  const compact = useCompact()
+  const [open, setOpen] = useState(false)
+  const { frozen } = plan
+  return (
+    <div style={cols(24, 24, compact)} aria-label="影豆总览">
+      <Panel pad={false} className="col-span-8 relative isolate overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-accent/5 via-accent/10 to-violet/20">
+          <span className="absolute -right-6 -top-10 size-48 rounded-full bg-accent/15 blur-3xl" />
+          <span className="absolute right-[10%] bottom-[18%] h-4 w-1/5 rounded-full bg-violet/30 blur-md" />
+          <img src={beanArt} alt="" className="absolute right-[5%] top-1/2 w-[32%] max-w-40 -translate-y-1/2 -rotate-12" />
+        </div>
+        <div className={`flex min-h-40 flex-col justify-center gap-3 py-5 ${compact ? 'px-5' : 'px-7'}`}>
+          <span className="text-sm font-semibold text-fg-2">当前可用影豆</span>
+          <div className="flex items-center gap-4">
+            <strong className="num text-5xl leading-none font-bold text-fg">{num(beansLeft(beans))}</strong>
+            <Btn s="sm" className="gap-1! rounded-sm!" onClick={() => goRecharge('beans')}><Plus size={16} />充值</Btn>
+          </div>
+          <div className="flex items-center gap-2 text-xs text-fg-2">
+            <span className="inline-flex items-center gap-1 font-semibold text-fg"><TierEmblem tier={plan.tier} />{tierName(plan.tier)}</span>
+            <span className="h-3 w-px bg-line-2" />
+            <span>有效至 <span className="num">{plan.expire}</span></span>
+          </div>
+        </div>
+      </Panel>
+
+      <Panel pad={false} className="col-span-16">
+        <div className={`${compact ? 'px-5' : 'px-7'} py-4`}>
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex flex-wrap items-center gap-3">
+              <strong className="text-base text-fg">余额构成</strong>
+              <span className="text-xs text-fg-3">按赠送、会员、充值顺序扣除，同类优先扣除最早到期的影豆</span>
+            </div>
+            <Btn s="sm" v="ghost" className="-mr-2 gap-1! px-2! text-accent!" onClick={() => setOpen(true)}>
+              有效期明细 <ChevronRight size={16} />
+            </Btn>
+          </div>
+          <div style={cols(frozen ? 4 : 3, frozen ? 4 : 3, compact)}>
+            {buckets.map((key) => (
+              <div key={key} className="min-w-0">
+                <div className="flex items-center gap-2 text-sm font-medium text-fg-2">
+                  <BalanceIcon kind={key} />{sources[key]}影豆
+                </div>
+                <div className="num mt-1 text-2xl font-bold leading-7 text-fg">{num(beans[key])}</div>
+                <div className="num mt-1 text-xs text-fg-3">{expiryHint(batches.filter((b) => b.bucket === key))}</div>
+              </div>
+            ))}
+            {frozen && (
+              <div className={`border-l border-line ${compact ? 'pl-4' : 'pl-7'}`}>
+                <Btn s="sm" v="ghost" aria-label="查看冻结权益" className="group -mx-1 h-7! gap-2! px-1! text-sm! font-medium!" onClick={onFrozen}>
+                  <BalanceIcon kind="frozen" />已冻结<ChevronRight size={16} className="-ml-1 transition-transform group-hover:translate-x-0.5" />
+                </Btn>
+                <div className="num mt-1 text-2xl font-bold leading-7 text-fg">{num(frozen.balance)}</div>
+                <div className="mt-1 text-xs text-fg-3">不计入可用余额</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </Panel>
+
+      <Drawer open={open} onClose={() => setOpen(false)} side="right" width={520} label="有效期明细">
+        <TitleHead title="有效期明细" right={<IconBtn n="x" label="关闭" onClick={() => setOpen(false)} />} />
+        <ModalBody>
+          <div className="rounded-md bg-accent-soft p-4">
+            <div className="flex items-center justify-between text-sm font-semibold">当前可用影豆<strong className="num text-2xl">{num(beansLeft(beans))}</strong></div>
+            <p className="mt-1 text-xs leading-5 text-fg-2">依次扣除赠送、会员、充值影豆。同一来源内，先扣最早到期的批次。</p>
+          </div>
+          {buckets.map((key) => {
+            const lots = batches.filter((b) => b.bucket === key)
+            return (
+              <section key={key} className="mt-6" aria-label={`${sources[key]}影豆`}>
+                <div className="flex items-center gap-2 text-sm font-semibold">
+                  <BalanceIcon kind={key} />{sources[key]}影豆
+                  <span className="ml-auto num text-base">{num(beans[key])}</span>
+                </div>
+                <p className="mt-2 text-xs leading-5 text-fg-2">{key === 'member'
+                  ? plan.once ? '体验影豆一次性发放，有效期 7 天。' : '从购买日起按月发放，下个账单日 00:00 清零，不结转。'
+                  : key === 'recharge' ? '每笔自充值日起有效一年，不受会员升级、冻结或恢复影响。' : '按各次赠送活动的有效期使用。'}</p>
+                <div className="mt-2 divide-y divide-line rounded-md bg-surface-2 px-4">
+                  {lots.map((lot, i) => (
+                    <div key={i} className="py-3 text-sm">
+                      <div className="flex justify-between gap-3">
+                        <span>{lot.name}</span><span className="num font-semibold">剩余 {num(lot.left)}</span>
+                      </div>
+                      <div className="num mt-1 flex flex-wrap justify-between gap-1 text-xs text-fg-2">
+                        <span>{ymd(lot.at)} 到账</span>
+                        <span>{lot.until ? `${key === 'recharge' ? ymd(lot.until) : fmtTime(lot.until)} 到期` : '有效期待确认'}</span>
+                      </div>
+                    </div>
+                  ))}
+                  {!lots.length && <p className="py-3 text-xs text-fg-3">暂无可用影豆</p>}
+                </div>
+              </section>
+            )
+          })}
+          {frozen && (
+            <div className="mt-6 flex gap-2 rounded-md bg-blue/10 p-4 text-sm leading-6 text-fg-2">
+              <Lock size={16} className="mt-1 shrink-0 text-blue" />
+              <p>{tierName(frozen.tier)}的 {num(frozen.balance)} 会员影豆已冻结，不计入当前余额。恢复后仍可使用 {frozen.days} 天。</p>
+            </div>
+          )}
+        </ModalBody>
+      </Drawer>
+    </div>
+  )
+}
+
+type ScheduleProps = {
+  plan: MembershipPlan
+  expanded: 'current' | 'frozen' | null
+  onExpand: (value: ScheduleProps['expanded']) => void
+}
+
+export function BeanSchedule({ plan, expanded, onExpand }: ScheduleProps) {
+  const compact = useCompact()
+  const { periods, future, frozen, current, amount, once } = plan
+  const issued = periods.length - future.length
+  const next = future[0]
+  return (
+    <Panel pad={false}>
+      <div className={`${compact ? 'px-5' : 'px-6'} pt-3 pb-2`}>
+        <SectionHead title="发放安排" right={<span className="flex items-center gap-1.5 text-xs text-fg-3"><Info size={16} />待发放和冻结的影豆不计入可用余额</span>} />
+        <div className="divide-y divide-line">
+          {(['current', 'frozen'] as const).map((id) => {
+            const old = id === 'frozen' ? frozen : undefined
+            if (id === 'frozen' && !old) return null
+            const tier = old?.tier ?? plan.tier
+            const open = expanded === id
+            const pending = old?.pending ?? future.length
+            const fields = old ? [
+              ['冻结影豆', `${num(old.balance)} 影豆`],
+              ['剩余有效期', `恢复后可用 ${old.days} 天`],
+              ['待发放', `${pending} 期 · ${num(pending * old.amount)} 影豆`],
+              ['恢复时间', `${tierName(plan.tier)}结束后`],
+            ] : !next && current ? [
+              [once ? '一次性发放' : '本期发放', `${num(amount)} 影豆`],
+              ['发放日期', ymd(current.at)],
+              ['清零时间', fmtTime(current.until)],
+              ['发放状态', '已全部发放'],
+            ] : [
+              ['每月发放', `${num(amount)} 影豆`],
+              ['已发放', `${issued} / ${periods.length} 期`],
+              ['待发放', pending ? `${pending} 期 · ${num(pending * amount)} 影豆` : '已全部发放'],
+              ['下次发放', next ? ymd(next.at) : '暂无后续发放'],
+            ]
+            return (
+              <section key={id} aria-label={tierName(tier)}>
+                <div className="flex items-center gap-4 py-4">
+                  <div className={`flex items-center gap-2 ${compact ? 'w-44' : 'w-56'}`}>
+                    <TierEmblem tier={tier} size={32} />
+                    <strong className="text-sm">{tierName(tier)}</strong>
+                    <Tag tone={old ? 'blue' : current ? 'success' : 'neutral'}>{old ? '冻结' : current ? '当前' : '已结束'}</Tag>
+                  </div>
+                  <div className="min-w-0 flex-1" style={cols(4, 4, compact)}>
+                    {fields.map(([name, value]) => (
+                      <div key={name}>
+                        <div className="text-xs text-fg-3">{name}</div>
+                        <div className="mt-1 text-sm font-medium text-fg">{value}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <Btn s="sm" v="ghost" aria-expanded={open} aria-label={`${open ? '收起' : '展开'}${tierName(tier)}发放安排`} onClick={() => onExpand(open ? null : id)}>
+                    {open ? '收起' : '展开'}<ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+                  </Btn>
+                </div>
+                {open && (
+                  <div className="anim-fade-down mb-4 rounded-md bg-surface-2 px-5 py-4 text-sm leading-6 text-fg-2">
+                    {old ? (
+                      <>
+                        <p>升级至{tierName(plan.tier)}后，{tierName(old.tier)}原有权益被冻结。已到账的 {num(old.balance)} 影豆暂停计时，恢复后继续使用剩余 {old.days} 天。</p>
+                        <p>剩余 {old.pending} 期将在恢复后按月发放，每期 {num(old.amount)} 影豆。单独充值的影豆仍按原有效期使用。</p>
+                      </>
+                    ) : (
+                      <>
+                        <p>{once ? '开通时一次性发放，有效期 7 天。' : '会员影豆按购买日逐月发放，每期未用完的影豆在下一账单日 00:00 清零。'}</p>
+                        {periods.length > 1 && <div className="scroll-hover mt-3 max-h-56 divide-y divide-line overflow-y-auto">
+                          {periods.map((p) => (
+                            <div key={p.at} className="flex items-center gap-4 py-2">
+                              <span className="w-20">第 {p.number} 期</span>
+                              <span className="num flex-1">{ymd(p.at)} 发放</span>
+                              <span className="num flex-1">{fmtTime(p.until)} 清零</span>
+                              <strong className="num flex-1 text-fg">{num(amount)} 影豆</strong>
+                              <Tag tone={p === current ? 'accent' : 'neutral'}>{p === current ? '本期已发' : future.includes(p) ? '待发放' : '已发放'}</Tag>
+                            </div>
+                          ))}
+                        </div>}
+                      </>
+                    )}
+                  </div>
+                )}
+              </section>
+            )
+          })}
+        </div>
+      </div>
+    </Panel>
+  )
+}
