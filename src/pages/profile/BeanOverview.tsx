@@ -49,13 +49,13 @@ export default function BeanOverview({ beans, plan, batches, onFrozen }: Overvie
         <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-br from-accent/5 via-accent/10 to-violet/20">
           <span className="absolute -right-6 -top-10 size-48 rounded-full bg-accent/15 blur-3xl" />
           <span className="absolute right-[10%] bottom-[18%] h-4 w-1/5 rounded-full bg-violet/30 blur-md" />
-          <img src={beanArt} alt="" className="absolute right-4 bottom-2 w-1/5 max-w-20 opacity-35 saturate-75" />
+          <img src={beanArt} alt="" className="absolute right-[5%] top-1/2 w-[32%] max-w-40 -translate-y-1/2 -rotate-12" />
         </div>
         <div className={`flex min-h-40 flex-col justify-center gap-3 py-5 ${compact ? 'px-5' : 'px-7'}`}>
           <span className="text-sm font-semibold text-fg-2">当前可用影豆</span>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-4">
             <strong className="num text-5xl leading-none font-bold text-fg">{num(beansLeft(beans))}</strong>
-            <Btn s="md" className="min-w-24 gap-1.5! text-sm! shadow-[var(--shadow-glow)]" onClick={() => goRecharge('beans')}><Plus size={20} />充值</Btn>
+            <Btn s="sm" className="gap-1! rounded-sm!" onClick={() => goRecharge('beans')}><Plus size={16} />充值</Btn>
           </div>
           <div className="flex items-center gap-2 text-xs text-fg-2">
             <span className="inline-flex items-center gap-1 font-semibold text-fg"><TierEmblem tier={plan.tier} />{tierName(plan.tier)}</span>

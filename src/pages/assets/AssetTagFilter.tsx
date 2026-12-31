@@ -617,7 +617,7 @@ export function TagFilterPanel({
             // 「全部标签」：按标签组分段展示
             <div className="flex flex-col gap-1.5">
               {sections.map((g) => (
-                <section
+                <section style={{ paddingBottom: "0px", paddingTop: "0px", paddingLeft: "0px", paddingRight: "0px" }}
                   key={g.id}
                   aria-label={g.name}
                   {...dropProps(g.id)}
