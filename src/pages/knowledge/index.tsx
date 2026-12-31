@@ -12,7 +12,7 @@ import zhouAvatar from '@/assets/crew/photo-1740252117027-4275d3f84385.jpg'
 import chenAvatar from '@/assets/crew/photo-1740252117044-2af197eea287.jpg'
 import xuAvatar from '@/assets/crew/photo-1740252117012-bb53ad05e370.jpg'
 import { CreatorAvatar } from '@/pages/assets/creator'
-import { canReference, fileType, formatTime, normalize, pointCount, type Base, type Doc, type Entry, type KnowledgeCreator, type Point } from './model'
+import { canReference, fileType, formatTime, GENERAL_BASE_IDS, isGeneralBase, normalize, pointCount, type Base, type Doc, type Entry, type KnowledgeCreator, type Point } from './model'
 import { useKnowledge } from './store'
 import { BaseForm, DeletePointConfirm, DocumentDrawer, NewPointForm, PointDrawer, UploadForm } from './Panels'
 import KnowledgeOverview from './KnowledgeOverview'
@@ -26,6 +26,7 @@ import { KNOWLEDGE_RETENTION_DAYS, knowledgeExpiry, type KnowledgeExpiry } from 
 const home = 'knowledge-base'
 const pageSize = 10
 const states = ['全部状态', ...documentStatusOptions]
+const generalOrder = (id: string) => isGeneralBase(id) ? GENERAL_BASE_IDS.indexOf(id) : GENERAL_BASE_IDS.length
 const looks = {
   brand: [BrainCircuit, 'bg-accent-soft text-accent'],
   creative: [Clapperboard, 'bg-blue/10 text-blue'],
@@ -41,9 +42,7 @@ function Identity({ base, card = false }: { base: Base; card?: boolean }) {
       <div className="min-w-0">
         <p className="truncate text-base font-semibold" title={base.name}>{base.name}</p>
         <div className="mt-1 flex flex-wrap items-center gap-1">
-          {card && (base.id === 'brand' || base.id === 'rules')
-            ? <KnowledgeBadge tone="blue" className="font-semibold">会员</KnowledgeBadge>
-            : <KnowledgeCategoryBadge id={base.id} />}
+          <KnowledgeCategoryBadge id={base.id} />
           <BaseStatus base={base} showOtherStatuses={card} />
         </div>
       </div>
@@ -68,12 +67,12 @@ function BaseCard({ base, edit, remove }: { base: Base; edit: () => void; remove
     <Panel pad={false} className="group/c relative h-full transition-shadow hover:shadow-[var(--shadow-2)]">
       <div className="flex items-center justify-between gap-2 px-5 pt-5">
         <Identity base={base} card />
-        <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
+        {!isGeneralBase(base.id) && <div className="relative z-10 [&>div]:translate-x-0! [&>div]:opacity-100!">
           <MoreMenu title={base.name} place="below" actions={[
             { label: '编辑', icon: <Pencil size={16} className={compactMenu} aria-hidden />, onSelect: edit },
             { label: '删除', icon: <Trash2 size={16} className={compactMenu} aria-hidden />, danger: true, onSelect: remove },
           ]} />
-        </div>
+        </div>}
       </div>
       <p className="mx-5 mt-3 line-clamp-2 h-10 text-sm leading-5 break-all text-fg-2">{base.description || '暂无描述'}</p>
       <Btn v="ghost" className="absolute! inset-0 h-full! w-full rounded-lg! hover:bg-transparent! active:scale-100!" aria-label={`进入${base.name}`} onClick={() => open()}><span className="sr-only">{base.name}</span></Btn>
@@ -105,7 +104,8 @@ function BaseGallery({ bases, query, edit, remove }: {
   const region = useRef<HTMLDivElement>(null)
   const [columns, setColumns] = useState(cardGrid.max)
   const [expanded, setExpanded] = useState(false)
-  const hasMore = bases.length > columns
+  const collapsedRows = Math.max(1, Math.ceil(bases.filter(b => isGeneralBase(b.id)).length / columns))
+  const hasMore = bases.length > columns * collapsedRows
   const isExpanded = hasMore && expanded
 
   useLayoutEffect(() => {
@@ -138,7 +138,7 @@ function BaseGallery({ bases, query, edit, remove }: {
       </div>
       <div ref={region} id="knowledge-gallery-cards">
         {bases.length > 0 ? (
-          <AutoGrid {...cardGrid} rows={isExpanded ? undefined : 1}>
+          <AutoGrid {...cardGrid} rows={isExpanded ? undefined : collapsedRows}>
             {bases.map(b => <BaseCard key={b.id} base={b} edit={() => edit(b)} remove={() => remove(b)} />)}
           </AutoGrid>
         ) : (
@@ -351,7 +351,10 @@ function KnowledgeWorkspace() {
     if (tab === 'source' && docId) show({ kind: 'view', docId, highlight: pointId })
   }, [id, tab, docId, pointId])
 
-  const visible = base ? [base] : bases.filter(b => normalize(`${b.name} ${knowledgeCategory(b.id)} ${b.scope} ${b.description}`).includes(normalize(query)))
+  const readOnly = !!base && isGeneralBase(base.id)
+  const visible = base ? [base] : bases
+    .filter(b => normalize(`${b.name} ${knowledgeCategory(b.id)} ${b.scope} ${b.description}`).includes(normalize(query)))
+    .sort((a, b) => generalOrder(a.id) - generalOrder(b.id))
   const allDocs = visible.filter(b => !library || b.id === library)
     .flatMap(base => base.docs.map(doc => ({ base, doc }))).sort((a, b) => b.doc.uploaded - a.doc.uploaded)
   const rows: (Entry & { point?: Point })[] = points
@@ -397,7 +400,7 @@ function KnowledgeWorkspace() {
       )}
       <ActionBtn icon={<Sparkles size={16} />} onClick={createWithKnowledge}>去创作</ActionBtn>
       {base ? (
-        <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
+        !readOnly && <ActionBtn primary="accent" icon={<UploadIcon size={16} />} onClick={upload}>上传文档</ActionBtn>
       ) : (
         <ActionBtn primary="accent" icon={<Plus size={16} />} onClick={() => show({ kind: 'form' })}>新建知识库</ActionBtn>
       )}
@@ -414,10 +417,10 @@ function KnowledgeWorkspace() {
         <Panel className="[&>div]:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Identity base={base} />
-            <div className="flex flex-wrap items-center gap-3">
+            {readOnly ? <p className="text-sm text-fg-2">系统预置 · 只读</p> : <div className="flex flex-wrap items-center gap-3">
               <Btn s="sm" v="secondary" onClick={() => show({ kind: 'form', base })}><Pencil size={16} />编辑信息</Btn>
               <Btn s="sm" v="ghost" className="w-8 px-0! hover:text-danger!" aria-label="删除知识库" onClick={() => show({ kind: 'delete', base })}><Trash2 size={16} /></Btn>
-            </div>
+            </div>}
           </div>
           {base.description && <p className="mt-3 text-sm leading-6 break-all text-fg-2">{base.description}</p>}
         </Panel>
@@ -456,6 +459,7 @@ function KnowledgeWorkspace() {
                 <tbody className="divide-y divide-line">
                   {rows.slice((cur - 1) * pageSize, cur * pageSize).map(({ doc, base: b, point }) => {
                     const entry = { base: b, doc }
+                    const rowReadOnly = isGeneralBase(b.id)
                     const pointLabel = point?.title || point?.image?.alt || '知识点'
                     return (
                       <tr key={point?.id ?? doc.id} className="group/c cursor-pointer transition-colors hover:bg-surface-2/60" onClick={() => view(doc, point)}>
@@ -488,10 +492,10 @@ function KnowledgeWorkspace() {
                         <td className="num text-fg-2">{formatTime(point?.updated ?? doc.uploaded)}</td>
                         <td data-wheel-skip className={`${frozen} bg-surface group-hover/c:bg-surface-2`} onClick={e => e.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1">
-                            {!point && doc.state === '解析失败'
+                            {!rowReadOnly && !point && doc.state === '解析失败'
                               ? <Btn s="sm" v="ghost" className="text-accent!" onClick={() => show({ kind: 'retry', entry })}>重新解析</Btn>
                               : <Btn s="sm" v="ghost" className={`text-accent! ${point ? 'min-h-11 focus-visible:outline-2 focus-visible:outline-accent' : ''}`} aria-label={point ? `查看 ${pointLabel}` : undefined} onClick={() => view(doc, point)}>查看</Btn>}
-                            <div className={`[&>div]:translate-x-0! [&>div]:opacity-100! ${point ? 'ml-1 [&>div>button]:relative [&>div>button]:after:absolute [&>div>button]:after:-inset-2 [&>div>button]:focus-visible:outline-2 [&>div>button]:focus-visible:outline-accent' : ''}`}>
+                            {!rowReadOnly && <div className={`[&>div]:translate-x-0! [&>div]:opacity-100! ${point ? 'ml-1 [&>div>button]:relative [&>div>button]:after:absolute [&>div>button]:after:-inset-2 [&>div>button]:focus-visible:outline-2 [&>div>button]:focus-visible:outline-accent' : ''}`}>
                               <MoreMenu title={point ? pointLabel : doc.name} actions={point ? [
                                 { label: '编辑', icon: <Pencil size={16} />, onSelect: () => show({ kind: 'view', docId: doc.id, pointId: point.id, startEditing: true }) },
                                 { label: '删除', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove-point', entry, point }) },
@@ -501,7 +505,7 @@ function KnowledgeWorkspace() {
                                 ...(doc.state === '解析失败' ? [{ label: '查看文档', icon: <FileText size={16} />, onSelect: () => view(doc) }] : []),
                                 { label: '删除文档', icon: <Trash2 size={16} />, danger: true, onSelect: () => show({ kind: 'remove', entry }) },
                               ]} />
-                            </div>
+                            </div>}
                           </div>
                         </td>
                       </tr>
@@ -519,7 +523,7 @@ function KnowledgeWorkspace() {
                 <>
                   <p className="font-semibold">{points ? '暂无知识点' : '还没有文档'}</p>
                   <p className="text-sm text-fg-2">文档解析完成后，提取的知识点会自动用于相关创作。</p>
-                  {base && !base.docs.length && <Btn onClick={upload}><UploadIcon size={16} />上传第一份文档</Btn>}
+                  {base && !readOnly && !base.docs.length && <Btn onClick={upload}><UploadIcon size={16} />上传第一份文档</Btn>}
                 </>
               )}
             </div>

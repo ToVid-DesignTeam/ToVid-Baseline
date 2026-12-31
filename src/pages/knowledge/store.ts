@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { toast } from '@/aurora-kit'
 import { useSpaceId, useUser } from '@/app/user'
-import { classify, extract, isText, normalize, readDocument, seedBases, seedExtraBases, uid, withExampleCreators, withFormatExamples, type Base, type Doc, type KnowledgeCreator, type KnowledgeImage, type Point } from './model'
+import { classify, extract, GENERAL_BASE_IDS, isGeneralBase, isText, normalize, readDocument, seedBases, seedExtraBases, uid, withExampleCreators, withFormatExamples, type Base, type Doc, type KnowledgeCreator, type KnowledgeImage, type Point } from './model'
 
 const imageExamples: Record<string, { doc: string; title: string; content: string; image: KnowledgeImage }> = {
   brand: {
@@ -66,7 +66,10 @@ function restore(key: string, legacyKey: string): Base[] {
       }
       const hasExamples = localStorage.getItem(examplesKey)
       const attributed = withExampleCreators(data)
-      const updated = withImageExamples(hasExamples ? attributed : withFormatExamples(attributed))
+      const examples = hasExamples ? attributed : withFormatExamples(attributed)
+      const missing = GENERAL_BASE_IDS.filter(id => !examples.some(base => base.id === id))
+      const presets = missing.length ? seedBases().filter(base => missing.includes(base.id)) : []
+      const updated = withImageExamples(presets.length ? [...examples, ...presets] : examples)
       try {
         if (updated !== data) localStorage.setItem(key, JSON.stringify(updated))
         if (!hasExamples) localStorage.setItem(examplesKey, '1')
@@ -99,6 +102,7 @@ function createStore(key: string, legacyKey: string) {
     listeners.forEach(f => f())
   }
   function update(id: string, fn: (b: Base) => Base) {
+    if (isGeneralBase(id)) return
     commit(bases.map(b => b.id === id ? { ...fn(b), updated: Date.now() } : b))
   }
   function patchDoc(baseId: string, docId: string, fn: (d: Doc) => Doc) {
@@ -130,6 +134,7 @@ function createStore(key: string, legacyKey: string) {
     subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } },
     snapshot: () => bases,
     saveBase(info: Pick<Base, 'name' | 'englishName' | 'description' | 'scope'>, id?: string) {
+      if (id && isGeneralBase(id)) return
       if (id) {
         update(id, b => ({ ...b, ...info }))
         return id
@@ -138,8 +143,11 @@ function createStore(key: string, legacyKey: string) {
       commit([created, ...bases])
       return created.id
     },
-    deleteBase: (id: string) => commit(bases.filter(b => b.id !== id)),
+    deleteBase: (id: string) => {
+      if (!isGeneralBase(id)) commit(bases.filter(b => b.id !== id))
+    },
     upload(id: string, files: File[], creator: KnowledgeCreator) {
+      if (isGeneralBase(id)) return
       const docs: Doc[] = files.map(file => ({
         id: uid(), name: file.name, sizeBytes: file.size, uploaded: Date.now(), creator, state: '待解析', points: [], source: [], simulated: !isText(file.name),
       }))
@@ -147,6 +155,7 @@ function createStore(key: string, legacyKey: string) {
       docs.forEach((doc, i) => void parse(id, doc, files[i]))
     },
     retry(id: string, doc: Doc) {
+      if (isGeneralBase(id)) return
       patchDoc(id, doc.id, d => ({ ...d, state: '待解析', points: d.points.filter(point => point.manual), error: undefined }))
       void parse(id, doc)
     },
@@ -154,7 +163,7 @@ function createStore(key: string, legacyKey: string) {
     createPoint(id: string, docId: string, fields: Pick<Point, 'title' | 'content'>, creator: KnowledgeCreator) {
       const title = fields.title.trim()
       const content = fields.content.trim()
-      if (!title || !content || !bases.find(b => b.id === id)?.docs.some(d => d.id === docId)) return
+      if (isGeneralBase(id) || !title || !content || !bases.find(b => b.id === id)?.docs.some(d => d.id === docId)) return
       const point: Point = { title, content, creator, kind: classify(`${title} ${content}`), id: uid(), location: '手动新增', updated: Date.now(), manual: true }
       patchDoc(id, docId, doc => ({ ...doc, points: [point, ...doc.points] }))
       return point

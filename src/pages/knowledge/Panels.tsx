@@ -4,7 +4,7 @@ import {
   Ring, TitleHead, Trash2, UnderlineTabs, Upload, X, toast,
 } from '@/aurora-kit'
 import { useUser } from '@/app/user'
-import { fileType, formats, formatTime, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
+import { fileType, formats, formatTime, isGeneralBase, isText, maxDocumentSize, normalize, sampleName, sampleText, type Base, type Entry, type Point } from './model'
 import DocumentStatus from './DocumentStatus'
 import { PointImage, PointImagePreview, PointImageTrigger } from './PointImage'
 import { downloadDocument, downloadUrl, linkFormats, suggestedFile } from './linkUpload'
@@ -58,6 +58,7 @@ export function BaseForm({ base, close, onCreated }: Close & { base?: Base; onCr
   const save = () => {
     if (!canSave) return
     const id = store.saveBase({ name: name.trim(), englishName: englishName || undefined, description: description.trim(), scope: scope.trim() }, base?.id)
+    if (!id) return
     toast.success(base ? '知识库已更新' : '知识库已创建')
     close()
     if (!base) onCreated(id)
@@ -326,6 +327,7 @@ export function NewPointForm({ entry: { base, doc }, close, onCreated }: Close &
 export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, onPoint, onRetry, onAddPoint }: Close & {
   entry: Entry; icon: ReactNode; highlight?: string; onPoint: (p: Point) => void; onRetry: () => void; onAddPoint: () => void
 }) {
+  const readOnly = isGeneralBase(base.id)
   const manualPoints = doc.points.filter(point => point.manual)
   const pointsByLocation = new Map(doc.points.filter(point => !point.manual).map(point => [point.location, point]))
   return (
@@ -348,9 +350,9 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
           <p className="text-sm font-semibold">
             {doc.state === '已完成' && !doc.error ? `${doc.simulated ? '解析示例' : '原文片段'} · ${doc.points.length - manualPoints.length} 个知识点` : '知识点'}
           </p>
-          <Btn s="sm" v="secondary" className="relative ml-auto after:absolute after:inset-x-0 after:-inset-y-1.5 focus-visible:outline-2 focus-visible:outline-accent" onClick={onAddPoint}>
+          {!readOnly && <Btn s="sm" v="secondary" className="relative ml-auto after:absolute after:inset-x-0 after:-inset-y-1.5 focus-visible:outline-2 focus-visible:outline-accent" onClick={onAddPoint}>
             <Plus size={16} />新增知识点
-          </Btn>
+          </Btn>}
         </div>
         {doc.error ? (
           <p role="alert" className="rounded-md bg-danger/10 p-4 text-sm text-danger">解析失败 · {doc.error}</p>
@@ -390,7 +392,7 @@ export function DocumentDrawer({ entry: { base, doc }, icon, highlight, close, o
         )}
       </ModalBody>
       <ModalFoot>
-        {doc.state === '解析失败' ? (
+        {readOnly ? <Btn className="min-h-11" onClick={close}>完成</Btn> : doc.state === '解析失败' ? (
           <>
             <Btn className="min-h-11" onClick={onRetry}><RefreshCw size={16} />重新解析</Btn>
             <Btn v="secondary" className="min-h-11" onClick={close}>完成</Btn>
@@ -427,7 +429,8 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
 }) {
   const { base, doc } = entry
   const { store } = useKnowledge()
-  const [editing, setEditing] = useState(startEditing)
+  const readOnly = isGeneralBase(base.id)
+  const [editing, setEditing] = useState(startEditing && !readOnly)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [previewing, setPreviewing] = useState(false)
   const [title, setTitle] = useState(point.title)
@@ -499,7 +502,7 @@ export function PointDrawer({ entry, point, close, onSource, startEditing = fals
         </div>
       </ModalBody>
       <ModalFoot>
-        {editing ? (
+        {readOnly ? <Btn className="min-h-11" onClick={close}>完成</Btn> : editing ? (
           <>
             <Btn className="min-h-11" disabled={(!point.image && !title.trim()) || !content.trim() || !changed} onClick={() => {
               store.savePoint(base.id, doc.id, { ...point, title: title.trim(), content: content.trim() })
