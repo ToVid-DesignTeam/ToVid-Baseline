@@ -87,10 +87,7 @@ function BaseArtwork({ kind }: { kind: keyof typeof cardStyles }) {
             <span className="absolute top-1 right-1 h-13 w-16 rotate-12 rounded-md bg-linear-to-br from-blue via-blue to-accent-press" />
             <span className={`${glass} bottom-1! h-14 w-18 -rotate-6 rounded-lg from-blue/45 to-blue/80`}>
               <span className="absolute inset-x-3 top-0 h-px bg-linear-to-r from-transparent via-white/80 to-transparent" />
-              <span className="flex items-center gap-1">
-                <Video variant="solid" size={24} />
-                <span className="rounded-xs bg-surface px-1 text-sm leading-5 font-bold text-fg">LIVE</span>
-              </span>
+              <Video variant="solid" size={32} />
             </span>
           </>
         ) : kind === 'live' ? (
