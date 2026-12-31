@@ -519,9 +519,9 @@ export function TagFilterPanel({
       ) : (
       <div className="my-3 flex min-h-0 flex-1 gap-4">
         {/* 左侧：与标签管理一致的轻量标签组列表（不折叠，默认选中「全部标签」） */}
-        <aside
+        {!dataTab && <aside
           aria-label="标签组导航"
-          className={`flex w-52 shrink-0 flex-col border-r border-line pr-3 ${dataTab ? 'max-w-[40%]' : ''}`}
+          className="flex w-52 shrink-0 flex-col border-r border-line pr-3"
         >
           <button
             type="button"
@@ -595,7 +595,7 @@ export function TagFilterPanel({
               />
             </div>
           )}
-        </aside>
+        </aside>}
 
         {/* 右侧：标签列表（支持快速添加、行内重命名与删除，样式与标签管理一致） */}
         <div className="scroll-hover min-h-0 flex-1 overflow-y-auto p-1">
