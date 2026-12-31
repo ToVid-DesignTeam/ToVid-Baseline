@@ -84,7 +84,7 @@ export function PointImageTrigger({ image, triggerRef, onOpen }: { image: Knowle
       <Btn type="button" v="ghost" aria-label={`全屏预览：${image.alt}`} aria-haspopup="dialog" onClick={onOpen}
         className="group w-full cursor-zoom-in overflow-hidden rounded-md! bg-surface-3 p-0! focus-visible:outline-2 focus-visible:outline-accent">
         <PointImage image={image} className="aspect-video max-h-64 object-contain" />
-        <span aria-hidden className="absolute right-2 bottom-2 grid size-9 place-items-center rounded-sm bg-surface text-fg shadow-[var(--shadow-1)] group-hover:text-accent">
+        <span aria-hidden className="relative -ml-11 grid size-9 shrink-0 -translate-2 place-items-center self-end rounded-sm bg-surface text-fg shadow-[var(--shadow-1)] group-hover:text-accent">
           <Maximize size={16} />
         </span>
       </Btn>
