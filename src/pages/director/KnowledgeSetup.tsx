@@ -65,7 +65,7 @@ export default function KnowledgeSetup({ bases, initial, onStart, close }: {
           ) : (
             <div className="rounded-md bg-surface-2 p-3 text-center">
               <p className="mb-3 text-sm text-fg-2">当前空间还没有知识库</p>
-              <Btn v="secondary" onClick={() => navigate('knowledge-base')}>前往万象智库</Btn>
+              <Btn v="secondary" onClick={() => navigate('knowledge-base')}>前往创作智库</Btn>
             </div>
           )}
         </div>

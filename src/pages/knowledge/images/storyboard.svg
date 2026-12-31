@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405">
+  <path fill="#eae6f4" d="M0 0h720v405H0z"/>
+  <g fill="#312649" font-family="sans-serif">
+    <text x="42" y="65" font-size="25" font-weight="700">商品演示 · 三段式分镜</text>
+    <text x="678" y="62" font-size="13" text-anchor="end" letter-spacing="2">STORYBOARD / 02</text>
+  </g>
+  <path d="M42 92h636m-636 246h636" stroke="#a49ab8"/>
+  <g fill="#d7ccea">
+    <rect x="42" y="119" width="200" height="156" rx="12"/>
+    <rect x="260" y="119" width="200" height="156" rx="12"/>
+    <rect x="478" y="119" width="200" height="156" rx="12"/>
+  </g>
+  <g fill="none" stroke="#5d477b" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M90 248h104m-71 0v-33q0-12 12-16l16-5 13 10v44m-36-70a14 14 0 1 1 28 0 14 14 0 1 1-28 0zm44-21h39v26h-14l-11 9v-9h-14z"/>
+    <rect x="333" y="157" width="54" height="20" rx="7"/>
+    <path d="M337 178h46v60a8 8 0 0 1-8 8h-30a8 8 0 0 1-8-8zm9 31h28m-28 9h17m40-68h16v16m-16 77h16v-16m-108-77h-16v16m16 77h-16v-16"/>
+    <rect x="530" y="151" width="96" height="92" rx="9"/>
+    <path d="m545 174 5 5 9-10m13 6h36m-63 22 5 5 9-10m13 6h29m-56 22 5 5 9-10m13 6h20"/>
+  </g>
+  <g fill="#312649" font-family="sans-serif" font-size="16" font-weight="700">
+    <text x="42" y="310">01  提出使用困扰</text>
+    <text x="260" y="310">02  演示细节特写</text>
+    <text x="478" y="310">03  引导查看规格</text>
+  </g>
+  <text x="42" y="370" fill="#514366" font-family="sans-serif" font-size="14">前 3 秒建立问题，中段展示证据，结尾留出行动提示。</text>
+</svg>
