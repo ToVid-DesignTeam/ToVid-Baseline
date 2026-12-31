@@ -20,6 +20,7 @@ const splitNames = (raw: string) =>
   )
 
 export type TagMatchMode = 'any' | 'all'
+type DataTagOption = { id: string; name: string }
 
 export type TagHistoryEntry = {
   id: string
@@ -93,9 +94,9 @@ function MatchModeToggle({ value, onChange }: { value: TagMatchMode; onChange: (
 }
 
 /** 公共标签 / 个人标签切换：背景色包裹的分段选项卡（选中项白底 + 浅阴影，数量选中时为主色） */
-function ScopeTabs({ tabs, value, onChange }: { tabs: [string, number][]; value: number; onChange: (i: number) => void }) {
+function ScopeTabs({ tabs, value, onChange, dataTab }: { tabs: [string, number][]; value: number; onChange: (i: number) => void; dataTab?: boolean }) {
   return (
-    <div role="tablist" className="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-sm bg-surface-2 p-1">
+    <div role="tablist" aria-label="标签类型" className={`inline-flex items-center gap-0.5 rounded-sm bg-surface-2 p-1 ${dataTab ? 'flex-wrap' : 'h-9 shrink-0'}`}>
       {tabs.map(([name, n], i) => {
         const on = value === i
         return (
@@ -104,8 +105,18 @@ function ScopeTabs({ tabs, value, onChange }: { tabs: [string, number][]; value:
             type="button"
             role="tab"
             aria-selected={on}
+            tabIndex={on ? 0 : -1}
             onClick={() => onChange(i)}
-            className={`flex h-7 items-center gap-1.5 rounded-xs px-3 text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-200 ${on ? 'bg-surface text-fg shadow-[var(--shadow-1)]' : 'text-fg-3 hover:text-fg-2'}`}
+            onKeyDown={(e) => {
+              const next = e.key === 'ArrowRight' ? (i + 1) % tabs.length
+                : e.key === 'ArrowLeft' ? (i - 1 + tabs.length) % tabs.length
+                : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null
+              if (next === null) return
+              e.preventDefault()
+              e.currentTarget.parentElement?.querySelectorAll('button')[next]?.focus()
+              onChange(next)
+            }}
+            className={`flex items-center gap-1.5 rounded-xs px-3 font-semibold transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-accent ${dataTab ? 'min-h-11 text-sm' : 'h-7 text-[13px]'} ${on ? 'bg-surface text-fg shadow-[var(--shadow-1)]' : 'text-fg-3 hover:text-fg-2'}`}
           >
             {name}
             <span className={`num text-[12px] font-medium ${on ? 'text-accent' : 'text-fg-3'}`}>{n}</span>
@@ -253,6 +264,7 @@ export function TagFilterPanel({
   heightClass = 'h-[400px]',
   confirmLeave = false,
   readOnly = false,
+  dataTags,
 }: {
   open: boolean
   applied: string[]
@@ -262,6 +274,7 @@ export function TagFilterPanel({
   heightClass?: string
   confirmLeave?: boolean
   readOnly?: boolean
+  dataTags?: { options: DataTagOption[]; applied: string[]; onApply: (tags: string[], mode: TagMatchMode, dataIds: string[]) => void }
 }) {
   const { spaces } = useTagState()
   const curSpace = useCurrentSpace()
@@ -270,6 +283,9 @@ export function TagFilterPanel({
   const [q, setQ] = useState('')
   const [draft, setDraft] = useState<string[]>(applied)
   const [draftMode, setDraftMode] = useState<TagMatchMode>(mode)
+  const appliedData = dataTags?.applied
+  const [draftData, setDraftData] = useState<string[]>(appliedData ?? [])
+  const [dataQuery, setDataQuery] = useState('')
   const [addingIn, setAddingIn] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
   const [deleting, setDeleting] = useState<TagItem | null>(null)
@@ -283,6 +299,7 @@ export function TagFilterPanel({
     setDraft(applied)
     setDraftMode(mode)
   }, [applied, mode, open])
+  useEffect(() => setDraftData(appliedData ?? []), [appliedData, open])
 
   // 切换公共标签 / 个人标签时重置左侧菜单选中到「全部标签」与行内编辑态
   useEffect(() => {
@@ -295,6 +312,10 @@ export function TagFilterPanel({
 
   // 个人空间只有个人标签；企业空间为公共标签 + 个人标签
   const scopes = useTagScopes()
+  const dataTab = !!dataTags && tab === scopes.length
+  const dataOptions = dataTags?.options ?? []
+  const selectedData = dataOptions.filter((t) => draftData.includes(t.id))
+  const visibleData = dataOptions.filter((t) => t.name.toLowerCase().includes(dataQuery.trim().toLowerCase()))
   // 当前空间没有任何可用标签（如全部被删除）：显示暂无标签
   const noTags = scopes.every((sc) => !spaces[sc].tags.length)
   const scope: ManualScope = scopes[Math.min(tab, scopes.length - 1)]
@@ -447,17 +468,22 @@ export function TagFilterPanel({
     <section aria-label="标签过滤面板" className={`anim-fade-down flex ${heightClass} flex-col rounded-lg bg-surface p-4`}>
       {/* 面板头部：公共标签 / 个人标签切换 + 搜索 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-line pb-3">
-        <div className="flex items-center gap-6">
-          {scopes.length > 1 ? (
-            <ScopeTabs tabs={scopes.map((sc) => [SCOPE_NAME[sc], spaces[sc].tags.length] as [string, number])} value={tab} onChange={setTab} />
+        <div className="flex min-w-0 items-center gap-6">
+          {scopes.length > 1 || dataTags ? (
+            <ScopeTabs tabs={[
+              ...scopes.map((sc): [string, number] => [SCOPE_NAME[sc], spaces[sc].tags.length]),
+              ...(dataTags ? [['数据标签', dataOptions.length] as [string, number]] : []),
+            ]} value={tab} onChange={setTab} dataTab={!!dataTags} />
           ) : (
             // 个人空间：只有个人标签，不显示切换，左上角为功能标题
             <h3 className="flex h-9 items-center text-[14px] font-semibold">标签过滤</h3>
           )}
         </div>
-        <div className="flex items-center gap-x-0 gap-y-2">
-          <InlineSearch value={q} onChange={setQ} placeholder="搜索标签" className="mr-1.5" />
-          {!readOnly && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-0 gap-y-2">
+          {dataTab
+            ? <InlineSearch value={dataQuery} onChange={setDataQuery} placeholder="搜索数据标签" className="min-h-11 max-w-full" />
+            : <InlineSearch value={q} onChange={setQ} placeholder="搜索标签" className="mr-1.5 max-w-full" />}
+          {!dataTab && !readOnly && (
             <HistoryMenu
               onPick={(h) => {
                 setDraft(h.tags)
@@ -465,12 +491,37 @@ export function TagFilterPanel({
               }}
             />
           )}
-          {!readOnly && <ManageTagsLink confirmLeave={confirmLeave} />}
+          {!dataTab && !readOnly && <ManageTagsLink confirmLeave={confirmLeave} />}
         </div>
       </div>
 
       {/* 面板主体：左侧不折叠标签组菜单 + 右侧平铺标签区；没有可用标签时为暂无标签空状态 */}
-      {noTags ? (
+      {dataTab ? (
+        <div className="my-3 min-h-0 flex-1 overflow-y-auto" aria-label="可筛选的数据标签">
+          <p className="mb-3 text-sm text-fg-2">按作品卡片上显示的数据标签筛选，选中任意一个即可匹配。</p>
+          {visibleData.length ? (
+            <div className="flex flex-wrap gap-2">
+              {visibleData.map((item) => {
+                const on = draftData.includes(item.id)
+                return (
+                  <Btn
+                    key={item.id}
+                    v="secondary"
+                    aria-pressed={on}
+                    className={`min-h-11 max-w-full text-sm focus-visible:outline-2 focus-visible:outline-accent ${on ? 'bg-accent-soft font-semibold' : ''}`}
+                    onClick={() => setDraftData((ids) => on ? ids.filter((id) => id !== item.id) : [...ids, item.id])}
+                  >
+                    {on && <CheckIcon size={16} />}
+                    <span className="truncate">{item.name}</span>
+                  </Btn>
+                )
+              })}
+            </div>
+          ) : (
+            <p role="status" className="py-4 text-sm text-fg-2">{dataOptions.length ? '没有找到符合条件的数据标签' : '暂无已启用的数据标签'}</p>
+          )}
+        </div>
+      ) : noTags ? (
         readOnly ? (
           <div className="my-3 flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-fg-3">
             <TagIcon size={20} />
@@ -724,6 +775,13 @@ export function TagFilterPanel({
       {/* 面板底部：已勾选预览 + 重置 + 一键过滤按钮 */}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-line pt-3.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          {dataTab ? (
+            <>
+              <span className="text-sm text-fg-2">已选 <span className="num font-semibold text-fg">{selectedData.length}</span> 个数据标签</span>
+              {selectedData.length > 0 && <Btn v="ghost" s="sm" className="min-h-11 text-sm" onClick={() => setDraftData([])}>重置</Btn>}
+            </>
+          ) : (
+            <>
           <span className="shrink-0 text-[12px] text-fg-3">
             已选 <span className="num font-semibold text-fg">{draft.length}</span> 个标签
           </span>
@@ -756,17 +814,21 @@ export function TagFilterPanel({
               </button>
             </>
           )}
+            </>
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Btn v="ghost" s="sm" onClick={onClose}>
+          <Btn v="ghost" s="sm" className={dataTab ? 'min-h-11 text-sm' : ''} onClick={onClose}>
             收起
           </Btn>
           <Btn
             v="primary"
             s="sm"
+            className={dataTab ? 'min-h-11 text-sm' : ''}
             onClick={() => {
-              if (draft.length > 0) pushTagHistory(draft, draftMode)
-              onApply(draft, draftMode)
+              if (draft.length > 0 && !dataTab) pushTagHistory(draft, draftMode)
+              if (dataTags) dataTags.onApply(draft, draftMode, selectedData.map((t) => t.id))
+              else onApply(draft, draftMode)
             }}
           >
             过滤
@@ -788,6 +850,8 @@ export function AppliedTagBar({
   onModeChange,
   onRemove,
   onClear,
+  dataTags = [],
+  onRemoveData,
 }: {
   tags: string[]
   mode: TagMatchMode
@@ -795,12 +859,16 @@ export function AppliedTagBar({
   onModeChange: (m: TagMatchMode) => void
   onRemove: (name: string) => void
   onClear: () => void
+  dataTags?: DataTagOption[]
+  onRemoveData?: (id: string) => void
 }) {
-  if (!tags.length) return null
+  if (!tags.length && !dataTags.length) return null
   return (
     <div className="anim-fade-down flex flex-wrap items-center gap-2 rounded-lg bg-surface px-4 py-2.5">
+      {tags.length > 0 && <>
       <span className="shrink-0 text-[12px] text-fg-3">标签包含：</span>
       <MatchModeToggle value={mode} onChange={onModeChange} />
+      </>}
       <div className="flex flex-wrap items-center gap-1.5">
         {tags.map((t) => (
           <span
@@ -818,14 +886,26 @@ export function AppliedTagBar({
             </button>
           </span>
         ))}
-        <button
+        {!dataTags.length && <button
           type="button"
           onClick={onClear}
           className="ml-1 text-[12px] font-medium text-accent transition-colors hover:underline"
         >
           清空
-        </button>
+        </button>}
       </div>
+      {dataTags.length > 0 && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 text-sm text-fg-2">数据标签：</span>
+          {dataTags.map((item) => (
+            <Btn key={item.id} v="secondary" s="sm" className="min-h-11 max-w-full text-sm" aria-label={`移除数据标签 ${item.name}`} onClick={() => onRemoveData?.(item.id)}>
+              <span className="truncate">{item.name}</span>
+              <X size={16} />
+            </Btn>
+          ))}
+          <Btn v="ghost" s="sm" className="min-h-11 text-sm" onClick={onClear}>清空</Btn>
+        </div>
+      )}
       <span className="ml-auto shrink-0 text-[12px] text-fg-3">
         共筛选出 <span className="num font-semibold text-fg">{total}</span> 项
       </span>

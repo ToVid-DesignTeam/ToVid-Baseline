@@ -6,8 +6,10 @@ import { MEDIA_DIMS, activeCount, demoPick, durOf, ratioOf, resOf, type FilterDi
 import { DEFAULT_SORT, sorter } from '@/components/sort'
 import AnalysisDrawer from '@/pages/ad-compass/Analysis'
 import { ACCOUNTS, daysOf, materialRows, useCompass, type MaterialRow } from '@/pages/ad-compass/data'
+import { displayedDataRule } from '@/pages/assets/AssetTagDrawer'
 import { AppliedTagBar, TagFilterBtn, TagFilterPanel, type TagMatchMode } from '@/pages/assets/AssetTagFilter'
 import { ME, MEMBERS } from '@/pages/assets/store'
+import { useTagState } from '@/pages/profile/tagStore'
 import { ProjectCard, ProjectHeader, WORK_CARD_EXTRA, WorkCard, WorkDetail, WorksTrash, workRatio } from './Parts'
 import { SOURCES, childrenOf, ownsRemoval, remove, rename, sourceOf, useWorks, type Work } from './store'
 import { downloadWorks } from './watermark'
@@ -57,7 +59,8 @@ function matchSysTag(m: MediaMeta, key: string, opt: string): boolean {
 }
 
 /** 标签筛选状态：在页面层统一保存，进入项目时保留（筛选后进入项目，只看命中的视频） */
-type TagFilter = { tags: string[]; mode: TagMatchMode; open: boolean }
+type TagFilter = { tags: string[]; dataIds: string[]; mode: TagMatchMode; open: boolean }
+type ProjectFilters = { id: string; q: string; filters: FilterValue }
 
 /**
  * 我的作品：
@@ -69,23 +72,28 @@ type TagFilter = { tags: string[]; mode: TagMatchMode; open: boolean }
 export default function WorksPage() {
   const [sub] = useSubPath()
   const list = useWorks()
-  const [tag, setTag] = useState<TagFilter>({ tags: [], mode: 'any', open: true })
+  const [tag, setTag] = useState<TagFilter>({ tags: [], dataIds: [], mode: 'any', open: true })
+  const [projectFilters, setProjectFilters] = useState<ProjectFilters | null>(null)
   // 旧地址 #/works/projects 视为一级列表
   const folder = sub && sub !== 'projects' ? list.find((w) => w.id === sub && w.kind === 'folder' && !w.deletedAt) : undefined
   const missing = !!sub && sub !== 'projects' && !folder
-  // 切换层级时重置列表状态（搜索、筛选、选择）；标签筛选保留
-  return <WorksList key={folder?.id ?? (missing ? 'missing' : 'root')} folder={folder} missing={missing} list={list} tag={tag} setTag={setTag} />
+  // 从数据标签结果进入项目时，一并带入组合条件；其他跳转保持现有行为。
+  return <WorksList key={folder?.id ?? (missing ? 'missing' : 'root')} folder={folder} missing={missing} list={list} tag={tag} setTag={setTag}
+    initialFilters={folder && projectFilters?.id === folder.id ? projectFilters : undefined} onOpenProject={setProjectFilters} />
 }
 
-function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; missing: boolean; list: Work[]; tag: TagFilter; setTag: (f: (t: TagFilter) => TagFilter) => void }) {
+function WorksList({ folder, missing, list, tag, setTag, initialFilters, onOpenProject }: {
+  folder?: Work; missing: boolean; list: Work[]; tag: TagFilter; setTag: (f: (t: TagFilter) => TagFilter) => void
+  initialFilters?: ProjectFilters; onOpenProject: (value: ProjectFilters | null) => void
+}) {
   const currentSpace = useCurrentSpace()
   const user = useUser()
   const isEntAdmin = currentSpace.kind === 'enterprise' && currentSpace.role === '管理员'
   const worksTitle = isEntAdmin ? '所有作品' : '我的作品'
-  const [q, setQ] = useState('')
+  const [q, setQ] = useState(initialFilters?.q ?? '')
   const [sort, setSort] = useState(DEFAULT_SORT.key)
   const [dir, setDir] = useState(DEFAULT_SORT.dir)
-  const [filters, setFilters] = useState<FilterValue>({})
+  const [filters, setFilters] = useState<FilterValue>(initialFilters?.filters ?? {})
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [renaming, setRenaming] = useState<string | null>(null)
   const [preview, setPreview] = useState<Work | null>(null)
@@ -124,18 +132,35 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
   }
   const tagFilters = tag.tags
   const tagMatchMode = tag.mode
+  const { rules } = useTagState()
+  const dataOptions = useMemo(() => rules.filter((r) => r.enabled).map((r) => ({ id: r.id, name: r.name || '未命名' })), [rules])
+  const dataFilters = useMemo(() => {
+    const enabled = new Set(dataOptions.map((r) => r.id))
+    return tag.dataIds.filter((id) => enabled.has(id))
+  }, [dataOptions, tag.dataIds])
+  useEffect(() => {
+    if (dataFilters.length !== tag.dataIds.length) {
+      setTag((t) => ({ ...t, dataIds: t.dataIds.filter((id) => dataOptions.some((r) => r.id === id)) }))
+    }
+  }, [dataFilters, dataOptions, tag.dataIds, setTag])
   const setTagFilters = (f: string[] | ((p: string[]) => string[])) => setTag((t) => ({ ...t, tags: typeof f === 'function' ? f(t.tags) : f }))
   const setTagMatchMode = (mode: TagMatchMode) => setTag((t) => ({ ...t, mode }))
   const setTagFilterOpen = (f: (o: boolean) => boolean) => setTag((t) => ({ ...t, open: f(t.open) }))
 
   const kw = q.trim().toLowerCase()
   const filtering = activeCount(filters) > 0
-  const tagFiltering = tagFilters.length > 0
+  const dataFiltering = dataFilters.length > 0
+  const tagFiltering = tagFilters.length > 0 || dataFiltering
   const anyFiltering = tagFiltering || filtering
-  const hitTags = (w: Work) => (tagMatchMode === 'all' ? tagFilters.every((t) => w.tags?.includes(t)) : Boolean(w.tags?.some((t) => tagFilters.includes(t))))
-  // 标签筛选时项目内命中的视频数（项目卡片上显示）
-  const matchedOf = (p: Work) => childrenOf(list, p.id).filter(hitTags).length
-  const shown = useMemo(() => {
+  const { shown, matchedCounts } = useMemo(() => {
+    const hitTags = (w: Work) => !tagFilters.length || (tagMatchMode === 'all'
+      ? tagFilters.every((t) => w.tags?.includes(t))
+      : Boolean(w.tags?.some((t) => tagFilters.includes(t))))
+    const selectedData = new Set(dataFilters)
+    const hitData = (w: Work) => {
+      const id = displayedDataRule(w.name, rules)?.id
+      return id !== undefined && selectedData.has(id)
+    }
     // 人员独立筛选；类型是当前来源的细分条件，其余媒体字段仍按「任意满足」匹配。
     const pickedCreatorNames = isEntAdmin ? (filters.creator ?? []) : []
     const pickedCreatorIds = pickedCreatorNames
@@ -164,19 +189,35 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
       }
       return hitMedia(w)
     }
-    // 项目详情：项目内视频；一级：独立作品 + 项目（标签筛选时项目内有视频命中即保留项目）
+    const hitName = (w: Work) => !kw || w.name.toLowerCase().includes(kw) || w.id === renaming
+    const hitCombined = (w: Work, parent?: Work) =>
+      (hitName(w) || (!!parent && hitName(parent))) &&
+      (!pickedCreatorIds.length || pickedCreatorIds.includes(w.by ?? ME) || (!!parent && pickedCreatorIds.includes(parent.by ?? ME))) &&
+      (hitMedia(w) || (!!parent && sysPairs.some(([k, opt]) => k === 'source' && opt === sourceOf(parent.source).name))) &&
+      hitTags(w) && hitData(w)
+    const matchedCounts = new Map<string, number>()
     const base = childrenOf(list, folder?.id ?? null)
-    return base
+    const shown = base
       .filter((w) => {
-        if (kw && !w.name.toLowerCase().includes(kw) && w.id !== renaming) return false
+        if (dataFiltering) {
+          if (w.kind !== 'folder') return hitCombined(w, initialFilters ? folder : undefined)
+          const count = childrenOf(list, w.id).filter((child) => hitCombined(child, w)).length
+          matchedCounts.set(w.id, count)
+          return count > 0
+        }
+        if (!hitName(w)) return false
         if (!hitCreator(w)) return false
         if (!hitDropdown(w)) return false
         if (!tagFiltering) return true
-        return w.kind === 'folder' ? childrenOf(list, w.id).some(hitTags) : hitTags(w)
+        if (w.kind !== 'folder') return hitTags(w)
+        const count = childrenOf(list, w.id).filter(hitTags).length
+        matchedCounts.set(w.id, count)
+        return count > 0
       })
       // 类型：项目在前、独立作品在后，同类按来源顺序
       .sort(sorter<Work>(sort, dir, (w) => (w.kind === 'folder' ? 0 : 10) + SOURCES.findIndex((s) => s.id === w.source)))
-  }, [list, folder, isEntAdmin, creatorList, kw, filters, typeSource, tagFiltering, sort, dir, renaming, tagFilters, tagMatchMode]) // eslint-disable-line react-hooks/exhaustive-deps
+    return { shown, matchedCounts }
+  }, [list, folder, initialFilters, isEntAdmin, creatorList, kw, filters, typeSource, tagFiltering, dataFiltering, dataFilters, rules, sort, dir, renaming, tagFilters, tagMatchMode])
   const picked = shown.filter((w) => sel.has(w.id)).map((w) => w.id)
   const selecting = picked.length > 0
 
@@ -207,7 +248,11 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
     onSelect: (on: boolean) => pick(w.id, on),
     onRenamed: (v: string | null) => (setRenaming(null), v && rename(w.id, v)),
     ops: {
-      open: () => (w.kind === 'folder' ? navigate(`works/${w.id}`) : setPreview(w)),
+      open: () => {
+        if (w.kind !== 'folder') return setPreview(w)
+        onOpenProject(dataFiltering ? { id: w.id, q, filters } : null)
+        navigate(`works/${w.id}`)
+      },
       rename: () => setRenaming(w.id),
       download: () => dl([w.id]),
       remove: canDelete([w.id]) ? () => setDeleting([w.id]) : undefined,
@@ -228,7 +273,7 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
         right={
           <div className="flex shrink-0 items-center gap-2">
             <SearchAction value={q} onChange={setQ} placeholder={folder ? `搜索${folder.name}` : '搜索作品'} />
-            <TagFilterBtn open={tag.open} count={tagFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
+            <TagFilterBtn open={tag.open} count={tagFilters.length + dataFilters.length} onClick={() => setTagFilterOpen((o) => !o)} />
             <SortAction value={sort} dir={dir} onChange={setSort} onDir={setDir} />
           </div>
         }
@@ -243,6 +288,11 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
         mode={tagMatchMode}
         onApply={(tags, m) => (setTagFilters(tags), setTagMatchMode(m))}
         onClose={() => setTagFilterOpen(() => false)}
+        dataTags={{
+          options: dataOptions,
+          applied: dataFilters,
+          onApply: (tags, mode, dataIds) => setTag((t) => ({ ...t, tags, mode, dataIds })),
+        }}
       />
       <AppliedTagBar
         tags={tagFilters}
@@ -250,10 +300,14 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
         total={shown.length}
         onModeChange={setTagMatchMode}
         onRemove={(t) => setTagFilters((prev) => prev.filter((x) => x !== t))}
-        onClear={() => setTagFilters([])}
+        dataTags={dataOptions.filter((r) => dataFilters.includes(r.id))}
+        onRemoveData={(id) => setTag((t) => ({ ...t, dataIds: t.dataIds.filter((x) => x !== id) }))}
+        onClear={() => setTag((t) => ({ ...t, tags: [], dataIds: [] }))}
       />
 
-      {!folder && !missing && <WorkFilterBar dims={dims} value={filters} onChange={changeFilters} total={shown.length} unit="个作品" />}
+      {!missing && (!folder || (initialFilters && activeCount(initialFilters.filters) > 0)) && (
+        <WorkFilterBar dims={dims} value={filters} onChange={changeFilters} total={shown.length} unit={folder ? '个视频' : '个作品'} />
+      )}
 
       {selecting && (
         <div className="sticky top-[72px] z-20">
@@ -294,12 +348,12 @@ function WorksList({ folder, missing, list, tag, setTag }: { folder?: Work; miss
             min={232}
             max={5}
             gap={16}
-            render={(w) => (w.kind === 'folder' ? <ProjectCard {...cardProps(w)} matched={tagFiltering ? matchedOf(w) : undefined} /> : <WorkCard {...cardProps(w)} />)}
+            render={(w) => (w.kind === 'folder' ? <ProjectCard {...cardProps(w)} matched={matchedCounts.get(w.id)} /> : <WorkCard {...cardProps(w)} />)}
           />
         </section>
       ) : (
         <Empty>
-          {tagFiltering ? '没有包含所选标签的作品' : anyFiltering || kw ? '没有找到符合条件的作品' : folder ? '项目内还没有视频' : '还没有作品，去万象智作开始创作吧'}
+          {dataFiltering ? '没有找到符合当前数据标签及其他筛选条件的作品' : tagFiltering ? '没有包含所选标签的作品' : anyFiltering || kw ? '没有找到符合条件的作品' : folder ? '项目内还没有视频' : '还没有作品，去万象智作开始创作吧'}
         </Empty>
       )}
 
