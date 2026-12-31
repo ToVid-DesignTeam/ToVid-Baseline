@@ -159,53 +159,79 @@ export function BeanSchedule({ plan, expanded, onExpand }: ScheduleProps) {
   const next = future[0]
   return (
     <Panel pad={false}>
-      <div className={`${compact ? 'px-5' : 'px-6'} pt-3 pb-2`}>
-        <SectionHead title="发放安排" right={<span className="flex items-center gap-1.5 text-xs text-fg-3"><Info size={16} />待发放和冻结的影豆不计入可用余额</span>} />
-        <div className="divide-y divide-line">
+      <div className={`${compact ? 'px-5 pb-5' : 'px-6 pb-6'} pt-3`}>
+        <SectionHead title="发放安排" right={<span className="flex items-center gap-1.5 text-xs text-fg-3"><Info size={16} />未发放期数仅作预告，未发放和冻结的影豆不计入可用余额</span>} />
+        <div className="mt-2 space-y-3">
           {(['current', 'frozen'] as const).map((id) => {
             const old = id === 'frozen' ? frozen : undefined
             if (id === 'frozen' && !old) return null
             const tier = old?.tier ?? plan.tier
             const open = expanded === id
             const pending = old?.pending ?? future.length
-            const fields = old ? [
-              ['冻结影豆', `${num(old.balance)} 影豆`],
-              ['剩余有效期', `恢复后可用 ${old.days} 天`],
-              ['待发放', `${pending} 期 · ${num(pending * old.amount)} 影豆`],
-              ['恢复时间', `${tierName(plan.tier)}结束后`],
-            ] : !next && current ? [
-              [once ? '一次性发放' : '本期发放', `${num(amount)} 影豆`],
-              ['发放日期', ymd(current.at)],
-              ['清零时间', fmtTime(current.until)],
-              ['发放状态', '已全部发放'],
-            ] : [
-              ['每月发放', `${num(amount)} 影豆`],
-              ['已发放', `${issued} / ${periods.length} 期`],
-              ['待发放', pending ? `${pending} 期 · ${num(pending * amount)} 影豆` : '已全部发放'],
-              ['下次发放', next ? ymd(next.at) : '暂无后续发放'],
+            const quota = old?.amount ?? amount
+            // 演示快照：旧套餐发完首期后冻结，旗舰版年付示例另有每月活动赠豆。
+            const delivered = old ? 1 : issued
+            const total = delivered + pending
+            const monthlyGift = !old && tier === '旗舰' && total === 12 ? 5000 : 0
+            const status = old ? '已暂停' : next ? (current ? '发放中' : '待发放') : current ? '已全部发放' : '已结束'
+            const beanValue = (value: number, tone: string) => (
+              <span className={`num inline-flex items-center gap-1 font-bold ${tone}`}>
+                <img src={beanArt} alt="" className="size-4 object-contain" />
+                {num(value)}<span className="sr-only">影豆</span>
+              </span>
+            )
+            const fields = [
+              { label: once ? '一次性发放' : '每月会员豆', value: beanValue(quota, 'text-accent'), note: once ? '有效期 7 天' : '本期有效，不累积' },
+              { label: '总期数', value: `${total} 期`, note: '本周期应发' },
+              { label: '已发放期数/影豆', value: `${delivered} 期`, note: beanValue(delivered * quota, 'text-success') },
+              { label: '未发放期数/影豆', value: `${pending} 期`, note: beanValue(pending * quota, pending ? 'text-warning' : 'text-fg-3') },
+              {
+                label: '下一期',
+                value: old ? '恢复后继续发' : next ? ymd(next.at) : '无后续发放',
+                note: old ? `${tierName(plan.tier)}结束后恢复` : next ? '按账单日发放' : current ? `${ymd(current.until)} 清零` : '本周期已结束',
+              },
             ]
             return (
-              <section key={id} aria-label={tierName(tier)}>
-                <div className="flex items-center gap-4 py-4">
-                  <div className={`flex items-center gap-2 ${compact ? 'w-44' : 'w-56'}`}>
-                    <TierEmblem tier={tier} size={32} />
-                    <strong className="text-sm">{tierName(tier)}</strong>
-                    <Tag tone={old ? 'blue' : current ? 'success' : 'neutral'}>{old ? '冻结' : current ? '当前' : '已结束'}</Tag>
-                  </div>
-                  <div className="min-w-0 flex-1" style={cols(4, 4, compact)}>
-                    {fields.map(([name, value]) => (
-                      <div key={name}>
-                        <div className="text-xs text-fg-3">{name}</div>
-                        <div className="mt-1 text-sm font-medium text-fg">{value}</div>
-                      </div>
-                    ))}
-                  </div>
-                  <Btn s="sm" v="ghost" aria-expanded={open} aria-label={`${open ? '收起' : '展开'}${tierName(tier)}发放安排`} onClick={() => onExpand(open ? null : id)}>
-                    {open ? '收起' : '展开'}<ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
+              <section key={id} aria-label={tierName(tier)} className="rounded-md bg-surface-2 px-3 pt-2 pb-3">
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <Tag tone={old ? 'neutral' : current ? 'accent' : 'neutral'}>{old ? '冻结' : current ? '当前' : next ? '待生效' : '已结束'}</Tag>
+                  <strong className="flex items-center gap-1 text-sm text-fg"><TierEmblem tier={tier} />{tierName(tier)}</strong>
+                  <span className={`ml-auto text-xs ${old || !next ? 'text-fg-3' : 'text-accent'}`}>{status}</span>
+                  <Btn s="sm" v="ghost" className="-mr-2 gap-1! px-2! text-accent!" aria-expanded={open} aria-label={`${open ? '收起' : '展开'}${tierName(tier)}发放安排`} onClick={() => onExpand(open ? null : id)}>
+                    {open ? '收起明细' : '展开明细'}<ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} />
                   </Btn>
                 </div>
+                <dl className="gap-2!" style={cols(5, 5, compact)}>
+                  {fields.map(({ label, value, note }) => (
+                    <div key={label} className="min-w-0 rounded-sm bg-surface p-3">
+                      <dt className="text-xs text-fg-3">{label}</dt>
+                      <dd className="mt-1">
+                        <div className="num flex items-center text-base leading-6 font-bold text-fg">{value}</div>
+                        <div className="mt-1 flex items-center text-xs leading-5 text-fg-2">{note}</div>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                {old ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-2">
+                    <Tag tone="blue">冻结影豆</Tag>
+                    <strong className="num text-sm text-fg">{num(old.balance)}</strong>
+                    <span>恢复后有效 {old.days} 天</span>
+                    {old.tier === '团队' && <span>· 当天 1,000</span>}
+                  </div>
+                ) : !once && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-fg-2">
+                    <Tag tone="pink">活动赠豆</Tag>
+                    {monthlyGift ? (
+                      <>
+                        <span>每月 {num(monthlyGift)} · 共 {total} 期 · 已发 {delivered} 期 · 未发 {pending} 期</span>
+                        <span className="ml-auto">{next ? `下一期 ${ymd(next.at)}` : '已全部发放'}</span>
+                      </>
+                    ) : '本周期暂无活动赠豆安排'}
+                  </div>
+                )}
                 {open && (
-                  <div className="anim-fade-down mb-4 rounded-md bg-surface-2 px-5 py-4 text-sm leading-6 text-fg-2">
+                  <div className="anim-fade-down mt-3 rounded-sm bg-surface px-4 py-3 text-sm leading-6 text-fg-2">
                     {old ? (
                       <>
                         <p>升级至{tierName(plan.tier)}后，{tierName(old.tier)}原有权益被冻结。已到账的 {num(old.balance)} 影豆暂停计时，恢复后继续使用剩余 {old.days} 天。</p>
@@ -214,7 +240,7 @@ export function BeanSchedule({ plan, expanded, onExpand }: ScheduleProps) {
                     ) : (
                       <>
                         <p>{once ? '开通时一次性发放，有效期 7 天。' : '会员影豆按购买日逐月发放，每期未用完的影豆在下一账单日 00:00 清零。'}</p>
-                        {periods.length > 1 && <div className="scroll-hover mt-3 max-h-56 divide-y divide-line overflow-y-auto">
+                        <div className="scroll-hover mt-3 max-h-56 divide-y divide-line overflow-y-auto">
                           {periods.map((p) => (
                             <div key={p.at} className="flex items-center gap-4 py-2">
                               <span className="w-20">第 {p.number} 期</span>
@@ -224,7 +250,7 @@ export function BeanSchedule({ plan, expanded, onExpand }: ScheduleProps) {
                               <Tag tone={p === current ? 'accent' : 'neutral'}>{p === current ? '本期已发' : future.includes(p) ? '待发放' : '已发放'}</Tag>
                             </div>
                           ))}
-                        </div>}
+                        </div>
                       </>
                     )}
                   </div>
