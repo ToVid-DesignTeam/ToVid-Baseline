@@ -623,8 +623,8 @@ export function TagFilterPanel({
                   {...dropProps(g.id)}
                   className={`rounded-md px-2.5 py-2 transition-colors ${dropTarget === g.id ? 'bg-accent-soft/60 ring-1 ring-inset ring-accent' : ''}`}
                 >
-                  <div className="group/sec mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
-                    {dataTab ? <TagIcon size={16} /> : g.id === UNGROUPED ? <Inbox size={16} /> : <Folder size={16} />}
+                  {!dataTab && <div className="group/sec mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-fg-3">
+                    {g.id === UNGROUPED ? <Inbox size={16} /> : <Folder size={16} />}
                     {g.name}
                     <span className="num font-normal">{g.tags.length}</span>
                     {canManage && g.id !== UNGROUPED && (
@@ -649,7 +649,7 @@ export function TagFilterPanel({
                         </button>
                       </span>
                     )}
-                  </div>
+                  </div>}
                   <div className="flex flex-wrap content-start items-start gap-2">
                     {g.tags.map(tagChip)}
                     {addSlot(g.id, g.tags.length === 0)}
